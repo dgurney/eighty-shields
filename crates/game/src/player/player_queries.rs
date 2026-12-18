@@ -59,15 +59,15 @@ pub(crate) fn array_at_mut<T>(array: Option<&mut [T]>, i: i32) -> Option<&mut T>
 
 /// A great wonder is obsolete for a player that knows its obsolete_by tech,
 /// which the tech count is never.
-fn obsolete(gs: &GameState, p: &Leader, b: &Building) -> bool {
-	let tech = b.obsolete_by;
-	tech != -1 && tech != gs.scenario.tech_count && knows(gs, bit(p.id), tech)
+fn obsolete(gs: &GameState, leader: &Leader, building: &Building) -> bool {
+	let tech = building.obsolete_by;
+	tech != -1 && tech != gs.scenario.tech_count && knows(gs, bit(leader.id), tech)
 }
 
 /// The building's government is any, or the player's.
-fn allowed(p: &Leader, b: &Building) -> bool {
-	let required = b.required_government;
-	required == -1 || required == p.government
+fn allowed(leader: &Leader, building: &Building) -> bool {
+	let required = building.required_government;
+	required == -1 || required == leader.government
 }
 
 fn great_wonder_city(gs: &GameState, building: i32) -> Option<CityRef> {
@@ -76,18 +76,18 @@ fn great_wonder_city(gs: &GameState, building: i32) -> Option<CityRef> {
 
 /// The city of the player's small wonder; a player without the array has it
 /// in none.
-fn small_wonder_city(gs: &GameState, p: &Leader, building: i32) -> Option<CityRef> {
+fn small_wonder_city(gs: &GameState, leader: &Leader, building: i32) -> Option<CityRef> {
 	find_city(
 		gs,
-		array_at(p.small_wonder_cities.as_deref(), building).unwrap_or(-1),
+		array_at(leader.small_wonder_cities.as_deref(), building).unwrap_or(-1),
 	)
 }
 
 /// Whether a wonder's city counts: the player's (its owner's byte against
 /// the whole id), and `only` unless that is none.
-fn counts(gs: &GameState, p: &Leader, city: Option<CityRef>, only: Option<CityRef>) -> bool {
+fn counts(gs: &GameState, leader: &Leader, city: Option<CityRef>, only: Option<CityRef>) -> bool {
 	city.is_some_and(|c| {
-		(only.is_none() || Some(c) == only) && u32::from(gs.cities[c].owner) == p.id as u32
+		(only.is_none() || Some(c) == only) && u32::from(gs.cities[c].owner) == leader.id as u32
 	})
 }
 
@@ -103,7 +103,7 @@ pub(crate) fn landmass_at(gs: &GameState, x: i32, y: i32) -> i16 {
 /// list's objects of its own (the owner's byte against the whole id).
 fn buildings_on(
 	gs: &GameState,
-	p: &Leader,
+	leader: &Leader,
 	buildings: &TrashArray<MapBuildingRef>,
 	landmass: i32,
 ) -> i32 {
@@ -111,7 +111,7 @@ fn buildings_on(
 		.filter_map(|i| buildings.object(i))
 		.filter(|&b| {
 			let b = &gs.map_buildings[b];
-			u32::from(b.owner()) == p.id as u32
+			u32::from(b.owner()) == leader.id as u32
 				&& i32::from(landmass_at(gs, i32::from(b.x()), i32::from(b.y()))) == landmass
 		})
 		.count() as i32
@@ -120,9 +120,9 @@ fn buildings_on(
 /// The owner of a unit as a player sees it (units::owner_seen_by): the
 /// barbarians for one of hidden nationality where the player is a
 /// civilization other than the owner.
-pub(crate) fn owner_seen_by(gs: &GameState, id: i32, u: UnitRef) -> i32 {
-	let owner = gs.units[u].owner;
-	if Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
+pub(crate) fn owner_seen_by(gs: &GameState, id: i32, unit: UnitRef) -> i32 {
+	let owner = gs.units[unit].owner;
+	if Unit::has_ability(gs, unit, UnitPrototype::HIDDEN_NATIONALITY as i32)
 		&& id != -1
 		&& id != 0
 		&& id != owner
@@ -150,12 +150,12 @@ impl Leader {
 		if id == 0 {
 			return;
 		}
-		let o = &mut gs.players[other as usize];
-		if o.id == 0 || other == id {
+		let owner_data = &mut gs.players[other as usize];
+		if owner_data.id == 0 || other == id {
 			return;
 		}
-		o.relations[id as usize][Leader::AGGRESSION as usize] += n;
-		o.relations[id as usize][Leader::AGGRESSION_NOW as usize] += n;
+		owner_data.relations[id as usize][Leader::AGGRESSION as usize] += n;
+		owner_data.relations[id as usize][Leader::AGGRESSION_NOW as usize] += n;
 	}
 
 	/// n units of a type lost: its count of each of the first twenty
@@ -187,24 +187,24 @@ impl Leader {
 		flags: u32,
 		city: Option<CityRef>,
 	) -> i32 {
-		let p = &gs.players[player as usize];
+		let leader = &gs.players[player as usize];
 		let mut count = 0;
-		for b in 0..gs.scenario.building_count {
-			let bldg = scenario::building(gs, b);
-			if !allowed(p, bldg) || bldg.wonder_flags & flags == 0 {
+		for building_id in 0..gs.scenario.building_count {
+			let bldg = scenario::building(gs, building_id);
+			if !allowed(leader, bldg) || bldg.wonder_flags & flags == 0 {
 				continue;
 			}
 			let at = if bldg.characteristics & Building::WONDER != 0 {
-				if obsolete(gs, p, bldg) {
+				if obsolete(gs, leader, bldg) {
 					continue;
 				}
-				great_wonder_city(gs, b)
+				great_wonder_city(gs, building_id)
 			} else if bldg.characteristics & Building::SMALL_WONDER != 0 {
-				small_wonder_city(gs, p, b)
+				small_wonder_city(gs, leader, building_id)
 			} else {
 				continue;
 			};
-			if counts(gs, p, at, city) {
+			if counts(gs, leader, at, city) {
 				count += 1;
 			}
 		}
@@ -219,21 +219,21 @@ impl Leader {
 		flags: u32,
 		city: Option<CityRef>,
 	) -> i32 {
-		let p = &gs.players[player as usize];
+		let leader = &gs.players[player as usize];
 		let mut count = 0;
-		for b in 0..gs.scenario.building_count {
-			let bldg = scenario::building(gs, b);
-			if !allowed(p, bldg) || bldg.small_wonder_flags & flags == 0 {
+		for building_id in 0..gs.scenario.building_count {
+			let bldg = scenario::building(gs, building_id);
+			if !allowed(leader, bldg) || bldg.small_wonder_flags & flags == 0 {
 				continue;
 			}
 			let at = if bldg.characteristics & Building::SMALL_WONDER != 0 {
-				small_wonder_city(gs, p, b)
+				small_wonder_city(gs, leader, building_id)
 			} else if bldg.characteristics & Building::WONDER != 0 {
-				great_wonder_city(gs, b)
+				great_wonder_city(gs, building_id)
 			} else {
 				continue;
 			};
-			if counts(gs, p, at, city) {
+			if counts(gs, leader, at, city) {
 				count += 1;
 			}
 		}
@@ -244,14 +244,14 @@ impl Leader {
 	/// of a building its government may have, that doubles the happiness of
 	/// `building`.
 	pub fn has_wonder_doubling_happiness_of(gs: &GameState, player: i32, building: i32) -> bool {
-		let p = &gs.players[player as usize];
+		let leader = &gs.players[player as usize];
 		(0..gs.scenario.building_count).any(|b| {
 			let bldg = scenario::building(gs, b);
 			bldg.characteristics & Building::WONDER != 0
 				&& bldg.doubles_happiness_of == building
-				&& allowed(p, bldg)
-				&& !obsolete(gs, p, bldg)
-				&& counts(gs, p, great_wonder_city(gs, b), None)
+				&& allowed(leader, bldg)
+				&& !obsolete(gs, leader, bldg)
+				&& counts(gs, leader, great_wonder_city(gs, b), None)
 		})
 	}
 
@@ -261,8 +261,8 @@ impl Leader {
 	pub fn sees_tile(gs: &GameState, player: i32, x: i32, y: i32) -> bool {
 		let id = gs.players[player as usize].id;
 		let map = &gs.scenario.map;
-		let t = &gs.tiles[map.tile(gs, map.tile_index(x, y))];
-		let seen = t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon;
+		let tile = &gs.tiles[map.tile(gs, map.tile_index(x, y))];
+		let seen = tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon;
 		seen & bit(id) != 0
 	}
 
@@ -321,8 +321,8 @@ impl Leader {
 	pub fn capital_landmass(gs: &GameState, player: i32) -> i32 {
 		let capital = gs.players[player as usize].capital;
 		find_city(gs, capital).map_or(-1, |c| {
-			let c = &gs.cities[c];
-			i32::from(landmass_at(gs, i32::from(c.x), i32::from(c.y)))
+			let city = &gs.cities[c];
+			i32::from(landmass_at(gs, i32::from(city.x), i32::from(city.y)))
 		})
 	}
 
@@ -375,12 +375,12 @@ impl Leader {
 	/// Whether a unit is hostile to it: it is at war with the unit's owner as
 	/// it sees it, or has contact bit 0x20 with them. The original inlines
 	/// the owner as it sees it twice, asking the ability each time.
-	pub fn at_war_or_surprise_attack_unit(gs: &GameState, player: i32, u: UnitRef) -> bool {
-		let p = &gs.players[player as usize];
-		if p.at_war[owner_seen_by(gs, p.id, u) as usize] != 0 {
+	pub fn at_war_or_surprise_attack_unit(gs: &GameState, player: i32, unit: UnitRef) -> bool {
+		let leader = &gs.players[player as usize];
+		if leader.at_war[owner_seen_by(gs, leader.id, unit) as usize] != 0 {
 			return true;
 		}
-		p.contact[owner_seen_by(gs, p.id, u) as usize] & Leader::WAR_PLOTTED != 0
+		leader.contact[owner_seen_by(gs, leader.id, unit) as usize] & Leader::WAR_PLOTTED != 0
 	}
 }
 

@@ -98,15 +98,15 @@ fn rival(cx: &UiCx<'_>, k: i32, mine: i32) -> bool {
 
 /// The texts of a row, on the screen's surface, each with its length.
 fn at(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>, t: &[u8], x: i32, y: i32) {
-	let t = cstr::view(t);
+	let view = cstr::view(t);
 	Buffer::draw_text_at(
 		cx,
 		SurfaceAt::Form(id),
 		font,
-		t,
+		view,
 		x as u32,
 		y as u32,
-		t.len() as i32,
+		view.len() as i32,
 	);
 }
 
@@ -119,53 +119,53 @@ fn centred_in(
 	y: i32,
 	width: i32,
 ) {
-	let t = cstr::view(t);
+	let view = cstr::view(t);
 	Buffer::draw_text_centered_in(
 		cx,
 		SurfaceAt::Form(id),
 		font,
-		t,
+		view,
 		x as u32,
 		y as u32,
 		width as u32,
-		t.len() as i32,
+		view.len() as i32,
 	);
 }
 
 fn right_with(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>, t: &[u8], x: i32, y: i32) {
-	let t = cstr::view(t);
+	let view = cstr::view(t);
 	Buffer::draw_text_right_with_font(
 		cx,
 		SurfaceAt::Form(id),
 		font,
-		t,
+		view,
 		x as u32,
 		y as u32,
-		t.len() as i32,
+		view.len() as i32,
 	);
 }
 
 fn right(cx: &mut UiCx<'_>, id: WindowId, t: &[u8], x: i32, y: i32) {
-	let t = cstr::view(t);
+	let view = cstr::view(t);
 	Buffer::draw_text_right(
 		cx,
 		SurfaceAt::Form(id),
-		t,
+		view,
 		x as u32,
 		y as u32,
-		t.len() as i32,
+		view.len() as i32,
 	);
 }
 
 fn plain(cx: &mut UiCx<'_>, id: WindowId, t: &[u8], x: i32, y: i32) {
-	let t = cstr::view(t);
+	let view = cstr::view(t);
 	Buffer::draw_text(
 		cx,
 		SurfaceAt::Form(id),
-		t,
+		view,
 		x as u32,
 		y as u32,
-		t.len() as i32,
+		view.len() as i32,
 	);
 }
 
@@ -241,29 +241,29 @@ impl HistographView {
 		best: &mut i32,
 		alliances: bool,
 	) {
-		let sp = screen_player(cx);
+		let local_player = screen_player(cx);
 		*mine = -1;
 		*best = -1;
 		if alliances && alliances_win(cx) {
-			for p in 1..Leader::COUNT as i32 {
-				let pl = &cx.gs.players[p as usize];
+			for player in 1..Leader::COUNT as i32 {
+				let pl = &cx.gs.players[player as usize];
 				if !player_in_game(cx.gs, pl.id) {
 					continue;
 				}
 				let a = alliance_of(cx, pl.race);
 				if a != 0 {
-					if p == sp {
+					if player == local_player {
 						*mine = a + ALLIANCE_BASE as i32;
 					}
 					let to = (a as u32 + ALLIANCE_BASE as u32) as usize;
-					values[to] += values[p as usize];
-					values[p as usize] = -1;
-				} else if p == sp {
-					*mine = p;
+					values[to] += values[player as usize];
+					values[player as usize] = -1;
+				} else if player == local_player {
+					*mine = player;
 				}
 			}
 		} else {
-			*mine = sp;
+			*mine = local_player;
 		}
 		for k in 1..ENTRY_COUNT as i32 {
 			if !rival(cx, k, *mine) {
@@ -280,7 +280,7 @@ impl HistographView {
 	/// they move past their rows; `line` is the text font's height, `left`
 	/// the background's place.
 	pub fn draw_domination(cx: &mut UiCx<'_>, id: WindowId, y: &mut i32, line: i32, left: i32) {
-		let sp = screen_player(cx);
+		let local_player = screen_player(cx);
 		let mut people = [0i32; ENTRY_COUNT];
 		let mut land = [0i32; ENTRY_COUNT];
 		let (mut all_people, mut all_land, mut mine) = (0, 0, 0);
@@ -301,9 +301,9 @@ impl HistographView {
 		let mut k = 0;
 		while k <= cx.gs.city_list.last {
 			if let Some(city) = cx.gs.city_list.object(k) {
-				let c = &cx.gs.cities[city];
-				let size = c.population.size;
-				if let Some(owner) = entry(usize::from(c.owner)) {
+				let city_data = &cx.gs.cities[city];
+				let size = city_data.population.size;
+				if let Some(owner) = entry(usize::from(city_data.owner)) {
 					people[owner] += size;
 				}
 				all_people += size;
@@ -311,31 +311,31 @@ impl HistographView {
 			k += 1;
 		}
 		if alliances {
-			for p in 0..Leader::COUNT as usize {
-				let pl = &cx.gs.players[p];
-				if p == 0 || !player_in_game(cx.gs, pl.id) {
-					people[p] = -1;
-					land[p] = -1;
+			for player in 0..Leader::COUNT as usize {
+				let pl = &cx.gs.players[player];
+				if player == 0 || !player_in_game(cx.gs, pl.id) {
+					people[player] = -1;
+					land[player] = -1;
 					continue;
 				}
 				let a = alliance_of(cx, pl.race);
 				if a == 0 {
-					if p as i32 == sp {
-						mine = p as i32;
+					if player as i32 == local_player {
+						mine = player as i32;
 					}
 					continue;
 				}
 				let to = a as usize + ALLIANCE_BASE;
-				if p as i32 == sp {
+				if player as i32 == local_player {
 					mine = to as i32;
 				}
-				people[to] += people[p];
-				land[to] += land[p];
-				people[p] = -1;
-				land[p] = -1;
+				people[to] += people[player];
+				land[to] += land[player];
+				people[player] = -1;
+				land[player] = -1;
 			}
 		} else {
-			mine = sp;
+			mine = local_player;
 		}
 		let (mut most_people, mut most_land) = (-1i32, -1i32);
 		for k in 1..ENTRY_COUNT as i32 {
@@ -415,7 +415,7 @@ impl HistographView {
 
 	/// Its culture rows (0x00543aa0), as the domination's.
 	pub fn draw_culture(cx: &mut UiCx<'_>, id: WindowId, y: &mut i32, line: i32, left: i32) {
-		let sp = screen_player(cx);
+		let local_player = screen_player(cx);
 		let alliances = alliances_win(cx);
 		let mut culture = [0i32; ENTRY_COUNT];
 		// The screen player's city of the most culture, and its rivals' that
@@ -428,16 +428,16 @@ impl HistographView {
 		let mut k = 0;
 		while k <= cx.gs.city_list.last {
 			if let Some(city) = cx.gs.city_list.object(k) {
-				let c = &cx.gs.cities[city];
-				let owner = i32::from(c.owner);
-				let v = c.culture.get(owner as usize).copied().unwrap_or(0);
-				if owner == sp {
+				let city_data = &cx.gs.cities[city];
+				let owner = i32::from(city_data.owner);
+				let v = city_data.culture.get(owner as usize).copied().unwrap_or(0);
+				if owner == local_player {
 					if v > own_most || own_city.is_none() {
 						own_most = v;
 						own_city = Some(city);
 					}
 				} else {
-					let met = cx.gs.players[sp as usize]
+					let met = cx.gs.players[local_player as usize]
 						.contact
 						.get(owner as usize)
 						.is_some_and(|contact| contact & 1 != 0);
@@ -452,13 +452,13 @@ impl HistographView {
 		// The civilizations' culture, an alliance's its members' summed; the
 		// screen player's entry even where it is out of the game.
 		let mut mine = 0;
-		for p in 1..Leader::COUNT as i32 {
-			let pl = &cx.gs.players[p as usize];
-			if !player_in_game(cx.gs, pl.id) && p != sp {
+		for player in 1..Leader::COUNT as i32 {
+			let pl = &cx.gs.players[player as usize];
+			if !player_in_game(cx.gs, pl.id) && player != local_player {
 				continue;
 			}
-			if p == sp {
-				mine = p;
+			if player == local_player {
+				mine = player;
 			}
 			let total = pl.culture.total;
 			let a = if alliances {
@@ -467,11 +467,11 @@ impl HistographView {
 				0
 			};
 			if a == 0 {
-				culture[p as usize] = total;
+				culture[player as usize] = total;
 				continue;
 			}
 			culture[a as usize + ALLIANCE_BASE] += total;
-			if p == sp {
+			if player == local_player {
 				mine = a + ALLIANCE_BASE as i32;
 			}
 		}
@@ -498,8 +498,8 @@ impl HistographView {
 			number(cx, id, own_most, left + 0x29b, *y);
 		}
 		if let Some(city) = rival_city {
-			let c = &cx.gs.cities[city];
-			let (name, owner) = (c.name.view().to_vec(), i32::from(c.owner));
+			let city_data = &cx.gs.cities[city];
+			let (name, owner) = (city_data.name.view().to_vec(), i32::from(city_data.owner));
 			let civ = Leader::civ_formal_name(&mut cx.rules(), owner);
 			let text = sprintf(
 				source_literals::STR_CITY_OF_CIV,
@@ -657,9 +657,9 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 	let mut best = 0;
 	let mut mine = 0;
 	let mut values = [0i32; ENTRY_COUNT];
-	let sp = screen_player(cx);
+	let local_player = screen_player(cx);
 	let alliances = alliances_win(cx);
-	let own_race = cx.gs.players[sp as usize].race;
+	let own_race = cx.gs.players[local_player as usize].race;
 	let own_alliance = if alliances {
 		alliance_of(cx, own_race)
 	} else {
@@ -673,8 +673,13 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 	let left = centred(cx.gs.scenario.screen_width, art_width);
 	let top = centred(cx.gs.scenario.screen_height, art_height);
 	let (label_font, title_font, heading_font, text_font) = {
-		let s = screen(cx, id);
-		(s.label_font, s.title_font, s.heading_font, s.text_font)
+		let screen_data = screen(cx, id);
+		(
+			screen_data.label_font,
+			screen_data.title_font,
+			screen_data.heading_font,
+			screen_data.text_font,
+		)
 	};
 	draw_sprite(cx, art.0, at, left as u32, top as u32, None);
 	if let Some(t) = label_text(cx, label::TITLE) {
@@ -691,7 +696,7 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 	if let Some(t) = label_text(cx, label::TO_WIN) {
 		right_with(cx, id, label_font, &t, left + 0x1a6, at_y);
 	}
-	let mut header = Leader::civ_formal_name(&mut cx.rules(), sp);
+	let mut header = Leader::civ_formal_name(&mut cx.rules(), local_player);
 	if alliances && own_alliance != 0 {
 		header.extend_from_slice(STR_OPEN_PAREN.get());
 		header.extend_from_slice(&alliance_name(cx, own_alliance));
@@ -724,9 +729,9 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 	            of: &dyn Fn(&mut UiCx<'_>, i32) -> i32,
 	            with_alliances: bool| {
 		values.fill(0);
-		for p in first..Leader::COUNT as i32 {
-			if player_in_game(cx.gs, cx.gs.players[p as usize].id) {
-				values[p as usize] = of(cx, p);
+		for player in first..Leader::COUNT as i32 {
+			if player_in_game(cx.gs, cx.gs.players[player as usize].id) {
+				values[player as usize] = of(cx, player);
 			}
 		}
 		HistographView::leaders(cx, values, mine, best, with_alliances);
@@ -847,15 +852,15 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 		// The first player in the game with the United Nations, or no one.
 		best = -1;
 		let mut name = None;
-		for p in 1..Leader::COUNT as i32 {
-			if !player_in_game(cx.gs, cx.gs.players[p as usize].id) {
+		for player in 1..Leader::COUNT as i32 {
+			if !player_in_game(cx.gs, cx.gs.players[player as usize].id) {
 				continue;
 			}
-			if Leader::count_wonders_with_flag(cx.gs, p, UNITED_NATIONS, None) == 0 {
+			if Leader::count_wonders_with_flag(cx.gs, player, UNITED_NATIONS, None) == 0 {
 				continue;
 			}
-			best = p;
-			name = Some(Leader::civ_formal_name(&mut cx.rules(), p));
+			best = player;
+			name = Some(Leader::civ_formal_name(&mut cx.rules(), player));
 			break;
 		}
 		if best == -1 {
@@ -880,9 +885,9 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 		} else {
 			0
 		};
-		for p in 1..Leader::COUNT as i32 {
-			let pl = &cx.gs.players[p as usize];
-			if !player_in_game(cx.gs, pl.id) || p == sp {
+		for player in 1..Leader::COUNT as i32 {
+			let pl = &cx.gs.players[player as usize];
+			if !player_in_game(cx.gs, pl.id) || player == local_player {
 				continue;
 			}
 			if has_alliances && ally != 0 && alliance_of(cx, pl.race) == ally {
@@ -903,21 +908,22 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 		// (each owner counted, the barbarians too).
 		cx.ui.victory_status_count = 0;
 		let (mut own_built, mut others_built) = (0, 0);
-		for b in 0..cx.gs.scenario.building_count {
-			let characteristics = civ3_game::state::scenario::building(cx.gs, b).characteristics;
+		for building_id in 0..cx.gs.scenario.building_count {
+			let characteristics =
+				civ3_game::state::scenario::building(cx.gs, building_id).characteristics;
 			if characteristics & Building::WONDER != Building::WONDER {
 				continue;
 			}
 			cx.ui.victory_status_count += 1;
-			if cx.gs.game.has_wonder_been_built(b) == 0 {
+			if cx.gs.game.has_wonder_been_built(building_id) == 0 {
 				continue;
 			}
-			for q in 0..Leader::COUNT as i32 {
-				let pl = &cx.gs.players[q as usize];
-				if !player_in_game(cx.gs, pl.id) || !Leader::has_wonder(cx.gs, q, b) {
+			for other in 0..Leader::COUNT as i32 {
+				let pl = &cx.gs.players[other as usize];
+				if !player_in_game(cx.gs, pl.id) || !Leader::has_wonder(cx.gs, other, building_id) {
 					continue;
 				}
-				if q == sp {
+				if other == local_player {
 					own_built += 1;
 				} else {
 					others_built += 1;

@@ -298,9 +298,9 @@ fn place(
 		to_y -= y;
 		y = 0;
 	}
-	let s = live(jgl, surface);
-	let self_width = s.width() as i32;
-	let self_height = s.height() as i32;
+	let surface_data = live(jgl, surface);
+	let self_width = surface_data.width() as i32;
+	let self_height = surface_data.height() as i32;
 	if x > self_width || y > self_height {
 		return None;
 	}
@@ -333,41 +333,41 @@ impl JglBuffer {
 	/// holds zeroed, constructed: the base's, then its own.
 	pub fn construct(jgl: &mut JglState, surface: JglBufferRef, holder: Option<EngineBufferId>) {
 		GsObject::construct(jgl, ObjectRef::Surface(surface));
-		let s = live(jgl, surface);
-		s.vtable = civ3_base::jgl_vtable!(JGL_BUFFER_VTABLE);
+		let surface_data = live(jgl, surface);
+		surface_data.vtable = civ3_base::jgl_vtable!(JGL_BUFFER_VTABLE);
 
-		s.pixel_format.rgb565 = 0;
-		s.width = 0;
-		s.height = 0;
-		s.pitch = 0;
-		s.bounds = Rect::default();
+		surface_data.pixel_format.rgb565 = 0;
+		surface_data.width = 0;
+		surface_data.height = 0;
+		surface_data.pitch = 0;
+		surface_data.bounds = Rect::default();
 
 		// None yet, so that the first set_palette sets the colours. The
 		// original leaves the debug heap's 0xcdcdcdcd, which no palette's
 		// serial number equals: its constructor (0x1003cee0) and invalidate
 		// (0x1003cfa0) set 0, and renew (0x1003cfb0) a number of 1 to 0xffff.
-		s.colours_serial = NO_SERIAL;
-		s.palette = None;
-		s.holder = holder;
-		s.info = BitmapInfoHeader {
+		surface_data.colours_serial = NO_SERIAL;
+		surface_data.palette = None;
+		surface_data.holder = holder;
+		surface_data.info = BitmapInfoHeader {
 			size: 0x28,
 			planes: 1,
 			bit_count: 8,
 			colours_used: 256,
 			..BitmapInfoHeader::default()
 		};
-		s.clipped = 0;
-		s.old_bitmap = 0;
-		s.bitmap = 0;
-		s.dc_held = 0;
-		s.dc = 0;
-		s.pixels = None;
-		s.dc_holds = 0;
-		s.locks = 0;
+		surface_data.clipped = 0;
+		surface_data.old_bitmap = 0;
+		surface_data.bitmap = 0;
+		surface_data.dc_held = 0;
+		surface_data.dc = 0;
+		surface_data.pixels = None;
+		surface_data.dc_holds = 0;
+		surface_data.locks = 0;
 		// The original initializes the critical section `lock` here, which
 		// nothing ever enters. It asks `JGLSys::screen_mask` (slot 0xb4) to
 		// pick RGB565's magenta or this one; it answers 0 (BufferFormat).
-		s.clear_colour = CLEAR_RGB555;
+		surface_data.clear_colour = CLEAR_RGB555;
 	}
 
 	/// The destructor (0x10001710): the holder's pointer to it cleared
@@ -378,13 +378,13 @@ impl JglBuffer {
 		surface: JglBufferRef,
 		holder: Option<&mut dyn EngineBuffer>,
 	) {
-		let s = live(jgl, surface);
-		if s.holder.is_some()
+		let surface_data = live(jgl, surface);
+		if surface_data.holder.is_some()
 			&& let Some(holder) = holder
 		{
 			*holder.jgl_buffer() = None;
 		}
-		s.close();
+		surface_data.close();
 		GsObject::destruct(jgl, ObjectRef::Surface(surface));
 	}
 
@@ -411,12 +411,14 @@ impl JglBuffer {
 			return BAD_ARGUMENT;
 		}
 		{
-			let s = live(jgl, surface);
-			if width == s.width && height == s.height && (s.pixel_format.bits == bits || bits == 0)
+			let surface_data = live(jgl, surface);
+			if width == surface_data.width
+				&& height == surface_data.height
+				&& (surface_data.pixel_format.bits == bits || bits == 0)
 			{
 				return 0;
 			}
-			s.close();
+			surface_data.close();
 		}
 		let chosen = if bits == 0 {
 			// The display's bits, which the original asks graphsy for
@@ -433,18 +435,22 @@ impl JglBuffer {
 		} else {
 			bits
 		};
-		let s = live(jgl, surface);
-		s.pixel_format.bits = chosen;
+		let surface_data = live(jgl, surface);
+		surface_data.pixel_format.bits = chosen;
 		// The original makes a memory DC, then a DIB section of the
 		// BITMAPINFO selected into it.
-		s.info.height = -height;
-		s.info.bit_count = s.pixel_format.bits as u16;
-		s.info.width = width;
-		s.info.colours_used = 0;
-		let made =
-			civ3_render2d::surface::create(width, height, s.pixel_format.bits as u32, &s.colours);
-		s.dc = made;
-		s.pixels = (made != 0).then_some(PixelAt(0));
+		surface_data.info.height = -height;
+		surface_data.info.bit_count = surface_data.pixel_format.bits as u16;
+		surface_data.info.width = width;
+		surface_data.info.colours_used = 0;
+		let made = civ3_render2d::surface::create(
+			width,
+			height,
+			surface_data.pixel_format.bits as u32,
+			&surface_data.colours,
+		);
+		surface_data.dc = made;
+		surface_data.pixels = (made != 0).then_some(PixelAt(0));
 		if made == 0 {
 			// The original formats the system's message into its frame's
 			// 0x400 bytes, which nothing shows; then the program ends.
@@ -459,30 +465,30 @@ impl JglBuffer {
 		// The pitch in pixels, of rows of whole dwords but for 24 and 32
 		// bits, whose rows the original rounds otherwise.
 		let w = width as u32;
-		s.pitch = match s.pixel_format.bits {
+		surface_data.pitch = match surface_data.pixel_format.bits {
 			8 => w.next_multiple_of(4) as i32,
 			16 | 24 => w.next_multiple_of(2) as i32,
 			32 => width,
 			_ => return BAD_BITS,
 		};
-		s.width = width;
-		s.height = height;
+		surface_data.width = width;
+		surface_data.height = height;
 		// RGB555, whatever the bits.
-		s.pixel_format.rgb565 = 0;
-		s.red_shift = 10;
-		s.green_shift = 5;
-		s.blue_shift = 0;
-		s.red_mask = 0x7c00;
-		s.green_mask = 0x3e0;
-		s.blue_mask = 0x1f;
-		s.bounds = Rect {
+		surface_data.pixel_format.rgb565 = 0;
+		surface_data.red_shift = 10;
+		surface_data.green_shift = 5;
+		surface_data.blue_shift = 0;
+		surface_data.red_mask = 0x7c00;
+		surface_data.green_mask = 0x3e0;
+		surface_data.blue_mask = 0x1f;
+		surface_data.bounds = Rect {
 			left: 0,
 			top: 0,
 			right: width,
 			bottom: height,
 		};
-		let bounds = s.bounds;
-		s.set_clip(Some(&bounds));
+		let bounds = surface_data.bounds;
+		surface_data.set_clip(Some(&bounds));
 		0
 	}
 
@@ -787,17 +793,17 @@ impl JglBuffer {
 			p.colour_table(&mut quads);
 			p.serial
 		};
-		let s = live(jgl, surface);
-		s.palette = Some(palette);
-		if s.colours_serial == serial {
+		let surface_data = live(jgl, surface);
+		surface_data.palette = Some(palette);
+		if surface_data.colours_serial == serial {
 			return serial;
 		}
-		s.colours_serial = serial;
-		if s.get_hdc() == 0 {
+		surface_data.colours_serial = serial;
+		if surface_data.get_hdc() == 0 {
 			return 0;
 		}
-		civ3_render2d::surface::set_palette(s.dc_held, &quads);
-		s.release_hdc(1)
+		civ3_render2d::surface::set_palette(surface_data.dc_held, &quads);
+		surface_data.release_hdc(1)
 	}
 
 	/// The drawing surface's pixels lent to `draw`, as the exe's own drawing

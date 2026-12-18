@@ -87,9 +87,9 @@ impl Console {
 		} else {
 			b"DISORDER_REPORT"
 		});
-		let c = &cx.gs.cities[city];
-		let war = i32::from(c.unhappiness[City::UNHAPPY_AGGRESSION as usize])
-			+ i32::from(c.unhappiness[City::UNHAPPY_WAR_WEARINESS as usize]);
+		let city_data = &cx.gs.cities[city];
+		let war = i32::from(city_data.unhappiness[City::UNHAPPY_AGGRESSION as usize])
+			+ i32::from(city_data.unhappiness[City::UNHAPPY_WAR_WEARINESS as usize]);
 		if war > 0 {
 			let unhappy = City::citizens_in_mood(cx.gs, city, Citizen::UNHAPPY) / 2;
 			if war >= unhappy {
@@ -115,16 +115,16 @@ impl Console {
 	/// the barbarians' (player 0), nor of ability 0x11 [guess: one that
 	/// hides its owner] but to its own player; the popup that offers to
 	/// talk to its player (but with `no_ask`) and the talk.
-	pub fn other_unit(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, no_ask: bool) {
+	pub fn other_unit(cx: &mut UiCx<'_>, id: WindowId, unit: UnitRef, no_ask: bool) {
 		let screen = cx.ui.windows.part::<Console>(id).screen_player;
-		let owner = cx.gs.units[u].owner;
-		if Unit::has_ability(cx.gs, u, 0x11) && screen != -1 && screen != 0 && screen != owner {
+		let owner = cx.gs.units[unit].owner;
+		if Unit::has_ability(cx.gs, unit, 0x11) && screen != -1 && screen != 0 && screen != owner {
 			return;
 		}
 		if owner == 0 {
 			return;
 		}
-		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		let seen = tile_seen(cx.gs, x, y);
 		if seen & (1u32 << (cx.gs.players[screen as usize].id as u32 & 31)) == 0 {
 			return;
@@ -134,7 +134,7 @@ impl Console {
 			let declined = frame_popup(cx, |cx, popup| {
 				let adjective = Leader::civ_adjective(cx.gs, owner);
 				text_param_string(cx.es, 0, &adjective, -1, -1);
-				let r#type = scenario::unit_type(cx.gs, cx.gs.units[u].r#type)
+				let r#type = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type)
 					.name
 					.view()
 					.to_vec();
@@ -157,14 +157,14 @@ impl Console {
 		DiplomacyWindow::start_diplomacy(cx, form, -1, 0, owner, 1, 0, 0, None, None);
 	}
 
-	/// The name of `u` the player gives, as a rename or a new great
+	/// The name of `unit_ref` the player gives, as a rename or a new great
 	/// leader's (`leader`): the name offered, the unit's or its type's, in
 	/// the frame where the original has it for the popup's edit field, 0x38
 	/// characters, padded; in a network game the name sent.
-	pub fn name_unit(cx: &mut UiCx<'_>, u: UnitRef, leader: bool) {
+	pub fn name_unit(cx: &mut UiCx<'_>, unit_ref: UnitRef, leader: bool) {
 		let mut offered = FixedString::<0x39>::new();
 		frame_popup(cx, |cx, popup| {
-			let unit = &cx.gs.units[u];
+			let unit = &cx.gs.units[unit_ref];
 			let name: Vec<u8> = if unit.name.data()[0] != 0 {
 				unit.name.data()[..0x38].to_vec()
 			} else {
@@ -182,12 +182,12 @@ impl Console {
 			set_script_text(cx, popup, key, 0x38, Some(offered.view()), 0x44);
 			if BasePopup::exec(cx, popup, 0, None) == 0 {
 				if is_multiplayer(cx.gs) {
-					let unit_id = cx.gs.units[u].id;
+					let unit_id = cx.gs.units[unit_ref].id;
 					let entered = cx.es.entered_text[0].view().to_vec();
 					crate::net::senders::send_rename_unit(cx, unit_id, &entered);
 				} else {
 					let entered = cx.es.entered_text[0].view().to_vec();
-					cx.gs.units[u].name.assign(&entered);
+					cx.gs.units[unit_ref].name.assign(&entered);
 				}
 			}
 		});
@@ -215,8 +215,8 @@ impl Console {
 			return;
 		}
 		let (order, order_type) = {
-			let c = &cx.gs.cities[city];
-			(c.order.id, c.order.r#type)
+			let city_data = &cx.gs.cities[city];
+			(city_data.order.id, city_data.order.r#type)
 		};
 		if cx.gs.cities[city].queue_has(City::IMPROVEMENT, building) {
 			return;

@@ -173,19 +173,19 @@ fn city_of(view: &CityView) -> CityRef {
 	view.city.expect("the City View's city")
 }
 
-/// The scenario's building `b` stands where it may: the city is by water,
+/// The scenario's building `building_id` stands where it may: the city is by water,
 /// or it needs no river.
-fn sited(gs: &GameState, view: &CityView, b: i32) -> bool {
-	scenario::building(gs, b).flags & Building::MUST_BE_NEAR_RIVER == 0
+fn sited(gs: &GameState, view: &CityView, building_id: i32) -> bool {
+	scenario::building(gs, building_id).flags & Building::MUST_BE_NEAR_RIVER == 0
 		|| view.water != CityView::INLAND
 }
 
-/// The city has the scenario's building `b` (`City::has_improvement`, of
+/// The city has the scenario's building `building_id` (`City::has_improvement`, of
 /// one the scenario has and that may stand here).
-fn has_sited(gs: &GameState, view: &CityView, b: i32) -> bool {
-	gs.scenario.building_count > b
-		&& sited(gs, view, b)
-		&& City::has_improvement(gs, city_of(view), b, true)
+fn has_sited(gs: &GameState, view: &CityView, building_id: i32) -> bool {
+	gs.scenario.building_count > building_id
+		&& sited(gs, view, building_id)
+		&& City::has_improvement(gs, city_of(view), building_id, true)
 }
 
 /// Whether the city has the palace's art (the building that took art 0),
@@ -228,63 +228,63 @@ impl CityView {
 		}
 	}
 
-	/// Whether the city has the art slot `b` (0x004075c0): a building of the scenario's
+	/// Whether the city has the art slot `building_id` (0x004075c0): a building of the scenario's
 	/// that may stand here (one that must be near a river only by water),
 	/// or for the second palace's 0x4e the palace.
-	pub fn city_has(&self, gs: &GameState, b: i32) -> bool {
-		if b < 0 {
+	pub fn city_has(&self, gs: &GameState, building_id: i32) -> bool {
+		if building_id < 0 {
 			return false;
 		}
 		// The second palace's art goes with the palace, the building of art
 		// 0.
-		if b == 0x4e {
+		if building_id == 0x4e {
 			return has_palace(gs, self);
 		}
-		has_sited(gs, self, b)
+		has_sited(gs, self, building_id)
 	}
 
-	/// The view's art of the scenario's building `b` (0x004073e0): its own index where
+	/// The view's art of the scenario's building `building_id` (0x004073e0): its own index where
 	/// its Civilopedia key is the one the index names among the original
 	/// game's, else the first art of its key from -0xb, else none (-6).
-	pub fn building_art(gs: &GameState, b: i32) -> i32 {
-		if b >= gs.scenario.building_count {
+	pub fn building_art(gs: &GameState, building_id: i32) -> i32 {
+		if building_id >= gs.scenario.building_count {
 			return CityView::NO_ART;
 		}
-		let key = scenario::building(gs, b).civilopedia.view();
-		if same_ignoring_case(aerial_view_art_key(b), key) {
-			return b;
+		let key = scenario::building(gs, building_id).civilopedia.view();
+		if same_ignoring_case(aerial_view_art_key(building_id), key) {
+			return building_id;
 		}
 		(-0xb..=0x4e)
 			.find(|&art| same_ignoring_case(aerial_view_art_key(art), key))
 			.unwrap_or(CityView::NO_ART)
 	}
 
-	/// Building `b` takes `art` (0x004074b0), where it took no other and
+	/// Building `building_id` takes `art` (0x004074b0), where it took no other and
 	/// the city has it: whether it did. A building past the view's art
 	/// slots (a scenario's past 0x9e) takes none, where the original reads
 	/// and writes past `art_taken` and `art_of`.
-	pub fn claim_art(&mut self, gs: &GameState, b: i32, art: i32) -> bool {
-		let Some(&taken) = self.art_taken.get(b as u32 as usize) else {
+	pub fn claim_art(&mut self, gs: &GameState, building_id: i32, art: i32) -> bool {
+		let Some(&taken) = self.art_taken.get(building_id as u32 as usize) else {
 			return false;
 		};
-		if taken != 0 && b != art && self.art_of[b as usize] != art {
+		if taken != 0 && building_id != art && self.art_of[building_id as usize] != art {
 			return false;
 		}
-		if b < 0 {
+		if building_id < 0 {
 			return false;
 		}
 		// The second palace's art goes with the palace (the building that
 		// took art 0).
-		let has = if b == 0x4e {
+		let has = if building_id == 0x4e {
 			has_palace(gs, self)
 		} else {
-			has_sited(gs, self, b)
+			has_sited(gs, self, building_id)
 		};
 		if !has {
 			return false;
 		}
-		self.art_of[b as usize] = art;
-		self.art_taken[b as usize] = 1;
+		self.art_of[building_id as usize] = art;
+		self.art_taken[building_id as usize] = 1;
 		true
 	}
 
@@ -332,13 +332,27 @@ fn draw_shadow(cx: &mut UiCx<'_>, id: WindowId, sprite: Option<SpriteRef>, x: i3
 }
 
 /// The building's index in the hit map's pixels.
-fn draw_hit(cx: &mut UiCx<'_>, id: WindowId, sprite: Option<SpriteRef>, x: i32, y: i32, b: i32) {
+fn draw_hit(
+	cx: &mut UiCx<'_>,
+	id: WindowId,
+	sprite: Option<SpriteRef>,
+	x: i32,
+	y: i32,
+	building_id: i32,
+) {
 	let sprite = sprite.expect("a sprite of the City View's art");
 	let hit_map = view(cx.ui, id).hit_map.0;
 	cx.engine(|calls, _| {
 		calls.with_sprite(sprite, |calls, s| {
 			calls.with_surface(hit_map, |calls, map| {
-				s.draw_mono(calls, Some(map), x as u32, y as u32, b as u32, None);
+				s.draw_mono(
+					calls,
+					Some(map),
+					x as u32,
+					y as u32,
+					building_id as u32,
+					None,
+				);
 			});
 		});
 	});
@@ -428,20 +442,20 @@ impl CityView {
 		if !town && !walled(cx.gs, city) {
 			return;
 		}
-		let v = view(cx.ui, id);
-		let walls_shadow = v.building_shadows[7];
-		let harbor = if has_sited(cx.gs, v, ART_HARBOR) {
+		let view_data = view(cx.ui, id);
+		let walls_shadow = view_data.building_shadows[7];
+		let harbor = if has_sited(cx.gs, view_data, ART_HARBOR) {
 			piece::HARBOR_SHADOW
 		} else {
 			piece::NO_HARBOR_SHADOW
 		};
-		let harbor = v.pieces[harbor];
-		let left = v.pieces[if town {
+		let harbor = view_data.pieces[harbor];
+		let left = view_data.pieces[if town {
 			piece::PALISADE_LEFT_SHADOW
 		} else {
 			piece::WALLS_LEFT_SHADOW
 		}];
-		let back = v.pieces[if town {
+		let back = view_data.pieces[if town {
 			piece::PALISADE_BACK
 		} else {
 			piece::WALLS_BACK
@@ -457,46 +471,46 @@ impl CityView {
 	pub fn check_and_draw_front_wall(cx: &mut UiCx<'_>, id: WindowId) {
 		let town = CityView::town(cx, id);
 		if town {
-			let v = view(cx.ui, id);
-			if !v.has_art(cx.gs, ART_COASTAL_FORTRESS) {
-				let sprite = v.pieces[piece::NO_FORTRESS];
+			let view_data = view(cx.ui, id);
+			if !view_data.has_art(cx.gs, ART_COASTAL_FORTRESS) {
+				let sprite = view_data.pieces[piece::NO_FORTRESS];
 				draw_direct(cx, id, sprite, 0x31f, 0x16d);
 			}
-			let v = view(cx.ui, id);
-			let front = if v.has_art(cx.gs, ART_HARBOR) {
+			let view_data = view(cx.ui, id);
+			let front = if view_data.has_art(cx.gs, ART_HARBOR) {
 				piece::FRONT_HARBOR
 			} else {
 				piece::FRONT_NO_HARBOR
 			};
-			let sprite = v.pieces[front];
+			let sprite = view_data.pieces[front];
 			draw_direct(cx, id, sprite, 0x2ba, 0x1bb);
 		} else {
 			let city = city_of(view(cx.ui, id));
 			if !walled(cx.gs, city) {
 				return;
 			}
-			let v = view(cx.ui, id);
-			if !has_sited(cx.gs, v, ART_COASTAL_FORTRESS) {
-				let sprite = v.pieces[piece::NO_FORTRESS];
+			let view_data = view(cx.ui, id);
+			if !has_sited(cx.gs, view_data, ART_COASTAL_FORTRESS) {
+				let sprite = view_data.pieces[piece::NO_FORTRESS];
 				draw_direct(cx, id, sprite, 0x31f, 0x16d);
 			}
-			let v = view(cx.ui, id);
-			let front = if has_sited(cx.gs, v, ART_HARBOR) {
+			let view_data = view(cx.ui, id);
+			let front = if has_sited(cx.gs, view_data, ART_HARBOR) {
 				piece::FRONT_HARBOR
 			} else {
 				piece::FRONT_NO_HARBOR
 			};
-			let sprite = v.pieces[front];
+			let sprite = view_data.pieces[front];
 			draw_direct(cx, id, sprite, 0x2ba, 0x1bb);
 		}
-		let v = view(cx.ui, id);
-		let front = v.pieces[if town {
+		let view_data = view(cx.ui, id);
+		let front = view_data.pieces[if town {
 			piece::PALISADE_FRONT
 		} else {
 			piece::WALLS_FRONT
 		}];
-		let trees_shadow = v.pieces[piece::TREES_SHADOW];
-		let trees = v.pieces[piece::TREES];
+		let trees_shadow = view_data.pieces[piece::TREES_SHADOW];
+		let trees = view_data.pieces[piece::TREES];
 		draw_direct(cx, id, front, 0xb0, 0x1d1);
 		draw_shadow(cx, id, trees_shadow, 0xbf, 0x1eb);
 		draw_direct(cx, id, trees, 0xbf, 0x1eb);
@@ -507,7 +521,7 @@ impl CityView {
 	/// the hit map where the city has it; none draws nothing.
 	pub fn check_and_draw_full_page(cx: &mut UiCx<'_>, id: WindowId, art: i32) {
 		// The building that took the art; none draws nothing.
-		let Some(b) = view(cx.ui, id)
+		let Some(view_data) = view(cx.ui, id)
 			.art_of
 			.iter()
 			.position(|&taken| taken == art)
@@ -540,15 +554,15 @@ impl CityView {
 		};
 		let draw_it = |cx: &mut UiCx<'_>| {
 			let v = view(cx.ui, id);
-			let (shadow, sprite) = (v.building_shadows[b], v.building_sprites[b]);
+			let (shadow, sprite) = (v.building_shadows[view_data], v.building_sprites[view_data]);
 			draw_shadow(cx, id, shadow, x, y);
 			draw_direct(cx, id, sprite, x, y);
-			draw_hit(cx, id, sprite, x, y, b as i32);
+			draw_hit(cx, id, sprite, x, y, view_data as i32);
 		};
-		if view(cx.ui, id).landmark_twice[b] > 0 {
+		if view(cx.ui, id).landmark_twice[view_data] > 0 {
 			draw_it(cx);
 		}
-		if view(cx.ui, id).city_has(cx.gs, b as i32) {
+		if view(cx.ui, id).city_has(cx.gs, view_data as i32) {
 			draw_it(cx);
 		}
 	}
@@ -560,18 +574,18 @@ impl CityView {
 		// row's below runs on past the grid, into the view's fields after it
 		// and beyond it, as the original's does).
 		let road = |ui: &InterfaceState, i: i32| -> i32 {
-			let v = view(ui, id);
-			let count = v.roads.len() as i32;
+			let view_data = view(ui, id);
+			let count = view_data.roads.len() as i32;
 			if i < count {
-				return v.roads[i as usize];
+				return view_data.roads[i as usize];
 			}
 			// Below the last row the neighbour test compares the next 18
 			// words with one. Addresses of allocated objects and vtables
 			// cannot equal one. The other live words are these fields.
 			match i - count {
-				0 => v.word_after_roads,
-				1 => v.terrain,
-				2 => v.water,
+				0 => view_data.word_after_roads,
+				1 => view_data.terrain,
+				2 => view_data.water,
 				// The luxury list's first word, its allocator's byte, which the
 				// original copies from an unset byte of its constructor's frame
 				// (0x0041c868), taken as 0.
@@ -747,14 +761,14 @@ impl CityView {
 /// and of the city's.
 fn lot_seed(gs: &GameState, city: CityRef, row: i32, column: i32) -> u32 {
 	let place = (row * CityView::COLUMNS + column + 1) as u32;
-	let c = &gs.cities[city];
-	place * (i32::from(c.y) as u32) * (i32::from(c.x) as u32) * 0x130d907a
+	let city_data = &gs.cities[city];
+	place * (i32::from(city_data.y) as u32) * (i32::from(city_data.x) as u32) * 0x130d907a
 }
 
 /// The seed of the city's generator, which draws the chances of its lots.
 fn city_seed(gs: &GameState, city: CityRef) -> u32 {
-	let c = &gs.cities[city];
-	(i32::from(c.y) as u32) * (i32::from(c.x) as u32) * 0x16062
+	let city_data = &gs.cities[city];
+	(i32::from(city_data.y) as u32) * (i32::from(city_data.x) as u32) * 0x16062
 }
 
 /// A generator seeded and stepped twice.
@@ -891,7 +905,7 @@ impl CityView {
 		let mut road_row = column;
 		let mut road_column = row;
 		for l in lots {
-			let (r, k) = (row + l.dr, column + l.dk);
+			let (row_data, k) = (row + l.dr, column + l.dk);
 			let ui = &mut *cx.ui;
 			let v = ui.windows.part::<CityView>(id);
 			// A corner past the grid's last is no road's (as in `route`).
@@ -902,11 +916,12 @@ impl CityView {
 			if lot(ui, v.layout, row + l.lot_dr, column + l.lot_dk) == CityView::EMPTY {
 				continue;
 			}
-			if let Some((nearest_row, nearest_column)) = CityView::nearest_road(ui, v, r, k) {
+			if let Some((nearest_row, nearest_column)) = CityView::nearest_road(ui, v, row_data, k)
+			{
 				road_row = nearest_row;
 				road_column = nearest_column;
 			}
-			view_mut(ui, id).route(r, k, road_row, road_column, -1, -1, false, false);
+			view_mut(ui, id).route(row_data, k, road_row, road_column, -1, -1, false, false);
 		}
 	}
 
@@ -982,9 +997,12 @@ impl CityView {
 				if era == 2 {
 					CityView::low_storey(cx, id, x, y - 0x6d);
 				} else if era == 3 {
-					let v = view(cx.ui, id);
-					let next = v.high_towers_drawn as usize;
-					let (shadow, sprite) = (v.high_tower_shadows[next], v.high_tower_sprites[next]);
+					let view_data = view(cx.ui, id);
+					let next = view_data.high_towers_drawn as usize;
+					let (shadow, sprite) = (
+						view_data.high_tower_shadows[next],
+						view_data.high_tower_sprites[next],
+					);
 					draw_shadow(cx, id, shadow, x, y - 0xda);
 					draw(cx, id, sprite, x, y - 0xda);
 					view_mut(cx.ui, id).high_towers_drawn += 1;
@@ -993,14 +1011,15 @@ impl CityView {
 			}
 			CityView::HOUSE => {
 				let k = (kind & 0xffff) as usize;
-				let v = view(cx.ui, id);
-				let (shadow, sprite) = (v.house_shadows[k], v.house_sprites[k]);
+				let view_data = view(cx.ui, id);
+				let (shadow, sprite) = (view_data.house_shadows[k], view_data.house_sprites[k]);
 				picture(cx, shadow, sprite, y);
 				return;
 			}
 			CityView::EMPTY_PLOT => {
-				let v = view(cx.ui, id);
-				let (shadow, sprite) = (plot(v, shape, true), plot(v, shape, false));
+				let view_data = view(cx.ui, id);
+				let (shadow, sprite) =
+					(plot(view_data, shape, true), plot(view_data, shape, false));
 				picture(cx, shadow, sprite, y);
 				return;
 			}
@@ -1009,9 +1028,17 @@ impl CityView {
 		let b = kind as i32;
 		// A building past the view's art slots has no picture, where the
 		// original reads past them.
-		let v = view(cx.ui, id);
-		let shadow = v.building_shadows.get(kind as usize).copied().flatten();
-		let sprite = v.building_sprites.get(kind as usize).copied().flatten();
+		let view_data = view(cx.ui, id);
+		let shadow = view_data
+			.building_shadows
+			.get(kind as usize)
+			.copied()
+			.flatten();
+		let sprite = view_data
+			.building_sprites
+			.get(kind as usize)
+			.copied()
+			.flatten();
 		if shadow.is_some() {
 			draw_shadow(cx, id, shadow, x, y);
 		}
@@ -1022,9 +1049,9 @@ impl CityView {
 		draw(cx, id, sprite, x, y);
 		// The mouse finds the buildings up to Battlefield Medicine's and from
 		// the Internet's to the Commercial Dock's.
-		let v = view(cx.ui, id);
-		if b > v.building_of(cx.gs, 0x3f)
-			&& (b < v.building_of(cx.gs, 0x4a) || b > v.building_of(cx.gs, 0x4d))
+		let view_data = view(cx.ui, id);
+		if b > view_data.building_of(cx.gs, 0x3f)
+			&& (b < view_data.building_of(cx.gs, 0x4a) || b > view_data.building_of(cx.gs, 0x4d))
 		{
 			return;
 		}
@@ -1033,9 +1060,12 @@ impl CityView {
 
 	/// The lower towers' next storey at (x, y), with its shadow.
 	fn low_storey(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let v = view(cx.ui, id);
-		let next = v.low_towers_drawn as usize;
-		let (shadow, sprite) = (v.low_tower_shadows[next], v.low_tower_sprites[next]);
+		let view_data = view(cx.ui, id);
+		let next = view_data.low_towers_drawn as usize;
+		let (shadow, sprite) = (
+			view_data.low_tower_shadows[next],
+			view_data.low_tower_sprites[next],
+		);
 		draw_shadow(cx, id, shadow, x, y);
 		draw(cx, id, sprite, x, y);
 		view_mut(cx.ui, id).low_towers_drawn += 1;
@@ -1154,12 +1184,12 @@ impl CityView {
 				// A building the city has gets its roads; one it lacks, its
 				// footprint's houses.
 				let shape = shape_of_art(cx.ui, CityView::building_art(cx.gs, what));
-				let v = view(cx.ui, id);
+				let view_data = view(cx.ui, id);
 				let has = if what == 0x4e {
-					has_palace(cx.gs, v)
+					has_palace(cx.gs, view_data)
 				} else {
 					what < cx.gs.scenario.building_count
-						&& sited(cx.gs, v, what)
+						&& sited(cx.gs, view_data, what)
 						&& City::has_improvement(cx.gs, city, what, true)
 				};
 				if has {
@@ -1219,14 +1249,14 @@ impl CityView {
 		let global = cx.ui.city_view.id;
 		// The ruins of a landmark the city built but no longer has.
 		let ruins = |cx: &mut UiCx<'_>, art: i32, x: i32, y: i32, which: usize| {
-			let Some(b) = view(cx.ui, id)
+			let Some(view_data) = view(cx.ui, id)
 				.art_of
 				.iter()
 				.position(|&taken| taken == art)
 			else {
 				return;
 			};
-			let b = b as i32;
+			let b = view_data as i32;
 			if cx.gs.cities[city].improvements_too.contains(b)
 				&& !view(cx.ui, global).city_has(cx.gs, b)
 			{

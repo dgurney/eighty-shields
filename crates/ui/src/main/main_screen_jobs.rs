@@ -26,17 +26,17 @@ fn job_tech(cx: &UiCx<'_>, job: i32) -> i32 {
 impl Console {
 	/// A worker's job to a tile (0x004e2c30): the mode of a road (0x11, its
 	/// cursor 2), a railroad (0x12, cursor 3) or a colony that either leads
-	/// to (0x13, cursor 0xe), where `u`'s type and its owner's techs and
+	/// to (0x13, cursor 0xe), where `unit`'s type and its owner's techs and
 	/// resources allow it, with its cursor and the target under the mouse
 	/// where it is off the map. A worker by the AI's strategy (bit 12) does
 	/// every job; else the road's and railroad's by the type's worker
 	/// actions.
-	pub fn road_or_colony_to(cx: &mut UiCx<'_>, id: WindowId, u: Option<UnitRef>, orders: i32) {
+	pub fn road_or_colony_to(cx: &mut UiCx<'_>, id: WindowId, unit: Option<UnitRef>, orders: i32) {
 		popup_form(cx);
-		let Some(u) = u else {
+		let Some(unit) = unit else {
 			return;
 		};
-		let r#type = scenario::unit_type(cx.gs, cx.gs.units[u].r#type);
+		let r#type = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type);
 		let worker = (r#type.ai_strategies >> UnitPrototype::TERRAFORM) & 1 != 0;
 		let actions = r#type.actions[UnitPrototype::WORKER_ACTIONS as usize];
 		let railroad = worker || (actions >> 3) & 1 != 0;
@@ -44,7 +44,11 @@ impl Console {
 		if !railroad && !road {
 			return;
 		}
-		let (owner, x, y) = (cx.gs.units[u].owner, cx.gs.units[u].x, cx.gs.units[u].y);
+		let (owner, x, y) = (
+			cx.gs.units[unit].owner,
+			cx.gs.units[unit].x,
+			cx.gs.units[unit].y,
+		);
 		let can = |cx: &mut UiCx<'_>, job: i32| {
 			let tech = job_tech(cx, job);
 			Leader::has_tech(cx.gs, owner, tech)

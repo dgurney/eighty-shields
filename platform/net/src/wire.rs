@@ -189,30 +189,30 @@ pub enum Incoming {
 
 impl Packet {
 	pub fn decode(bytes: &[u8], hosting: bool, options: &Options) -> Option<Incoming> {
-		let mut r = Reader(bytes);
-		let packet = match r.byte()? {
+		let mut reader = Reader(bytes);
+		let packet = match reader.byte()? {
 			kind::JOIN => {
-				let b = r.build()?;
+				let b = reader.build()?;
 				if b != options.build {
 					return Some(Incoming::OtherBuild(b, Status::OtherBuild));
 				}
-				let allowed = r.flag()?;
+				let allowed = reader.flag()?;
 				if !comparable_key(&b.key) && !(options.allow && allowed) {
 					return Some(Incoming::OtherBuild(b, Status::UncomparedBuild));
 				}
-				Self::Join(b, allowed, r.info()?, r.bytes(MAX_MESSAGE)?)
+				Self::Join(b, allowed, reader.info()?, reader.bytes(MAX_MESSAGE)?)
 			}
 			kind::WELCOME => {
-				let you = r.word()?;
-				let host = r.word()?;
-				let desc = r.desc()?;
-				let n = r.word()? as usize;
+				let you = reader.word()?;
+				let host = reader.word()?;
+				let desc = reader.desc()?;
+				let n = reader.word()? as usize;
 				if n > MAX_MEMBERS || you == host {
 					return None;
 				}
 				let mut members = Vec::with_capacity(n);
 				for _ in 0..n {
-					let m = r.member()?;
+					let m = reader.member()?;
 					if m.id == 0 || members.iter().any(|old: &Member| old.id == m.id) {
 						return None;
 					}
@@ -221,10 +221,17 @@ impl Packet {
 				if !members.iter().any(|m| m.id == you) || !members.iter().any(|m| m.id == host) {
 					return None;
 				}
-				Self::Welcome(you, host, desc, members, r.bytes(MAX_MESSAGE)?, r.array()?)
+				Self::Welcome(
+					you,
+					host,
+					desc,
+					members,
+					reader.bytes(MAX_MESSAGE)?,
+					reader.array()?,
+				)
 			}
 			kind::REFUSE => {
-				let raw = r.word()?;
+				let raw = reader.word()?;
 				let why = [
 					Status::NoSession,
 					Status::SessionFull,
@@ -234,21 +241,24 @@ impl Packet {
 				.into_iter()
 				.find(|&s| s as u32 == raw)
 				.unwrap_or(Status::NotAllowed);
-				Self::Refuse(why, r.bytes(MAX_MESSAGE)?, r.build()?)
+				Self::Refuse(why, reader.bytes(MAX_MESSAGE)?, reader.build()?)
 			}
-			kind::JOINED => Self::Joined(r.member()?),
-			kind::LEFT => Self::Left(r.word()?, r.reason()?),
-			kind::SEND => Self::Send(r.word()?, r.bytes(MAX_MESSAGE)?),
-			kind::DELIVER => Self::Deliver(r.word()?, r.bytes(MAX_MESSAGE)?),
-			kind::INFO => Self::PlayerInfo(if hosting { None } else { Some(r.word()?) }, r.info()?),
-			kind::END => Self::End(r.reason()?),
+			kind::JOINED => Self::Joined(reader.member()?),
+			kind::LEFT => Self::Left(reader.word()?, reader.reason()?),
+			kind::SEND => Self::Send(reader.word()?, reader.bytes(MAX_MESSAGE)?),
+			kind::DELIVER => Self::Deliver(reader.word()?, reader.bytes(MAX_MESSAGE)?),
+			kind::INFO => Self::PlayerInfo(
+				if hosting { None } else { Some(reader.word()?) },
+				reader.info()?,
+			),
+			kind::END => Self::End(reader.reason()?),
 			kind::BYE => Self::Bye,
-			kind::REJOIN => Self::Rejoin(r.word()?, r.array()?),
-			kind::FLUSH => Self::Flush(r.word()?),
-			kind::FLUSHED => Self::Flushed(r.word()?),
+			kind::REJOIN => Self::Rejoin(reader.word()?, reader.array()?),
+			kind::FLUSH => Self::Flush(reader.word()?),
+			kind::FLUSHED => Self::Flushed(reader.word()?),
 			_ => return None,
 		};
-		r.0.is_empty().then_some(Incoming::Packet(packet))
+		reader.0.is_empty().then_some(Incoming::Packet(packet))
 	}
 	pub fn encode(&self) -> Vec<u8> {
 		let mut w = Writer::default();

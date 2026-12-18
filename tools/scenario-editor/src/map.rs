@@ -30,9 +30,9 @@ impl Default for Camera {
 	}
 }
 impl Camera {
-	pub fn fit_zoom(self, m: &World) -> f32 {
-		((self.width - 12.) / (m.width as f32 * 64. + 64.))
-			.min((self.height - 12.) / (m.height as f32 * 32. + 32.))
+	pub fn fit_zoom(self, world: &World) -> f32 {
+		((self.width - 12.) / (world.width as f32 * 64. + 64.))
+			.min((self.height - 12.) / (world.height as f32 * 32. + 32.))
 			.clamp(0.01, 2.)
 	}
 	pub fn visible(self, center: (f32, f32)) -> Option<(f32, f32)> {
@@ -45,7 +45,7 @@ impl Camera {
 		self.x = self.x.clamp(x - w, x + w);
 		self.y = self.y.clamp(y - h, y + h);
 	}
-	pub fn constrain(&mut self, m: &World) {
+	pub fn constrain(&mut self, world: &World) {
 		// The outer diamonds extend half a tile beyond the minimap.
 		// Leave room for their captions at low zoom.
 		let clamp = |c: f32, view: f32, count: i32, half: f32, margin: f32| {
@@ -56,8 +56,8 @@ impl Camera {
 			let inset = ((view / 2. - margin) / self.zoom + half).min(view / (2. * self.zoom));
 			c.clamp(inset, extent - inset)
 		};
-		self.x = clamp(self.x, self.width, m.width, 64., 82.);
-		self.y = clamp(self.y, self.height, m.height, 32., 64.);
+		self.x = clamp(self.x, self.width, world.width, 64., 82.);
+		self.y = clamp(self.y, self.height, world.height, 32., 64.);
 	}
 	pub fn origin(self) -> (f32, f32) {
 		(
@@ -69,60 +69,60 @@ impl Camera {
 		let (x, y) = self.origin();
 		(x + p.0 * self.zoom, y + p.1 * self.zoom)
 	}
-	pub fn zoom_at(&mut self, z: f32, x: f32, y: f32) {
-		let factor = 1. / self.zoom - 1. / z;
+	pub fn zoom_at(&mut self, zoom: f32, x: f32, y: f32) {
+		let factor = 1. / self.zoom - 1. / zoom;
 		self.x += (x - self.width / 2.) * factor;
 		self.y += (y - self.height / 2.) * factor;
-		self.zoom = z;
+		self.zoom = zoom;
 	}
-	pub(crate) fn hit(self, m: &World, p: Point<Pixels>) -> Option<usize> {
+	pub(crate) fn hit(self, world: &World, p: Point<Pixels>) -> Option<usize> {
 		let (ox, oy) = self.origin();
 		let x = (f32::from(p.x) - ox) / self.zoom / 64. - 1.;
 		let y = (f32::from(p.y) - self.top - oy) / self.zoom / 32. - 1.;
 		let u = ((x + y) * 0.5).round() as i32;
 		let v = ((x - y) * 0.5).round() as i32;
-		m.index(u + v, u - v)
+		world.index(u + v, u - v)
 	}
 }
 fn rect(origin: Point<Pixels>, x: f32, y: f32, w: f32, h: f32) -> Bounds<Pixels> {
 	Bounds::new(origin + point(px(x), px(y)), size(px(w), px(h)))
 }
-fn paint(w: &mut Window, b: Bounds<Pixels>, img: &Picture) {
-	if let Err(e) = w.paint_image(b, b, Default::default(), img.clone(), 0, false) {
+fn paint(window: &mut Window, b: Bounds<Pixels>, img: &Picture) {
+	if let Err(e) = window.paint_image(b, b, Default::default(), img.clone(), 0, false) {
 		eprintln!("{e}");
 	}
 }
-fn paint_padded(w: &mut Window, bounds: Bounds<Pixels>, pic: Picture) {
+fn paint_padded(window: &mut Window, bounds: Bounds<Pixels>, pic: Picture) {
 	// Keep the one-pixel border available for filtering outside the visible bounds.
 	let inset = bounds.size.width / (pic.size(0).width.0 - 2) as f32;
 	let image = bounds.dilate(inset);
-	if let Err(error) = w.paint_image(bounds, image, Default::default(), pic, 0, false) {
+	if let Err(error) = window.paint_image(bounds, image, Default::default(), pic, 0, false) {
 		eprintln!("{error}");
 	}
 }
 fn sprite(
-	w: &mut Window,
+	window: &mut Window,
 	origin: Point<Pixels>,
 	x: f32,
 	y: f32,
-	z: f32,
-	s: &Sprite,
+	zoom: f32,
+	sprite: &Sprite,
 	colors: MapColors,
 ) {
 	let bounds = rect(
 		origin,
-		x + s.x as f32 * z,
-		y + s.y as f32 * z,
-		s.w as f32 * z,
-		s.h as f32 * z,
+		x + sprite.x as f32 * zoom,
+		y + sprite.y as f32 * zoom,
+		sprite.w as f32 * zoom,
+		sprite.h as f32 * zoom,
 	);
-	paint_padded(w, bounds, s.map_picture(colors));
+	paint_padded(window, bounds, sprite.map_picture(colors));
 }
-fn diamond(path: &mut PathBuilder, o: Point<Pixels>, x: f32, y: f32, z: f32) {
-	let (a, b) = (64. * z, 32. * z);
-	path.move_to(o + point(px(x - a), px(y)));
+fn diamond(path: &mut PathBuilder, origin: Point<Pixels>, x: f32, y: f32, zoom: f32) {
+	let (a, b) = (64. * zoom, 32. * zoom);
+	path.move_to(origin + point(px(x - a), px(y)));
 	for (u, v) in [(0., -b), (a, 0.), (0., b)] {
-		path.line_to(o + point(px(x + u), px(y + v)));
+		path.line_to(origin + point(px(x + u), px(y + v)));
 	}
 	path.close();
 }
@@ -147,19 +147,25 @@ struct BrushPreview {
 	fog: Option<biq::Biq>,
 }
 impl BrushPreview {
-	fn paint(&self, w: &mut Window, o: Point<Pixels>, z: f32, visible: &[(usize, f32, f32)]) {
+	fn paint(
+		&self,
+		window: &mut Window,
+		origin: Point<Pixels>,
+		zoom: f32,
+		visible: &[(usize, f32, f32)],
+	) {
 		let mut shade = |color, include: &dyn Fn(usize) -> bool| {
 			for cells in visible.chunks(256) {
 				let mut path = PathBuilder::fill();
 				let mut painted = false;
 				for &(i, x, y) in cells {
 					if include(i) {
-						diamond(&mut path, o, x, y, z);
+						diamond(&mut path, origin, x, y, zoom);
 						painted = true;
 					}
 				}
 				if painted && let Ok(p) = path.build() {
-					w.paint_path(p, rgba(color));
+					window.paint_path(p, rgba(color));
 				}
 			}
 		};
@@ -190,19 +196,20 @@ impl BrushPreview {
 				&& let Some(&(_, x, y)) = visible.iter().find(|p| p.0 == hit.tile)
 			{
 				let (dx, dy) = hit.corner_offset();
-				let x = x + dx as f32 * 64. * z;
-				let y = y + dy as f32 * 32. * z;
+				let x = x + dx as f32 * 64. * zoom;
+				let y = y + dy as f32 * 32. * zoom;
 				let color = if trace.brush.erase {
 					0xff7252
 				} else {
 					0x69e4ff
 				};
-				w.paint_quad(
-					gpui::fill(rect(o, x - 6., y - 6., 12., 12.), rgb(0x141b22))
+				window.paint_quad(
+					gpui::fill(rect(origin, x - 6., y - 6., 12., 12.), rgb(0x141b22))
 						.corner_radii(px(6.)),
 				);
-				w.paint_quad(
-					gpui::fill(rect(o, x - 4., y - 4., 8., 8.), rgb(color)).corner_radii(px(4.)),
+				window.paint_quad(
+					gpui::fill(rect(origin, x - 4., y - 4., 8., 8.), rgb(color))
+						.corner_radii(px(4.)),
 				);
 			}
 			if !trace.edges.is_empty() {
@@ -211,13 +218,13 @@ impl BrushPreview {
 					for side in [1, 3, 5, 7] {
 						if trace.edges.contains(&Hit { tile: i, side }) {
 							let (dx, dy) = civ3_game::map::map::neighbor_offset(side);
-							path.move_to(o + point(px(x + dx as f32 * 64. * z), px(y)));
-							path.line_to(o + point(px(x), px(y + dy as f32 * 32. * z)));
+							path.move_to(origin + point(px(x + dx as f32 * 64. * zoom), px(y)));
+							path.line_to(origin + point(px(x), px(y + dy as f32 * 32. * zoom)));
 						}
 					}
 				}
 				if let Ok(p) = path.build() {
-					w.paint_path(
+					window.paint_path(
 						p,
 						rgba(if trace.brush.erase {
 							0xff7252ff
@@ -231,10 +238,10 @@ impl BrushPreview {
 	}
 }
 fn borders(
-	w: &mut Window,
-	o: Point<Pixels>,
-	z: f32,
-	m: &World,
+	window: &mut Window,
+	origin: Point<Pixels>,
+	zoom: f32,
+	world: &World,
 	visible: &[(usize, f32, f32)],
 	tint: MapColors,
 ) {
@@ -242,7 +249,7 @@ fn borders(
 	let mut colors = BTreeMap::new();
 	let mut outline = PathBuilder::stroke(px(4.0));
 	for &(i, x, y) in visible {
-		let (mask, color) = m.territory.edges[i];
+		let (mask, color) = world.territory.edges[i];
 		if mask == 0 {
 			continue;
 		}
@@ -254,7 +261,7 @@ fn borders(
 				continue;
 			}
 			let (dx, dy) = civ3_game::map::map::neighbor_offset(side);
-			let inset = (10. * z).min(1.6);
+			let inset = (10. * zoom).min(1.6);
 			// Adjacent sides meet inside the diamond. On straight runs, join
 			// the next tile’s parallel edge at the shared corner instead.
 			let end_x = if mask & (1 << ((side - 1) ^ 2)) != 0 {
@@ -267,14 +274,16 @@ fn borders(
 			} else {
 				0.
 			};
-			let a = o + point(
-				px(x + dx as f32 * (64. * z - 2. * end_x)),
-				px(y - dy as f32 * (inset - end_x)),
-			);
-			let b = o + point(
-				px(x - dx as f32 * (inset - end_y) * 2.),
-				px(y + dy as f32 * (32. * z - end_y)),
-			);
+			let a = origin
+				+ point(
+					px(x + dx as f32 * (64. * zoom - 2. * end_x)),
+					px(y - dy as f32 * (inset - end_x)),
+				);
+			let b = origin
+				+ point(
+					px(x - dx as f32 * (inset - end_y) * 2.),
+					px(y + dy as f32 * (32. * zoom - end_y)),
+				);
 			outline.move_to(a);
 			outline.line_to(b);
 			border.move_to(a);
@@ -284,16 +293,16 @@ fn borders(
 	if !colors.is_empty()
 		&& let Ok(path) = outline.build()
 	{
-		w.paint_path(path, rgba(tint.rgb(0x19150f) << 8 | 0xbb));
+		window.paint_path(path, rgba(tint.rgb(0x19150f) << 8 | 0xbb));
 	}
 	for (color, path) in colors {
 		if let Ok(path) = path.build() {
-			w.paint_path(path, rgb(tint.rgb(color)));
+			window.paint_path(path, rgb(tint.rgb(color)));
 		}
 	}
 }
 fn map_canvas(
-	m: World,
+	world: World,
 	cam: Camera,
 	layers: u16,
 	selection: Option<(usize, u32)>,
@@ -304,21 +313,21 @@ fn map_canvas(
 	canvas(
 		|_, _, _| (),
 		move |bounds, _, w, _| {
-			let o = bounds.origin;
+			let origin = bounds.origin;
 			let (ox, oy) = cam.origin();
-			let z = cam.zoom;
-			let side = SIDE as f32 * z;
+			let zoom = cam.zoom;
+			let side = SIDE as f32 * zoom;
 			let range = |a: f32, len: f32| {
 				((-a / side).floor() as i32).max(0)..((len - a) / side).ceil() as i32
 			};
 			for r in range(oy, cam.height) {
 				for c in range(ox, cam.width) {
-					if let Some(pic) = m.terrain.chunk((c, r), layers, z, cam.colors) {
+					if let Some(pic) = world.terrain.chunk((c, r), layers, zoom, cam.colors) {
 						let x = (ox + c as f32 * side).round();
 						let y = (oy + r as f32 * side).round();
 						let right = (ox + (c + 1) as f32 * side).round();
 						let bottom = (oy + (r + 1) as f32 * side).round();
-						let b = rect(o, x, y, right - x, bottom - y);
+						let b = rect(origin, x, y, right - x, bottom - y);
 						paint_padded(w, b, pic);
 					}
 				}
@@ -326,51 +335,55 @@ fn map_canvas(
 			if layers & GRID != 0 {
 				let mut path = PathBuilder::stroke(px(0.75));
 				let vertex = |x: i32, y: i32| {
-					o + point(px(ox + x as f32 * 64. * z), px(oy + y as f32 * 32. * z))
+					origin
+						+ point(
+							px(ox + x as f32 * 64. * zoom),
+							px(oy + y as f32 * 32. * zoom),
+						)
 				};
-				grid_lines(m.width, m.height, |x, y, u, v| {
+				grid_lines(world.width, world.height, |x, y, u, v| {
 					path.move_to(vertex(x, y));
 					path.line_to(vertex(u, v));
 				});
 				if let Ok(path) = path.build() {
-					let opacity = (z * 680.).min(102.) as u32;
+					let opacity = (zoom * 680.).min(102.) as u32;
 					w.paint_path(path, rgba(cam.colors.rgb(0x121c28) << 8 | opacity));
 				}
 			}
 			if layers & TERRITORY != 0 {
-				borders(w, o, z, &m, &visible, cam.colors);
+				borders(w, origin, zoom, &world, &visible, cam.colors);
 			}
 			for &(i, x, y) in &visible {
-				let c = &m.cells[i];
+				let c = &world.cells[i];
 				if layers & TOWNS != 0
-					&& let Some(city) = m.city(c)
+					&& let Some(city) = world.city(c)
 				{
-					sprite(w, o, x, y, z, &city.sprite, cam.colors);
+					sprite(w, origin, x, y, zoom, &city.sprite, cam.colors);
 				}
 				if layers & UNITS != 0
 					&& let Some(unit) = c.units.first()
-					&& let Some(s) = &unit.sprite
+					&& let Some(sprite_data) = &unit.sprite
 				{
 					sprite(
 						w,
-						o,
+						origin,
 						x + if c.city.is_some() && layers & TOWNS != 0 {
-							19. * z
+							19. * zoom
 						} else {
 							0.
 						},
 						y,
-						z,
-						s,
+						zoom,
+						sprite_data,
 						cam.colors,
 					);
 				}
 			}
-			preview.paint(w, o, z, &visible);
+			preview.paint(w, origin, zoom, &visible);
 			let mut outline = |i, color, width| {
-				let (x, y) = cam.screen(m.center(i));
+				let (x, y) = cam.screen(world.center(i));
 				let mut path = PathBuilder::stroke(px(width));
-				diamond(&mut path, o, x, y, z);
+				diamond(&mut path, origin, x, y, zoom);
 				if let Ok(path) = path.build() {
 					w.paint_path(path, rgba(color));
 				}
@@ -396,8 +409,8 @@ fn start_label(label: Div, start: &world::Start, cx: &App) -> Div {
 }
 
 impl Editor {
-	fn end_middle_pan(&mut self, e: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
-		if self.end_pan(e.button).is_some() {
+	fn end_middle_pan(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+		if self.end_pan(event.button).is_some() {
 			cx.notify();
 		}
 	}
@@ -413,8 +426,8 @@ fn tile_label(mode: Mode, i: usize, object: Option<Object>, cx: &mut Context<Edi
 	row()
 		.when(mode == Mode::Select, |b| {
 			b.cursor(CursorStyle::Arrow).on_mouse_move(cx.listener(
-				move |editor, e: &MouseMoveEvent, _, cx| {
-					if e.pressed_button.is_none() {
+				move |editor, event: &MouseMoveEvent, _, cx| {
+					if event.pressed_button.is_none() {
 						cx.stop_propagation();
 						if editor.hover != Some(i) {
 							editor.hover = Some(i);
@@ -426,24 +439,25 @@ fn tile_label(mode: Mode, i: usize, object: Option<Object>, cx: &mut Context<Edi
 		})
 		.on_mouse_up(
 			MouseButton::Right,
-			cx.listener(move |v, e: &MouseUpEvent, _, cx| {
+			cx.listener(move |v, event: &MouseUpEvent, _, cx| {
 				// A label can extend over a different tile.
 				cx.stop_propagation();
-				v.show_tile_menu(i, Selection::exact(object), Some(e.position), cx);
+				v.show_tile_menu(i, Selection::exact(object), Some(event.position), cx);
 			}),
 		)
 		.on_mouse_up(
 			MouseButton::Left,
-			cx.listener(move |this, e: &MouseUpEvent, _, cx| {
+			cx.listener(move |this, event: &MouseUpEvent, _, cx| {
 				// A placement or move uses the highlighted diamond, even if a
 				// neighboring stack's label extends over its center.
 				if this.tools.mode == Mode::Select
-					&& !e.modifiers.secondary(cx)
+					&& !event.modifiers.secondary(cx)
 					&& let Some(p) = this.end_pan(MouseButton::Left)
-					&& f32::from((p.x - e.position.x).abs() + (p.y - e.position.y).abs()) < 5.
+					&& f32::from((p.x - event.position.x).abs() + (p.y - event.position.y).abs())
+						< 5.
 				{
 					cx.stop_propagation();
-					this.activate_tile(i, Selection::exact(object), e.click_count == 2, cx);
+					this.activate_tile(i, Selection::exact(object), event.click_count == 2, cx);
 				}
 				cx.notify();
 			}),
@@ -561,13 +575,13 @@ impl Editor {
 
 	pub fn map(
 		&self,
-		m: &World,
+		world: &World,
 		doc: &Document,
 		window: &Window,
 		cx: &mut Context<Self>,
 	) -> impl IntoElement {
 		let cam = self.camera;
-		let z = cam.zoom;
+		let zoom = cam.zoom;
 		let modifiers = window.modifiers();
 		let pan = modifiers.secondary(cx);
 		let layers = visible_layers(self.preferences.options.layers);
@@ -597,14 +611,14 @@ impl Editor {
 		}
 		let mut visible = Vec::new();
 		let (ox, oy) = cam.origin();
-		let rows = ((-oy / z / 32.) as i32 - 5).max(0)
-			..(((cam.height - oy) / z / 32.) as i32 + 5).min(m.height);
-		let cols = ((-ox / z / 64.) as i32 - 3).max(0)
-			..(((cam.width - ox) / z / 64.) as i32 + 3).min(m.width);
+		let rows = ((-oy / zoom / 32.) as i32 - 5).max(0)
+			..(((cam.height - oy) / zoom / 32.) as i32 + 5).min(world.height);
+		let cols = ((-ox / zoom / 64.) as i32 - 3).max(0)
+			..(((cam.width - ox) / zoom / 64.) as i32 + 3).min(world.width);
 		for y in rows {
 			for x in cols.clone() {
-				if let Some(i) = m.index(x, y) {
-					let (a, b) = cam.screen(m.center(i));
+				if let Some(i) = world.index(x, y) {
+					let (a, b) = cam.screen(world.center(i));
 					visible.push((i, a, b));
 				}
 			}
@@ -615,12 +629,12 @@ impl Editor {
 		let mut labels = labels::Labels::default();
 		for &(i, x, y) in &visible {
 			let chosen = selected == Some(i);
-			let cell = &m.cells[i];
-			let detail = z >= 0.58 || selected == Some(i);
+			let cell = &world.cells[i];
+			let detail = zoom >= 0.58 || selected == Some(i);
 			let town = layers & TOWNS != 0 && cell.city.is_some();
 			let units = layers & UNITS != 0 && !cell.units.is_empty();
 			let visible_start = cell.start.as_ref().filter(|_| layers & SIGNS != 0);
-			let start = visible_start.filter(|_| detail || z >= 0.25 && !town);
+			let start = visible_start.filter(|_| detail || zoom >= 0.25 && !town);
 			if let Some(marker) = visible_start
 				&& start.is_none()
 			{
@@ -668,11 +682,11 @@ impl Editor {
 				);
 			}
 			if layers & COORDINATES != 0 && detail {
-				let (a, b) = m.coords(i);
+				let (a, b) = world.coords(i);
 				// Food, shields, and resource icons occupy the center of the diamond.
 				// Keep the coordinates together in rows even on tiles without an icon.
-				let above = if z >= 0.58 {
-					16. + z * if resource { 16. } else { 11. }
+				let above = if zoom >= 0.58 {
+					16. + zoom * if resource { 16. } else { 11. }
 				} else if start.is_some() || town || units || structure.is_some() {
 					25.
 				} else {
@@ -693,9 +707,9 @@ impl Editor {
 				);
 			}
 			let objects = start.is_some() || caption || structure.is_some();
-			let mut city_top = y + 15. * z;
+			let mut city_top = y + 15. * zoom;
 			if city_top + if objects { 41. } else { 20. } > cam.height - 3. && y < cam.height {
-				city_top = y - 28. * z - if objects { 44. } else { 23. };
+				city_top = y - 28. * zoom - if objects { 44. } else { 23. };
 			}
 			if objects {
 				let first = if let Some(start) = start {
@@ -774,15 +788,15 @@ impl Editor {
 					city_top + 23.
 				} else if town || units {
 					let mut offset = -28;
-					if town && let Some(city) = m.city(cell) {
+					if town && let Some(city) = world.city(cell) {
 						offset = offset.min(city.sprite.visible_top);
 					}
 					if units && let Some(sprite) = &cell.units[0].sprite {
 						offset = offset.min(sprite.visible_top);
 					}
-					y + offset as f32 * z - 20.
-				} else if resource && z >= 0.58 {
-					y + (16. * z).max(10.)
+					y + offset as f32 * zoom - 20.
+				} else if resource && zoom >= 0.58 {
+					y + (16. * zoom).max(10.)
 				} else {
 					y - 9.
 				};
@@ -798,7 +812,7 @@ impl Editor {
 				);
 			}
 			if layers & TOWNS != 0
-				&& let Some(city) = m.city(cell)
+				&& let Some(city) = world.city(cell)
 			{
 				let target = tile_label(
 					self.tools.mode,
@@ -809,7 +823,7 @@ impl Editor {
 					}),
 					cx,
 				);
-				if layers & NAMES != 0 && (detail || city.capital && z >= 0.3) || owners {
+				if layers & NAMES != 0 && (detail || city.capital && zoom >= 0.3) || owners {
 					let label = target
 						.h(px(20.))
 						.rounded(px(4.))
@@ -884,11 +898,11 @@ impl Editor {
 				CursorStyle::Crosshair
 			})
 			.child(map_canvas(
-				m.clone(),
+				world.clone(),
 				cam,
 				layers,
 				selected.map(|i| {
-					let color = m.cells[i]
+					let color = world.cells[i]
 						.selected_start_color(self.selected_object())
 						.filter(|_| layers & SIGNS != 0)
 						.unwrap_or_else(|| accent(cx));
@@ -902,17 +916,17 @@ impl Editor {
 			.child(labels)
 			.on_mouse_up(
 				MouseButton::Right,
-				cx.listener(|v, e: &MouseUpEvent, _, cx| {
-					if let Some((i, object)) = v.map_hit(e.position) {
-						v.show_tile_menu(i, Selection::exact(object), Some(e.position), cx);
+				cx.listener(|v, event: &MouseUpEvent, _, cx| {
+					if let Some((i, object)) = v.map_hit(event.position) {
+						v.show_tile_menu(i, Selection::exact(object), Some(event.position), cx);
 					}
 				}),
 			)
 			.on_mouse_down(
 				MouseButton::Middle,
-				cx.listener(|this, e: &MouseDownEvent, _, cx| {
+				cx.listener(|this, event: &MouseDownEvent, _, cx| {
 					this.tools.pane = Pane::Map;
-					this.drag = Some((e.button, e.position, this.camera));
+					this.drag = Some((event.button, event.position, this.camera));
 					cx.notify();
 				}),
 			)
@@ -920,14 +934,14 @@ impl Editor {
 			.on_mouse_up_out(MouseButton::Middle, cx.listener(Self::end_middle_pan))
 			.on_mouse_down(
 				MouseButton::Left,
-				cx.listener(|this, e: &MouseDownEvent, _, cx| {
+				cx.listener(|this, event: &MouseDownEvent, _, cx| {
 					this.tools.pane = Pane::Map;
-					if let Some(hit) = this.brush_hit(e.position)
-						&& !e.modifiers.secondary(cx)
+					if let Some(hit) = this.brush_hit(event.position)
+						&& !event.modifiers.secondary(cx)
 					{
 						if let Mode::Paint(mut brush) = this.tools.mode {
 							this.tools.deselect();
-							if e.modifiers.shift {
+							if event.modifiers.shift {
 								brush.reverse();
 							}
 							this.tools.stroke = Some(Stroke::new(brush));
@@ -935,7 +949,7 @@ impl Editor {
 							cx.notify();
 							return;
 						}
-						if this.tools.mode == Mode::Select && e.modifiers.shift {
+						if this.tools.mode == Mode::Select && event.modifiers.shift {
 							this.tools.selecting = true;
 							this.tools.anchor = Some(hit.tile);
 							this.extend_stroke(hit);
@@ -943,32 +957,32 @@ impl Editor {
 							return;
 						}
 					}
-					this.drag = Some((e.button, e.position, this.camera));
+					this.drag = Some((event.button, event.position, this.camera));
 					cx.notify();
 				}),
 			)
-			.on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
+			.on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
 				if (this.tools.selecting || this.tools.stroke.is_some())
-					&& e.pressed_button == Some(MouseButton::Left)
+					&& event.pressed_button == Some(MouseButton::Left)
 				{
-					if let Some(hit) = this.brush_hit(e.position) {
+					if let Some(hit) = this.brush_hit(event.position) {
 						this.extend_stroke(hit);
 						cx.notify();
 					}
 				} else if let Some((button, p, c)) = this.drag
-					&& e.pressed_button == Some(button)
+					&& event.pressed_button == Some(button)
 				{
-					this.camera.x = c.x - f32::from(e.position.x - p.x) / c.zoom;
-					this.camera.y = c.y - f32::from(e.position.y - p.y) / c.zoom;
+					this.camera.x = c.x - f32::from(event.position.x - p.x) / c.zoom;
+					this.camera.y = c.y - f32::from(event.position.y - p.y) / c.zoom;
 					this.hover = None;
 					cx.notify();
 				} else {
 					let tile = if this.tools.mode == Mode::Select {
-						this.map_hit(e.position).map(|p| p.0)
+						this.map_hit(event.position).map(|p| p.0)
 					} else {
-						this.tile_at(e.position)
+						this.tile_at(event.position)
 					};
-					let hit = this.brush_hit(e.position);
+					let hit = this.brush_hit(event.position);
 					if tile != this.hover || hit != this.tools.hit {
 						this.tools.hit = hit;
 						this.hover = tile;
@@ -978,9 +992,9 @@ impl Editor {
 			}))
 			.on_mouse_up(
 				MouseButton::Left,
-				cx.listener(|this, e: &MouseUpEvent, _, cx| {
+				cx.listener(|this, event: &MouseUpEvent, _, cx| {
 					if this.tools.selecting || this.tools.stroke.is_some() {
-						if let Some(hit) = this.brush_hit(e.position) {
+						if let Some(hit) = this.brush_hit(event.position) {
 							this.extend_stroke(hit);
 						}
 						this.tools.selecting = false;
@@ -989,19 +1003,21 @@ impl Editor {
 							this.paint_stroke(stroke);
 						}
 					} else if let Some(p) = this.end_pan(MouseButton::Left)
-						&& !e.modifiers.secondary(cx)
-						&& f32::from((p.x - e.position.x).abs() + (p.y - e.position.y).abs()) < 5.
+						&& !event.modifiers.secondary(cx)
+						&& f32::from(
+							(p.x - event.position.x).abs() + (p.y - event.position.y).abs(),
+						) < 5.
 					{
 						let hit = if this.tools.mode == Mode::Select {
-							this.map_hit(e.position)
+							this.map_hit(event.position)
 						} else {
-							this.tile_at(e.position).map(|i| (i, None))
+							this.tile_at(event.position).map(|i| (i, None))
 						};
 						if let Some((tile, object)) = hit {
 							this.activate_tile(
 								tile,
 								Selection::exact(object),
-								e.click_count == 2,
+								event.click_count == 2,
 								cx,
 							);
 						} else {
@@ -1025,14 +1041,14 @@ impl Editor {
 				this.hover = None;
 				cx.notify();
 			}))
-			.on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| {
-				let delta = f32::from(e.delta.pixel_delta(px(40.)).y);
+			.on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
+				let delta = f32::from(event.delta.pixel_delta(px(40.)).y);
 				if delta != 0. {
 					this.zoom(
 						delta > 0.,
 						Some((
-							e.position.x.into(),
-							f32::from(e.position.y) - this.camera.top,
+							event.position.x.into(),
+							f32::from(event.position.y) - this.camera.top,
 						)),
 					);
 					cx.notify();
@@ -1062,8 +1078,8 @@ impl Editor {
 				.bg(rgb(0x324a54))
 				.on_mouse_up(
 					MouseButton::Right,
-					cx.listener(|v, e: &MouseUpEvent, _, cx| {
-						v.show_menu(Menu::Mini(e.position), None, cx);
+					cx.listener(|v, event: &MouseUpEvent, _, cx| {
+						v.show_menu(Menu::Mini(event.position), None, cx);
 					}),
 				)
 				.overflow_hidden()
@@ -1153,18 +1169,18 @@ impl Editor {
 				)
 				.on_mouse_down(
 					MouseButton::Left,
-					cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+					cx.listener(move |this, event: &MouseDownEvent, _, cx| {
 						this.tools.pane = Pane::Mini;
-						let p = e.position - this.mini.get().origin;
+						let p = event.position - this.mini.get().origin;
 						this.camera.x = 32. + f32::from(p.x) / scale;
 						this.camera.y = 16. + f32::from(p.y) / scale;
 						cx.notify();
 					}),
 				)
-				.on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| {
-					let delta = e.delta.pixel_delta(px(40.));
+				.on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
+					let delta = event.delta.pixel_delta(px(40.));
 					let (x, y) = (f32::from(delta.x), f32::from(delta.y));
-					if e.modifiers.shift {
+					if event.modifiers.shift {
 						this.camera.x -= y / this.camera.zoom;
 					} else {
 						this.camera.x -= x / this.camera.zoom;
@@ -1172,10 +1188,11 @@ impl Editor {
 					}
 					cx.notify();
 				}))
-				.on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
-					if this.tools.pane == Pane::Mini && e.pressed_button == Some(MouseButton::Left)
+				.on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
+					if this.tools.pane == Pane::Mini
+						&& event.pressed_button == Some(MouseButton::Left)
 					{
-						let p = e.position - this.mini.get().origin;
+						let p = event.position - this.mini.get().origin;
 						this.camera.x = 32. + f32::from(p.x) / scale;
 						this.camera.y = 16. + f32::from(p.y) / scale;
 						cx.notify();

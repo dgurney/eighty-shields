@@ -61,10 +61,13 @@ fn id_of(gs: &GameState, player: i32) -> i32 {
 /// has none.
 fn units_of_class(gs: &GameState, player: i32, unit_class: i32) -> i16 {
 	let mut sum = 0i32;
-	for t in 0..gs.scenario.unit_type_count {
-		if scenario::unit_type(gs, t).unit_class == unit_class {
-			let n =
-				array_at(gs.players[player as usize].unit_type_counts.as_deref(), t).unwrap_or(0);
+	for unit_type in 0..gs.scenario.unit_type_count {
+		if scenario::unit_type(gs, unit_type).unit_class == unit_class {
+			let n = array_at(
+				gs.players[player as usize].unit_type_counts.as_deref(),
+				unit_type,
+			)
+			.unwrap_or(0);
 			sum += i32::from(n);
 		}
 	}
@@ -86,7 +89,7 @@ fn camp_tile(gs: &GameState, y: i32, half_x: i32) -> TileRef {
 /// conscript.
 fn spawn(cx: &mut Cx<'_>, player: i32, r#type: i32, x: i32, y: i32, camp: TileRef) {
 	let tribe = cx.gs.tiles[camp].barbarian_camp_id() as i16;
-	let u = Leader::spawn_unit(
+	let unit = Leader::spawn_unit(
 		cx,
 		player,
 		r#type,
@@ -98,8 +101,8 @@ fn spawn(cx: &mut Cx<'_>, player: i32, r#type: i32, x: i32, y: i32, camp: TileRe
 		0,
 		NONE as i32,
 	);
-	if let Some(u) = u {
-		cx.gs.units[u].experience = 0;
+	if let Some(unit) = unit {
+		cx.gs.units[unit].experience = 0;
 	}
 }
 
@@ -177,13 +180,13 @@ fn barbarians(cx: &mut Cx<'_>, player: i32) {
 fn check_maintenance(cx: &mut Cx<'_>, player: i32) {
 	let gov = cx.gs.players[player as usize].government;
 	let cost = Leader::city_maintenance_cost(cx.gs, player, gov);
-	let p = &mut cx.gs.players[player as usize];
-	if cost <= p.treasury() {
-		p.set_treasury(p.treasury() - cost);
+	let leader = &mut cx.gs.players[player as usize];
+	if cost <= leader.treasury() {
+		leader.set_treasury(leader.treasury() - cost);
 		return;
 	}
-	p.set_treasury(0);
-	if p.difficulty >= 1 {
+	leader.set_treasury(0);
+	if leader.difficulty >= 1 {
 		Leader::destroy_random_improvement(cx, player);
 	}
 }
@@ -240,12 +243,12 @@ impl Leader {
 	/// most its own where a person plays it. At one draw in 4 its units'
 	/// maintenance is paid before its improvements', else after.
 	pub fn faction_upkeep(cx: &mut Cx<'_>, player: i32) {
-		let pl = player as usize;
+		let player_index = player as usize;
 		if id_of(cx.gs, player) == 0 {
 			barbarians(cx, player);
 			return;
 		}
-		if cx.gs.players[pl].golden_age_end == cx.gs.game.turn {
+		if cx.gs.players[player_index].golden_age_end == cx.gs.game.turn {
 			let id = id_of(cx.gs, player);
 			let mut i = 0;
 			while i <= cx.gs.city_list.last {
@@ -262,26 +265,32 @@ impl Leader {
 			}
 		}
 		if game::player_is_human(cx.gs, id_of(cx.gs, player)) {
-			for t in 0..cx.gs.scenario.unit_type_count {
-				if let Some(w) = array_at_mut(cx.gs.players[pl].unit_weights.as_deref_mut(), t) {
+			for unit_type in 0..cx.gs.scenario.unit_type_count {
+				if let Some(w) = array_at_mut(
+					cx.gs.players[player_index].unit_weights.as_deref_mut(),
+					unit_type,
+				) {
 					*w -= w.signum();
 				}
 			}
-			for b in 0..cx.gs.scenario.building_count {
-				if let Some(w) =
-					array_at_mut(cx.gs.players[pl].improvement_weights.as_deref_mut(), b)
-					&& *w > 0
+			for building_id in 0..cx.gs.scenario.building_count {
+				if let Some(w) = array_at_mut(
+					cx.gs.players[player_index]
+						.improvement_weights
+						.as_deref_mut(),
+					building_id,
+				) && *w > 0
 				{
 					*w -= 1;
 				}
 			}
 		}
-		for q in 1..Leader::COUNT as i32 {
-			if q != id_of(cx.gs, player)
-				&& cx.gs.game.active_players & bit(cx.gs.players[q as usize].id) != 0
-				&& cx.gs.players[pl].contact[q as usize] & Leader::HAS_CONTACT == 0
+		for other in 1..Leader::COUNT as i32 {
+			if other != id_of(cx.gs, player)
+				&& cx.gs.game.active_players & bit(cx.gs.players[other as usize].id) != 0
+				&& cx.gs.players[player_index].contact[other as usize] & Leader::HAS_CONTACT == 0
 			{
-				Leader::check_met(cx, player, q);
+				Leader::check_met(cx, player, other);
 			}
 		}
 		if !game::player_is_human(cx.gs, id_of(cx.gs, player)) {
@@ -291,33 +300,33 @@ impl Leader {
 		// The wonders' interest, then the deals' gold.
 		let wonders =
 			Leader::count_wonders_with_small_flag(cx.gs, player, Building::TREASURY_INTEREST, None);
-		let p = &mut cx.gs.players[pl];
-		let had = p.treasury();
-		p.set_treasury(had + ((wonders * had) / INTEREST_DIVISOR).min(INTEREST_CAP));
-		for q in 1..Leader::COUNT as usize {
+		let leader = &mut cx.gs.players[player_index];
+		let had = leader.treasury();
+		leader.set_treasury(had + ((wonders * had) / INTEREST_DIVISOR).min(INTEREST_CAP));
+		for other in 1..Leader::COUNT as usize {
 			let id = id_of(cx.gs, player);
-			if q as i32 == id || cx.gs.game.active_players & bit(cx.gs.players[q].id) == 0 {
+			if other as i32 == id || cx.gs.game.active_players & bit(cx.gs.players[other].id) == 0 {
 				continue;
 			}
-			let mut v = cx.gs.players[q].gold_per_turn_paid[id as usize];
-			if is_multiplayer(cx.gs) && game::player_is_human(cx.gs, cx.gs.players[q].id) {
-				v = v.min(cx.gs.players[q].treasury());
+			let mut v = cx.gs.players[other].gold_per_turn_paid[id as usize];
+			if is_multiplayer(cx.gs) && game::player_is_human(cx.gs, cx.gs.players[other].id) {
+				v = v.min(cx.gs.players[other].treasury());
 			}
-			let p = &mut cx.gs.players[pl];
-			p.set_treasury(p.treasury() + v);
+			let leader = &mut cx.gs.players[player_index];
+			leader.set_treasury(leader.treasury() + v);
 		}
 		Leader::city_gold_and_science(cx.gs, player);
-		for q in 1..Leader::COUNT as usize {
+		for other in 1..Leader::COUNT as usize {
 			let id = id_of(cx.gs, player);
-			if q as i32 == id || cx.gs.game.active_players & bit(cx.gs.players[q].id) == 0 {
+			if other as i32 == id || cx.gs.game.active_players & bit(cx.gs.players[other].id) == 0 {
 				continue;
 			}
-			let mut v = cx.gs.players[pl].gold_per_turn_paid[q];
+			let mut v = cx.gs.players[player_index].gold_per_turn_paid[other];
 			if is_multiplayer(cx.gs) && game::player_is_human(cx.gs, id) {
 				v = v.min(cx.gs.players[id as usize].treasury());
 			}
-			let p = &mut cx.gs.players[pl];
-			p.set_treasury(p.treasury() - v);
+			let leader = &mut cx.gs.players[player_index];
+			leader.set_treasury(leader.treasury() - v);
 		}
 		if cx.gs.game.random.draw(4) == 0 {
 			Leader::check_support(cx, player);
@@ -359,14 +368,14 @@ impl Leader {
 	}
 
 	fn government_upkeep(cx: &mut Cx<'_>, player: i32) {
-		let pl = player as usize;
-		let government = cx.gs.players[pl].government;
+		let player_index = player as usize;
+		let government = cx.gs.players[player_index].government;
 		if government == cx.gs.scenario.transition_government {
-			let p = &mut cx.gs.players[pl];
-			if p.anarchy_turns > 0 {
-				p.anarchy_turns -= 1;
+			let leader = &mut cx.gs.players[player_index];
+			if leader.anarchy_turns > 0 {
+				leader.anarchy_turns -= 1;
 			}
-			if p.anarchy_turns == 0 {
+			if leader.anarchy_turns == 0 {
 				Leader::transition_government_type(cx, player);
 			}
 		} else if scenario::government(cx.gs, government).war_weariness == WAR_WEARINESS_REVOLTS
@@ -377,18 +386,18 @@ impl Leader {
 	}
 
 	fn espionage_upkeep(cx: &mut Cx<'_>, player: i32) {
-		let pl = player as usize;
-		for q in 1..Leader::COUNT as usize {
-			if cx.gs.game.active_players & bit(cx.gs.players[q].id) == 0 {
+		let player_index = player as usize;
+		for other in 1..Leader::COUNT as usize {
+			if cx.gs.game.active_players & bit(cx.gs.players[other].id) == 0 {
 				continue;
 			}
-			let p = &mut cx.gs.players[pl];
-			if p.contact[q] & Leader::HAS_CONTACT == 0 {
+			let leader = &mut cx.gs.players[player_index];
+			if leader.contact[other] & Leader::HAS_CONTACT == 0 {
 				continue;
 			}
-			p.contact[q] &= !Leader::MILITARY_MAP;
-			if p.spy_planting_failed[q] != 0 && cx.gs.game.random.draw(3) == 0 {
-				cx.gs.players[pl].spy_planting_failed[q] = 0;
+			leader.contact[other] &= !Leader::MILITARY_MAP;
+			if leader.spy_planting_failed[other] != 0 && cx.gs.game.random.draw(3) == 0 {
+				cx.gs.players[player_index].spy_planting_failed[other] = 0;
 			}
 		}
 	}

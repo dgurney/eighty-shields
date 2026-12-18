@@ -253,8 +253,8 @@ impl NetQueue {
 		let mut before: Option<QueueNodeRef> = None;
 		// A node without a message (one a cut-short save's read left) has a
 		// head of zeros, where the original reads through its null.
-		let msg = |q: &NetQueue, n: QueueNodeRef| -> (u32, u32, u32, u32) {
-			let m = q.nodes[n].message.as_deref().unwrap_or(&[]);
+		let msg = |queue: &NetQueue, n: QueueNodeRef| -> (u32, u32, u32, u32) {
+			let m = queue.nodes[n].message.as_deref().unwrap_or(&[]);
 			(
 				due_turn_slice_of(m),
 				turn_slice_elapsed_ms(m),
@@ -262,27 +262,27 @@ impl NetQueue {
 				from_of(m),
 			)
 		};
-		let first = |q: &NetQueue| msg(q, q.head.expect("the queue's first node"));
-		let step_on = |q: &mut NetQueue, before: &mut Option<QueueNodeRef>| {
-			let at = q.cursor.expect("the cursor's node");
+		let first = |queue: &NetQueue| msg(queue, queue.head.expect("the queue's first node"));
+		let step_on = |queue: &mut NetQueue, before: &mut Option<QueueNodeRef>| {
+			let at = queue.cursor.expect("the cursor's node");
 			*before = Some(at);
-			q.cursor = q.nodes[at].next;
+			queue.cursor = queue.nodes[at].next;
 		};
-		let append = |q: &mut NetQueue, before: Option<QueueNodeRef>| {
-			q.nodes[before.expect("the node before the end")].next = Some(node);
-			q.cursor = Some(node);
+		let append = |queue: &mut NetQueue, before: Option<QueueNodeRef>| {
+			queue.nodes[before.expect("the node before the end")].next = Some(node);
+			queue.cursor = Some(node);
 		};
-		let push_front = |q: &mut NetQueue| {
-			q.nodes[node].next = q.head;
-			q.head = Some(node);
+		let push_front = |queue: &mut NetQueue| {
+			queue.nodes[node].next = queue.head;
+			queue.head = Some(node);
 		};
 		// Linked before the cursor's node: after `before`, or where there
 		// is none (the cursor still at the first), as the first.
-		let insert = |q: &mut NetQueue, before: Option<QueueNodeRef>| {
-			q.nodes[node].next = q.cursor;
+		let insert = |queue: &mut NetQueue, before: Option<QueueNodeRef>| {
+			queue.nodes[node].next = queue.cursor;
 			match before {
-				Some(before) => q.nodes[before].next = Some(node),
-				None => q.head = Some(node),
+				Some(before) => queue.nodes[before].next = Some(node),
+				None => queue.head = Some(node),
 			}
 		};
 

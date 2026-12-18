@@ -83,8 +83,8 @@ fn current_directory() -> Vec<u8> {
 /// The last '.' of the string but its first byte (a search back from its
 /// end), or none.
 fn last_dot(s: &[u8]) -> Option<usize> {
-	let s = cstr::view(s);
-	(1..=s.len()).rev().find(|&p| s.get(p) == Some(&b'.'))
+	let view = cstr::view(s);
+	(1..=view.len()).rev().find(|&p| view.get(p) == Some(&b'.'))
 }
 
 /// strcpy's, as the original's string_clear leaves a field: the bytes and
@@ -198,11 +198,11 @@ impl Names {
 		cstr::view(&self.bytes[at..]).to_vec()
 	}
 
-	/// strcpy's of `s` at `at`.
+	/// strcpy's of `view` at `at`.
 	fn put(&mut self, at: usize, s: &[u8]) {
-		let s = cstr::view(s);
-		self.bytes[at..at + s.len()].copy_from_slice(s);
-		self.bytes[at + s.len()] = 0;
+		let view = cstr::view(s);
+		self.bytes[at..at + view.len()].copy_from_slice(view);
+		self.bytes[at + view.len()] = 0;
 	}
 
 	/// strcat's of `s` to the string at `at`.

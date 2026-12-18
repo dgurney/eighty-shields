@@ -43,8 +43,8 @@ fn at(i: i32) -> usize {
 }
 
 /// Another player's relation of index k toward `toward`.
-fn their_relation(gs: &GameState, q: i32, toward: i32, k: u32) -> i32 {
-	gs.players[at(q)].relations[at(toward)][k as usize]
+fn their_relation(gs: &GameState, player: i32, toward: i32, k: u32) -> i32 {
+	gs.players[at(player)].relations[at(toward)][k as usize]
 }
 
 fn aggression(gs: &GameState, race: i32) -> i32 {
@@ -56,9 +56,9 @@ fn draw(gs: &mut GameState, limit: i32) -> i32 {
 }
 
 /// Its lead in aggression suffered from other over the other's from it.
-fn aggression_lead(gs: &GameState, p: i32, other: i32) -> i32 {
-	let id = gs.players[at(p)].id;
-	gs.players[at(p)].relations[at(other)][Leader::AGGRESSION as usize]
+fn aggression_lead(gs: &GameState, player: i32, other: i32) -> i32 {
+	let id = gs.players[at(player)].id;
+	gs.players[at(player)].relations[at(other)][Leader::AGGRESSION as usize]
 		- their_relation(gs, other, id, Leader::AGGRESSION)
 }
 
@@ -69,8 +69,8 @@ fn half_map(gs: &GameState) -> i32 {
 }
 
 /// A slot of the player's that answers a value of two arguments.
-fn mood(gs: &mut GameState, p: i32, other: i32) -> i32 {
-	Leader::ai_anger_at_level(gs, p, other, false)
+fn mood(gs: &mut GameState, player: i32, other: i32) -> i32 {
+	Leader::ai_anger_at_level(gs, player, other, false)
 }
 
 /// The scenario's flavours, which its load always makes.
@@ -84,136 +84,142 @@ pub(crate) fn flavors(gs: &GameState) -> &GameFlavor {
 impl Leader {
 	/// Weighted attitude toward `other` (higher is more hostile; `alone` skips halving against stronger players).
 	pub fn ai_anger_at(gs: &GameState, player: i32, other: i32, alone: bool) -> i32 {
-		let p = player;
-		let r = |gs: &GameState, k: u32| gs.players[at(p)].relations[at(other)][k as usize];
-		let pid = gs.players[at(p)].id;
-		let mut s = aggression(gs, gs.players[at(p)].race);
-		s += r(gs, Leader::WARS_DECLARED_ON_US) * 4;
-		s += (r(gs, Leader::DEALS_BROKEN) * 4).min(8);
-		s += (r(gs, Leader::MILITARY_PACTS_BROKEN) * 8).min(16);
-		s += (r(gs, Leader::PASSAGE_VIOLATIONS) * 2).min(4) + r(gs, Leader::SPIES_CAUGHT) * 4;
+		let r = |gs: &GameState, k: u32| gs.players[at(player)].relations[at(other)][k as usize];
+		let pid = gs.players[at(player)].id;
+		let mut anger = aggression(gs, gs.players[at(player)].race);
+		anger += r(gs, Leader::WARS_DECLARED_ON_US) * 4;
+		anger += (r(gs, Leader::DEALS_BROKEN) * 4).min(8);
+		anger += (r(gs, Leader::MILITARY_PACTS_BROKEN) * 8).min(16);
+		anger += (r(gs, Leader::PASSAGE_VIOLATIONS) * 2).min(4) + r(gs, Leader::SPIES_CAUGHT) * 4;
 		let incidents = r(gs, Leader::INCIDENTS).min(10);
-		s += (r(gs, Leader::TRIBUTE_DEMANDED) * 2 - r(gs, Leader::TRIBUTE_PAID)
+		anger += (r(gs, Leader::TRIBUTE_DEMANDED) * 2 - r(gs, Leader::TRIBUTE_PAID)
 			+ r(gs, Leader::TRIBUTE_REFUSED))
 			+ incidents;
-		s -= (r(gs, Leader::GIFT_VALUE) / 10).min(10);
+		anger -= (r(gs, Leader::GIFT_VALUE) / 10).min(10);
 		let trade_bonus = r(gs, Leader::TRADES).min(1);
-		s += (r(gs, Leader::NUCLEAR_STRIKES_WITNESSED)
+		anger += (r(gs, Leader::NUCLEAR_STRIKES_WITNESSED)
 			+ r(gs, Leader::NUCLEAR_STRIKES_SUFFERED) * 2)
 			* 16
 			- trade_bonus;
-		s += r(gs, Leader::AGGRESSION).min(10);
-		s += r(gs, Leader::AGGRESSION_NOW).min(10);
+		anger += r(gs, Leader::AGGRESSION).min(10);
+		anger += r(gs, Leader::AGGRESSION_NOW).min(10);
 		let refused_conversions = r(gs, Leader::CITY_CONVERSIONS_REFUSED).min(10);
-		s += r(gs, Leader::ABANDONED_CITIES) * 16
+		anger += r(gs, Leader::ABANDONED_CITIES) * 16
 			+ r(gs, Leader::BORDER_THREATS)
 			+ r(gs, Leader::NATIONALS_LOST)
 			- refused_conversions;
 		// Its units of the other's race.
 		let their_race = gs.players[at(other)].race;
-		s += (0..=gs.unit_list.last)
+		anger += (0..=gs.unit_list.last)
 			.filter_map(|i| find_unit(gs, i))
 			.filter(|&u| gs.units[u].owner == pid && gs.units[u].race == their_race)
 			.count() as i32;
 		// The other's alliances and embargoes against it.
 		if gs.players[at(other)].alliances[at(pid)] != 0 {
-			s += 10;
+			anger += 10;
 		}
 		if gs.players[at(other)].embargoes[at(pid)] != 0 {
-			s += if gs.players[at(p)].at_war[at(other)] != 0 {
+			anger += if gs.players[at(player)].at_war[at(other)] != 0 {
 				2
 			} else {
 				10
 			};
 		}
-		let war = gs.players[at(p)].at_war[at(other)] != 0;
-		let contact = gs.players[at(p)].contact[at(other)];
+		let war = gs.players[at(player)].at_war[at(other)] != 0;
+		let contact = gs.players[at(player)].contact[at(other)];
 		if war || contact & CONTACT_THREAT != 0 {
-			s += 5;
+			anger += 5;
 		} else if contact & CONTACT_PRESENT != 0 {
-			s += 1;
+			anger += 1;
 		}
 		// Their governments, against its own and its race's favourite and
 		// shunned.
 		let government = gs.players[at(other)].government;
-		let civ = scenario::civilization(gs, gs.players[at(p)].race);
+		let civ = scenario::civilization(gs, gs.players[at(player)].race);
 		let (shunned, favourite, group) = (
 			civ.shunned_government,
 			civ.favourite_government,
 			civ.culture_group,
 		);
-		if government != gs.players[at(p)].government {
-			s += if government == shunned { 5 } else { 1 };
+		if government != gs.players[at(player)].government {
+			anger += if government == shunned { 5 } else { 1 };
 		} else if government == favourite {
-			s -= 5;
+			anger -= 5;
 		}
 		// Their culture: far below its own half, or above twice its own.
 		let theirs = gs.players[at(other)].culture.total;
-		let own = gs.players[at(p)].culture.total;
+		let own = gs.players[at(player)].culture.total;
 		if theirs < own / 2 {
-			s += 1;
+			anger += 1;
 		} else if theirs > own * 2 {
-			s -= 1;
+			anger -= 1;
 		}
-		if gs.players[at(p)].embassy[at(other)] != 0 {
-			s += if war { 1 } else { -2 };
+		if gs.players[at(player)].embassy[at(other)] != 0 {
+			anger += if war { 1 } else { -2 };
 		}
 		if scenario::civilization(gs, gs.players[at(other)].race).culture_group == group {
-			s -= 1;
+			anger -= 1;
 		}
-		if Leader::trades_resource_with(gs, p, other) {
-			s -= 5;
+		if Leader::trades_resource_with(gs, player, other) {
+			anger -= 5;
 		}
-		let treaty = gs.players[at(p)].treaties[at(other)];
+		let treaty = gs.players[at(player)].treaties[at(other)];
 		if treaty & Leader::TREATY_LOCKED_ALLIANCE != 0 || treaty & Leader::TREATY_PACT != 0 {
-			s -= 10;
+			anger -= 10;
 		}
 		if treaty & Leader::TREATY_PASSAGE != 0 {
-			s -= 5;
+			anger -= 5;
 		}
-		s -= Leader::num_alliances_with(gs, p, other) * 2;
+		anger -= Leader::num_alliances_with(gs, player, other) * 2;
 		// The wars it shares with the other, by the other's aggression suffered
 		// from those it fights, and the embargoes of the other's against them.
-		for q in 1..Leader::COUNT as i32 {
-			if !player_in_game(gs, gs.players[at(q)].id) || gs.players[at(p)].at_war[at(q)] == 0 {
+		for other_player in 1..Leader::COUNT as i32 {
+			if !player_in_game(gs, gs.players[at(other_player)].id)
+				|| gs.players[at(player)].at_war[at(other_player)] == 0
+			{
 				continue;
 			}
-			if gs.players[at(other)].at_war[at(q)] != 0 {
-				s -= their_relation(gs, q, other, Leader::AGGRESSION_NOW).min(1);
-				s += -3 - their_relation(gs, q, other, Leader::SPIES_CAUGHT).min(2);
-				s -= their_relation(gs, q, other, Leader::INCIDENTS).min(4);
-				s -= their_relation(gs, q, other, Leader::AGGRESSION).min(5);
-			} else if gs.players[at(other)].embargoes[at(q)] != 0 {
-				s -= 2;
+			if gs.players[at(other)].at_war[at(other_player)] != 0 {
+				anger -= their_relation(gs, other_player, other, Leader::AGGRESSION_NOW).min(1);
+				anger += -3 - their_relation(gs, other_player, other, Leader::SPIES_CAUGHT).min(2);
+				anger -= their_relation(gs, other_player, other, Leader::INCIDENTS).min(4);
+				anger -= their_relation(gs, other_player, other, Leader::AGGRESSION).min(5);
+			} else if gs.players[at(other)].embargoes[at(other_player)] != 0 {
+				anger -= 2;
 			}
 		}
-		let affinity = Leader::ai_racial_relationship(gs, p, other);
-		let mut total = apply_relation_to_value(gs, affinity, s, false);
+		let affinity = Leader::ai_racial_relationship(gs, player, other);
+		let mut total = apply_relation_to_value(gs, affinity, anger, false);
 		// What the players it has contact with think of the other, by its
 		// affinity with each.
-		for q in 1..Leader::COUNT as i32 {
-			if q == pid || q == other || q > gs.game.last_player {
+		for other_player in 1..Leader::COUNT as i32 {
+			if other_player == pid || other_player == other || other_player > gs.game.last_player {
 				continue;
 			}
-			if gs.players[at(p)].at_war[at(q)] != 0 && player_in_game(gs, gs.players[at(q)].id) {
+			if gs.players[at(player)].at_war[at(other_player)] != 0
+				&& player_in_game(gs, gs.players[at(other_player)].id)
+			{
 				continue;
 			}
-			if gs.players[at(p)].contact[at(q)] & Leader::HAS_CONTACT == 0 {
+			if gs.players[at(player)].contact[at(other_player)] & Leader::HAS_CONTACT == 0 {
 				continue;
 			}
-			let mut v = their_relation(gs, q, other, Leader::WARS_DECLARED_ON_US).min(2);
-			v += their_relation(gs, q, other, Leader::DEALS_BROKEN).min(2);
-			v += their_relation(gs, q, other, Leader::MILITARY_PACTS_BROKEN).min(3);
-			v += their_relation(gs, q, other, Leader::PASSAGE_VIOLATIONS).min(1);
-			v += their_relation(gs, q, other, Leader::ABANDONED_CITIES).min(8);
-			v += their_relation(gs, q, other, Leader::NATIONALS_LOST).min(1);
-			let affinity = Leader::ai_racial_relationship(gs, p, q);
+			let mut v = their_relation(gs, other_player, other, Leader::WARS_DECLARED_ON_US).min(2);
+			v += their_relation(gs, other_player, other, Leader::DEALS_BROKEN).min(2);
+			v += their_relation(gs, other_player, other, Leader::MILITARY_PACTS_BROKEN).min(3);
+			v += their_relation(gs, other_player, other, Leader::PASSAGE_VIOLATIONS).min(1);
+			v += their_relation(gs, other_player, other, Leader::ABANDONED_CITIES).min(8);
+			v += their_relation(gs, other_player, other, Leader::NATIONALS_LOST).min(1);
+			let affinity = Leader::ai_racial_relationship(gs, player, other_player);
 			total += apply_relation_to_value(gs, affinity, v, false);
 		}
-		if total < 0 && gs.players[at(p)].at_war[at(other)] != 0 {
+		if total < 0 && gs.players[at(player)].at_war[at(other)] != 0 {
 			total = 0;
 		}
-		if !alone && total < 0 && gs.players[at(other)].power_rank > gs.players[at(p)].power_rank {
+		if !alone
+			&& total < 0
+			&& gs.players[at(other)].power_rank > gs.players[at(player)].power_rank
+		{
 			total /= 2;
 		}
 		let hi = half_map(gs);
@@ -243,55 +249,54 @@ impl Leader {
 	}
 
 	pub fn ai_min_turns_before_peace(gs: &GameState, player: i32, other: i32) -> i32 {
-		let p = &gs.players[at(player)];
-		let sum = p.relations[at(other)][Leader::WARS_DECLARED_ON_US as usize]
-			+ their_relation(gs, other, p.id, Leader::WARS_DECLARED_ON_US)
+		let leader = &gs.players[at(player)];
+		let sum = leader.relations[at(other)][Leader::WARS_DECLARED_ON_US as usize]
+			+ their_relation(gs, other, leader.id, Leader::WARS_DECLARED_ON_US)
 			+ 1;
 		sum / 2 * 8
 	}
 
 	pub fn ai_is_pissed_off_at(gs: &mut GameState, player: i32, other: i32) -> bool {
-		let p = player;
-		let weariness = scenario::government(gs, gs.players[at(p)].government).war_weariness;
-		let mut s = aggression(gs, gs.players[at(p)].race);
+		let weariness = scenario::government(gs, gs.players[at(player)].government).war_weariness;
+		let mut anger = aggression(gs, gs.players[at(player)].race);
 		if weariness == 2 {
-			s -= 2;
+			anger -= 2;
 		} else if weariness == 1 {
-			s -= 1;
+			anger -= 1;
 		}
-		match mood(gs, p, other) {
-			0 => s += 1 - gs.game.active_players.count_ones() as i32,
-			1 => s -= 1,
-			3 => s += 1,
-			MOOD_HOSTILE => s += gs.game.active_players.count_ones() as i32 - 1,
+		match mood(gs, player, other) {
+			0 => anger += 1 - gs.game.active_players.count_ones() as i32,
+			1 => anger -= 1,
+			3 => anger += 1,
+			MOOD_HOSTILE => anger += gs.game.active_players.count_ones() as i32 - 1,
 			_ => {}
 		}
-		let lead = aggression_lead(gs, p, other);
+		let lead = aggression_lead(gs, player, other);
 		if lead > 0 {
-			s -= lead / gs.players[at(p)].city_count.max(1);
+			anger -= lead / gs.players[at(player)].city_count.max(1);
 		}
 		let their_rank = gs.players[at(other)].power_rank;
 		if !is_multiplayer(gs) {
-			s += draw(gs, RANK_TOP - their_rank);
+			anger += draw(gs, RANK_TOP - their_rank);
 		} else {
-			s += RANK_TOP - their_rank / 2;
+			anger += RANK_TOP - their_rank / 2;
 		}
-		s >= RANK_TOP - gs.players[at(p)].power_rank
+		anger >= RANK_TOP - gs.players[at(player)].power_rank
 	}
 
 	pub fn ai_is_willing_to_talk(gs: &GameState, player: i32, other: i32) -> bool {
-		let p = &gs.players[at(player)];
-		if p.at_war[at(other)] == 0 {
+		let leader = &gs.players[at(player)];
+		if leader.at_war[at(other)] == 0 {
 			return true;
 		}
-		let wait = p.war_peace_cooldown[at(other)];
+		let wait = leader.war_peace_cooldown[at(other)];
 		if wait == 0 {
 			return true;
 		}
 		if wait >= NO_MEETING_WAIT {
 			return false;
 		}
-		let cities = p.city_count.max(1);
+		let cities = leader.city_count.max(1);
 		aggression_lead(gs, player, other) / cities >= wait
 	}
 
@@ -308,11 +313,10 @@ impl Leader {
 	}
 
 	pub fn ai_ignore_declare_war(gs: &mut GameState, player: i32, other: i32) -> bool {
-		let p = player;
-		if gs.players[at(p)].war_peace_cooldown[at(other)] > 0 {
+		if gs.players[at(player)].war_peace_cooldown[at(other)] > 0 {
 			return true;
 		}
-		let treaty = gs.players[at(p)].treaties[at(other)];
+		let treaty = gs.players[at(player)].treaties[at(other)];
 		if treaty & Leader::TREATY_LOCKED_ALLIANCE != 0 {
 			return true;
 		}
@@ -322,10 +326,10 @@ impl Leader {
 			return false;
 		}
 		let mut odds = 1;
-		for q in 1..Leader::COUNT as i32 {
-			if player_in_game(gs, gs.players[at(q)].id)
-				&& gs.players[at(p)].at_war[at(q)] != 0
-				&& gs.players[at(other)].at_war[at(q)] != 0
+		for other_player in 1..Leader::COUNT as i32 {
+			if player_in_game(gs, gs.players[at(other_player)].id)
+				&& gs.players[at(player)].at_war[at(other_player)] != 0
+				&& gs.players[at(other)].at_war[at(other_player)] != 0
 			{
 				odds += 2;
 			}
@@ -333,17 +337,17 @@ impl Leader {
 		if treaty & Leader::TREATY_PACT != 0 {
 			odds += 2;
 		}
-		odds += Leader::num_alliances_with(gs, p, other) * 2;
+		odds += Leader::num_alliances_with(gs, player, other) * 2;
 		draw(gs, odds) != 0
 	}
 
 	pub fn ai_declare_war_value(gs: &mut GameState, player: i32, other: i32) -> i32 {
-		let p = player;
-		let mut v = (gs.game.active_players.count_ones() as i32 + gs.players[at(other)].power_rank
+		let mut value = (gs.game.active_players.count_ones() as i32
+			+ gs.players[at(other)].power_rank
 			- RANK_TOP)
 			* 2;
 		// The other's city nearest its capital: the closer, the better.
-		if let Some(capital) = gs.city_list.object(gs.players[at(p)].capital) {
+		if let Some(capital) = gs.city_list.object(gs.players[at(player)].capital) {
 			let (x, y) = (gs.cities[capital].x, gs.cities[capital].y);
 			let map = &gs.scenario.map;
 			let index =
@@ -364,13 +368,13 @@ impl Leader {
 			if found == 0 {
 				divide_error("Leader::ai_declare_war_value");
 			}
-			v += 0x40 / found;
+			value += 0x40 / found;
 		}
-		match mood(gs, p, other) {
-			1 => v += 1,
-			2 => v += 2,
-			3 => v += 4,
-			MOOD_HOSTILE => v += 8,
+		match mood(gs, player, other) {
+			1 => value += 1,
+			2 => value += 2,
+			3 => value += 4,
+			MOOD_HOSTILE => value += 8,
 			_ => {}
 		}
 		// Its military units per city: the fewer, the better.
@@ -379,79 +383,78 @@ impl Leader {
 		let units = (i32::from(them.units_by_strategy[1]) + i32::from(them.units_by_strategy[0]))
 			/ cities.max(1);
 		match units {
-			0 => v += 4,
-			1 => v += 2,
-			2 => v += 1,
+			0 => value += 4,
+			1 => value += 2,
+			2 => value += 1,
 			_ => {}
 		}
 		if them.government == gs.scenario.transition_government {
-			v += 1;
+			value += 1;
 		}
 		// The strongest, with twice the points of the second.
 		if player_is_human(gs, them.id) && them.power_rank == RANK_STRONGEST {
 			let second = gs.game.players_by_rank[(RANK_STRONGEST - 1) as usize];
 			if them.power > gs.players[at(second)].power * 2 {
-				v += v;
+				value += value;
 			}
 		}
-		if Leader::trades_resource_with(gs, p, other) {
-			v = (v * 3) / 4;
+		if Leader::trades_resource_with(gs, player, other) {
+			value = (value * 3) / 4;
 		}
-		for q in 1..Leader::COUNT as i32 {
-			if player_in_game(gs, gs.players[at(q)].id)
-				&& gs.players[at(p)].at_war[at(q)] != 0
-				&& gs.players[at(other)].at_war[at(q)] != 0
+		for other_player in 1..Leader::COUNT as i32 {
+			if player_in_game(gs, gs.players[at(other_player)].id)
+				&& gs.players[at(player)].at_war[at(other_player)] != 0
+				&& gs.players[at(other)].at_war[at(other_player)] != 0
 			{
-				v = (v * 2) / 3;
+				value = (value * 2) / 3;
 			}
 		}
-		if !Leader::shares_landmass(gs, p, other) {
-			v /= 2;
+		if !Leader::shares_landmass(gs, player, other) {
+			value /= 2;
 		}
 		if Leader::num_mutual_protection_pacts(gs, other) > 0 {
-			v /= 2;
+			value /= 2;
 		}
-		let treaty = gs.players[at(p)].treaties[at(other)];
+		let treaty = gs.players[at(player)].treaties[at(other)];
 		if treaty & Leader::TREATY_LOCKED_ALLIANCE != 0 || treaty & Leader::TREATY_PACT != 0 {
-			v /= 2;
+			value /= 2;
 		}
-		v /= Leader::num_alliances_with(gs, p, other) + 1;
-		let lead = aggression_lead(gs, p, other);
+		value /= Leader::num_alliances_with(gs, player, other) + 1;
+		let lead = aggression_lead(gs, player, other);
 		if lead <= 0 {
-			return v;
+			return value;
 		}
-		let per_city = lead / gs.players[at(p)].city_count.max(1);
-		v / (per_city + 1)
+		let per_city = lead / gs.players[at(player)].city_count.max(1);
+		value / (per_city + 1)
 	}
 
 	/// LeaderAI::AI_declareWar chooses the target now. The actual declaration
 	/// waits until the AI acts on its WAR_PLOTTED flag.
 	pub fn ai_declare_war(gs: &mut GameState, player: i32) {
-		let p = player;
 		let mut best = 0;
 		let mut target = None;
-		for q in 1..Leader::COUNT as i32 {
-			if !player_in_game(gs, gs.players[at(q)].id)
-				|| q == gs.players[at(p)].id
-				|| gs.players[at(p)].at_war[at(q)] != 0
-				|| gs.players[at(p)].contact[at(q)] & Leader::HAS_CONTACT == 0
+		for other in 1..Leader::COUNT as i32 {
+			if !player_in_game(gs, gs.players[at(other)].id)
+				|| other == gs.players[at(player)].id
+				|| gs.players[at(player)].at_war[at(other)] != 0
+				|| gs.players[at(player)].contact[at(other)] & Leader::HAS_CONTACT == 0
 			{
 				continue;
 			}
-			if Leader::ai_ignore_declare_war(gs, p, q) {
+			if Leader::ai_ignore_declare_war(gs, player, other) {
 				continue;
 			}
-			let v = Leader::ai_declare_war_value(gs, p, q);
+			let v = Leader::ai_declare_war_value(gs, player, other);
 			if v > best {
 				best = v;
-				target = Some(q);
+				target = Some(other);
 			}
 		}
 		let Some(target) = target else {
 			return;
 		};
-		gs.players[at(p)].contact[at(target)] |= CONTACT_WAR_PLOTTED;
-		Leader::ai_update_strategy(gs, p, true);
+		gs.players[at(player)].contact[at(target)] |= CONTACT_WAR_PLOTTED;
+		Leader::ai_update_strategy(gs, player, true);
 	}
 }
 

@@ -300,13 +300,13 @@ pub fn player_upgrade_all(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 	while i <= cx.gs.unit_list.last {
 		let k = i;
 		i += 1;
-		let Some(u) = cx.gs.unit_list.object(k) else {
+		let Some(unit) = cx.gs.unit_list.object(k) else {
 			continue;
 		};
-		if cx.gs.units[u].owner != self_id || cx.gs.units[u].r#type != r#type {
+		if cx.gs.units[unit].owner != self_id || cx.gs.units[unit].r#type != r#type {
 			continue;
 		}
-		if !Unit::can_perform_action(&mut cx.rules(), u, UnitPrototype::UPGRADE_ACTION) {
+		if !Unit::can_perform_action(&mut cx.rules(), unit, UnitPrototype::UPGRADE_ACTION) {
 			continue;
 		}
 		let main = cx.ui.console.id;
@@ -316,11 +316,11 @@ pub fn player_upgrade_all(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 			.part::<Console>(main)
 			.current_unit_holder
 			.current_unit;
-		if current == Some(u) && self_id == cx.ui.screen_player() && !is_multiplayer(cx.gs) {
-			let upgraded = Unit::upgrade(&mut cx.rules(), u, false);
+		if current == Some(unit) && self_id == cx.ui.screen_player() && !is_multiplayer(cx.gs) {
+			let upgraded = Unit::upgrade(&mut cx.rules(), unit, false);
 			Console::set_active_unit(cx, main, upgraded, 0);
 		} else {
-			Unit::upgrade(&mut cx.rules(), u, false);
+			Unit::upgrade(&mut cx.rules(), unit, false);
 		}
 	}
 }

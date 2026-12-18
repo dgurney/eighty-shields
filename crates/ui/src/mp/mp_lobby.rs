@@ -166,14 +166,15 @@ fn copy_line(to: &mut MpGame, from: &[u8], n: usize) {
 /// rows scrolled past, each a game shown, the empty slots between them
 /// skipped, up to the list's last slot but one (0x00481a3d to 0x00481ab8,
 /// as 0x004814ec and 0x004826ad).
-pub(crate) fn game_at(l: &NetLobbyWindow, y: i32) -> i32 {
-	let mut rows = (y - NetLobbyWindow::ROWS_TOP) / NetLobbyWindow::ROW_HEIGHT + l.games_scrolled;
+pub(crate) fn game_at(lobby: &NetLobbyWindow, y: i32) -> i32 {
+	let mut rows =
+		(y - NetLobbyWindow::ROWS_TOP) / NetLobbyWindow::ROW_HEIGHT + lobby.games_scrolled;
 	let mut k = 0u32;
 	while k < NetLobbyWindow::GAMES_MAX - 1 {
 		if rows <= 0 {
 			break;
 		}
-		if !l.games[k as usize].name.is_empty() {
+		if !lobby.games[k as usize].name.is_empty() {
 			rows -= 1;
 		}
 		k += 1;
@@ -256,28 +257,33 @@ struct Members {
 }
 
 fn members(cx: &mut UiCx<'_>, id: WindowId) -> Members {
-	let l = lobby(cx, id);
-	let mut sprites = vec![l.background, l.bar, l.arrow_descending, l.arrow_ascending];
-	sprites.extend(l.small_boxes);
-	sprites.push(l.wide_box);
+	let lobby_data = lobby(cx, id);
+	let mut sprites = vec![
+		lobby_data.background,
+		lobby_data.bar,
+		lobby_data.arrow_descending,
+		lobby_data.arrow_ascending,
+	];
+	sprites.extend(lobby_data.small_boxes);
+	sprites.push(lobby_data.wide_box);
 	Members {
-		exit_button: l.exit_button.id,
+		exit_button: lobby_data.exit_button.id,
 		sprites,
-		chat_field: l.chat_field.id,
-		chat_scroll: l.chat_scroll.id,
-		games_scroll: l.games_scroll.id,
-		direct_ip_sprites: l.direct_ip_sprites,
-		direct_ip_button: l.direct_ip_button.id,
+		chat_field: lobby_data.chat_field.id,
+		chat_scroll: lobby_data.chat_scroll.id,
+		games_scroll: lobby_data.games_scroll.id,
+		direct_ip_sprites: lobby_data.direct_ip_sprites,
+		direct_ip_button: lobby_data.direct_ip_button.id,
 	}
 }
 
 /// The filters' defaults, as the constructor and the destructor set them.
-fn filter_defaults(l: &mut NetLobbyWindow) {
-	l.ping_filter = 2;
-	l.player_filters = 0;
-	l.type_filters = 0;
-	l.rules_filters = 0;
-	l.state_filters = 0;
+fn filter_defaults(lobby: &mut NetLobbyWindow) {
+	lobby.ping_filter = 2;
+	lobby.player_filters = 0;
+	lobby.type_filters = 0;
+	lobby.rules_filters = 0;
+	lobby.state_filters = 0;
 }
 
 impl NetLobbyWindow {
@@ -291,8 +297,12 @@ impl NetLobbyWindow {
 		for &sprite in &m.sprites {
 			construct_sprite(cx, sprite);
 		}
-		let l = lobby(cx, id);
-		for game in l.rooms.iter_mut().chain(l.games.iter_mut()) {
+		let lobby_data = lobby(cx, id);
+		for game in lobby_data
+			.rooms
+			.iter_mut()
+			.chain(lobby_data.games.iter_mut())
+		{
 			*game = MpGame::new();
 		}
 		EditBox::construct(cx, m.chat_field);
@@ -319,8 +329,13 @@ impl NetLobbyWindow {
 		ScrollBar::destruct(cx, m.games_scroll);
 		ScrollBar::destruct(cx, m.chat_scroll);
 		EditBox::destruct(cx, m.chat_field);
-		let l = lobby(cx, id);
-		for game in l.games.iter_mut().rev().chain(l.rooms.iter_mut().rev()) {
+		let lobby_data = lobby(cx, id);
+		for game in lobby_data
+			.games
+			.iter_mut()
+			.rev()
+			.chain(lobby_data.rooms.iter_mut().rev())
+		{
 			game.reset();
 		}
 		for &sprite in m.sprites.iter().rev() {
@@ -349,14 +364,14 @@ impl NetLobbyWindow {
 	pub fn initialize_art(cx: &mut UiCx<'_>, id: WindowId) {
 		let mut surface = Buffer::new(cx);
 		let (background, bar, ascending, descending, small, wide) = {
-			let l = lobby(cx, id);
+			let lobby_data = lobby(cx, id);
 			(
-				l.background,
-				l.bar,
-				l.arrow_ascending,
-				l.arrow_descending,
-				l.small_boxes,
-				l.wide_box,
+				lobby_data.background,
+				lobby_data.bar,
+				lobby_data.arrow_ascending,
+				lobby_data.arrow_descending,
+				lobby_data.small_boxes,
+				lobby_data.wide_box,
 			)
 		};
 		// A picture whole, its surface let go after it.
@@ -398,43 +413,43 @@ impl NetLobbyWindow {
 			None,
 		);
 		let now = civ3_core::timer::milliseconds();
-		let l = lobby(cx, id);
+		let lobby_data = lobby(cx, id);
 		for k in 0..NetLobbyWindow::GAMES_MAX as usize {
-			l.rooms[k].reset();
-			l.games[k].reset();
-			l.games_count = 0;
+			lobby_data.rooms[k].reset();
+			lobby_data.games[k].reset();
+			lobby_data.games_count = 0;
 		}
-		l.nick.data_mut()[0] = 0;
+		lobby_data.nick.data_mut()[0] = 0;
 		for k in 0..NetLobbyWindow::CHAT_RING as usize {
-			l.chat[k].data_mut()[0] = 0;
-			l.chat_lines[k] = -1;
+			lobby_data.chat[k].data_mut()[0] = 0;
+			lobby_data.chat_lines[k] = -1;
 		}
-		l.chat_first = 0;
-		l.chat_last = 0;
-		l.chat_scrolled = 0;
-		l.games_scrolled = 0;
-		l.games_count = 0;
-		l.refreshed_at = now;
-		l.tip_shown = -1;
+		lobby_data.chat_first = 0;
+		lobby_data.chat_last = 0;
+		lobby_data.chat_scrolled = 0;
+		lobby_data.games_scrolled = 0;
+		lobby_data.games_count = 0;
+		lobby_data.refreshed_at = now;
+		lobby_data.tip_shown = -1;
 		let location = prefs::read_int(&mut cx.rules(), STR_LOCATION, 1, 0);
-		let l = lobby(cx, id);
-		l.location = location;
-		l.sort_column = NetLobbyWindow::BY_PING;
-		l.chat_overflowed = 0;
-		l.ascending = 1;
+		let lobby_data = lobby(cx, id);
+		lobby_data.location = location;
+		lobby_data.sort_column = NetLobbyWindow::BY_PING;
+		lobby_data.chat_overflowed = 0;
+		lobby_data.ascending = 1;
 		// The chat's field, its colours by the display's format, which jgl's
 		// `JGLSys::screen_mask` says is never 565: RGB555's.
-		let field = l.chat_field.id;
+		let field = lobby_data.chat_field.id;
 		EditBox::init(cx, field, 0x2c, 0x2d6, 0x376, 0x18, Some(id), 0);
 		EditBox::set_text(cx, field, Some(&mut STR_NONE.to_vec()));
 		EditBox::set_text_limit(cx, field, 0x104);
-		let f = cx.ui.windows.part_mut::<EditBox>(field);
-		f.background = 0x80007fdb_u32 as i32;
-		f.form.surface.set_text_color(0x80000000, !0, 2, 2);
-		f.frame_dark = 0x800056b2_u32 as i32;
-		f.frame_light = 0x800056b2_u32 as i32;
-		f.selected_text = 0x80000000_u32 as i32;
-		f.selected_background = 0x80005b36_u32 as i32;
+		let edit = cx.ui.windows.part_mut::<EditBox>(field);
+		edit.background = 0x80007fdb_u32 as i32;
+		edit.form.surface.set_text_color(0x80000000, !0, 2, 2);
+		edit.frame_dark = 0x800056b2_u32 as i32;
+		edit.frame_light = 0x800056b2_u32 as i32;
+		edit.selected_text = 0x80000000_u32 as i32;
+		edit.selected_background = 0x80005b36_u32 as i32;
 		dispatch::on_dialog_focus(cx, field, 1);
 		cx.ui.windows.part_mut::<EditBox>(field).padding = 4;
 		let font = font_get(cx, 0x10, 0);
@@ -447,16 +462,16 @@ impl NetLobbyWindow {
 		dispatch::show(cx, field, 0);
 		dispatch::redraw(cx, field);
 		let (chat_scroll, games_scroll) = {
-			let l = lobby(cx, id);
-			(l.chat_scroll.id, l.games_scroll.id)
+			let lobby_data = lobby(cx, id);
+			(lobby_data.chat_scroll.id, lobby_data.games_scroll.id)
 		};
 		ScrollBar::create(cx, chat_scroll, 0x3d9, 0x25c, 0x18, 0x60, Some(id), 0, 0);
 		dispatch::hide(cx, chat_scroll);
 		ScrollBar::create(cx, games_scroll, 0x3d9, 0x7c, 0x18, 0x1ba, Some(id), 1, 0);
 		dispatch::hide(cx, games_scroll);
-		let l = lobby(cx, id);
-		l.result = 0;
-		l.refreshing = 0;
+		let lobby_data = lobby(cx, id);
+		lobby_data.result = 0;
+		lobby_data.refreshing = 0;
 		// The spots' places (NetLobbyWindow's spots): left, top, right, bottom.
 		const SPOTS: [[i32; 4]; 14] = [
 			[0x19, 0x90, 0xcd, 0xa8],
@@ -475,17 +490,17 @@ impl NetLobbyWindow {
 			[0x1a, 0x48, 0x2a, 0x58],
 		];
 		for (k, [left, top, right, bottom]) in SPOTS.into_iter().enumerate() {
-			l.spots[k] = UiRect {
+			lobby_data.spots[k] = UiRect {
 				left,
 				top,
 				right,
 				bottom,
 			};
 		}
-		l.tip_rect = UiRect::default();
-		l.tip.data_mut()[0] = 0;
-		l.hovered = -1;
-		l.selected = -1;
+		lobby_data.tip_rect = UiRect::default();
+		lobby_data.tip.data_mut()[0] = 0;
+		lobby_data.hovered = -1;
+		lobby_data.selected = -1;
 		let filter = |cx: &mut UiCx<'_>, key: &[u8], fallback: i32| {
 			prefs::read_int(&mut cx.rules(), key, fallback, 0)
 		};
@@ -521,8 +536,8 @@ impl NetLobbyWindow {
 		let mut surface = Buffer::new(cx);
 		read_art(cx, &mut surface, STR_CIVILOPEDIA_DESCRIPTION_BOX, 1);
 		let (sprites, direct_ip) = {
-			let l = lobby(cx, id);
-			(l.direct_ip_sprites, l.direct_ip_button.id)
+			let lobby_data = lobby(cx, id);
+			(lobby_data.direct_ip_sprites, lobby_data.direct_ip_button.id)
 		};
 		for (k, sprite) in sprites.into_iter().enumerate() {
 			copy_cut(cx, &mut surface, sprite, 1 + 0x67 * k as i32, 1, 0x66, 0x11);
@@ -624,9 +639,9 @@ impl NetLobbyWindow {
 		show_game_popup(cx, STR_GAMESPY_WIN_FAILED, -1, None, 0);
 		civ3_core::process::debug_output(STR_GAMESPY_CONNECT_FAILED_LOG);
 		gamespy::peer_shutdown(cx);
-		let l = lobby(cx, id);
-		l.gamespy_tried = 0;
-		l.location = 0;
+		let lobby_data = lobby(cx, id);
+		lobby_data.gamespy_tried = 0;
+		lobby_data.location = 0;
 		cx.ui.gamespy_peer = 0;
 	}
 
@@ -667,8 +682,8 @@ impl NetLobbyWindow {
 			dispatch::redraw(cx, id);
 		}
 		let (refreshed_at, location) = {
-			let l = lobby(cx, id);
-			(l.refreshed_at, l.location)
+			let lobby_data = lobby(cx, id);
+			(lobby_data.refreshed_at, lobby_data.location)
 		};
 		if civ3_core::timer::milliseconds().wrapping_sub(refreshed_at) > NetLobbyWindow::REFRESH_MS
 			&& location == 0
@@ -695,10 +710,10 @@ impl NetLobbyWindow {
 		if !in_list(x, y) {
 			return;
 		}
-		let l = lobby(cx, id);
-		let game = game_at(l, y);
-		l.selected = game;
-		if game > -1 && !l.games[game as usize].name.is_empty() {
+		let lobby_data = lobby(cx, id);
+		let game = game_at(lobby_data, y);
+		lobby_data.selected = game;
+		if game > -1 && !lobby_data.games[game as usize].name.is_empty() {
 			NetLobbyWindow::join_game(cx, id);
 		}
 	}
@@ -756,13 +771,13 @@ impl NetLobbyWindow {
 				continue;
 			}
 			click(cx);
-			let l = lobby(cx, id);
-			if l.sort_column == column {
-				l.ascending = u8::from(l.ascending == 0);
+			let lobby_data = lobby(cx, id);
+			if lobby_data.sort_column == column {
+				lobby_data.ascending = u8::from(lobby_data.ascending == 0);
 			} else {
-				l.ascending = 1;
+				lobby_data.ascending = 1;
 			}
-			l.sort_column = column;
+			lobby_data.sort_column = column;
 			NetLobbyWindow::sort(cx, id);
 			lobby(cx, id).selected = -1;
 			dispatch::redraw(cx, id);
@@ -770,10 +785,10 @@ impl NetLobbyWindow {
 		}
 		if spot(NetLobbyWindow::PASSWORD_SPOT) {
 			play_civ_sound(&mut cx.rules(), 0xd);
-			let l = lobby(cx, id);
-			l.password = u8::from(l.password == 0);
-			l.location = 1;
-			let password = l.password;
+			let lobby_data = lobby(cx, id);
+			lobby_data.password = u8::from(lobby_data.password == 0);
+			lobby_data.location = 1;
+			let password = lobby_data.password;
 			prefs::write_int(&mut cx.rules(), STR_PASSWORD, u32::from(password), 0);
 			return;
 		}
@@ -782,13 +797,13 @@ impl NetLobbyWindow {
 		}
 		let was = lobby(cx, id).selected;
 		click(cx);
-		let l = lobby(cx, id);
-		let game = game_at(l, y);
-		l.selected = game;
-		if l.games[game as usize].name.is_empty() {
-			l.selected = -1;
+		let lobby_data = lobby(cx, id);
+		let game = game_at(lobby_data, y);
+		lobby_data.selected = game;
+		if lobby_data.games[game as usize].name.is_empty() {
+			lobby_data.selected = -1;
 		}
-		if l.selected != was {
+		if lobby_data.selected != was {
 			dispatch::redraw(cx, id);
 		}
 	}
@@ -835,18 +850,18 @@ impl NetLobbyWindow {
 	pub fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
 		let peer = cx.ui.gamespy_peer;
 		let (refreshing, location) = {
-			let l = lobby(cx, id);
-			(l.refreshing, l.location)
+			let lobby_data = lobby(cx, id);
+			(lobby_data.refreshing, lobby_data.location)
 		};
 		if refreshing != 0 && peer != 0 && location != 0 {
 			// GameSpy's listing cancelled (0x00481e6d), only where the peer
 			// is connected, which it never is.
 		}
-		let l = lobby(cx, id);
+		let lobby_data = lobby(cx, id);
 		for k in 0..NetLobbyWindow::GAMES_MAX as usize {
-			l.rooms[k].reset();
-			l.games[k].reset();
-			l.games_count = 0;
+			lobby_data.rooms[k].reset();
+			lobby_data.games[k].reset();
+			lobby_data.games_count = 0;
 		}
 		if location == 0 {
 			// The LAN's hosts, by their index in the network layer's list,
@@ -882,10 +897,10 @@ impl NetLobbyWindow {
 			// connected, which it never is.
 		}
 		dispatch::redraw(cx, id);
-		let l = lobby(cx, id);
-		l.refreshed_at = civ3_core::timer::milliseconds();
-		if l.location != 0 {
-			l.refreshing = u8::from(l.refreshing == 0);
+		let lobby_data = lobby(cx, id);
+		lobby_data.refreshed_at = civ3_core::timer::milliseconds();
+		if lobby_data.location != 0 {
+			lobby_data.refreshing = u8::from(lobby_data.refreshing == 0);
 		}
 	}
 
@@ -949,14 +964,14 @@ impl NetLobbyWindow {
 	/// A scroll bar moved (slot 0xe8): `bar` 0 the chat's, 1 the games'.
 	pub fn on_scroll(cx: &mut UiCx<'_>, id: WindowId, bar: i32, place: i32) {
 		if bar == 0 {
-			let l = lobby(cx, id);
-			l.chat_scrolled = place;
-			let scroll = l.chat_scroll.id;
+			let lobby_data = lobby(cx, id);
+			lobby_data.chat_scrolled = place;
+			let scroll = lobby_data.chat_scroll.id;
 			ScrollBar::set_position(cx, scroll, place);
 		} else if bar == 1 {
-			let l = lobby(cx, id);
-			l.games_scrolled = place;
-			let scroll = l.games_scroll.id;
+			let lobby_data = lobby(cx, id);
+			lobby_data.games_scrolled = place;
+			let scroll = lobby_data.games_scroll.id;
 			ScrollBar::set_position(cx, scroll, place);
 		}
 		dispatch::redraw(cx, id);
@@ -966,8 +981,12 @@ impl NetLobbyWindow {
 	pub fn on_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) {
 		if x > 0xe && y > 0x256 && x < 0x3f8 && y < 0x2c2 {
 			let (scroll, first, last) = {
-				let l = lobby(cx, id);
-				(l.chat_scroll.id, l.chat_first, l.chat_last)
+				let lobby_data = lobby(cx, id);
+				(
+					lobby_data.chat_scroll.id,
+					lobby_data.chat_first,
+					lobby_data.chat_last,
+				)
 			};
 			let at = cx.ui.windows.part::<ScrollBar>(scroll).position;
 			if delta > 0 {
@@ -984,8 +1003,8 @@ impl NetLobbyWindow {
 		}
 		if x > 0xdc && y > 0x74 && x < 0x3f8 && y < 0x23c {
 			let (scroll, count) = {
-				let l = lobby(cx, id);
-				(l.games_scroll.id, l.games_count)
+				let lobby_data = lobby(cx, id);
+				(lobby_data.games_scroll.id, lobby_data.games_count)
 			};
 			let at = cx.ui.windows.part::<ScrollBar>(scroll).position;
 			if delta > 0 {
@@ -1036,9 +1055,9 @@ impl NetLobbyWindow {
 	/// the 0x12c bytes past the list, the chat field's; that is no game
 	/// here.
 	pub fn sort(cx: &mut UiCx<'_>, id: WindowId) {
-		let l = lobby(cx, id);
+		let lobby_data = lobby(cx, id);
 		// The column's value of a game.
-		let column = l.sort_column;
+		let column = lobby_data.sort_column;
 		let value = |g: &MpGame| match column {
 			NetLobbyWindow::BY_TURNS => g.turns,
 			NetLobbyWindow::BY_RULES => g.rules,
@@ -1049,23 +1068,27 @@ impl NetLobbyWindow {
 		loop {
 			let mut sorted = true;
 			for k in (0..NetLobbyWindow::GAMES_MAX as usize).rev() {
-				let Some(b) = l.games.get(k + 1) else {
+				let Some(b) = lobby_data.games.get(k + 1) else {
 					continue;
 				};
-				let a = &l.games[k];
+				let a = &lobby_data.games[k];
 				if b.name.is_empty() || a.name.is_empty() {
 					continue;
 				}
 				let swap = if column == NetLobbyWindow::BY_NAME {
-					let r = b.name.view().cmp(a.name.view());
-					if l.ascending != 0 {
-						r.is_lt()
+					let view = b.name.view().cmp(a.name.view());
+					if lobby_data.ascending != 0 {
+						view.is_lt()
 					} else {
-						r.is_gt()
+						view.is_gt()
 					}
 				} else if (NetLobbyWindow::BY_TURNS..=NetLobbyWindow::BY_PING).contains(&column) {
 					let (x, y) = (value(a), value(b));
-					if l.ascending != 0 { y < x } else { x < y }
+					if lobby_data.ascending != 0 {
+						y < x
+					} else {
+						x < y
+					}
 				} else {
 					false
 				};
@@ -1073,7 +1096,7 @@ impl NetLobbyWindow {
 					continue;
 				}
 				sorted = false;
-				l.games.swap(k, k + 1);
+				lobby_data.games.swap(k, k + 1);
 			}
 			if sorted {
 				break;
@@ -1085,7 +1108,7 @@ impl NetLobbyWindow {
 	/// game fits none of its kinds. 1 where it is. Of each filter that has a
 	/// kind on: 1 where the game is of one of them, 2 where of none.
 	pub fn filtered(cx: &mut UiCx<'_>, id: WindowId, game: &MpGame) -> bool {
-		let l = lobby(cx, id);
+		let lobby_data = lobby(cx, id);
 		let fits = |v: &mut u8, matched: bool| {
 			if matched {
 				*v = 1;
@@ -1095,7 +1118,7 @@ impl NetLobbyWindow {
 		};
 		let (mut rules, mut turns, mut state, mut ping) = (0u8, 0u8, 0u8, 0u8);
 		let mut players = 0i32;
-		let r = l.rules_filters;
+		let r = lobby_data.rules_filters;
 		if r & 1 != 0 {
 			rules = if game.rules != 0 { 2 } else { 1 };
 		}
@@ -1105,7 +1128,7 @@ impl NetLobbyWindow {
 				fits(&mut rules, game.rules == kind);
 			}
 		}
-		let t = l.type_filters;
+		let t = lobby_data.type_filters;
 		if t & 1 != 0 {
 			turns = if game.turns != 2 { 2 } else { 1 };
 		}
@@ -1115,7 +1138,7 @@ impl NetLobbyWindow {
 		if t & 4 != 0 {
 			fits(&mut turns, game.turns == 1);
 		}
-		let s = l.state_filters;
+		let s = lobby_data.state_filters;
 		if s & 1 != 0 {
 			state = if game.state != 0 { 2 } else { 1 };
 		}
@@ -1125,16 +1148,16 @@ impl NetLobbyWindow {
 		if s & 4 != 0 {
 			fits(&mut state, game.state == 1);
 		}
-		if l.ping_filter == 0 {
+		if lobby_data.ping_filter == 0 {
 			ping = if game.ping > 199 { 2 } else { 1 };
 		}
-		if l.ping_filter == 1 {
+		if lobby_data.ping_filter == 1 {
 			fits(&mut ping, game.ping < 400);
 		}
-		if l.player_filters & 1 != 0 {
+		if lobby_data.player_filters & 1 != 0 {
 			players = if game.players != 1 { 1 } else { 2 };
 		}
-		if l.player_filters & 2 != 0 {
+		if lobby_data.player_filters & 2 != 0 {
 			if game.players != game.most_players {
 				players = 1;
 			} else if players != 1 {

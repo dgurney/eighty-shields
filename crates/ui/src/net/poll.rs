@@ -275,9 +275,9 @@ pub(crate) fn message_kind(kind: u32) -> Option<MessageKind> {
 /// The step's message (kind 0x0c, a head alone) to every player, made where
 /// the host's poll makes it.
 fn send_faction_upkeep_to_all(cx: &mut UiCx<'_>) {
-	let mut m = made::<FactionUpkeepMessage>(cx, MessageKind::FactionUpkeep);
-	m.head.size = HEAD_SIZE;
-	send_to(cx, TO_ALL, &mut m);
+	let mut message = made::<FactionUpkeepMessage>(cx, MessageKind::FactionUpkeep);
+	message.head.size = HEAD_SIZE;
+	send_to(cx, TO_ALL, &mut message);
 }
 
 /// The steps' interval of the rules' times (biq::ScenarioGameInfo's mp_base_time,
@@ -352,20 +352,20 @@ fn close_wait_dialog(cx: &mut UiCx<'_>) {
 /// messages and sent to every player as mp_send_to_all sends it (inlined).
 fn send_turn_done(cx: &mut UiCx<'_>) {
 	let (player, step) = (screen_player(cx), cx.gs.mp_peer.turn_slice);
-	let mut m = made::<TurnDoneMessage>(cx, MessageKind::TurnDone);
-	m.player = player;
-	m.step = step;
-	m.draw = cx.gs.game.random.draw(0x400) & 0xffff;
-	send_message_to_all(cx, &mut m);
+	let mut message = made::<TurnDoneMessage>(cx, MessageKind::TurnDone);
+	message.player = player;
+	message.step = step;
+	message.draw = cx.gs.game.random.draw(0x400) & 0xffff;
+	send_message_to_all(cx, &mut message);
 }
 
 /// The turn's end of the screen player, to the host (0x00469328).
 fn send_turn_end(cx: &mut UiCx<'_>) {
 	cx.gs.mp_peer.turn_begun = 0;
 	let player = screen_player(cx);
-	let mut m = made::<EndTurnMessage>(cx, MessageKind::EndTurn);
-	m.player = player;
-	send_to(cx, TO_HOST, &mut m);
+	let mut message = made::<EndTurnMessage>(cx, MessageKind::EndTurn);
+	message.player = player;
+	send_to(cx, TO_HOST, &mut message);
 	cx.gs.mp_peer.end_turn_slice = cx.gs.mp_peer.turn_slice;
 }
 
@@ -478,12 +478,12 @@ fn drop_player_received(cx: &mut UiCx<'_>, m: &DropPlayerMessage) {
 /// A latency of `ms` to `to`, or to every player as mp_send_to_all sends
 /// it (inlined) where `to` is none.
 fn send_metering_of(cx: &mut UiCx<'_>, ms: i32, to: Option<i32>) {
-	let mut m = made::<MeteringMessage>(cx, MessageKind::Metering);
-	m.ms = ms;
-	m.reserved = -1;
+	let mut message = made::<MeteringMessage>(cx, MessageKind::Metering);
+	message.ms = ms;
+	message.reserved = -1;
 	match to {
-		Some(to) => send_to(cx, to, &mut m),
-		None => send_message_to_all(cx, &mut m),
+		Some(to) => send_to(cx, to, &mut message),
+		None => send_message_to_all(cx, &mut message),
 	}
 }
 
@@ -778,11 +778,11 @@ pub fn do_peer_tasks(cx: &mut UiCx<'_>) {
 	if cx.gs.quit_game != 0 || cx.gs.mp_peer.resynching != 0 {
 		return;
 	}
-	while let Some(m) = crate::net::layer_state::message_next(cx, 0) {
-		let kind: u32 = save_load(&m, 0x04);
+	while let Some(packet) = crate::net::layer_state::message_next(cx, 0) {
+		let kind: u32 = save_load(&packet, 0x04);
 		// A turn completion from another machine closes the wait dialog
 		// (mp_local_id, 0x0049a340's, inlined).
-		let sender_id: u32 = save_load(&m, 0x1c);
+		let sender_id: u32 = save_load(&packet, 0x1c);
 		if wait_dialog_shown(cx)
 			&& kind == MessageKind::TurnDone as u32
 			&& sender_id != cx.ui.net.mp_local_id
@@ -800,40 +800,44 @@ pub fn do_peer_tasks(cx: &mut UiCx<'_>) {
 					client_go(cx);
 				}
 			}
-			Some(MessageKind::TurnDone) => turn_done_received(cx, &TurnDoneMessage::from_bytes(&m)),
+			Some(MessageKind::TurnDone) => {
+				turn_done_received(cx, &TurnDoneMessage::from_bytes(&packet))
+			}
 			Some(MessageKind::EndTurn) => {
-				on_player_done(cx, Some(&EndTurnMessage::from_bytes(&m)));
+				on_player_done(cx, Some(&EndTurnMessage::from_bytes(&packet)));
 			}
 			Some(MessageKind::TurnBegin) => turn_begin_received(cx),
-			Some(MessageKind::Metering) => metering_received(cx, &MeteringMessage::from_bytes(&m)),
+			Some(MessageKind::Metering) => {
+				metering_received(cx, &MeteringMessage::from_bytes(&packet))
+			}
 			Some(MessageKind::Dialog) => {
-				let chat = DialogMessage::from_bytes(&m);
+				let chat = DialogMessage::from_bytes(&packet);
 				let gui = cx.ui.game_interface();
 				GameInterface::add_chat(cx, gui, chat.text.view(), chat.player);
 			}
 			Some(MessageKind::ContactCiv) => {
 				crate::net::received::session_received::contact_civ_received(
 					cx,
-					&crate::net::session_messages::ContactCivMessage::from_bytes(&m),
+					&crate::net::session_messages::ContactCivMessage::from_bytes(&packet),
 				)
 			}
 			Some(MessageKind::DiplomacyResponse) => {
 				crate::net::received::session_received::diplomacy_response_received(
 					cx,
-					&crate::net::session_messages::DiplomacyResponseMessage::from_bytes(&m),
+					&crate::net::session_messages::DiplomacyResponseMessage::from_bytes(&packet),
 				)
 			}
 			Some(MessageKind::Ignored) => {}
 			Some(MessageKind::Pause) => crate::net::received::session_received::pause_received(
 				cx,
-				&crate::net::session_messages::PauseMessage::from_bytes(&m),
+				&crate::net::session_messages::PauseMessage::from_bytes(&packet),
 			),
 			Some(MessageKind::Resynch) => {
-				crate::net::resynch::apply_resynch(cx, &m);
+				crate::net::resynch::apply_resynch(cx, &packet);
 				cx.ui.set_turn_waiting(true);
 			}
 			Some(MessageKind::DropPlayer) => {
-				drop_player_received(cx, &DropPlayerMessage::from_bytes(&m));
+				drop_player_received(cx, &DropPlayerMessage::from_bytes(&packet));
 			}
 			_ => {
 				// Only fixed-size commands wait for their turn. A new deal is
@@ -841,18 +845,18 @@ pub fn do_peer_tasks(cx: &mut UiCx<'_>) {
 				if ((kind >= 9 && !paused(cx))
 					|| kind == MessageKind::FactionUpkeep as u32
 					|| kind == MessageKind::EliminatePlayer as u32)
-					&& m.len() <= crate::net::messages::NewDealMessage::size() as usize
+					&& packet.len() <= crate::net::messages::NewDealMessage::size() as usize
 					&& cx.gs.mp_peer.queue.nodes.len() < civ3_net::MAX_QUEUED_MESSAGES
 				{
 					// Stale commands can be discarded without executing.
-					crate::net::layer::free_message(cx, &m);
-					cx.gs.mp_peer.queue.add(m);
+					crate::net::layer::free_message(cx, &packet);
+					cx.gs.mp_peer.queue.add(packet);
 					continue;
 				}
 			}
 		}
 		if is_multiplayer(cx.gs) {
-			crate::net::layer::free_message(cx, &m);
+			crate::net::layer::free_message(cx, &packet);
 		}
 	}
 	if game_ending(cx) || cx.gs.mp_peer.fighting != 0 {
@@ -1184,11 +1188,11 @@ pub fn do_host_tasks(cx: &mut UiCx<'_>) {
 			// The turn's begin, due a step later than a message's: the step
 			// after the next two (0x00467e29).
 			let step = cx.gs.mp_peer.turn_slice;
-			let mut m = made::<TurnBeginMessage>(cx, MessageKind::TurnBegin);
-			m.player = i;
-			m.head.due_turn_slice = (step + 3) as u32;
+			let mut message = made::<TurnBeginMessage>(cx, MessageKind::TurnBegin);
+			message.player = i;
+			message.head.due_turn_slice = (step + 3) as u32;
 			let to = slot_of(cx, i);
-			send_to(cx, to, &mut m);
+			send_to(cx, to, &mut message);
 			crate::net::senders::send_whose_turn(cx, i);
 			cx.ui.net.host.turn_player = i;
 			cx.ui.net.host.turn_begun = i;
@@ -1229,11 +1233,11 @@ pub fn on_host_go(cx: &mut UiCx<'_>) {
 	cx.ui.net.host.go_count += 1;
 	if cx.ui.net.host.go_count == machine_count(cx) {
 		let (step, player) = (cx.gs.mp_peer.turn_slice, screen_player(cx));
-		let mut m = made::<TurnDoneMessage>(cx, MessageKind::TurnDone);
-		m.player = player;
-		m.step = step;
-		m.draw = cx.gs.game.random.draw(0x400) & 0xffff;
-		send_message_to_all(cx, &mut m);
+		let mut message = made::<TurnDoneMessage>(cx, MessageKind::TurnDone);
+		message.player = player;
+		message.step = step;
+		message.draw = cx.gs.game.random.draw(0x400) & 0xffff;
+		send_message_to_all(cx, &mut message);
 		cx.gs.mp_peer.clock_started = civ3_core::timer::milliseconds();
 		if cx.gs.mp_peer.turn_slice < 2 {
 			crate::net::senders::send_faction_upkeep(cx, 0);
@@ -1295,10 +1299,10 @@ pub fn weigh_players(cx: &mut UiCx<'_>) {
 	mp.weighed_step = mp.turn_slice;
 	let (mut units, mut cities) = ([0i32; 32], [0i32; 32]);
 	for i in 0..=cx.gs.unit_list.last {
-		if let Some(u) = civ3_game::state::find_unit(cx.gs, i) {
-			let u = &cx.gs.units[u];
-			if u.orders == Unit::NO_ORDERS {
-				units[(u.owner as u32 & 31) as usize] += 1;
+		if let Some(unit) = civ3_game::state::find_unit(cx.gs, i) {
+			let unit = &cx.gs.units[unit];
+			if unit.orders == Unit::NO_ORDERS {
+				units[(unit.owner as u32 & 31) as usize] += 1;
 			}
 		}
 	}
@@ -1360,18 +1364,18 @@ pub fn send_world(cx: &mut UiCx<'_>) {
 		crate::net::senders::send_faction_upkeep(cx, 0);
 	}
 	for i in 0..=cx.gs.unit_list.last {
-		let Some(u) = civ3_game::state::find_unit(cx.gs, i) else {
+		let Some(unit) = civ3_game::state::find_unit(cx.gs, i) else {
 			continue;
 		};
 		// And not the unit of 0x0046f7d0, which holds none (it answers 0).
-		let (owner, orders) = (cx.gs.units[u].owner, cx.gs.units[u].orders);
+		let (owner, orders) = (cx.gs.units[unit].owner, cx.gs.units[unit].orders);
 		if !human(cx, owner) {
 			continue;
 		}
 		if orders == Unit::NO_ORDERS {
-			crate::net::senders::send_unit_upkeep(cx, u, 0);
+			crate::net::senders::send_unit_upkeep(cx, unit, 0);
 		} else {
-			crate::net::senders::send_ai_action(cx, u, 0);
+			crate::net::senders::send_ai_action(cx, unit, 0);
 		}
 	}
 	for i in 0..=cx.gs.city_list.last {

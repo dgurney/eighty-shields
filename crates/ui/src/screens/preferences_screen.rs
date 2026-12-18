@@ -137,8 +137,8 @@ fn remaster_button_rect(cx: &UiCx<'_>, id: WindowId) -> UiRect {
 	}
 }
 
-fn in_rect(r: &UiRect, px: i32, py: i32) -> bool {
-	px >= r.left && px < r.right && py >= r.top && py < r.bottom
+fn in_rect(rect: &UiRect, px: i32, py: i32) -> bool {
+	px >= rect.left && px < rect.right && py >= rect.top && py < rect.bottom
 }
 
 fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>) {
@@ -250,11 +250,11 @@ fn preference_text(cx: &mut UiCx<'_>, id: WindowId, label: u32, x: i32, y: i32, 
 	let Some(text) = preference_label(cx, label) else {
 		return;
 	};
-	let n = cstr::view(&text).len() as i32;
+	let view = cstr::view(&text).len() as i32;
 	if center {
-		Buffer::draw_text_centered_at(cx, SurfaceAt::Form(id), &text, x as u32, y as u32, n);
+		Buffer::draw_text_centered_at(cx, SurfaceAt::Form(id), &text, x as u32, y as u32, view);
 	} else {
-		Buffer::draw_text(cx, SurfaceAt::Form(id), &text, x as u32, y as u32, n);
+		Buffer::draw_text(cx, SurfaceAt::Form(id), &text, x as u32, y as u32, view);
 	}
 }
 
@@ -817,7 +817,7 @@ impl PreferencesWindow {
 		};
 		let width = surface_width(cx, SurfaceAt::Form(field));
 		if let Some(text) = preference_label(cx, 0xafc) {
-			let n = cstr::view(&text).len() as i32;
+			let view = cstr::view(&text).len() as i32;
 			Buffer::draw_text_centered(
 				cx,
 				SurfaceAt::Form(id),
@@ -825,7 +825,7 @@ impl PreferencesWindow {
 				(x + 0x2cf) as u32,
 				(y + 0xd0) as u32,
 				width,
-				n,
+				view,
 			);
 		}
 		for i in 0..33 {

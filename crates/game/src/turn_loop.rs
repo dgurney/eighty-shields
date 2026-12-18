@@ -87,11 +87,12 @@ fn label(cx: &Cx<'_>, offset: u32) -> Option<Vec<u8>> {
 }
 
 /// A player's units of a type.
-fn type_count(p: &Leader, t: i32) -> i32 {
+fn type_count(leader: &Leader, unit_type: i32) -> i32 {
 	i32::from(
-		p.unit_type_counts
+		leader
+			.unit_type_counts
 			.as_ref()
-			.expect("a player's counts of the scenario's unit types")[t as usize],
+			.expect("a player's counts of the scenario's unit types")[unit_type as usize],
 	)
 }
 
@@ -101,12 +102,12 @@ impl Leader {
 		let id = cx.gs.players[player as usize].id;
 		let mut i = 0;
 		while i <= cx.gs.unit_list.last {
-			if let Some(u) = cx.gs.unit_list.object(i) {
-				let unit = &cx.gs.units[u];
+			if let Some(unit_ref) = cx.gs.unit_list.object(i) {
+				let unit = &cx.gs.units[unit_ref];
 				if unit.owner == id
 					&& !(is_multiplayer(cx.gs) && unit.battle.network_action_lock != 0)
 				{
-					Unit::upkeep(cx, u);
+					Unit::upkeep(cx, unit_ref);
 				}
 			}
 			i += 1;
@@ -210,11 +211,11 @@ fn process_upkeep(cx: &mut Cx<'_>) {
 		}
 	}
 	if !quitting(cx.gs) {
-		for q in 0..Leader::COUNT as i32 {
-			let id = cx.gs.players[q as usize].id;
+		for other in 0..Leader::COUNT as i32 {
+			let id = cx.gs.players[other as usize].id;
 			if cx.gs.game.active_players & bit(id) != 0 && !(offline_mp(cx.gs) && human(cx.gs, id))
 			{
-				Leader::faction_upkeep(cx, q);
+				Leader::faction_upkeep(cx, other);
 				cx.ui.pump_messages(cx.gs, cx.es);
 			}
 			if quitting(cx.gs) {
@@ -286,26 +287,26 @@ impl Game {
 			best_bombard[k] = best_bombard[k].max(r#type.bombard_strength);
 		}
 		let mut points = [0i32; Leader::COUNT as usize];
-		for q in 1..Leader::COUNT as i32 {
-			let p = &mut gs.players[q as usize];
-			p.power_rank = 0;
-			p.power = 0;
-			if gs.game.active_players & bit(p.id) == 0 {
+		for other in 1..Leader::COUNT as i32 {
+			let leader = &mut gs.players[other as usize];
+			leader.power_rank = 0;
+			leader.power = 0;
+			if gs.game.active_players & bit(leader.id) == 0 {
 				continue;
 			}
-			let cities = p.city_count;
+			let cities = leader.city_count;
 			let mut v = checked_div(
-				p.gold_key + p.gold_rest,
+				leader.gold_key + leader.gold_rest,
 				cities + 1,
 				"Game::ai_power_rankings",
 			) + cities * 200
 				+ 1;
-			v += p.culture.per_turn.max(0) + p.tech_count * cities * 10;
+			v += leader.culture.per_turn.max(0) + leader.tech_count * cities * 10;
 			for id in 0..=gs.city_list.last {
 				let Some(city) = find_city(gs, id) else {
 					continue;
 				};
-				if i32::from(gs.cities[city].owner) != q {
+				if i32::from(gs.cities[city].owner) != other {
 					continue;
 				}
 				for g in 0..gs.scenario.resource_count {
@@ -340,11 +341,11 @@ impl Game {
 					best_defence[k],
 					"Game::ai_power_rankings",
 				);
-				v += worth * type_count(&gs.players[q as usize], t);
+				v += worth * type_count(&gs.players[other as usize], t);
 			}
 			for id in 0..=gs.unit_list.last {
 				if let Some(u) = gs.unit_list.object(id)
-					&& gs.units[u].owner == q
+					&& gs.units[u].owner == other
 					&& Unit::has_ability(gs, u, UnitPrototype::NUCLEAR as i32)
 				{
 					v += NUCLEAR_POINTS;
@@ -355,11 +356,11 @@ impl Game {
 				if scenario::building(gs, b).characteristics & Building::WONDER != 0 {
 					continue;
 				}
-				if Leader::has_wonder(gs, q, b) {
+				if Leader::has_wonder(gs, other, b) {
 					v += BUILDING_POINTS;
 				}
 			}
-			points[q as usize] = v;
+			points[other as usize] = v;
 		}
 		for rank in (1..Leader::COUNT as i32).rev() {
 			// The first of the most points above 0, else player 0.
@@ -425,13 +426,13 @@ fn password_field(cx: &mut Cx<'_>, popup: &mut Popup) {
 /// A copy of a list of offers that lives in the game's state, for the
 /// diplomacy screen, which reads it while the state stays lent to the
 /// screen.
-fn copied(l: &OfferList) -> OfferList {
+fn copied(offers: &OfferList) -> OfferList {
 	let mut copy = OfferList {
-		vtable: l.vtable,
+		vtable: offers.vtable,
 		..OfferList::default()
 	};
-	let mut node = l.head;
-	while let Some(n) = node.and_then(|n| l.nodes.get(n)) {
+	let mut node = offers.head;
+	while let Some(n) = node.and_then(|n| offers.nodes.get(n)) {
 		let at = copy.nodes.insert(OfferNode {
 			vtable: OFFER_NODE_VTABLE,
 			item: n.item,
@@ -445,7 +446,7 @@ fn copied(l: &OfferList) -> OfferList {
 		copy.tail = Some(at);
 		node = n.next;
 	}
-	copy.count = l.count;
+	copy.count = offers.count;
 	copy
 }
 
@@ -545,29 +546,31 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 	}
 	cx.ui.show_turn_screens(cx.gs, cx.es);
 	// Deliver queued AI contacts and proposals before hotseat trades.
-	for r in 0..Leader::COUNT as i32 {
+	for third_player in 0..Leader::COUNT as i32 {
 		let ai = |gs: &GameState, id: i32| in_game(gs, Some(id)) && id != 0 && !human(gs, Some(id));
 		let screen = cx.ui.screen_player();
-		if r != screen {
-			let id = cx.gs.players[r as usize].id;
-			if ai(cx.gs, id) && cx.gs.players[screen as usize].contact_waiting[r as usize] != 0 {
-				Leader::handle_queued_ai_contact(cx, screen, r);
+		if third_player != screen {
+			let id = cx.gs.players[third_player as usize].id;
+			if ai(cx.gs, id)
+				&& cx.gs.players[screen as usize].contact_waiting[third_player as usize] != 0
+			{
+				Leader::handle_queued_ai_contact(cx, screen, third_player);
 			}
 			let screen = cx.ui.screen_player();
-			let id = cx.gs.players[r as usize].id;
-			if r != screen
+			let id = cx.gs.players[third_player as usize].id;
+			if third_player != screen
 				&& ai(cx.gs, id)
-				&& cx.gs.players[screen as usize].deal_waiting[r as usize] != 0
+				&& cx.gs.players[screen as usize].deal_waiting[third_player as usize] != 0
 			{
-				Leader::handle_queued_ai_diplomacy(cx, screen, r);
+				Leader::handle_queued_ai_diplomacy(cx, screen, third_player);
 			}
 		}
-		let id = cx.gs.players[r as usize].id;
+		let id = cx.gs.players[third_player as usize].id;
 		let screen = cx.ui.screen_player();
-		if id == 0 || !in_game(cx.gs, Some(id)) || r == screen {
+		if id == 0 || !in_game(cx.gs, Some(id)) || third_player == screen {
 			continue;
 		}
-		let (r_at, screen_at) = (r as usize, screen as usize);
+		let (r_at, screen_at) = (third_player as usize, screen as usize);
 		if cx.gs.players[r_at].hotseat_their_offers[screen_at]
 			.head
 			.is_some()
@@ -584,7 +587,7 @@ fn hotseat_turn(cx: &mut Cx<'_>, popup: &mut Popup, slot: i32) -> bool {
 				cx.es,
 				-1,
 				0,
-				r,
+				third_player,
 				1,
 				0,
 				0,
@@ -754,10 +757,14 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 			while i <= cx.gs.unit_list.last {
 				let id = i;
 				i += 1;
-				let Some(u) = cx.gs.unit_list.object(id) else {
+				let Some(unit) = cx.gs.unit_list.object(id) else {
 					continue;
 				};
-				let (r#type, x, y) = (cx.gs.units[u].r#type, cx.gs.units[u].x, cx.gs.units[u].y);
+				let (r#type, x, y) = (
+					cx.gs.units[unit].r#type,
+					cx.gs.units[unit].x,
+					cx.gs.units[unit].y,
+				);
 				if scenario::unit_type(cx.gs, r#type).unit_class == UnitPrototype::SEA {
 					continue;
 				}
@@ -765,8 +772,8 @@ fn run_games(cx: &mut Cx<'_>, popup: &mut Popup, mut mode: i32) {
 				if !cx.gs.tiles[t].is_water() {
 					continue;
 				}
-				if let Some(transport) = Unit::transport_available(cx, u, x, y, false) {
-					Unit::board_transport(cx, u, transport);
+				if let Some(transport) = Unit::transport_available(cx, unit, x, y, false) {
+					Unit::board_transport(cx, unit, transport);
 				}
 			}
 			if !is_multiplayer(cx.gs) {

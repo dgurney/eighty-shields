@@ -20,30 +20,34 @@ use crate::state::UiCx;
 /// The setup's limits, rules and victory conditions into the game, the
 /// game's own where the setup's are 0.
 fn take_limits(cx: &mut UiCx<'_>) {
-	let s = &cx.ui.net.mp_setup;
+	let setup = &cx.ui.net.mp_setup;
 	let game = &mut cx.gs.game;
-	game.difficulty = s.difficulty;
-	game.flags = s.rules;
-	let turns = if s.turn_limit != 0 { s.turn_limit } else { 540 };
+	game.difficulty = setup.difficulty;
+	game.flags = setup.rules;
+	let turns = if setup.turn_limit != 0 {
+		setup.turn_limit
+	} else {
+		540
+	};
 	game.turn_limit = clamp_int(turns, 1, 1000);
-	game.victory_point_limit = if s.victory_points != 0 {
-		s.victory_points
+	game.victory_point_limit = if setup.victory_points != 0 {
+		setup.victory_points
 	} else {
 		50000
 	};
-	game.time_limit = if s.time_limit != 0 {
-		(s.time_limit as u32).wrapping_mul(60000)
+	game.time_limit = if setup.time_limit != 0 {
+		(setup.time_limit as u32).wrapping_mul(60000)
 	} else {
 		0
 	};
 	// The first five conditions' defaults; the others are taken as they are.
 	const DEFAULTS: [i32; 5] = [1, 20000, 100000, 0x42, 0x42];
 	for k in 0..11 {
-		let v = s.victory[k];
+		let v = setup.victory[k];
 		game.victory_conditions[k] = if k < 5 && v == 0 { DEFAULTS[k] } else { v };
 	}
-	game.gold_for_capture = s.gold_for_capture;
-	game.aggression = s.aggression;
+	game.gold_for_capture = setup.gold_for_capture;
+	game.aggression = setup.aggression;
 }
 
 /// A saved game's start: the people's players marked, and the players of
@@ -100,10 +104,10 @@ fn draw_civ(cx: &mut UiCx<'_>, record: u32) {
 fn generate_map(cx: &mut UiCx<'_>) {
 	let mut seafaring = 0;
 	for k in 1..=mp_player::MACHINES {
-		let r = cx.ui.net.record(k);
-		let civ = r.civ;
-		if r.kind == mp_player::OPEN
-			|| r.kind == mp_player::CLOSED
+		let record = cx.ui.net.record(k);
+		let civ = record.civ;
+		if record.kind == mp_player::OPEN
+			|| record.kind == mp_player::CLOSED
 			|| civ <= 0
 			|| civ >= cx.gs.scenario.civilization_count
 		{
@@ -113,8 +117,8 @@ fn generate_map(cx: &mut UiCx<'_>) {
 			seafaring += 1;
 		}
 	}
-	let s = &cx.ui.net.mp_setup;
-	let world_size = s.size_index(cx.gs.scenario.size_choices());
+	let setup = &cx.ui.net.mp_setup;
+	let world_size = setup.size_index(cx.gs.scenario.size_choices());
 	cx.gs.scenario.map.world.world_size = world_size;
 	let (width, height, distance) = {
 		let size = scenario::record(cx.gs.scenario.world_sizes.as_deref(), world_size);
@@ -126,13 +130,13 @@ fn generate_map(cx: &mut UiCx<'_>) {
 	map.height = clamp_int(height, 0x10, 0x16a) & !1;
 	map.civ_distance = clamp_int(distance, 1, 0x16a);
 	let world = &mut map.world;
-	world.aridity = clamp_int(s.aridity, 0, 3);
-	world.chosen_barbarian_activity = clamp_int(s.barbarians, -1, 4);
-	world.ocean_coverage = clamp_int(s.ocean_coverage, 0, 4);
-	world.age = clamp_int(s.age, 0, 3);
-	world.landmass = clamp_int(s.landmass, 0, 3);
-	world.temperature = clamp_int(s.temperature, 0, 3);
-	let seed = s.seed as i32;
+	world.aridity = clamp_int(setup.aridity, 0, 3);
+	world.chosen_barbarian_activity = clamp_int(setup.barbarians, -1, 4);
+	world.ocean_coverage = clamp_int(setup.ocean_coverage, 0, 4);
+	world.age = clamp_int(setup.age, 0, 3);
+	world.landmass = clamp_int(setup.landmass, 0, 3);
+	world.temperature = clamp_int(setup.temperature, 0, 3);
+	let seed = setup.seed as i32;
 	Civ3World::init_world(&mut cx.rules());
 	Civ3World::build_world(&mut cx.rules(), seed, seafaring);
 }
@@ -144,14 +148,14 @@ fn set_up_scenario_map(cx: &mut UiCx<'_>, players: i32) {
 	let mut civs = [-1i32; 32];
 	let count = cx.gs.scenario.civilization_count;
 	for k in 1..=mp_player::MACHINES {
-		let r = cx.ui.net.record_mut(k);
-		if r.kind == mp_player::OPEN || r.kind == mp_player::CLOSED {
+		let record = cx.ui.net.record_mut(k);
+		if record.kind == mp_player::OPEN || record.kind == mp_player::CLOSED {
 			continue;
 		}
-		if r.civ < 0 {
-			r.civ = count;
+		if record.civ < 0 {
+			record.civ = count;
 		}
-		let civ = r.civ;
+		let civ = record.civ;
 		civs[(k - 1) as usize] = if civ >= count { -2 } else { civ };
 	}
 	Civ3World::config_loaded_world(&mut cx.rules(), players, &mut civs);
@@ -190,14 +194,16 @@ impl NetSetupWindow {
 			})
 			.count() as i32;
 		for k in 1..=mp_player::MACHINES {
-			let r = cx.ui.net.record(k);
-			if r.kind != mp_player::REMOTE && r.kind != mp_player::AI && r.kind != mp_player::PERSON
+			let record = cx.ui.net.record(k);
+			if record.kind != mp_player::REMOTE
+				&& record.kind != mp_player::AI
+				&& record.kind != mp_player::PERSON
 			{
 				continue;
 			}
 			// strcpy into a field of 0x20 bytes, which a record's name of up
 			// to 0x103 characters runs past into the player's fields after it.
-			let name = r.name.view().to_vec();
+			let name = record.name.view().to_vec();
 			cx.gs.players[k as usize].copy_custom_text(CustomText::LeaderName, &name);
 			if cx.ui.net.record(k).civ >= cx.gs.scenario.civilization_count {
 				draw_civ(cx, k);

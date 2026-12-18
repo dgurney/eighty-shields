@@ -476,10 +476,10 @@ impl BuildingIcon {
 	/// array is made only where the scenario has eras.
 	pub fn init(cx: &mut UiCx<'_>, k: i32, kind: i32, sprite_index: i32) {
 		let eras = cx.gs.scenario.era_count;
-		let r = record(cx, k);
-		r.kind = kind;
-		r.sprite_index = sprite_index;
-		r.fixed_picture_index = -1;
+		let player_record = record(cx, k);
+		player_record.kind = kind;
+		player_record.sprite_index = sprite_index;
+		player_record.fixed_picture_index = -1;
 		let count = match kind {
 			BuildingIcon::SINGLE => Some(1),
 			BuildingIcon::BY_ERA => (eras != 0).then_some(eras.max(0) as usize),
@@ -487,8 +487,8 @@ impl BuildingIcon {
 			_ => None,
 		};
 		if let Some(count) = count {
-			r.small = Some(vec![None; count]);
-			r.large = Some(vec![None; count]);
+			player_record.small = Some(vec![None; count]);
+			player_record.large = Some(vec![None; count]);
 		}
 	}
 
@@ -508,8 +508,12 @@ impl BuildingIcon {
 			}
 			_ => return STR_NONE.to_vec(),
 		};
-		let r = record(cx, k);
-		let table = if large { &r.large } else { &r.small };
+		let player_record = record(cx, k);
+		let table = if large {
+			&player_record.large
+		} else {
+			&player_record.small
+		};
 		table
 			.as_ref()
 			.and_then(|t| t.get(index as usize))

@@ -63,10 +63,10 @@ fn arrow_back(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// The building's page of the Civilopedia, after its sound (a click's,
 /// which a right click asks for as the left one does).
-fn open_page(cx: &mut UiCx<'_>, b: i32) {
-	let kind = civilopedia_kind(cx.gs, b as u32);
+fn open_page(cx: &mut UiCx<'_>, building_id: i32) {
+	let kind = civilopedia_kind(cx.gs, building_id as u32);
 	let pedia = cx.ui.civilopedia.id;
-	let link = Civilopedia::entry_index(cx.ui, pedia, b, kind as i32);
+	let link = Civilopedia::entry_index(cx.ui, pedia, building_id, kind as i32);
 	Civilopedia::view_entry(cx, pedia, link, true);
 }
 
@@ -99,14 +99,14 @@ macro_rules! delete {
 	}};
 }
 
-/// Whether the plan's table has a lot of building `b`: of its 13 rows of
+/// Whether the plan's table has a lot of building `building_id`: of its 13 rows of
 /// 17 lots, or, as the original reads 14 rows of 18 at the table's stride,
 /// also the next row's first lot after each row and the next plan's first
 /// row and lot after them.
-fn has_lot(cx: &UiCx<'_>, layout: i32, b: i32, overread: bool) -> bool {
+fn has_lot(cx: &UiCx<'_>, layout: i32, building_id: i32, overread: bool) -> bool {
 	let extra = i32::from(overread);
 	(0..CityView::ROWS + extra).any(|row| {
-		(0..CityView::COLUMNS + extra).any(|column| lot(cx.ui, layout, row, column) == b)
+		(0..CityView::COLUMNS + extra).any(|column| lot(cx.ui, layout, row, column) == building_id)
 	})
 }
 
@@ -129,14 +129,14 @@ impl CityView {
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		GraphicWindow::construct(cx, id);
 		set_vtables(cx, id);
-		let v = view(cx, id);
+		let view_data = view(cx, id);
 		let (close, hit_map, background, spare) = (
-			v.close_button.id,
-			v.hit_map.0,
-			v.background.0,
-			v.spare_sprite.0,
+			view_data.close_button.id,
+			view_data.hit_map.0,
+			view_data.background.0,
+			view_data.spare_sprite.0,
 		);
-		let terrain = v.terrain_sprites;
+		let terrain = view_data.terrain_sprites;
 		FlatButton::construct(cx, close);
 		let surface = Buffer::new(cx);
 		cx.es.surfaces[hit_map] = surface;
@@ -158,14 +158,14 @@ impl CityView {
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		set_vtables(cx, id);
 		CityView::free_art(cx, id);
-		let v = view(cx, id);
+		let view_data = view(cx, id);
 		let (close, hit_map, background, spare) = (
-			v.close_button.id,
-			v.hit_map.0,
-			v.background.0,
-			v.spare_sprite.0,
+			view_data.close_button.id,
+			view_data.hit_map.0,
+			view_data.background.0,
+			view_data.spare_sprite.0,
 		);
-		let terrain = v.terrain_sprites;
+		let terrain = view_data.terrain_sprites;
 		for row in terrain.iter().rev() {
 			for sprite in row.iter().rev() {
 				destruct_sprite(cx, sprite.0);
@@ -268,11 +268,11 @@ impl CityView {
 		const LARGEST: i32 = 2;
 		loop {
 			let mut lacks = false;
-			for b in 0..cx.gs.scenario.building_count {
-				if view(cx, id).city_has(cx.gs, b)
+			for building_id in 0..cx.gs.scenario.building_count {
+				if view(cx, id).city_has(cx.gs, building_id)
 					&& layout < LARGEST
-					&& has_lot(cx, LARGEST, b, false)
-					&& !has_lot(cx, layout, b, true)
+					&& has_lot(cx, LARGEST, building_id, false)
+					&& !has_lot(cx, layout, building_id, true)
 				{
 					lacks = true;
 				}
@@ -379,8 +379,8 @@ impl CityView {
 		initial: bool,
 	) -> bool {
 		let (cx_, cy_) = {
-			let c = &cx.gs.cities[city];
-			(i32::from(c.x), i32::from(c.y))
+			let city_data = &cx.gs.cities[city];
+			(i32::from(city_data.x), i32::from(city_data.y))
 		};
 		// neighbor_offset's outputs.
 		let (mut dx, mut dy) = (0, 0);

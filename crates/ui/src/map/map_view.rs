@@ -107,16 +107,16 @@ impl Console {
 			while id != -1 {
 				let found = find_unit(gs, id);
 				let considered = 'unit: {
-					let Some(u) = found else {
+					let Some(unit_ref) = found else {
 						break 'unit None;
 					};
-					if Some(u) == except {
+					if Some(unit_ref) == except {
 						break 'unit None;
 					}
-					if Unit::containing_army(gs, u).is_some() {
+					if Unit::containing_army(gs, unit_ref).is_some() {
 						break 'unit None;
 					}
-					let unit = &gs.units[u];
+					let unit = &gs.units[unit_ref];
 					let active = unit.in_battle_animation != 0
 						|| unit.animating_action != 0
 						|| unit.moving != 0;
@@ -124,66 +124,73 @@ impl Console {
 					// precedence over group-move hiding and over an idle
 					// selected unit earlier in the tile's stack.
 					if in_battle && active {
-						return Some(u);
+						return Some(unit_ref);
 					}
 					if unit.stack_move != 0 && unit.has_protectors() {
 						break 'unit None;
 					}
 					if active {
-						return Some(u);
+						return Some(unit_ref);
 					}
-					if !Unit::is_visible_to(gs, u, screen_player, 1) {
+					if !Unit::is_visible_to(gs, unit_ref, screen_player, 1) {
 						if is_multiplayer(gs) {
 							gs.game.debug_bits &= !0xc;
 						}
-						let a = gs.units[u].animation.status.current_animation;
+						let a = gs.units[unit_ref].animation.status.current_animation;
 						if gs.game.debug_bits & 8 != 8 && a != 3 && a != 4 && a != 6 {
 							break 'unit None;
 						}
 					}
-					let unit = &gs.units[u];
+					let unit = &gs.units[unit_ref];
 					let a = unit.animation.status.current_animation;
 					if (3..=6).contains(&a) || a == 9 {
-						return Some(u);
+						return Some(unit_ref);
 					}
-					if Some(u) == current && unit.owner == screen_player && unit.automated == 0 {
+					if Some(unit_ref) == current
+						&& unit.owner == screen_player
+						&& unit.automated == 0
+					{
 						if !in_battle {
-							return Some(u);
+							return Some(unit_ref);
 						}
-						selected = Some(u);
+						selected = Some(unit_ref);
 						break 'unit None;
 					}
 					if unit.container != -1 {
 						break 'unit None;
 					}
-					let hp = clamp_int(Unit::max_hit_points(gs, u) - gs.units[u].damage, 0, 9999);
+					let hp = clamp_int(
+						Unit::max_hit_points(gs, unit_ref) - gs.units[unit_ref].damage,
+						0,
+						9999,
+					);
 					// Its defence with its fortification's bonus, by its
 					// hit points.
 					let mut bonus = 0;
-					let r#type = gs.units[u].r#type;
+					let r#type = gs.units[unit_ref].r#type;
 					let class = civ3_game::state::scenario::unit_type(gs, r#type).unit_class;
-					if let Some(army) = Unit::containing_army(gs, u) {
+					if let Some(army) = Unit::containing_army(gs, unit_ref) {
 						bonus = Unit::fortification_bonus(gs, army);
 					} else if class == civ3_game::biq::unit_type::UnitPrototype::LAND {
-						let (ux, uy) = (gs.units[u].x, gs.units[u].y);
+						let (ux, uy) = (gs.units[unit_ref].x, gs.units[unit_ref].y);
 						let m = &gs.scenario.map;
 						let t = m.tile(gs, m.tile_index(ux, uy));
-						if !gs.tiles[t].is_water() && gs.units[u].orders == Unit::FORTIFIED {
-							let used = gs.units[u].moves_used;
-							let left = Unit::max_move_points(gs, u) - used;
+						if !gs.tiles[t].is_water() && gs.units[unit_ref].orders == Unit::FORTIFIED {
+							let used = gs.units[unit_ref].moves_used;
+							let left = Unit::max_move_points(gs, unit_ref) - used;
 							if clamp_int(left, 0, 9999) > 0 {
 								bonus = gs.scenario.rules.fortification_defence_bonus;
 							}
 						}
 					}
-					let strength = ((Unit::defence_strength(gs, u) as u32
+					let strength = ((Unit::defence_strength(gs, unit_ref) as u32
 						* (bonus + 100) as u32
 						* hp as u32) as i32)
 						/ 100;
 					if !(0..=2).contains(&class) {
 						break 'unit None;
 					}
-					Some((u, strength, class as usize))
+					Some((unit_ref, strength, class as usize))
 				};
 				if let Some((u, strength, class)) = considered
 					&& civ3_game::battle_manager::BattleManager::is_best_defensive_unit(
@@ -308,24 +315,24 @@ impl Console {
 			}
 		};
 		let (screen_player, tile_left, tile_right, tile_top, tile_bottom, scroll_x, scroll_y) = {
-			let s = cx.ui.windows.part::<Console>(id);
+			let console = cx.ui.windows.part::<Console>(id);
 			(
-				s.screen_player,
-				s.screen_tile_left,
-				s.screen_tile_right,
-				s.screen_tile_top,
-				s.screen_tile_bottom,
-				s.scroll_x,
-				s.scroll_y,
+				console.screen_player,
+				console.screen_tile_left,
+				console.screen_tile_right,
+				console.screen_tile_top,
+				console.screen_tile_bottom,
+				console.scroll_x,
+				console.scroll_y,
 			)
 		};
 		let (map_w, map_h, wraps_x, wraps_y) = {
-			let m = &cx.gs.scenario.map;
+			let map = &cx.gs.scenario.map;
 			(
-				m.width,
-				m.height,
-				m.wrap_flags & civ3_game::map::Civ3World::WRAPS_X != 0,
-				m.wrap_flags & civ3_game::map::Civ3World::WRAPS_Y != 0,
+				map.width,
+				map.height,
+				map.wrap_flags & civ3_game::map::Civ3World::WRAPS_X != 0,
+				map.wrap_flags & civ3_game::map::Civ3World::WRAPS_Y != 0,
 			)
 		};
 		let (tw, th) = (tile_width(cx.gs), tile_height(cx.gs));
@@ -339,8 +346,12 @@ impl Console {
 				continue;
 			};
 			let (city_x, city_y, owner_index) = {
-				let c = &cx.gs.cities[city];
-				(i32::from(c.x), i32::from(c.y), i32::from(c.owner))
+				let city_data = &cx.gs.cities[city];
+				(
+					i32::from(city_data.x),
+					i32::from(city_data.y),
+					i32::from(city_data.owner),
+				)
 			};
 			if !Game::has_debug_bit(cx.gs, 8)
 				&& !player_has_explored_tile(
@@ -545,14 +556,14 @@ impl Console {
 						tint(cx, &icon_box, owner_color, 0x19);
 						let (y, x) = (top(2), right + 2);
 						let saved_hud = (!record_state).then(|| {
-							let c = &cx.gs.cities[city];
-							(c.hud_icons, c.hud_drawn)
+							let city_data = &cx.gs.cities[city];
+							(city_data.hud_icons, city_data.hud_drawn)
 						});
 						draw_espionage_icons(cx, city, target, x, y);
 						if let Some((hud_icons, hud_drawn)) = saved_hud {
-							let c = &mut cx.gs.cities[city];
-							c.hud_icons = hud_icons;
-							c.hud_drawn = hud_drawn;
+							let city_data = &mut cx.gs.cities[city];
+							city_data.hud_icons = hud_icons;
+							city_data.hud_drawn = hud_drawn;
 						}
 					}
 					// The trade icons, above the box: the harbour's, the airport's

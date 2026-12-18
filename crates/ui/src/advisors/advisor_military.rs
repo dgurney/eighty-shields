@@ -65,9 +65,9 @@ impl MilitaryAdvisor {
 	}
 
 	/// Whether the unit is the player's, taken from another civilization.
-	pub fn unit_captured(cx: &UiCx<'_>, p: i32, unit: UnitRef) -> bool {
-		let u = &cx.gs.units[unit];
-		u.owner == p && u.race != player(cx.gs, p as u32).race
+	pub fn unit_captured(cx: &UiCx<'_>, player_slot: i32, unit: UnitRef) -> bool {
+		let unit_data = &cx.gs.units[unit];
+		unit_data.owner == player_slot && unit_data.race != player(cx.gs, player_slot as u32).race
 	}
 
 	/// Its constructor: its advisor's base, its two tables (a blank row per

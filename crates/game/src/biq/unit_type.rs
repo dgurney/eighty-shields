@@ -358,71 +358,71 @@ impl UnitPrototype {
 	/// defaults of the fields a short record lacks; the cost of an older
 	/// cost format in tens. The original's version argument is not used.
 	pub fn read(&mut self, stream: &mut CrtFile) {
-		let mut r = RecordReader::new(stream, self.unread);
-		r.read_length();
-		r.field_of(&mut self.zone_of_control);
-		if r.field_of(&mut self.name) {
-			r.field_of(&mut self.civilopedia_entry);
+		let mut reader = RecordReader::new(stream, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.zone_of_control);
+		if reader.field_of(&mut self.name) {
+			reader.field_of(&mut self.civilopedia_entry);
 		}
-		let _ = r.field_of(&mut self.bombard_strength)
-			&& r.field_of(&mut self.bombard_range)
-			&& r.field_of(&mut self.capacity)
-			&& r.field_of(&mut self.shield_cost)
-			&& r.field_of(&mut self.defence)
-			&& r.field_of(&mut self.icon)
-			&& r.field_of(&mut self.attack)
-			&& r.field_of(&mut self.operational_range)
-			&& r.field_of(&mut self.population_cost)
-			&& r.field_of(&mut self.rate_of_fire)
-			&& r.field_of(&mut self.movement)
-			&& r.field_of(&mut self.required_tech)
-			&& r.field_of(&mut self.upgrade_to);
-		r.field_of(&mut self.required_resources);
-		let _ = r.field_of(&mut self.abilities)
-			&& r.field_of(&mut self.ai_strategies)
-			&& r.field_of(&mut self.available_to)
-			&& r.field_of(&mut self.old_orders)
-			&& r.field_of(&mut self.old_air_missions)
-			&& r.field_of(&mut self.unit_class)
-			&& r.field_of(&mut self.base_type)
-			&& r.field_of(&mut self.hit_point_bonus);
-		r.field_of(&mut self.actions);
-		r.field_of(&mut self.bombard_effects);
-		r.field_of(&mut self.ignore_movement_cost);
-		r.field_of(&mut self.requires_support);
-		if !r.field_of(&mut self.cost_format) {
+		let _ = reader.field_of(&mut self.bombard_strength)
+			&& reader.field_of(&mut self.bombard_range)
+			&& reader.field_of(&mut self.capacity)
+			&& reader.field_of(&mut self.shield_cost)
+			&& reader.field_of(&mut self.defence)
+			&& reader.field_of(&mut self.icon)
+			&& reader.field_of(&mut self.attack)
+			&& reader.field_of(&mut self.operational_range)
+			&& reader.field_of(&mut self.population_cost)
+			&& reader.field_of(&mut self.rate_of_fire)
+			&& reader.field_of(&mut self.movement)
+			&& reader.field_of(&mut self.required_tech)
+			&& reader.field_of(&mut self.upgrade_to);
+		reader.field_of(&mut self.required_resources);
+		let _ = reader.field_of(&mut self.abilities)
+			&& reader.field_of(&mut self.ai_strategies)
+			&& reader.field_of(&mut self.available_to)
+			&& reader.field_of(&mut self.old_orders)
+			&& reader.field_of(&mut self.old_air_missions)
+			&& reader.field_of(&mut self.unit_class)
+			&& reader.field_of(&mut self.base_type)
+			&& reader.field_of(&mut self.hit_point_bonus);
+		reader.field_of(&mut self.actions);
+		reader.field_of(&mut self.bombard_effects);
+		reader.field_of(&mut self.ignore_movement_cost);
+		reader.field_of(&mut self.requires_support);
+		if !reader.field_of(&mut self.cost_format) {
 			self.cost_format = 0;
 		}
-		if !r.field_of(&mut self.telepad_range) {
+		if !reader.field_of(&mut self.telepad_range) {
 			self.telepad_range = 0;
 		}
 		// The lists share the record's count of what is left.
-		self.unit_telepads.read(&mut r);
-		if !r.field_of(&mut self.enslave_results_in) {
+		self.unit_telepads.read(&mut reader);
+		if !reader.field_of(&mut self.enslave_results_in) {
 			self.enslave_results_in = -1;
 		}
-		self.stealth_targets.read(&mut r);
-		self.building_telepads.read(&mut r);
-		if !r.field_of(&mut self.creates_craters) {
+		self.stealth_targets.read(&mut reader);
+		self.building_telepads.read(&mut reader);
+		if !reader.field_of(&mut self.creates_craters) {
 			self.creates_craters = 0;
 		}
-		if !r.field_of(&mut self.worker_strength) {
+		if !reader.field_of(&mut self.worker_strength) {
 			let worker = self.ai_strategies >> Self::TERRAFORM & 1 != 0
 				|| self.actions[Self::WORKER_ACTIONS as usize] & TERRAFORMING_ACTIONS != 0;
 			self.worker_strength = F32::new(if worker { 1.0 } else { 0.0 });
 		}
-		if !r.field_of(&mut self.more_abilities) {
+		if !reader.field_of(&mut self.more_abilities) {
 			self.more_abilities = 0;
 		}
-		if !r.field_of(&mut self.air_defence) {
+		if !reader.field_of(&mut self.air_defence) {
 			self.air_defence = 0;
 		}
 		if self.cost_format < Self::CURRENT_COST_FORMAT {
 			self.shield_cost *= 10;
 		}
 		self.cost_format = Self::CURRENT_COST_FORMAT;
-		self.unread = r.left();
-		r.finish();
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// Whether it has an ability: bit `ability` of `abilities`, from 32 on
@@ -444,47 +444,47 @@ impl UnitPrototype {
 	/// vector's block, which the original reads from the heap after it, is
 	/// written as 0.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.zone_of_control);
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia_entry);
-		w.one_field(&self.bombard_strength);
-		w.one_field(&self.bombard_range);
-		w.one_field(&self.capacity);
-		w.one_field(&self.shield_cost);
-		w.one_field(&self.defence);
-		w.one_field(&self.icon);
-		w.one_field(&self.attack);
-		w.one_field(&self.operational_range);
-		w.one_field(&self.population_cost);
-		w.one_field(&self.rate_of_fire);
-		w.one_field(&self.movement);
-		w.one_field(&self.required_tech);
-		w.one_field(&self.upgrade_to);
-		w.one_field(&self.required_resources);
-		w.one_field(&self.abilities);
-		w.one_field(&self.ai_strategies);
-		w.one_field(&self.available_to);
-		w.one_field(&self.old_orders);
-		w.one_field(&self.old_air_missions);
-		w.one_field(&self.unit_class);
-		w.one_field(&self.base_type);
-		w.one_field(&self.hit_point_bonus);
-		w.one_field(&self.actions);
-		w.one_field(&self.bombard_effects);
-		w.one_field(&self.ignore_movement_cost);
-		w.one_field(&self.requires_support);
-		w.one_field(&self.cost_format);
-		w.one_field(&self.telepad_range);
-		write_list(&mut w, &self.unit_telepads);
-		w.one_field(&self.enslave_results_in);
-		write_list(&mut w, &self.stealth_targets);
-		write_list(&mut w, &self.building_telepads);
-		w.one_field(&self.creates_craters);
-		w.one_field(&self.worker_strength);
-		w.one_field(&self.more_abilities);
-		w.one_field(&self.air_defence);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.zone_of_control);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia_entry);
+		writer.one_field(&self.bombard_strength);
+		writer.one_field(&self.bombard_range);
+		writer.one_field(&self.capacity);
+		writer.one_field(&self.shield_cost);
+		writer.one_field(&self.defence);
+		writer.one_field(&self.icon);
+		writer.one_field(&self.attack);
+		writer.one_field(&self.operational_range);
+		writer.one_field(&self.population_cost);
+		writer.one_field(&self.rate_of_fire);
+		writer.one_field(&self.movement);
+		writer.one_field(&self.required_tech);
+		writer.one_field(&self.upgrade_to);
+		writer.one_field(&self.required_resources);
+		writer.one_field(&self.abilities);
+		writer.one_field(&self.ai_strategies);
+		writer.one_field(&self.available_to);
+		writer.one_field(&self.old_orders);
+		writer.one_field(&self.old_air_missions);
+		writer.one_field(&self.unit_class);
+		writer.one_field(&self.base_type);
+		writer.one_field(&self.hit_point_bonus);
+		writer.one_field(&self.actions);
+		writer.one_field(&self.bombard_effects);
+		writer.one_field(&self.ignore_movement_cost);
+		writer.one_field(&self.requires_support);
+		writer.one_field(&self.cost_format);
+		writer.one_field(&self.telepad_range);
+		write_list(&mut writer, &self.unit_telepads);
+		writer.one_field(&self.enslave_results_in);
+		write_list(&mut writer, &self.stealth_targets);
+		write_list(&mut writer, &self.building_telepads);
+		writer.one_field(&self.creates_craters);
+		writer.one_field(&self.worker_strength);
+		writer.one_field(&self.more_abilities);
+		writer.one_field(&self.air_defence);
+		writer.finish();
 	}
 }
 
@@ -559,7 +559,8 @@ impl Scenario {
 				add(air >> 4 & 1 != 0, 0x2000);
 			}
 		}
-		let immobile = |t: &UnitPrototype| t.has_ability(UnitPrototype::IMMOBILE as i32);
+		let immobile =
+			|prototype: &UnitPrototype| prototype.has_ability(UnitPrototype::IMMOBILE as i32);
 		if version.below(11.0) {
 			debug_output(STR_PRTO_V11_00);
 			for t in types.iter_mut() {

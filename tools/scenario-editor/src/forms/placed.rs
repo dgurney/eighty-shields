@@ -1,22 +1,22 @@
 use super::*;
 use crate::{biq::Owner, layout, objects, records};
 
-pub(super) fn fields(f: &mut Builder<'_>, id: usize) {
-	let row = f.catalog.data.row(b"UNIT", id);
+pub(super) fn fields(builder: &mut Builder<'_>, id: usize) {
+	let row = builder.catalog.data.row(b"UNIT", id);
 	let prototype = number(row, 44);
-	f.record(b"UNIT", id);
-	f.group("Unit");
-	let tile = layout::tile_of(f.catalog.data, b"UNIT", row).unwrap();
-	let mut list = objects::unit_choices(&f.catalog, tile);
+	builder.record(b"UNIT", id);
+	builder.group("Unit");
+	let tile = layout::tile_of(builder.catalog.data, b"UNIT", row).unwrap();
+	let mut list = objects::unit_choices(&builder.catalog, tile);
 	if !list.iter().any(|p| p.0 == prototype) {
-		let name = objects::unit_name(&f.catalog, id);
+		let name = objects::unit_name(&builder.catalog, id);
 		list.push((prototype, name));
 	}
-	f.pick("Unit type", 44, list);
-	f.preview(Preview::Record(b"PRTO"));
-	let owners = objects::owners(&f.catalog, false, true);
+	builder.pick("Unit type", 44, list);
+	builder.preview(Preview::Record(b"PRTO"));
+	let owners = objects::owners(&builder.catalog, false, true);
 	let initial = layout::owner(b"UNIT", row);
-	f.field(
+	builder.field(
 		"Owner",
 		40,
 		Control::Pick(owners),
@@ -31,41 +31,41 @@ pub(super) fn fields(f: &mut Builder<'_>, id: usize) {
 	} else {
 		String::new()
 	};
-	f.field(
+	builder.field(
 		"Custom name",
 		60,
 		Control::Text(TextMode::Line),
 		Value::Text(text),
 		move |draft, v| {
-			let r = draft.edit(b"UNIT", id);
-			r.resize(r.len().max(117), 0);
-			r[60..117].copy_from_slice(&encode(v.text(), 57)?);
+			let edit = draft.edit(b"UNIT", id);
+			edit.resize(edit.len().max(117), 0);
+			edit[60..117].copy_from_slice(&encode(v.text(), 57)?);
 			Ok(())
 		},
 	);
-	f.hint("Leave blank to use the unit type’s name.");
-	f.preview(Preview::Leaders);
-	f.pick("Experience", 36, f.catalog.choices(b"EXPR"));
-	f.group("Behavior");
+	builder.hint("Leave blank to use the unit type’s name.");
+	builder.preview(Preview::Leaders);
+	builder.pick("Experience", 36, builder.catalog.choices(b"EXPR"));
+	builder.group("Behavior");
 	let use_king = row.len() >= 121 && number(row, 117) != 0;
-	f.pick(
+	builder.pick(
 		"AI strategy",
 		48,
-		strategies(&f.catalog, prototype, use_king),
+		strategies(&builder.catalog, prototype, use_king),
 	);
-	f.field(
+	builder.field(
 		"Use civilization-specific king",
 		117,
 		Control::Check,
 		Value::Int(use_king as i32),
 		move |draft, v| {
-			let r = draft.edit(b"UNIT", id);
-			r.resize(r.len().max(121), 0);
-			put(r, 117, v.int());
+			let edit = draft.edit(b"UNIT", id);
+			edit.resize(edit.len().max(121), 0);
+			put(edit, 117, v.int());
 			Ok(())
 		},
 	);
-	f.hint("At game start the owner’s king replaces the selected unit type.");
+	builder.hint("At game start the owner’s king replaces the selected unit type.");
 }
 
 pub(super) fn strategies(catalog: &Catalog<'_>, prototype: i32, king: bool) -> Choices {
@@ -90,12 +90,12 @@ pub(super) fn strategies(catalog: &Catalog<'_>, prototype: i32, king: bool) -> C
 }
 
 pub fn refresh_strategy(fields: &mut [Setting], at: usize, catalog: &Catalog<'_>) {
-	let kind = |f: &Setting, offset: usize, key: map::Key| {
-		matches!(f.binding,Binding::Record(Location{tag:b"UNIT",offset:p,..},_) if p==offset)
-			|| f.parameter() == Some(key)
+	let kind = |setting: &Setting, offset: usize, key: map::Key| {
+		matches!(setting.binding,Binding::Record(Location{tag:b"UNIT",offset:p,..},_) if p==offset)
+			|| setting.parameter() == Some(key)
 	};
-	let prototype = |f: &Setting| kind(f, 44, map::Key::Prototype);
-	let king = |f: &Setting| kind(f, 117, map::Key::King);
+	let prototype = |setting: &Setting| kind(setting, 44, map::Key::Prototype);
+	let king = |setting: &Setting| kind(setting, 117, map::Key::King);
 	if !prototype(&fields[at]) && !king(&fields[at]) {
 		return;
 	}

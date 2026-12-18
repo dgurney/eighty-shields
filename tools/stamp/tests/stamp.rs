@@ -137,40 +137,40 @@ fn commit_stamp(stamps: &str) -> &str {
 
 #[test]
 fn a_tree_without_git_has_no_commit() {
-	let s = Scratch::new();
-	let copy = s.path("copy");
+	let scratch = Scratch::new();
+	let copy = scratch.path("copy");
 	write(&copy, "a.txt", "hello\n");
-	let stamps = s.stamp(&copy, &s.path("copy.rs"));
+	let stamps = scratch.stamp(&copy, &scratch.path("copy.rs"));
 	assert_eq!(commit_stamp(&stamps), "unknown");
-	assert_eq!(stamp_of(&stamps, "INPUTS_KEY"), s.tool_key(&copy));
-	assert_eq!(s.tool_key(&copy).len(), 40);
+	assert_eq!(stamp_of(&stamps, "INPUTS_KEY"), scratch.tool_key(&copy));
+	assert_eq!(scratch.tool_key(&copy).len(), 40);
 }
 
 #[test]
 fn a_checkout_has_its_short_hash() {
-	let s = Scratch::new();
-	let repo = s.repo("repo", &[("a.txt", "hello\n")]);
-	let stamps = s.stamp(&repo, &s.path("repo.rs"));
-	let hash = s.git(&repo, &["rev-parse", "--short", "HEAD"]);
+	let scratch = Scratch::new();
+	let repo = scratch.repo("repo", &[("a.txt", "hello\n")]);
+	let stamps = scratch.stamp(&repo, &scratch.path("repo.rs"));
+	let hash = scratch.git(&repo, &["rev-parse", "--short", "HEAD"]);
 	assert_eq!(hash.len(), 7, "a tiny repository's abbreviation");
 	assert_eq!(commit_stamp(&stamps), hash);
-	s.git(&repo, &["config", "core.abbrev", "12"]);
-	let stamps = s.stamp(&repo, &s.path("repo.rs"));
+	scratch.git(&repo, &["config", "core.abbrev", "12"]);
+	let stamps = scratch.stamp(&repo, &scratch.path("repo.rs"));
 	assert_eq!(
 		commit_stamp(&stamps),
-		s.git(&repo, &["rev-parse", "--short", "HEAD"])
+		scratch.git(&repo, &["rev-parse", "--short", "HEAD"])
 	);
 	assert_eq!(commit_stamp(&stamps).len(), 12);
 }
 
 #[test]
 fn this_checkout_has_gits_short_hash() {
-	let s = Scratch::new();
+	let scratch = Scratch::new();
 	let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-	let stamps = s.stamp(&source, &s.path("source.rs"));
+	let stamps = scratch.stamp(&source, &scratch.path("source.rs"));
 	let expected = if source.join(".git").exists() {
-		let hash = s.git(&source, &["rev-parse", "--short", "HEAD"]);
-		let dirty = !s
+		let hash = scratch.git(&source, &["rev-parse", "--short", "HEAD"]);
+		let dirty = !scratch
 			.git(
 				&source,
 				&[
@@ -192,8 +192,8 @@ fn this_checkout_has_gits_short_hash() {
 
 #[test]
 fn a_dirty_checkout_marks_its_commit() {
-	let s = Scratch::new();
-	let repo = s.repo(
+	let scratch = Scratch::new();
+	let repo = scratch.repo(
 		"repo",
 		&[
 			("a.txt", "hello\n"),
@@ -201,42 +201,54 @@ fn a_dirty_checkout_marks_its_commit() {
 			(".gitignore", "*.tmp\n"),
 		],
 	);
-	let out = s.path("repo.rs");
-	let hash = s.git(&repo, &["rev-parse", "--short", "HEAD"]);
-	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
+	let out = scratch.path("repo.rs");
+	let hash = scratch.git(&repo, &["rev-parse", "--short", "HEAD"]);
+	assert_eq!(commit_stamp(&scratch.stamp(&repo, &out)), hash);
 
 	// Modifying, staging, or reverting a tracked input flips -dirty.
 	write(&repo, "a.txt", "changed\n");
-	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), format!("{hash}-dirty"));
-	s.git(&repo, &["add", "a.txt"]);
-	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), format!("{hash}-dirty"));
-	s.commit(&repo, "update a");
-	let hash = s.git(&repo, &["rev-parse", "--short", "HEAD"]);
-	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
+	assert_eq!(
+		commit_stamp(&scratch.stamp(&repo, &out)),
+		format!("{hash}-dirty")
+	);
+	scratch.git(&repo, &["add", "a.txt"]);
+	assert_eq!(
+		commit_stamp(&scratch.stamp(&repo, &out)),
+		format!("{hash}-dirty")
+	);
+	scratch.commit(&repo, "update a");
+	let hash = scratch.git(&repo, &["rev-parse", "--short", "HEAD"]);
+	assert_eq!(commit_stamp(&scratch.stamp(&repo, &out)), hash);
 
 	// Deleting a tracked input or adding an untracked input marks dirty.
 	std::fs::remove_file(repo.join("a.txt")).unwrap();
-	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), format!("{hash}-dirty"));
+	assert_eq!(
+		commit_stamp(&scratch.stamp(&repo, &out)),
+		format!("{hash}-dirty")
+	);
 	write(&repo, "a.txt", "changed\n");
-	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
+	assert_eq!(commit_stamp(&scratch.stamp(&repo, &out)), hash);
 	write(&repo, "new.txt", "new\n");
-	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), format!("{hash}-dirty"));
+	assert_eq!(
+		commit_stamp(&scratch.stamp(&repo, &out)),
+		format!("{hash}-dirty")
+	);
 	std::fs::remove_file(repo.join("new.txt")).unwrap();
-	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
+	assert_eq!(commit_stamp(&scratch.stamp(&repo, &out)), hash);
 
 	// Ignored files and Markdown files are no build inputs.
 	write(&repo, "scratch.tmp", "ignored\n");
 	write(&repo, "README.md", "edited\n");
 	write(&repo, "notes.md", "untracked\n");
-	assert_eq!(commit_stamp(&s.stamp(&repo, &out)), hash);
+	assert_eq!(commit_stamp(&scratch.stamp(&repo, &out)), hash);
 }
 
 #[test]
 fn unchanged_stamps_leave_the_file_alone() {
-	let s = Scratch::new();
-	let repo = s.repo("repo", &[("a.txt", "hello\n")]);
-	let out = s.path("repo.rs");
-	let first = s.stamp(&repo, &out);
+	let scratch = Scratch::new();
+	let repo = scratch.repo("repo", &[("a.txt", "hello\n")]);
+	let out = scratch.path("repo.rs");
+	let first = scratch.stamp(&repo, &out);
 	let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
 	std::fs::File::options()
 		.write(true)
@@ -244,11 +256,11 @@ fn unchanged_stamps_leave_the_file_alone() {
 		.unwrap()
 		.set_modified(old)
 		.unwrap();
-	assert_eq!(s.stamp(&repo, &out), first);
+	assert_eq!(scratch.stamp(&repo, &out), first);
 	assert_eq!(std::fs::metadata(&out).unwrap().modified().unwrap(), old);
 	write(&repo, "a.txt", "changed\n");
 	assert_ne!(
-		s.stamp(&repo, &out),
+		scratch.stamp(&repo, &out),
 		first,
 		"a change to the tree changes the key"
 	);
@@ -265,10 +277,10 @@ fn a_subdirectory_without_its_own_git_has_no_commit() {
 
 #[test]
 fn a_linked_worktree_has_its_short_hash() {
-	let s = Scratch::new();
-	let repo = s.repo("repo", &[("a.txt", "hello\n")]);
-	let worktree = s.path("worktree");
-	s.git(
+	let scratch = Scratch::new();
+	let repo = scratch.repo("repo", &[("a.txt", "hello\n")]);
+	let worktree = scratch.path("worktree");
+	scratch.git(
 		&repo,
 		&[
 			"worktree",
@@ -279,25 +291,25 @@ fn a_linked_worktree_has_its_short_hash() {
 			"HEAD",
 		],
 	);
-	let stamps = s.stamp(&worktree, &s.path("worktree.rs"));
+	let stamps = scratch.stamp(&worktree, &scratch.path("worktree.rs"));
 	assert_eq!(
 		commit_stamp(&stamps),
-		s.git(&repo, &["rev-parse", "--short", "HEAD"])
+		scratch.git(&repo, &["rev-parse", "--short", "HEAD"])
 	);
 }
 
 #[test]
 fn an_archive_copy_has_no_commit_and_its_commits_key() {
-	let s = Scratch::new();
-	let repo = s.repo(
+	let scratch = Scratch::new();
+	let repo = scratch.repo(
 		"repo",
 		&[("a.txt", "hello\n"), ("docs/notes.md", "notes\n")],
 	);
-	let copy = s.path("copy");
-	s.archive(&repo, &copy);
-	let stamps = s.stamp(&copy, &s.path("copy.rs"));
+	let copy = scratch.path("copy");
+	scratch.archive(&repo, &copy);
+	let stamps = scratch.stamp(&copy, &scratch.path("copy.rs"));
 	assert_eq!(commit_stamp(&stamps), "unknown");
-	assert_eq!(s.tool_key(&copy), s.tool_key(&repo));
+	assert_eq!(scratch.tool_key(&copy), scratch.tool_key(&repo));
 }
 
 #[test]
@@ -414,12 +426,12 @@ mod agreement {
 
 	#[test]
 	fn each_change_to_a_checkout_changes_the_key() {
-		let s = Scratch::new();
-		let repo = sample(&s, "repo");
-		let mut keys = vec![s.key(&repo)];
+		let scratch = Scratch::new();
+		let repo = sample(&scratch, "repo");
+		let mut keys = vec![scratch.key(&repo)];
 		let mut change = |what: &str, f: &dyn Fn()| {
 			f();
-			let key = s.key(&repo);
+			let key = scratch.key(&repo);
 			assert!(!keys.contains(&key), "{what} changes the key");
 			keys.push(key);
 		};
@@ -449,53 +461,57 @@ mod agreement {
 		change("a deleted directory", &|| {
 			std::fs::remove_dir_all(repo.join("data/deep")).unwrap()
 		});
-		let before = s.key(&repo);
+		let before = scratch.key(&repo);
 		write(&repo, "README.md", "more\n");
 		write(&repo, "src/more.md", "new notes\n");
 		std::fs::remove_file(repo.join("docs/notes.md")).unwrap();
-		assert_eq!(s.key(&repo), before, "Markdown is no input");
-		s.commit(&repo, "all of it");
-		assert_eq!(s.commit_key(&repo), before);
+		assert_eq!(scratch.key(&repo), before, "Markdown is no input");
+		scratch.commit(&repo, "all of it");
+		assert_eq!(scratch.commit_key(&repo), before);
 	}
 
 	#[test]
 	fn ignored_files_are_no_input_but_tracked_ones_are() {
-		let s = Scratch::new();
-		let repo = sample(&s, "repo");
-		let clean = s.key(&repo);
+		let scratch = Scratch::new();
+		let repo = sample(&scratch, "repo");
+		let clean = scratch.key(&repo);
 		write(&repo, "build/out.o", "object\n");
 		write(&repo, "build-release/deep/out.o", "object\n");
 		write(&repo, "run.log", "log\n");
 		write(&repo, "src/.gitignore", "*.tmp\n!keep.tmp\n");
-		let with_ignore_file = s.key(&repo);
+		let with_ignore_file = scratch.key(&repo);
 		assert_ne!(
 			with_ignore_file, clean,
 			"an untracked .gitignore is an input"
 		);
 		write(&repo, "src/scratch.tmp", "scratch\n");
 		write(&repo, "src/sub/deeper.tmp", "scratch\n");
-		assert_eq!(s.key(&repo), with_ignore_file, "ignored files are no input");
+		assert_eq!(
+			scratch.key(&repo),
+			with_ignore_file,
+			"ignored files are no input"
+		);
 		write(&repo, "src/keep.tmp", "kept\n");
-		let kept = s.key(&repo);
+		let kept = scratch.key(&repo);
 		assert_ne!(
 			kept, with_ignore_file,
 			"a negated pattern's file is an input"
 		);
 		// A tracked file that an ignore file names stays an input.
 		write(&repo, "build/tracked.txt", "tracked\n");
-		s.git(&repo, &["add", "-f", "build/tracked.txt"]);
-		s.commit(&repo, "tracked under build/");
-		let tracked = s.key(&repo);
+		scratch.git(&repo, &["add", "-f", "build/tracked.txt"]);
+		scratch.commit(&repo, "tracked under build/");
+		let tracked = scratch.key(&repo);
 		assert_ne!(tracked, kept);
 		write(&repo, "build/tracked.txt", "changed\n");
-		let changed = s.key(&repo);
+		let changed = scratch.key(&repo);
 		assert_ne!(
 			changed, tracked,
 			"a change to an ignored tracked file is one"
 		);
 		write(&repo, "build/untracked.txt", "untracked\n");
 		assert_eq!(
-			s.key(&repo),
+			scratch.key(&repo),
 			changed,
 			"an untracked file beside it is still ignored"
 		);
@@ -503,43 +519,43 @@ mod agreement {
 
 	#[test]
 	fn info_exclude_and_the_users_excludes_are_read() {
-		let s = Scratch::new();
-		let repo = sample(&s, "repo");
-		let clean = s.key(&repo);
+		let scratch = Scratch::new();
+		let repo = sample(&scratch, "repo");
+		let clean = scratch.key(&repo);
 		write(&repo, "local.scratch", "mine\n");
 		write(&repo, "global.scratch", "mine\n");
 		write(&repo, "configured.scratch", "mine\n");
-		assert_ne!(s.key(&repo), clean);
+		assert_ne!(scratch.key(&repo), clean);
 		write(&repo, ".git/info/exclude", "local.scratch\n");
 		// The default excludes file, while core.excludesFile is unset.
-		write(&s.home(), ".config/git/ignore", "global.scratch\n");
-		let unconfigured = s.key(&repo);
+		write(&scratch.home(), ".config/git/ignore", "global.scratch\n");
+		let unconfigured = scratch.key(&repo);
 		assert_ne!(unconfigured, clean);
 		write(
-			&s.home(),
+			&scratch.home(),
 			".gitconfig",
 			"[core]\n\texcludesFile = ~/excludes\n",
 		);
-		write(&s.home(), "excludes", "configured.scratch\n");
-		let configured = s.key(&repo);
+		write(&scratch.home(), "excludes", "configured.scratch\n");
+		let configured = scratch.key(&repo);
 		assert_ne!(
 			configured, unconfigured,
 			"a configured excludes file replaces the default one"
 		);
 		write(
-			&s.home(),
+			&scratch.home(),
 			"excludes",
 			"configured.scratch\nglobal.scratch\n",
 		);
-		assert_eq!(s.key(&repo), clean);
+		assert_eq!(scratch.key(&repo), clean);
 	}
 
 	#[test]
 	fn a_linked_worktree_reads_the_common_exclude() {
-		let s = Scratch::new();
-		let repo = sample(&s, "repo");
-		let worktree = s.path("worktree");
-		s.git(
+		let scratch = Scratch::new();
+		let repo = sample(&scratch, "repo");
+		let worktree = scratch.path("worktree");
+		scratch.git(
 			&repo,
 			&[
 				"worktree",
@@ -550,41 +566,41 @@ mod agreement {
 				"HEAD",
 			],
 		);
-		assert_eq!(s.key(&worktree), s.key(&repo));
+		assert_eq!(scratch.key(&worktree), scratch.key(&repo));
 		write(&repo, ".git/info/exclude", "*.scratch\n");
 		write(&worktree, "x.scratch", "mine\n");
-		assert_eq!(s.key(&worktree), s.key(&repo));
+		assert_eq!(scratch.key(&worktree), scratch.key(&repo));
 		write(&worktree, "src/lib.rs", "fn main() { loop {} }\n");
-		assert_ne!(s.key(&worktree), s.key(&repo));
+		assert_ne!(scratch.key(&worktree), scratch.key(&repo));
 	}
 
 	#[test]
 	fn a_copy_without_git_reads_only_its_own_ignore_files() {
-		let s = Scratch::new();
-		let repo = sample(&s, "repo");
-		let commit = s.commit_key(&repo);
-		let copy = s.path("copy");
-		s.archive(&repo, &copy);
-		assert_eq!(s.key(&copy), commit);
+		let scratch = Scratch::new();
+		let repo = sample(&scratch, "repo");
+		let commit = scratch.commit_key(&repo);
+		let copy = scratch.path("copy");
+		scratch.archive(&repo, &copy);
+		assert_eq!(scratch.key(&copy), commit);
 		write(&copy, "build/out.o", "object\n");
-		assert_eq!(s.key(&copy), commit, "its own .gitignore holds");
+		assert_eq!(scratch.key(&copy), commit, "its own .gitignore holds");
 		// None of the user's ignore files apply to a copy.
-		write(&s.home(), ".config/git/ignore", "*.scratch\n");
+		write(&scratch.home(), ".config/git/ignore", "*.scratch\n");
 		write(&copy, "x.scratch", "mine\n");
-		assert_ne!(s.key(&copy), commit);
+		assert_ne!(scratch.key(&copy), commit);
 		std::fs::remove_file(copy.join("x.scratch")).unwrap();
 		// A copy inside a checkout is no part of it, nor it of the checkout.
 		let inner = repo.join("inner");
-		s.archive(&repo, &inner);
-		assert_eq!(s.key(&inner), commit);
+		scratch.archive(&repo, &inner);
+		assert_eq!(scratch.key(&inner), commit);
 		write(&repo, ".git/info/exclude", "/inner/\n");
-		assert_eq!(s.key(&repo), commit);
+		assert_eq!(scratch.key(&repo), commit);
 	}
 
 	#[test]
 	fn line_endings_and_modes_that_git_leaves_to_the_index_keep_the_key() {
-		let s = Scratch::new();
-		let repo = sample(&s, "repo");
+		let scratch = Scratch::new();
+		let repo = sample(&scratch, "repo");
 		write(
 			&repo,
 			".gitattributes",
@@ -592,55 +608,58 @@ mod agreement {
 		);
 		write(&repo, "table.dat", "a\r\nb\r\n");
 		write(&repo, "notes.crlf", "a\nb\n");
-		s.commit(&repo, "attributes");
-		let clean = s.key(&repo);
+		scratch.commit(&repo, "attributes");
+		let clean = scratch.key(&repo);
 		// A Windows checkout: CRLF in text files, no executable bits.
-		s.git(&repo, &["config", "core.autocrlf", "true"]);
-		s.git(&repo, &["config", "core.fileMode", "false"]);
+		scratch.git(&repo, &["config", "core.autocrlf", "true"]);
+		scratch.git(&repo, &["config", "core.fileMode", "false"]);
 		write(&repo, "src/lib.rs", "fn main() {}\r\n");
 		write(&repo, "src.txt", "sorts after src/\r\n");
 		write(&repo, "notes.crlf", "a\r\nb\r\n");
 		chmod(&repo.join("tools/run.sh"), 0o644);
 		chmod(&repo.join("src/lib.rs"), 0o755);
 		// A link checked out as a file of its target's name (core.symlinks).
-		s.git(&repo, &["config", "core.symlinks", "false"]);
+		scratch.git(&repo, &["config", "core.symlinks", "false"]);
 		std::fs::remove_file(repo.join("link")).unwrap();
 		write(&repo, "link", "src/lib.rs");
-		assert_eq!(s.key(&repo), clean);
+		assert_eq!(scratch.key(&repo), clean);
 		// A new file's CRLF become LF; a committed file's CRLF stay.
 		write(&repo, "new.txt", "new\n");
-		let new = s.key(&repo);
+		let new = scratch.key(&repo);
 		write(&repo, "new.txt", "new\r\n");
-		assert_eq!(s.key(&repo), new);
+		assert_eq!(scratch.key(&repo), new);
 		write(&repo, "data/deep/er/table.txt", "1\t2\r\n3\t4\r\n5\r\n");
-		assert_ne!(s.key(&repo), new);
+		assert_ne!(scratch.key(&repo), new);
 	}
 
 	#[test]
 	fn an_embedded_repository_is_its_commit() {
-		let s = Scratch::new();
-		let repo = sample(&s, "repo");
-		let clean = s.key(&repo);
-		let inner = s.repo("repo/vendor/inner", &[("x.txt", "x\n")]);
-		let embedded = s.key(&repo);
+		let scratch = Scratch::new();
+		let repo = sample(&scratch, "repo");
+		let clean = scratch.key(&repo);
+		let inner = scratch.repo("repo/vendor/inner", &[("x.txt", "x\n")]);
+		let embedded = scratch.key(&repo);
 		assert_ne!(embedded, clean);
 		write(&inner, "x.txt", "changed\n");
-		assert_eq!(s.key(&repo), embedded, "only its commit counts");
-		s.commit(&inner, "moved on");
-		assert_ne!(s.key(&repo), embedded);
+		assert_eq!(scratch.key(&repo), embedded, "only its commit counts");
+		scratch.commit(&inner, "moved on");
+		assert_ne!(scratch.key(&repo), embedded);
 	}
 
 	#[test]
 	fn a_repository_without_commits_keys_what_it_holds() {
-		let s = Scratch::new();
-		let repo = s.path("repo");
+		let scratch = Scratch::new();
+		let repo = scratch.path("repo");
 		std::fs::create_dir_all(&repo).unwrap();
-		s.git(&repo, &["init", "-q", "-b", "main"]);
-		assert_eq!(s.key(&repo), "4b825dc642cb6eb9a060e54bf8d69288fbee4904");
+		scratch.git(&repo, &["init", "-q", "-b", "main"]);
+		assert_eq!(
+			scratch.key(&repo),
+			"4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+		);
 		write(&repo, "a.txt", "hello\n");
 		write(&repo, ".gitignore", "*.o\n");
 		write(&repo, "b.o", "object\n");
-		s.key(&repo);
+		scratch.key(&repo);
 	}
 
 	#[test]

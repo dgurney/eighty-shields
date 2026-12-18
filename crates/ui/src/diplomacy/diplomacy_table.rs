@@ -148,11 +148,11 @@ fn draw_offers(cx: &mut UiCx<'_>, id: WindowId, ours: bool) -> bool {
 	let list = offers(cx, id, ours);
 	let (items, count) = (items_of(list), list.count);
 	let first = |cx: &UiCx<'_>| {
-		let f = form(cx, id);
+		let form_data = form(cx, id);
 		if ours {
-			f.first_our_offer
+			form_data.first_our_offer
 		} else {
-			f.first_their_offer
+			form_data.first_their_offer
 		}
 	};
 	let mut lasts = false;
@@ -164,26 +164,26 @@ fn draw_offers(cx: &mut UiCx<'_>, id: WindowId, ours: bool) -> bool {
 				// Blue under the mouse, and a treaty also where the mouse is
 				// over its row on the other side.
 				let hovered = {
-					let f = form(cx, id);
-					if f.mode != 2 {
+					let form_data = form(cx, id);
+					if form_data.mode != 2 {
 						false
 					} else if (if ours {
-						f.hovered_our_offer
+						form_data.hovered_our_offer
 					} else {
-						f.hovered_their_offer
+						form_data.hovered_their_offer
 					}) == row
 					{
 						true
 					} else {
 						let across = if ours {
-							f.hovered_their_offer
+							form_data.hovered_their_offer
 						} else {
-							f.hovered_our_offer
+							form_data.hovered_our_offer
 						};
 						let across_first = if ours {
-							f.first_their_offer
+							form_data.first_their_offer
 						} else {
-							f.first_our_offer
+							form_data.first_our_offer
 						};
 						across != -1
 							&& across == n - across_first
@@ -371,11 +371,11 @@ fn draw_deals(cx: &mut UiCx<'_>, id: WindowId) {
 						style(cx, surface, grey);
 					} else {
 						// Blue with the mouse over the deal's rows.
-						let f = form(cx, id);
+						let form_data = form(cx, id);
 						let hovered = if our_side {
-							f.hovered_our_offer
+							form_data.hovered_our_offer
 						} else {
-							f.hovered_their_offer
+							form_data.hovered_their_offer
 						};
 						if row - first <= hovered && rows - first + row > hovered {
 							style_blue(cx, surface);

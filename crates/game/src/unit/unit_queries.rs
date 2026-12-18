@@ -29,19 +29,19 @@ fn road_rate(gs: &GameState) -> i32 {
 	gs.scenario.rules.road_movement_rate
 }
 
-fn race_of(gs: &GameState, p: i32) -> i32 {
-	player(gs, p as u32).race
+fn race_of(gs: &GameState, player_slot: i32) -> i32 {
+	player(gs, player_slot as u32).race
 }
-fn contact_of(gs: &GameState, p: i32, other: i32) -> u32 {
-	player(gs, p as u32).contact[other as usize]
+fn contact_of(gs: &GameState, player_slot: i32, other: i32) -> u32 {
+	player(gs, player_slot as u32).contact[other as usize]
 }
 
 fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
 	scenario::unit_type(gs, r#type).has_ability(ability as i32)
 }
 
-fn is_army(gs: &GameState, u: UnitRef) -> bool {
-	type_has(gs, gs.units[u].r#type, UnitPrototype::ARMY)
+fn is_army(gs: &GameState, unit: UnitRef) -> bool {
+	type_has(gs, gs.units[unit].r#type, UnitPrototype::ARMY)
 }
 
 /// Rounded mean of an army's member strengths, or -1 if empty.
@@ -52,9 +52,9 @@ fn mean(sum: i32, count: i32) -> i32 {
 	((sum as u32).wrapping_add((count / 2) as u32) as i32) / count
 }
 
-fn army_strength(gs: &GameState, u: UnitRef, strength: fn(&GameState, UnitRef) -> i32) -> i32 {
+fn army_strength(gs: &GameState, unit: UnitRef, strength: fn(&GameState, UnitRef) -> i32) -> i32 {
 	let (mut sum, mut count) = (-1i32, 0i32);
-	for other in Unit::passengers(gs, u) {
+	for other in Unit::passengers(gs, unit) {
 		count += 1;
 		let v = strength(gs, other);
 		sum = if sum == -1 {
@@ -66,11 +66,11 @@ fn army_strength(gs: &GameState, u: UnitRef, strength: fn(&GameState, UnitRef) -
 	mean(sum, count)
 }
 
-fn protector_slots(u: &Unit) -> u32 {
-	u.protectors.ids.size()
+fn protector_slots(unit: &Unit) -> u32 {
+	unit.protectors.ids.size()
 }
-fn protector_at(u: &Unit, k: u32) -> i32 {
-	u.protectors.ids.items()[k as usize]
+fn protector_at(unit: &Unit, k: u32) -> i32 {
+	unit.protectors.ids.items()[k as usize]
 }
 
 impl Unit {
@@ -168,13 +168,13 @@ impl Unit {
 	/// start by `first`), -1 with `walk` -1 after the last; and whether `id` is
 	/// one.
 	pub fn protector_count(gs: &mut GameState, unit: UnitRef, here: bool) -> i32 {
-		let u = &gs.units[unit];
+		let unit_data = &gs.units[unit];
 		let mut n = 0;
-		if u.protectors.ids.first.is_none() {
+		if unit_data.protectors.ids.first.is_none() {
 			return 0;
 		}
-		for k in 0..protector_slots(u) {
-			let id = protector_at(u, k);
+		for k in 0..protector_slots(unit_data) {
+			let id = protector_at(unit_data, k);
 			if id == -1 {
 				continue;
 			}
@@ -182,7 +182,7 @@ impl Unit {
 				continue;
 			};
 			let other = &gs.units[other];
-			if !here || (u.x == other.x && u.y == other.y) {
+			if !here || (unit_data.x == other.x && unit_data.y == other.y) {
 				n += 1;
 			}
 		}
@@ -224,9 +224,10 @@ impl Unit {
 
 	/// Whether it may teleport: in no army or transport, and its type able to.
 	pub fn can_teleport_at_all(gs: &mut GameState, unit: UnitRef) -> bool {
-		let u = &gs.units[unit];
-		u.container == -1
-			&& scenario::unit_type(gs, u.r#type).actions[UnitPrototype::SPECIAL_ACTIONS as usize]
+		let unit_data = &gs.units[unit];
+		unit_data.container == -1
+			&& scenario::unit_type(gs, unit_data.r#type).actions
+				[UnitPrototype::SPECIAL_ACTIONS as usize]
 				& TELEPORT_ACTION
 				!= 0
 	}
@@ -240,8 +241,8 @@ impl Unit {
 	/// fewest of its units' and a move more.
 	pub fn max_move_points(gs: &GameState, unit: UnitRef) -> i32 {
 		let by_type = || {
-			let u = &gs.units[unit];
-			scenario::unit_type(gs, u.r#type).max_move_points(gs, u.owner)
+			let unit_data = &gs.units[unit];
+			scenario::unit_type(gs, unit_data.r#type).max_move_points(gs, unit_data.owner)
 		};
 		if !is_army(gs, unit) {
 			return by_type();
@@ -271,13 +272,13 @@ impl Unit {
 				};
 			}
 		}
-		let u = &gs.units[unit];
+		let unit_data = &gs.units[unit];
 		if hp == -1 {
 			let levels = gs.scenario.experience.as_deref().unwrap_or_default();
-			hp = levels[u.experience as u32 as usize].base_hit_points;
+			hp = levels[unit_data.experience as u32 as usize].base_hit_points;
 		}
 		let full = (hp as u32)
-			.wrapping_add(scenario::unit_type(gs, u.r#type).hit_point_bonus as u32)
+			.wrapping_add(scenario::unit_type(gs, unit_data.r#type).hit_point_bonus as u32)
 			as i32;
 		if full > 1 { full } else { 1 }
 	}
@@ -301,9 +302,13 @@ impl Unit {
 				return mean;
 			}
 		}
-		let u = &gs.units[unit];
-		let d = scenario::unit_type(gs, u.r#type).defence;
-		if u.charmed != 0 && d > 1 { d >> 1 } else { d }
+		let unit_data = &gs.units[unit];
+		let prototype = scenario::unit_type(gs, unit_data.r#type).defence;
+		if unit_data.charmed != 0 && prototype > 1 {
+			prototype >> 1
+		} else {
+			prototype
+		}
 	}
 
 	/// Whether it sees (x, y): a sea unit fortified or on air superiority sees the
@@ -312,12 +317,12 @@ impl Unit {
 	/// sight_mask, a bit per tile of the 25 around it).
 	pub fn can_see_tile(gs: &GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 		let map = &gs.scenario.map;
-		let u = &gs.units[unit];
-		let (ux, uy) = (u.x, u.y);
+		let unit_data = &gs.units[unit];
+		let (ux, uy) = (unit_data.x, unit_data.y);
 		let d = map.distance_sum(ux, uy, x, y);
-		let r#type = scenario::unit_type(gs, u.r#type);
+		let r#type = scenario::unit_type(gs, unit_data.r#type);
 		if r#type.unit_class == UnitPrototype::SEA
-			&& (u.orders == Unit::FORTIFIED || u.orders == Unit::AIR_SUPERIORITY)
+			&& (unit_data.orders == Unit::FORTIFIED || unit_data.orders == Unit::AIR_SUPERIORITY)
 			&& d <= 3
 		{
 			let tile = |tx: i32, ty: i32| &gs.tiles[map.tile_at(gs, tx, ty)];
@@ -329,7 +334,7 @@ impl Unit {
 			return false;
 		}
 		let of_army = Unit::army_type(gs, unit);
-		if type_has(gs, u.r#type, UnitPrototype::RADAR) {
+		if type_has(gs, unit_data.r#type, UnitPrototype::RADAR) {
 			return true;
 		}
 		if of_army != NO_TYPE && type_has(gs, of_army, UnitPrototype::RADAR) {
@@ -347,14 +352,14 @@ impl Unit {
 	#[inline]
 	pub fn is_visible_to(gs: &GameState, mut unit: UnitRef, player: i32, unused: u32) -> bool {
 		loop {
-			let u = &gs.units[unit];
-			if u.owner == player {
+			let unit_data = &gs.units[unit];
+			if unit_data.owner == player {
 				return true;
 			}
-			if u.container == -1 {
+			if unit_data.container == -1 {
 				break;
 			}
-			let Some(container) = find_unit(gs, u.container) else {
+			let Some(container) = find_unit(gs, unit_data.container) else {
 				return true;
 			};
 			unit = container;
@@ -370,8 +375,8 @@ impl Unit {
 			return false;
 		}
 		let setup = &gs.scenario.game_setup;
-		let u = &gs.units[unit];
-		let owner = u.owner;
+		let unit_data = &gs.units[unit];
+		let owner = unit_data.owner;
 		if setup.civ_alliance(race_of(gs, owner)) != 0 {
 			let ours = setup.civ_alliance(race_of(gs, owner));
 			if setup.civ_alliance(race_of(gs, player)) == ours {
@@ -382,7 +387,7 @@ impl Unit {
 			return true;
 		}
 		let map = &gs.scenario.map;
-		let (ux, uy) = (u.x, u.y);
+		let (ux, uy) = (unit_data.x, unit_data.y);
 		let mut next = unused as i32;
 		let mut s = Stack { next: &mut next };
 		for n in 1..SIGHT_TILES {
@@ -446,14 +451,14 @@ impl Unit {
 		let mut count = 0;
 		let mut slot = s.first(gs, t);
 		while slot != -1 {
-			if let Some(v) = find_unit(gs, slot)
-				&& gs.units[v].container == army
+			if let Some(other_unit) = find_unit(gs, slot)
+				&& gs.units[other_unit].container == army
 			{
 				count += 1;
 				let strength = if defending {
-					Unit::defence_strength(gs, v)
+					Unit::defence_strength(gs, other_unit)
 				} else {
-					Unit::attack_strength(gs, v)
+					Unit::attack_strength(gs, other_unit)
 				};
 				sum = (f64::from(strength) + f64::from(sum)) as f32;
 			}
@@ -473,16 +478,16 @@ impl Unit {
 		while let Some(a) = Unit::containing_army(gs, outer) {
 			outer = a;
 		}
-		let o = &gs.units[outer];
-		if scenario::unit_type(gs, o.r#type).unit_class != UnitPrototype::LAND {
+		let outer_unit = &gs.units[outer];
+		if scenario::unit_type(gs, outer_unit.r#type).unit_class != UnitPrototype::LAND {
 			return 0;
 		}
 		let map = &gs.scenario.map;
-		let t = map.tile_at(gs, o.x, o.y);
+		let t = map.tile_at(gs, outer_unit.x, outer_unit.y);
 		if gs.tiles[t].is_water() {
 			return 0;
 		}
-		if o.orders != Unit::FORTIFIED {
+		if outer_unit.orders != Unit::FORTIFIED {
 			return 0;
 		}
 		if Unit::moves_left(gs, outer) <= 0 {
@@ -520,25 +525,26 @@ impl Unit {
 	/// Whether the player at the screen can still move it: a person's, not
 	/// automated, without orders, with moves left and not in a group's move.
 	pub fn can_move(gs: &GameState, unit: UnitRef) -> bool {
-		let u = &gs.units[unit];
-		if gs.game.human_players & 1u32 << (player(gs, u.owner as u32).id as u32 & 31) == 0 {
+		let unit_data = &gs.units[unit];
+		if gs.game.human_players & 1u32 << (player(gs, unit_data.owner as u32).id as u32 & 31) == 0
+		{
 			return false;
 		}
-		if u.automated != 0 || u.orders != Unit::NO_ORDERS {
+		if unit_data.automated != 0 || unit_data.orders != Unit::NO_ORDERS {
 			return false;
 		}
 		if Unit::moves_left(gs, unit) == 0 {
 			return false;
 		}
-		u.stack_move == 0
+		unit_data.stack_move == 0
 	}
 
 	/// Its turn given up: a damaged unit that has not moved rests (it heals),
 	/// and its moves are used.
 	pub fn skip_turn(gs: &mut GameState, unit: UnitRef) {
-		let u = &mut gs.units[unit];
-		if u.damage > 0 && u.moves_used == 0 {
-			u.status |= RESTS;
+		let unit_data = &mut gs.units[unit];
+		if unit_data.damage > 0 && unit_data.moves_used == 0 {
+			unit_data.status |= RESTS;
 		}
 		let max = Unit::max_move_points(gs, unit);
 		gs.units[unit].moves_used = max;

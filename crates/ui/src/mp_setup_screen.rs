@@ -338,26 +338,26 @@ impl NetSetupWindow {
 		self.number_spot(slot - 1)
 	}
 
-	/// `owes_record[p] = 1` for a player `p` of 0 to 31, as the draws of a
+	/// `owes_record[player_index] = 1` for a player `player_index` of 0 to 31, as the draws of a
 	/// saved game's rows write it: a player past the nine slots sets the
 	/// byte of the fields after them that the original's write reaches
 	/// (their padding, `session_name_flag`, `opened_at` and `joined`).
-	pub fn set_owes_record(&mut self, p: usize) {
-		match p {
-			0..=8 => self.owes_record[p] = 1,
-			9..=11 => self.pad_73f61[p - 9] = 1,
+	pub fn set_owes_record(&mut self, player_index: usize) {
+		match player_index {
+			0..=8 => self.owes_record[player_index] = 1,
+			9..=11 => self.pad_73f61[player_index - 9] = 1,
 			12..=15 => {
 				let mut b = self.session_name_flag.to_le_bytes();
-				b[p - 12] = 1;
+				b[player_index - 12] = 1;
 				self.session_name_flag = i32::from_le_bytes(b);
 			}
 			16..=19 => {
 				let mut b = self.opened_at.to_le_bytes();
-				b[p - 16] = 1;
+				b[player_index - 16] = 1;
 				self.opened_at = u32::from_le_bytes(b);
 			}
-			20..=28 => self.joined[p - 20] = 1,
-			29..=31 => self.pad_73f75[p - 29] = 1,
+			20..=28 => self.joined[player_index - 20] = 1,
+			29..=31 => self.pad_73f75[player_index - 29] = 1,
 			_ => {}
 		}
 	}

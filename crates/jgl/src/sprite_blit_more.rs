@@ -43,8 +43,8 @@ fn clipped(
 	y: i32,
 ) -> Option<Rect> {
 	let (width, height) = {
-		let s = sprite::live(jgl, sprite);
-		(s.width, s.height)
+		let surface_data = sprite::live(jgl, sprite);
+		(surface_data.width, surface_data.height)
 	};
 	let r = Rect {
 		left: x,
@@ -238,10 +238,10 @@ impl JglSprite {
 		if sprite::live(jgl, alpha).color_depth() != 8 {
 			return BAD_BITS;
 		}
-		let s = sprite::live(jgl, sprite);
-		let own = s.palette;
+		let surface_data = sprite::live(jgl, sprite);
+		let own = surface_data.palette;
 		if palette.is_some() {
-			s.palette = palette;
+			surface_data.palette = palette;
 		}
 		let result = Self::draw_antialiased_8_to_16(jgl, sprite, alpha, under, onto, x, y, global);
 		sprite::live(jgl, sprite).palette = own;
@@ -359,11 +359,11 @@ impl JglSprite {
 		palette: Option<JglPaletteRef>,
 	) -> u32 {
 		let surface = surface.expect("a masked draw's surface is given");
-		let s = surface::live(jgl, surface);
-		let height = s.height();
-		let area = height * s.width();
-		let last = area - s.width() * (y as u32) - (x as u32);
-		if s.format().bits != 16 {
+		let surface_data = surface::live(jgl, surface);
+		let height = surface_data.height();
+		let area = height * surface_data.width();
+		let last = area - surface_data.width() * (y as u32) - (x as u32);
+		if surface_data.format().bits != 16 {
 			return BAD_BITS;
 		}
 		if sprite::live(jgl, sprite).color_depth() != 8 {
@@ -376,14 +376,14 @@ impl JglSprite {
 		let skip = surface::live(jgl, surface).width() - (sprite::live(jgl, sprite).width as u32);
 		let to = surface::live(jgl, surface).get_data_at(x, y);
 		let dc = surface::live(jgl, surface).dc;
-		let s = sprite::live(jgl, sprite);
-		let own = s.palette;
+		let surface_data = sprite::live(jgl, sprite);
+		let own = surface_data.palette;
 		if palette.is_some() {
-			s.palette = palette;
+			surface_data.palette = palette;
 		}
-		let (sprite_width, sprite_height) = (s.width, s.height);
+		let (sprite_width, sprite_height) = (surface_data.width, surface_data.height);
 		// The entries of the palette that slot 0x20 reads them from.
-		let entries = s.palette.map(|palette| {
+		let entries = surface_data.palette.map(|palette| {
 			jgl.palettes
 				.get(palette)
 				.expect("a masked sprite's palette is live")
@@ -470,10 +470,10 @@ impl JglSprite {
 		global: Option<&mut dyn PaletteHolder>,
 	) -> u32 {
 		let global = global_palette(global);
-		let s = sprite::live(jgl, sprite);
-		let own = s.palette;
+		let surface_data = sprite::live(jgl, sprite);
+		let own = surface_data.palette;
 		if palette.is_some() {
-			s.palette = palette;
+			surface_data.palette = palette;
 		}
 		let result = Self::draw_civ3_units_8_to_16(jgl, sprite, under, x, y, shades, onto, global);
 		sprite::live(jgl, sprite).palette = own;
@@ -499,10 +499,10 @@ impl JglSprite {
 			return BAD_FORMAT;
 		}
 		let global = global_palette(global);
-		let s = sprite::live(jgl, sprite);
-		let own = s.palette;
+		let surface_data = sprite::live(jgl, sprite);
+		let own = surface_data.palette;
 		if palette.is_some() {
-			s.palette = palette;
+			surface_data.palette = palette;
 		}
 		let result = Self::draw_civ3_units_scaled_8_to_16(
 			jgl, sprite, under, x, y, scale_x, unit, shades, onto, global,

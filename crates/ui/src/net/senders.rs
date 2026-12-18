@@ -213,11 +213,11 @@ pub fn send_unit_activate(cx: &mut UiCx<'_>, unit: UnitRef) {
 		return;
 	}
 	let mut message = made::<UnitActivateMessage>(cx);
-	let u = &cx.gs.units[unit];
-	message.owner = u.owner;
-	message.unit = u.id;
-	message.x = u.x;
-	message.y = u.y;
+	let unit_data = &cx.gs.units[unit];
+	message.owner = unit_data.owner;
+	message.unit = unit_data.id;
+	message.x = unit_data.x;
+	message.y = unit_data.y;
 	send(cx, &mut message);
 }
 
@@ -228,12 +228,12 @@ pub fn send_goto(cx: &mut UiCx<'_>, unit: UnitRef, x: i32, y: i32) {
 	}
 	let mut message = made::<GoToMessage>(cx);
 	message.player = screen_player(cx);
-	let u = &cx.gs.units[unit];
-	message.unit = u.id;
+	let unit_data = &cx.gs.units[unit];
+	message.unit = unit_data.id;
 	message.goto_x = x;
 	message.goto_y = y;
-	message.x = u.x;
-	message.y = u.y;
+	message.x = unit_data.x;
+	message.y = unit_data.y;
 	send(cx, &mut message);
 }
 
@@ -271,9 +271,9 @@ pub fn send_city_queue_change(
 	selected: i32,
 ) {
 	let mut message = made::<CityQueueChangeMessage>(cx);
-	let c = &cx.gs.cities[city];
-	message.owner = i32::from(c.owner);
-	message.city = c.id;
+	let city_data = &cx.gs.cities[city];
+	message.owner = i32::from(city_data.owner);
+	message.city = city_data.id;
 	message.r#type = r#type;
 	message.id = id;
 	message.row = row;
@@ -361,10 +361,10 @@ pub fn send_construct_to(cx: &mut UiCx<'_>, unit: i32, x: i32, y: i32, orders: i
 	if !may_act(cx) {
 		return;
 	}
-	let Some(u) = find_unit(cx.gs, unit) else {
+	let Some(unit_ref) = find_unit(cx.gs, unit) else {
 		return;
 	};
-	let (uy, ux) = (cx.gs.units[u].y, cx.gs.units[u].x);
+	let (uy, ux) = (cx.gs.units[unit_ref].y, cx.gs.units[unit_ref].x);
 	let mut message = made::<ConstructToMessage>(cx);
 	message.unit = unit;
 	message.target_x = x;
@@ -420,10 +420,10 @@ pub fn send_mobilization_level(cx: &mut UiCx<'_>, player: i32, mobilized: i32) {
 /// (0x004736b0, mp_send_stack_remove) A unit left its group. The unit whose
 /// id the list no longer holds sends nothing.
 pub fn send_stack_remove(cx: &mut UiCx<'_>, unit: i32) {
-	let Some(u) = find_unit(cx.gs, unit) else {
+	let Some(unit_ref) = find_unit(cx.gs, unit) else {
 		return;
 	};
-	let (uy, ux) = (cx.gs.units[u].y, cx.gs.units[u].x);
+	let (uy, ux) = (cx.gs.units[unit_ref].y, cx.gs.units[unit_ref].x);
 	let mut message = made::<StackRemoveMessage>(cx);
 	message.unit = unit;
 	message.x = ux;
@@ -712,10 +712,10 @@ pub fn send_complete_bombard(
 /// (0x00475940, mp_send_promote) A unit's experience. The unit
 /// whose id the list no longer holds sends nothing.
 pub fn send_promote(cx: &mut UiCx<'_>, unit: i32, experience: i32) {
-	let Some(u) = find_unit(cx.gs, unit) else {
+	let Some(unit_ref) = find_unit(cx.gs, unit) else {
 		return;
 	};
-	let (uy, ux) = (cx.gs.units[u].y, cx.gs.units[u].x);
+	let (uy, ux) = (cx.gs.units[unit_ref].y, cx.gs.units[unit_ref].x);
 	let mut message = made::<PromoteMessage>(cx);
 	message.unit = unit;
 	message.experience = experience;
@@ -1060,8 +1060,8 @@ fn governor_of(cx: &UiCx<'_>) -> (u32, u32, u32) {
 		None
 	};
 	if let Some(capital) = capital {
-		let c = &gs.cities[capital];
-		(c.governor(), c.build_never(), c.build_often())
+		let city = &gs.cities[capital];
+		(city.governor(), city.build_never(), city.build_often())
 	} else {
 		let setup = &gs.new_game;
 		(setup.governor, setup.governor_never, setup.governor_often)
@@ -1072,10 +1072,10 @@ fn governor_of(cx: &UiCx<'_>) -> (u32, u32, u32) {
 fn territory_under(cx: &UiCx<'_>, unit: UnitRef) -> i32 {
 	let gs = &*cx.gs;
 	let map = &gs.scenario.map;
-	let u = &gs.units[unit];
+	let unit_data = &gs.units[unit];
 	let index = ((map.width >> 1) as u32)
-		.wrapping_mul(u.y as u32)
-		.wrapping_add(((u.x as u32) & 0xffff) >> 1)
+		.wrapping_mul(unit_data.y as u32)
+		.wrapping_add(((unit_data.x as u32) & 0xffff) >> 1)
 		& 0xffff;
 	let tile = map.tile(gs, index as i32);
 	i32::from(gs.tiles[tile].territory())
@@ -1113,10 +1113,10 @@ pub fn send_build_city(cx: &mut UiCx<'_>, unit: Option<UnitRef>) {
 	}
 	let name = cx.es.entered_text[0];
 	message.name.assign(name.view());
-	let u = &cx.gs.units[unit];
-	message.unit = u.id;
-	message.x = u.x;
-	message.y = u.y;
+	let unit_data = &cx.gs.units[unit];
+	message.unit = unit_data.id;
+	message.x = unit_data.x;
+	message.y = unit_data.y;
 	civ3_game::prefs::read_setup(&mut cx.rules(), 0);
 	(message.governor, message.build_never, message.build_often) = governor_of(cx);
 	cx.gs.units[unit].status |= Unit::FOUNDING_SENT;
@@ -1159,17 +1159,18 @@ pub fn send_call_diplo_vote(cx: &mut UiCx<'_>) {
 			let Some(city) = gs.city_list.object(id) else {
 				continue;
 			};
-			let c = &gs.cities[city];
-			let citizens = c.population.size;
-			let people = &mut counts[usize::from(c.owner)];
+			let city_data = &gs.cities[city];
+			let citizens = city_data.population.size;
+			let people = &mut counts[usize::from(city_data.owner)];
 			*people = (*people as u32).wrapping_add(citizens as u32) as i32;
 			total_people = total_people.wrapping_add(citizens as u32);
 		}
 	}
-	let people = |p: usize| counts[p];
-	let land = |p: usize| counts[LAND_AT + p];
-	let in_game =
-		|cx: &UiCx<'_>, p: usize| cx.gs.game.active_players & bit(cx.gs.players[p].id) != 0;
+	let people = |player_index: usize| counts[player_index];
+	let land = |player_index: usize| counts[LAND_AT + player_index];
+	let in_game = |cx: &UiCx<'_>, player_index: usize| {
+		cx.gs.game.active_players & bit(cx.gs.players[player_index].id) != 0
+	};
 	let quarter = |total: u32| total as i32 / 4;
 	let mut candidates = [0u8; Leader::COUNT as usize];
 	let mut count = 0;
@@ -1309,10 +1310,10 @@ pub fn send_city_production(cx: &mut UiCx<'_>, city: CityRef, r#type: i32, id: i
 		return;
 	}
 	let mut message = made::<CityProductionMessage>(cx);
-	let c = &cx.gs.cities[city];
-	message.owner = i32::from(c.owner);
+	let city_data = &cx.gs.cities[city];
+	message.owner = i32::from(city_data.owner);
 	message.id = id;
-	message.city = c.id;
+	message.city = city_data.id;
 	message.r#type = r#type;
 	send(cx, &mut message);
 }
@@ -1369,11 +1370,11 @@ pub fn send_move_unit(cx: &mut UiCx<'_>, unit: Option<UnitRef>, direction: i32) 
 	}
 	let mut message = made::<MoveUnitMessage>(cx);
 	message.player = screen_player(cx);
-	let u = &cx.gs.units[unit];
-	message.unit = u.id;
+	let unit_data = &cx.gs.units[unit];
+	message.unit = unit_data.id;
 	message.direction = direction;
-	message.x = u.x;
-	message.y = u.y;
+	message.x = unit_data.x;
+	message.y = unit_data.y;
 	send(cx, &mut message);
 }
 
@@ -1394,11 +1395,11 @@ pub fn send_move_ignore_blitz(cx: &mut UiCx<'_>, unit: Option<UnitRef>, directio
 	}
 	let mut message = made::<MoveIgnoreBlitzMessage>(cx);
 	message.player = screen_player(cx);
-	let u = &cx.gs.units[unit];
-	message.unit = u.id;
+	let unit_data = &cx.gs.units[unit];
+	message.unit = unit_data.id;
 	message.direction = direction;
-	message.x = u.x;
-	message.y = u.y;
+	message.x = unit_data.x;
+	message.y = unit_data.y;
 	send(cx, &mut message);
 }
 
@@ -1438,8 +1439,8 @@ fn send_unit_message<M: UnitPlace>(cx: &mut UiCx<'_>, unit: UnitRef, time: u32) 
 	}
 	let mut message = made::<M>(cx);
 	let (x, id, y) = {
-		let u = &cx.gs.units[unit];
-		(u.x, u.id, u.y)
+		let unit_data = &cx.gs.units[unit];
+		(unit_data.x, unit_data.id, unit_data.y)
 	};
 	message.place(screen_player(cx), id, x, y);
 	let due = due_after(cx);
@@ -1583,30 +1584,30 @@ pub fn send_unit_action(cx: &mut UiCx<'_>, unit: i32, command: u32) {
 	}
 	// The unit where the list holds it, and not the item base alone
 	// (0x004714f8..0x00471513).
-	let Some(u) = cx.gs.unit_list.object(unit) else {
+	let Some(unit_ref) = cx.gs.unit_list.object(unit) else {
 		return;
 	};
-	if !Unit::can_perform_action(&mut cx.rules(), u, command) {
+	if !Unit::can_perform_action(&mut cx.rules(), unit_ref, command) {
 		return;
 	}
 	if command == UnitPrototype::PILLAGE_ACTION {
-		let territory = territory_under(cx, u);
-		if unit_needs_war(cx, u, territory, false) {
-			let territory = territory_under(cx, u);
-			if !Unit::act_of_aggression(&mut cx.rules(), u, territory, true) {
+		let territory = territory_under(cx, unit_ref);
+		if unit_needs_war(cx, unit_ref, territory, false) {
+			let territory = territory_under(cx, unit_ref);
+			if !Unit::act_of_aggression(&mut cx.rules(), unit_ref, territory, true) {
 				return;
 			}
 		}
 		let mut action = AnimationMessage::default();
-		let id = cx.gs.units[u].id;
+		let id = cx.gs.units[unit_ref].id;
 		action.make(cx, id, 3, -1, 0, 4, -1, -1, 0, -1);
 		crate::net::poll::send_message_to_all(cx, &mut action);
 		return;
 	}
-	if command == UnitPrototype::UPGRADE_ACTION && Console::confirm_upgrade(cx, u) == 0 {
+	if command == UnitPrototype::UPGRADE_ACTION && Console::confirm_upgrade(cx, unit_ref) == 0 {
 		return;
 	}
-	let (y, x) = (cx.gs.units[u].y, cx.gs.units[u].x);
+	let (y, x) = (cx.gs.units[unit_ref].y, cx.gs.units[unit_ref].x);
 	let mut message = made::<UnitActionMessage>(cx);
 	message.command = command;
 	message.player = screen_player(cx);
@@ -1655,19 +1656,19 @@ pub fn send_stack_movement(
 	if !may_act(cx) {
 		return;
 	}
-	let Some(u) = cx.gs.unit_list.object(unit) else {
+	let Some(unit_ref) = cx.gs.unit_list.object(unit) else {
 		return;
 	};
-	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (ux, uy) = (cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 	let direction = cx.gs.scenario.map.neighbor_index(ux, uy, x, y, 9);
 	if direction != -1 {
 		let mut holders = DestinationInfo::default();
-		Unit::destination_info_toward(cx.gs, u, direction, &mut holders);
-		if !Unit::act_of_aggression(&mut cx.rules(), u, holders.holder, true) {
+		Unit::destination_info_toward(cx.gs, unit_ref, direction, &mut holders);
+		if !Unit::act_of_aggression(&mut cx.rules(), unit_ref, holders.holder, true) {
 			return;
 		}
 	}
-	let (from_y, from_x) = (cx.gs.units[u].y, cx.gs.units[u].x);
+	let (from_y, from_x) = (cx.gs.units[unit_ref].y, cx.gs.units[unit_ref].x);
 	let mut message = made::<StackMovementMessage>(cx);
 	message.unit = unit;
 	message.air = kind_of_join;
@@ -1686,22 +1687,22 @@ pub fn send_cursor_action(cx: &mut UiCx<'_>, unit: i32, x: i32, y: i32, action: 
 	if !may_act(cx) {
 		return;
 	}
-	if let Some(u) = cx.gs.unit_list.object(unit) {
+	if let Some(unit_ref) = cx.gs.unit_list.object(unit) {
 		match action {
 			1 | 6 => {
-				let holder = strike_holder(cx, u, x, y);
-				if holder != -1 && !holder_war_confirmed(cx, u, holder) {
+				let holder = strike_holder(cx, unit_ref, x, y);
+				if holder != -1 && !holder_war_confirmed(cx, unit_ref, holder) {
 					return;
 				}
-				if Unit::has_ability(cx.gs, u, UnitPrototype::NUCLEAR as i32)
-					&& !Unit::prepare_nuke(&mut cx.rules(), u, x, y)
+				if Unit::has_ability(cx.gs, unit_ref, UnitPrototype::NUCLEAR as i32)
+					&& !Unit::prepare_nuke(&mut cx.rules(), unit_ref, x, y)
 				{
 					return;
 				}
 			}
 			5 | 7 => {
 				let owner = city_owner_at(cx.gs, x, y);
-				if owner != -1 && !holder_war_confirmed(cx, u, owner) {
+				if owner != -1 && !holder_war_confirmed(cx, unit_ref, owner) {
 					return;
 				}
 			}
@@ -1709,10 +1710,10 @@ pub fn send_cursor_action(cx: &mut UiCx<'_>, unit: i32, x: i32, y: i32, action: 
 		}
 	}
 	// The unit looked up anew, as none where the list lacks it (0x00473a25).
-	let Some(u) = find_unit(cx.gs, unit) else {
+	let Some(unit_ref) = find_unit(cx.gs, unit) else {
 		return;
 	};
-	let (from_y, from_x) = (cx.gs.units[u].y, cx.gs.units[u].x);
+	let (from_y, from_x) = (cx.gs.units[unit_ref].y, cx.gs.units[unit_ref].x);
 	let mut message = made::<CursorActionMessage>(cx);
 	message.x = x;
 	message.unit = unit;

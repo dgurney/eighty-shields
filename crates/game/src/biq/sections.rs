@@ -78,26 +78,26 @@ const OPTIMAL_2_07: [i32; 6] = [100, 94, 88, 81, 75, 69];
 /// The missions' base costs from 2.10.
 const ESPIONAGE_COSTS_2_10: [i32; 9] = [20, 10, 10, 1, 60, 10, 100, 10, 80];
 
-fn max_government_transition(d: &mut DifficultyLevel) -> &mut i32 {
-	&mut d.max_government_transition
+fn max_government_transition(difficulty: &mut DifficultyLevel) -> &mut i32 {
+	&mut difficulty.max_government_transition
 }
-fn ai_defensive_start_units(d: &mut DifficultyLevel) -> &mut i32 {
-	&mut d.ai_defensive_start_units
+fn ai_defensive_start_units(difficulty: &mut DifficultyLevel) -> &mut i32 {
+	&mut difficulty.ai_defensive_start_units
 }
-fn ai_offensive_start_units(d: &mut DifficultyLevel) -> &mut i32 {
-	&mut d.ai_offensive_start_units
+fn ai_offensive_start_units(difficulty: &mut DifficultyLevel) -> &mut i32 {
+	&mut difficulty.ai_offensive_start_units
 }
-fn extra_start_unit_1(d: &mut DifficultyLevel) -> &mut i32 {
-	&mut d.extra_start_unit_1
+fn extra_start_unit_1(difficulty: &mut DifficultyLevel) -> &mut i32 {
+	&mut difficulty.extra_start_unit_1
 }
-fn extra_start_unit_2(d: &mut DifficultyLevel) -> &mut i32 {
-	&mut d.extra_start_unit_2
+fn extra_start_unit_2(difficulty: &mut DifficultyLevel) -> &mut i32 {
+	&mut difficulty.extra_start_unit_2
 }
-fn additional_free_support(d: &mut DifficultyLevel) -> &mut i32 {
-	&mut d.additional_free_support
+fn additional_free_support(difficulty: &mut DifficultyLevel) -> &mut i32 {
+	&mut difficulty.additional_free_support
 }
-fn bonus_per_city(d: &mut DifficultyLevel) -> &mut i32 {
-	&mut d.bonus_per_city
+fn bonus_per_city(difficulty: &mut DifficultyLevel) -> &mut i32 {
+	&mut difficulty.bonus_per_city
 }
 
 const fn clamped(record: u32, field: fn(&mut DifficultyLevel) -> &mut i32, value: i32) -> Clamped {
@@ -205,15 +205,15 @@ impl Scenario {
 		if count != EspionageMission::EXPECTED_COUNT as u32 {
 			count_error(cx, EspionageMission::EXPECTED_COUNT, STR_BIC_ERROR_ESPN);
 		}
-		let s = &mut *cx.gs.scenario;
-		s.resize_espionage(count as i32);
-		for i in 0..s.espionage_count {
-			read_record(&mut s.espionage, i as usize, |r| r.read(file));
+		let scenario = &mut *cx.gs.scenario;
+		scenario.resize_espionage(count as i32);
+		for i in 0..scenario.espionage_count {
+			read_record(&mut scenario.espionage, i as usize, |r| r.read(file));
 		}
-		if ScenarioVersionInfo::of(s).unrounded_below(2.10) {
+		if ScenarioVersionInfo::of(scenario).unrounded_below(2.10) {
 			debug_output(STR_ESPN_2_10);
 			for (k, cost) in ESPIONAGE_COSTS_2_10.into_iter().enumerate() {
-				if let Some(r) = record_at(&mut s.espionage, k) {
+				if let Some(r) = record_at(&mut scenario.espionage, k) {
 					r.base_cost = cost;
 				}
 			}
@@ -256,11 +256,11 @@ impl Scenario {
 				.scenario
 				.resize_worker_jobs(TerraformImprovement::COUNT);
 		}
-		let s = &mut *cx.gs.scenario;
+		let scenario = &mut *cx.gs.scenario;
 		for i in 0..count as i32 {
-			read_record(&mut s.worker_jobs, i as usize, |r| r.read(file));
+			read_record(&mut scenario.worker_jobs, i as usize, |r| r.read(file));
 		}
-		if ScenarioVersionInfo::of(s).unrounded_below(11.15) {
+		if ScenarioVersionInfo::of(scenario).unrounded_below(11.15) {
 			debug_output(STR_TFRM_11_15);
 			if count == TerraformImprovement::COUNT_BEFORE_11_15 as u32 {
 				add_job(cx, TerraformImprovement::AIRFIELD, STR_TFRM_AIRFIELD, 58);
@@ -327,10 +327,10 @@ impl Scenario {
 		if count < legacy || (count > legacy && cx.gs.scenario.version.major != 13) {
 			count_error(cx, WorldSize::LEGACY_COUNT, STR_BIC_ERROR_WSIZ);
 		}
-		let s = &mut *cx.gs.scenario;
-		s.resize_world_sizes(count as i32);
-		for i in 0..s.world_size_count {
-			read_record(&mut s.world_sizes, i as usize, |r| r.read(file));
+		let scenario = &mut *cx.gs.scenario;
+		scenario.resize_world_sizes(count as i32);
+		for i in 0..scenario.world_size_count {
+			read_record(&mut scenario.world_sizes, i as usize, |r| r.read(file));
 		}
 	}
 }

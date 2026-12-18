@@ -38,10 +38,10 @@ const QUELLING_UNITS: u32 = 4;
 /// of the axes' distances less half the rest, rounded up, which is about the
 /// diagonal moves' count.
 fn distance(gs: &GameState, a: CityRef, b: CityRef) -> i32 {
-	let m: &Civ3World = &gs.scenario.map;
+	let world: &Civ3World = &gs.scenario.map;
 	let (a, b) = (&gs.cities[a], &gs.cities[b]);
-	let dx = wrapping_abs(m.distance_x(i32::from(a.x), i32::from(b.x)));
-	let dy = wrapping_abs(m.distance_y(i32::from(a.y), i32::from(b.y)));
+	let dx = wrapping_abs(world.distance_x(i32::from(a.x), i32::from(b.x)));
+	let dy = wrapping_abs(world.distance_y(i32::from(a.y), i32::from(b.y)));
 	dx.max(dy) - ((dy + dx) / 2 - dx.min(dy) + 1) / 2
 }
 
@@ -68,34 +68,36 @@ impl City {
 		}
 		let capital = find_city(cx.gs, capital_id);
 
-		for k in 1..Leader::COUNT as i32 {
+		for candidate_player in 1..Leader::COUNT as i32 {
 			let gs = &mut *cx.gs;
-			let p = player(gs, k as u32);
-			if gs.game.active_players & bit(p.id) == 0 || k == i32::from(gs.cities[city].owner) {
+			let leader = player(gs, candidate_player as u32);
+			if gs.game.active_players & bit(leader.id) == 0
+				|| candidate_player == i32::from(gs.cities[city].owner)
+			{
 				continue;
 			}
 
 			// Its claim: the city's citizens of its race, those of them that
 			// resist (any race's for -1, as the inlined count has it), and the
 			// tiles around in its territory but two.
-			let race = p.race;
+			let race = leader.race;
 			let nationals = City::count_citizens_of_race(gs, city, race);
 			let resisting = City::num_resisters(gs, city, race);
 			let territory = (1..AREA_TILES)
 				.filter(|&n| {
 					let (dx, dy) = neighbor_offset(n);
-					let m = &gs.scenario.map;
-					let c = &gs.cities[city];
-					let x = m.wrap_x(i32::from(c.x) + dx);
-					let y = m.wrap_y(i32::from(c.y) + dy);
-					if !m.in_bounds(x, y) {
+					let map = &gs.scenario.map;
+					let city_data = &gs.cities[city];
+					let x = map.wrap_x(i32::from(city_data.x) + dx);
+					let y = map.wrap_y(i32::from(city_data.y) + dy);
+					if !map.in_bounds(x, y) {
 						return false;
 					}
-					let index = ((((m.width >> 1) as u32).wrapping_mul(y as u32))
+					let index = ((((map.width >> 1) as u32).wrapping_mul(y as u32))
 						+ ((x as u32 & 0xffff) >> 1))
 						& 0xffff;
-					let t = m.tile(gs, index as i32);
-					u32::from(gs.tiles[t].territory()) == k as u32
+					let t = map.tile(gs, index as i32);
+					u32::from(gs.tiles[t].territory()) == candidate_player as u32
 				})
 				.count() as i32;
 			let beyond = territory - FREE_TILES;
@@ -109,17 +111,17 @@ impl City {
 			// Doubled in disorder and where its culture in the city is above
 			// the owner's, scaled by the two players' culture, halved in a
 			// celebration, and less the people the units there quell.
-			let c = &gs.cities[city];
-			let status = c.status;
+			let city_data = &gs.cities[city];
+			let status = city_data.status;
 			if status & City::CIVIL_DISORDER != 0 {
 				claim += claim;
 			}
-			let owner = i32::from(c.owner);
-			if c.culture[k as usize] > c.culture[owner as usize] {
+			let owner = i32::from(city_data.owner);
+			if city_data.culture[candidate_player as usize] > city_data.culture[owner as usize] {
 				claim += claim;
 			}
 			let ours = player(gs, owner as u32).culture.total + 1;
-			let theirs = player(gs, k as u32).culture.total + 1;
+			let theirs = player(gs, candidate_player as u32).culture.total + 1;
 			claim = if theirs > ours * MOST_CULTURE {
 				claim * MOST_CULTURE
 			} else {
@@ -131,10 +133,10 @@ impl City {
 			// The original counts the units twice, for its test and for the
 			// difference.
 			let quelled = |gs: &mut GameState| {
-				let c = &gs.cities[city];
-				let level = player(gs, u32::from(c.owner)).difficulty;
+				let city_data = &gs.cities[city];
+				let level = player(gs, u32::from(city_data.owner)).difficulty;
 				let each = scenario::difficulty(gs, level).quelled_citizens;
-				let (x, y) = (i32::from(c.x), i32::from(c.y));
+				let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 				count_units_at(gs, x, y, QUELLING_UNITS, -1, 0, -1) * each
 			};
 			if claim - quelled(gs) < 0 {
@@ -150,7 +152,7 @@ impl City {
 			// nearer it is to its capital than to the owner's. The claim is
 			// 1.4 times as much (truncated) while the owner's turns of the loss
 			// of its capital last.
-			let theirs_capital = find_city(gs, player(gs, k as u32).capital);
+			let theirs_capital = find_city(gs, player(gs, candidate_player as u32).capital);
 			let limit = if let (Some(capital), Some(theirs_capital)) = (capital, theirs_capital) {
 				let far = distance(gs, city, theirs_capital) * DISTANCE_SCALE;
 				checked_div(far, distance(gs, city, capital), "City::conversion_check")
@@ -159,14 +161,14 @@ impl City {
 				PLAIN_LIMIT
 			};
 			let owner = usize::from(gs.cities[city].owner);
-			if gs.players[owner].capital_loss_turns_toward(k) != 0 {
+			if gs.players[owner].capital_loss_turns_toward(candidate_player) != 0 {
 				claim = ftol(f64::from(claim) * f64::from(FLOAT_1_4));
 			}
 			if gs.game.random.draw(limit as u32) & 0xffff >= claim {
 				continue;
 			}
-			Leader::acquire_city(cx, k, city, None, true, true);
-			if i32::from(cx.gs.cities[city].owner) == k {
+			Leader::acquire_city(cx, candidate_player, city, None, true, true);
+			if i32::from(cx.gs.cities[city].owner) == candidate_player {
 				return true;
 			}
 		}

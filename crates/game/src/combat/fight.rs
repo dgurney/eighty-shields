@@ -69,19 +69,19 @@ fn shows(gs: &GameState) -> bool {
 	gs.scenario.battle_manager.play_animations != 0
 }
 
-fn sees(cx: &mut Cx<'_>, a: Option<UnitRef>, d: Option<UnitRef>) -> bool {
-	crate::combat::combat::shows_battle_of(cx, a, d, true)
+fn sees(cx: &mut Cx<'_>, attacker: Option<UnitRef>, defender: Option<UnitRef>) -> bool {
+	crate::combat::combat::shows_battle_of(cx, attacker, defender, true)
 }
 /// Whether the screen shows the battle of the record's two.
 fn sees_battle(cx: &mut Cx<'_>) -> bool {
 	let (a, d) = (att(cx.gs), def(cx.gs));
 	sees(cx, Some(a), Some(d))
 }
-fn has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
-	Unit::has_ability(gs, u, ability as i32)
+fn has(gs: &GameState, unit: UnitRef, ability: u32) -> bool {
+	Unit::has_ability(gs, unit, ability as i32)
 }
-fn hit_points_left(gs: &GameState, u: UnitRef) -> i32 {
-	Unit::max_hit_points(gs, u) - gs.units[u].damage
+fn hit_points_left(gs: &GameState, unit: UnitRef) -> i32 {
+	Unit::max_hit_points(gs, unit) - gs.units[unit].damage
 }
 fn draw(gs: &mut GameState, limit: u32) -> i32 {
 	gs.game.random.draw(limit) & 0xFFFF
@@ -92,28 +92,28 @@ fn wait(cx: &mut Cx<'_>, ms: u32) {
 fn collect_units(cx: &mut Cx<'_>) {
 	cx.ui.collect_units(cx.gs, cx.es);
 }
-fn play(cx: &mut Cx<'_>, u: UnitRef, kind: i32) {
-	cx.ui.play_unit(cx.gs, cx.es, u, kind, false);
+fn play(cx: &mut Cx<'_>, unit: UnitRef, kind: i32) {
+	cx.ui.play_unit(cx.gs, cx.es, unit, kind, false);
 }
-fn set_kind(gs: &mut GameState, u: UnitRef, kind: i32) {
-	gs.units[u].animation.status.set_required_animation(kind);
+fn set_kind(gs: &mut GameState, unit: UnitRef, kind: i32) {
+	gs.units[unit].animation.status.set_required_animation(kind);
 }
-fn set_opponent(gs: &mut GameState, u: UnitRef, other: Option<UnitRef>) {
-	gs.units[u].battle.enemy_id = other.map_or(-1, |o| gs.units[o].id);
+fn set_opponent(gs: &mut GameState, unit: UnitRef, other: Option<UnitRef>) {
+	gs.units[unit].battle.enemy_id = other.map_or(-1, |opponent| gs.units[opponent].id);
 }
-fn opponent(gs: &GameState, u: UnitRef) -> Option<UnitRef> {
-	find_unit(&gs.unit_list, gs.units[u].battle.enemy_id)
+fn opponent(gs: &GameState, unit: UnitRef) -> Option<UnitRef> {
+	find_unit(&gs.unit_list, gs.units[unit].battle.enemy_id)
 }
 
 /// The death of a unit: its animation, or in a network game its entry in
 /// the queue of animations, with the time asked before it.
-fn die(cx: &mut Cx<'_>, u: UnitRef, player: i32) {
+fn die(cx: &mut Cx<'_>, unit: UnitRef, player: i32) {
 	if is_multiplayer(cx.gs) {
 		let now = civ3_core::timer::milliseconds();
-		let id = cx.gs.units[u].id;
+		let id = cx.gs.units[unit].id;
 		mp::queue_animation(cx.gs, id, DEATH, player, now, !0, !0, !0, 0);
 	} else {
-		play(cx, u, DEATH);
+		play(cx, unit, DEATH);
 	}
 }
 
@@ -126,13 +126,13 @@ fn text(cx: &Cx<'_>, label: u32) -> Vec<u8> {
 }
 
 /// The retreat bonus of a unit's experience level.
-fn retreat_bonus(gs: &GameState, u: UnitRef) -> i32 {
-	scenario::record(gs.scenario.experience.as_deref(), gs.units[u].experience).retreat_bonus
+fn retreat_bonus(gs: &GameState, unit: UnitRef) -> i32 {
+	scenario::record(gs.scenario.experience.as_deref(), gs.units[unit].experience).retreat_bonus
 }
 
 /// A unit's own name, or its type's.
-fn name(gs: &GameState, u: UnitRef) -> Vec<u8> {
-	let unit = &gs.units[u];
+fn name(gs: &GameState, unit_ref: UnitRef) -> Vec<u8> {
+	let unit = &gs.units[unit_ref];
 	if unit.name[0] != 0 {
 		unit.name.view().to_vec()
 	} else {
@@ -142,9 +142,9 @@ fn name(gs: &GameState, u: UnitRef) -> Vec<u8> {
 
 /// The city nearest a unit on its landmass, of its owner, where it is near
 /// enough to name.
-fn nearest(gs: &mut GameState, u: UnitRef) -> Option<CityRef> {
+fn nearest(gs: &mut GameState, unit: UnitRef) -> Option<CityRef> {
 	let map = &gs.scenario.map;
-	let (x, y, owner) = (gs.units[u].x, gs.units[u].y, gs.units[u].owner);
+	let (x, y, owner) = (gs.units[unit].x, gs.units[unit].y, gs.units[unit].owner);
 	let index = (((map.width >> 1) as u32 * y as u32 + ((x as u32 & 0xFFFF) >> 1)) & 0xFFFF) as i32;
 	let t = map.tile(gs, index);
 	let landmass = gs.tiles[t].continent();
@@ -198,16 +198,16 @@ fn tell_end(cx: &mut Cx<'_>, winner: UnitRef, loser: UnitRef) {
 
 /// The end of a network game's battle for both units: idle, without an
 /// opponent, and the animation sent.
-fn forget(gs: &mut GameState, a: UnitRef, d: UnitRef) {
-	set_opponent(gs, a, None);
-	set_opponent(gs, d, None);
-	Unit::set_network_ready(gs, a, true);
-	Unit::set_network_ready(gs, d, true);
+fn forget(gs: &mut GameState, attacker: UnitRef, defender: UnitRef) {
+	set_opponent(gs, attacker, None);
+	set_opponent(gs, defender, None);
+	Unit::set_network_ready(gs, attacker, true);
+	Unit::set_network_ready(gs, defender, true);
 }
 
 /// The animation's end of the winner of an army's member's death, where
 /// the loser's tile still has units of the kind the battle counts.
-fn animate_end_if_more(cx: &mut Cx<'_>, u: UnitRef) {
+fn animate_end_if_more(cx: &mut Cx<'_>, unit: UnitRef) {
 	let a = att(cx.gs);
 	if !has(cx.gs, a, UnitPrototype::ARMY) || cx.gs.scenario.battle_manager.attacker_advanced == 0 {
 		let map = &cx.gs.scenario.map;
@@ -223,20 +223,20 @@ fn animate_end_if_more(cx: &mut Cx<'_>, u: UnitRef) {
 			return;
 		}
 	}
-	BattleManager::withdraw_attacker(cx, u);
+	BattleManager::withdraw_attacker(cx, unit);
 }
 
 /// The unit of an army that fights the round, as Unit::army_fighter chooses
 /// it; the army itself where it finds none, where the original reads
 /// through its null.
-fn fighter_of(gs: &mut GameState, u: UnitRef, hit_points: i32, attacking: bool) -> UnitRef {
-	Unit::army_fighter(gs, u, hit_points, attacking).unwrap_or(u)
+fn fighter_of(gs: &mut GameState, unit: UnitRef, hit_points: i32, attacking: bool) -> UnitRef {
+	Unit::army_fighter(gs, unit, hit_points, attacking).unwrap_or(unit)
 }
 
 /// The army a unit is in takes it as its top defender, where it is in one.
-fn set_top_defender(gs: &mut GameState, army: Option<UnitRef>, u: UnitRef) {
+fn set_top_defender(gs: &mut GameState, army: Option<UnitRef>, unit: UnitRef) {
 	if let Some(army) = army {
-		gs.units[army].army_top_defender = gs.units[u].id;
+		gs.units[army].army_top_defender = gs.units[unit].id;
 	}
 }
 
@@ -293,8 +293,13 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			play_civ_sound(cx, BATTLE_SOUND);
 		}
 		if is_multiplayer(cx.gs) {
-			let f = &cx.gs.scenario.battle_manager;
-			let (ax, ay, dx, dy) = (f.attacker_x, f.attacker_y, f.defender_x, f.defender_y);
+			let battle_manager = &cx.gs.scenario.battle_manager;
+			let (ax, ay, dx, dy) = (
+				battle_manager.attacker_x,
+				battle_manager.attacker_y,
+				battle_manager.defender_x,
+				battle_manager.defender_y,
+			);
 			let a = att(cx.gs);
 			Unit::draw_slide(cx, a, ax, ay, 1, 1);
 			if let Some(d) = cx.gs.scenario.battle_manager.defender {
@@ -519,9 +524,9 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 			cx.gs.units[d].damage = if damage < 0 { 0 } else { damage };
 			if !collateral {
 				let a = att(cx.gs);
-				let t = scenario::unit_type(cx.gs, cx.gs.units[a].r#type);
-				if t.bombard_strength > 0
-					&& t.actions[1] & UnitPrototype::COLLATERAL_DAMAGE_ACTION != 0
+				let prototype = scenario::unit_type(cx.gs, cx.gs.units[a].r#type);
+				if prototype.bombard_strength > 0
+					&& prototype.actions[1] & UnitPrototype::COLLATERAL_DAMAGE_ACTION != 0
 				{
 					let mut at_city = Unit::attack_strength(cx.gs, a) <= 0;
 					if !at_city {
@@ -734,19 +739,19 @@ fn battle(cx: &mut Cx<'_>, attacker: UnitRef, direction: i32, candidate: Option<
 		cx.ui.set_animating(false);
 	}
 	if !is_multiplayer(cx.gs) || decided {
-		let f = &mut cx.gs.scenario.battle_manager;
-		f.attacker = None;
-		f.defender = None;
-		f.attack_direction = -1;
-		f.defence_direction = -1;
-		f.attacker_may_retreat = 0;
-		f.defender_may_retreat = 0;
-		f.attacker_advanced = 0;
-		f.play_animations = 0;
-		f.defender_y = -1;
-		f.defender_x = -1;
-		f.attacker_y = -1;
-		f.attacker_x = -1;
+		let battle_manager = &mut cx.gs.scenario.battle_manager;
+		battle_manager.attacker = None;
+		battle_manager.defender = None;
+		battle_manager.attack_direction = -1;
+		battle_manager.defence_direction = -1;
+		battle_manager.attacker_may_retreat = 0;
+		battle_manager.defender_may_retreat = 0;
+		battle_manager.attacker_advanced = 0;
+		battle_manager.play_animations = 0;
+		battle_manager.defender_y = -1;
+		battle_manager.defender_x = -1;
+		battle_manager.attacker_y = -1;
+		battle_manager.attacker_x = -1;
 	}
 	won
 }

@@ -631,27 +631,27 @@ fn mix_instance(pcm: &Pcm, instance: &mut Instance, fade: f32, output: &mut [f32
 		0
 	};
 	for frame in output.as_chunks_mut::<2>().0.iter_mut().skip(skip) {
-		let mut a = instance.pos as usize;
-		while a >= region.end {
+		let mut sample_index = instance.pos as usize;
+		while sample_index >= region.end {
 			if !instance.looping {
 				return false;
 			}
 			instance.pos -= region.len() as f64;
-			a = instance.pos as usize;
+			sample_index = instance.pos as usize;
 		}
-		let b = if a + 1 < region.end {
-			a + 1
+		let next_index = if sample_index + 1 < region.end {
+			sample_index + 1
 		} else if instance.looping {
 			region.start
 		} else {
-			a
+			sample_index
 		};
-		let t = (instance.pos - a as f64) as f32;
+		let fraction = (instance.pos - sample_index as f64) as f32;
 		for ch in 0..2 {
 			let side = ch.min(pcm.channels - 1);
-			let from = f32::from(pcm.data[a * pcm.channels + side]);
-			let to = f32::from(pcm.data[b * pcm.channels + side]);
-			frame[ch] += (from + (to - from) * t) * (1.0 / 32768.0) * gains[ch];
+			let from = f32::from(pcm.data[sample_index * pcm.channels + side]);
+			let to = f32::from(pcm.data[next_index * pcm.channels + side]);
+			frame[ch] += (from + (to - from) * fraction) * (1.0 / 32768.0) * gains[ch];
 		}
 		instance.pos += increment;
 	}

@@ -62,37 +62,37 @@ fn make_world(cx: &mut UiCx<'_>) {
 	let mut lcg = Lcg(12345);
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 		let tile = cx.gs.scenario.map.tile(cx.gs, i);
-		let t = &mut cx.gs.tiles[tile];
+		let tile_data = &mut cx.gs.tiles[tile];
 		let r#type = lcg.next() % 14;
 		let base = lcg.next() % 14;
-		t.flags[1] = (r#type << 12) | (base << 8);
+		tile_data.flags[1] = (r#type << 12) | (base << 8);
 		let file = lcg.next() % 9;
-		t.art_vert = ((file << 8) | (lcg.next() % 81)) as i32;
-		t.rivers = (lcg.next() & 0xaa) as u8;
-		t.territory = (lcg.next() % 4) as u8;
-		t.resource = -1;
-		t.stack_index = -1;
-		t.city_index = -1;
-		t.satellite_index = -1;
-		t.ruins = 0;
-		t.victory_location = if lcg.next().is_multiple_of(23) { 0 } else { -1 };
-		t.barbarian_camp_id = if lcg.next().is_multiple_of(2) {
+		tile_data.art_vert = ((file << 8) | (lcg.next() % 81)) as i32;
+		tile_data.rivers = (lcg.next() & 0xaa) as u8;
+		tile_data.territory = (lcg.next() % 4) as u8;
+		tile_data.resource = -1;
+		tile_data.stack_index = -1;
+		tile_data.city_index = -1;
+		tile_data.satellite_index = -1;
+		tile_data.ruins = 0;
+		tile_data.victory_location = if lcg.next().is_multiple_of(23) { 0 } else { -1 };
+		tile_data.barbarian_camp_id = if lcg.next().is_multiple_of(2) {
 			-1
 		} else {
 			0x4b
 		};
 		let overlays = lcg.next() & (0x1ff | 0xf000_0000);
-		t.flags[0] = overlays & lcg.next();
-		t.flags[2] = lcg.next() & 0x2f39_0000;
+		tile_data.flags[0] = overlays & lcg.next();
+		tile_data.flags[2] = lcg.next() & 0x2f39_0000;
 		let low = lcg.next();
-		t.explored = low | (lcg.next() << 16);
+		tile_data.explored = low | (lcg.next() << 16);
 		let a = lcg.next();
-		t.visible[0] = a & lcg.next();
+		tile_data.visible[0] = a & lcg.next();
 		let (a, b) = (lcg.next(), lcg.next());
-		t.visible[1] = a & b & lcg.next();
-		t.visible[2] = 0;
-		t.visible_by_recon = 0;
-		for seen in &mut t.seen_overlays {
+		tile_data.visible[1] = a & b & lcg.next();
+		tile_data.visible[2] = 0;
+		tile_data.visible_by_recon = 0;
+		for seen in &mut tile_data.seen_overlays {
 			*seen = lcg.next() as u8;
 		}
 	}
@@ -406,11 +406,11 @@ fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 
 	let mut visibility = String::new();
 	for id in 0..=cx.gs.unit_list.last {
-		let Some(u) = civ3_game::state::find_unit(cx.gs, id) else {
+		let Some(unit_ref) = civ3_game::state::find_unit(cx.gs, id) else {
 			continue;
 		};
 		for p in 0..8 {
-			let seen = unit_seen_by(cx.gs, u, p, -1, -1);
+			let seen = unit_seen_by(cx.gs, unit_ref, p, -1, -1);
 			writeln!(visibility, "unit={id} player={p} seen={seen}").unwrap();
 		}
 	}
@@ -423,8 +423,8 @@ fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 			if (x + y) & 1 != 0 {
 				continue;
 			}
-			let u = Console::unit_at(cx, id, x, y, None);
-			let selected = u.map_or(-1, |u| cx.gs.units[u].id);
+			let unit_ref = Console::unit_at(cx, id, x, y, None);
+			let selected = unit_ref.map_or(-1, |u| cx.gs.units[u].id);
 			writeln!(selection, "tile={x},{y} unit={selected}").unwrap();
 		}
 	}
@@ -478,15 +478,18 @@ fn unit_results(cx: &mut UiCx<'_>) -> UnitResults {
 						Animation::draw_init(cx, AnimationAt::Unit(top), 0, -1);
 					}
 				}
-				let a = &cx.gs.units[u].animation;
-				if a.holds_art == 0 {
+				let animation = &cx.gs.units[u].animation;
+				if animation.holds_art == 0 {
 					writeln!(frames, "zoomed={zoomed} timer={k} unit={unit} rect=none").unwrap();
 					continue;
 				}
 				let (ax, ay) = if zoomed != 0 {
-					(a.status.current_x / 2, a.status.current_y / 2)
+					(
+						animation.status.current_x / 2,
+						animation.status.current_y / 2,
+					)
 				} else {
-					(a.status.current_x, a.status.current_y)
+					(animation.status.current_x, animation.status.current_y)
 				};
 				let vx = ax - (128 + 128 * (k % 7));
 				let vy = ay - (96 + 128 * (k / 7 % 5));
@@ -551,9 +554,9 @@ fn unit_at_prefers_fighting_unit_over_selected_and_group_move_hiding() {
 	cx.gs.tiles[tile].visible[0] = u32::MAX;
 
 	let add_unit = |cx: &mut UiCx<'_>, id: i32| {
-		let u = cx.gs.units.insert(Unit::default());
-		cx.gs.units[u] = Unit::new(cx.es, u);
-		let unit = &mut cx.gs.units[u];
+		let unit_ref = cx.gs.units.insert(Unit::default());
+		cx.gs.units[unit_ref] = Unit::new(cx.es, unit_ref);
+		let unit = &mut cx.gs.units[unit_ref];
 		unit.id = id;
 		unit.r#type = 0;
 		unit.owner = 1;
@@ -561,18 +564,20 @@ fn unit_at_prefers_fighting_unit_over_selected_and_group_move_hiding() {
 		unit.y = ty;
 		unit.container = -1;
 		unit.protected_unit_id = -1;
-		cx.gs.unit_list.put(&mut cx.gs.deferred_deletions, id, u);
-		Unit::enter(cx.gs, u, tile);
-		u
+		cx.gs
+			.unit_list
+			.put(&mut cx.gs.deferred_deletions, id, unit_ref);
+		Unit::enter(cx.gs, unit_ref, tile);
+		unit_ref
 	};
 	// `Unit::enter` prepends onto the tile chain, so `first` sits ahead of `second`.
 	let second = add_unit(cx, 0);
 	let first = add_unit(cx, 1);
 
 	let main = cx.ui.console.id;
-	let s = cx.ui.windows.part_mut::<Console>(main);
-	s.screen_player = 1;
-	s.current_unit_holder.current_unit = Some(first);
+	let console = cx.ui.windows.part_mut::<Console>(main);
+	console.screen_player = 1;
+	console.current_unit_holder.current_unit = Some(first);
 
 	let mut headless = Headless::default();
 	headless.set_screen_player(1);

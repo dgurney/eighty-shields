@@ -20,11 +20,13 @@ use crate::engine::text::text_markup::SurfaceTextMarkup;
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 
-/// The race of player `p`, none for a player outside the 32 (the shown
+/// The race of player `player_slot`, none for a player outside the 32 (the shown
 /// player's -1 before one is chosen), whose record the original reads
 /// before the players.
-pub(crate) fn race_of(cx: &UiCx<'_>, p: i32) -> Option<i32> {
-	(0..32).contains(&p).then(|| player(cx.gs, p as u32).race)
+pub(crate) fn race_of(cx: &UiCx<'_>, player_slot: i32) -> Option<i32> {
+	(0..32)
+		.contains(&player_slot)
+		.then(|| player(cx.gs, player_slot as u32).race)
 }
 
 /// A scroll bar's position kept: a list's page (the rows' scrolls reset),
@@ -144,10 +146,10 @@ impl MilitaryAdvisor {
 			panel(2, 3, 0x25b),
 			panel(3, 2, 0x313),
 		];
-		let race_owner = |cx: &UiCx<'_>, u: UnitRef| {
-			scenario::civilization(cx.gs, cx.gs.units[u].race).player(cx.gs)
+		let race_owner = |cx: &UiCx<'_>, unit: UnitRef| {
+			scenario::civilization(cx.gs, cx.gs.units[unit].race).player(cx.gs)
 		};
-		let row = |cx: &mut UiCx<'_>, panel: &mut Panel, u: UnitRef, adjective: bool| {
+		let row = |cx: &mut UiCx<'_>, panel: &mut Panel, unit: UnitRef, adjective: bool| {
 			let page = screen(cx, id).panel_columns[panel.k];
 			if panel.count < page || panel.count >= page + panel.shows {
 				panel.more = true;
@@ -157,14 +159,14 @@ impl MilitaryAdvisor {
 			temp_clear(cx);
 			let said = if adjective {
 				// A race that no player of the game plays has no adjective.
-				let owner = race_owner(cx, u);
+				let owner = race_owner(cx, unit);
 				if (0..32).contains(&owner) {
 					Leader::civ_adjective(cx.gs, owner)
 				} else {
 					Vec::new()
 				}
 			} else {
-				let owner = cx.gs.units[u].owner;
+				let owner = cx.gs.units[unit].owner;
 				Leader::civ_noun(&mut cx.rules(), owner)
 			};
 			temp_append(cx, &said);
@@ -188,8 +190,8 @@ impl MilitaryAdvisor {
 			let text = temp(cx);
 			let length = cstr::len(&text) as u32 as i32;
 			Buffer::draw_text_at(cx, surface, font, &text, x, 0x2ce, length);
-			let scheme_of = race_owner(cx, u);
-			let (r#type, owner) = (cx.gs.units[u].r#type, cx.gs.units[u].owner);
+			let scheme_of = race_owner(cx, unit);
+			let (r#type, owner) = (cx.gs.units[unit].r#type, cx.gs.units[unit].owner);
 			let icon = unit_icon(cx, r#type, owner);
 			// Nor its colours.
 			if (0..32).contains(&scheme_of) {
@@ -202,22 +204,22 @@ impl MilitaryAdvisor {
 		};
 		let mut unit_id = 0;
 		while unit_id <= cx.gs.unit_list.last {
-			if let Some(u) = cx.gs.unit_list.object(unit_id) {
-				let (owner, race) = (cx.gs.units[u].owner, cx.gs.units[u].race);
+			if let Some(unit) = cx.gs.unit_list.object(unit_id) {
+				let (owner, race) = (cx.gs.units[unit].owner, cx.gs.units[unit].race);
 				if race != player(cx.gs, owner as u32).race {
 					let shown = screen(cx, id).shown_player;
 					let me = crate::advisors::advisor_base::screen_player(cx);
 					if owner == me {
-						row(cx, &mut panels[0], u, true);
+						row(cx, &mut panels[0], unit, true);
 					}
 					if Some(race) == race_of(cx, me) {
-						row(cx, &mut panels[1], u, false);
+						row(cx, &mut panels[1], unit, false);
 					}
 					if owner == shown {
-						row(cx, &mut panels[2], u, true);
+						row(cx, &mut panels[2], unit, true);
 					}
 					if Some(race) == race_of(cx, shown) {
-						row(cx, &mut panels[3], u, false);
+						row(cx, &mut panels[3], unit, false);
 					}
 				}
 			}

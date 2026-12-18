@@ -364,15 +364,18 @@ impl Civilopedia {
 		}
 		Entry::display(cx, current);
 		let current = form(cx, id).current;
-		let e = form(cx, id).entry(current).entry();
-		if e.more_count <= 0 {
+		let form_data = form(cx, id).entry(current).entry();
+		if form_data.more_count <= 0 {
 			dispatch::hide(cx, more);
 			return;
 		}
 		// The second page's button: a concept's and a civilization's have
 		// more text, the others a description.
-		let text_only = matches!(e.kind, PediaItem::CONCEPT_KIND | PediaItem::CIVILIZATION);
-		let name = match (text_only, e.shown_more != 0) {
+		let text_only = matches!(
+			form_data.kind,
+			PediaItem::CONCEPT_KIND | PediaItem::CIVILIZATION
+		);
+		let name = match (text_only, form_data.shown_more != 0) {
 			(true, true) => PREVIOUS_LABEL,
 			(true, false) => MORE_LABEL,
 			(false, true) => EFFECTS_LABEL,
@@ -507,8 +510,8 @@ impl Civilopedia {
 
 	/// Slot 0x6c: the pointer moved: the letter it is on lit (with a
 	/// sound), or the hand's cursor over a link of the page's text.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, raw_x: u32, raw_y: u32) {
+		let (x, y) = (raw_x as i32, raw_y as i32);
 		let hit = form(cx, id).hit_surface.0;
 		let pixel = cx.with_surface(SurfaceAt::Engine(hit), |calls, s| {
 			s.get_pixel(calls.es(), x as u32, y as u32)

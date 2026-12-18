@@ -12,8 +12,8 @@ import java.io.*;
 import java.util.*;
 
 public class ExportForRecomp extends GhidraScript {
-	private static String hex(Address a) {
-		return "0x" + Long.toHexString(a.getOffset());
+	private static String hex(Address address) {
+		return "0x" + Long.toHexString(address.getOffset());
 	}
 
 	@Override
@@ -21,26 +21,26 @@ public class ExportForRecomp extends GhidraScript {
 		String[] args = getScriptArgs();
 		File out = new File(args[0]);
 		Listing listing = currentProgram.getListing();
-		try (PrintWriter w = new PrintWriter(new BufferedWriter(new FileWriter(out)))) {
-			w.println("program\t" + currentProgram.getName());
-			for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
-				if (f.isExternal()) continue;
-				w.println("function\t" + hex(f.getEntryPoint()) + "\t" + f.getName() + "\t" + f.hasNoReturn());
+		try (PrintWriter writer = new PrintWriter(new BufferedWriter(new FileWriter(out)))) {
+			writer.println("program\t" + currentProgram.getName());
+			for (Function function : currentProgram.getFunctionManager().getFunctions(true)) {
+				if (function.isExternal()) continue;
+				writer.println("function\t" + hex(function.getEntryPoint()) + "\t" + function.getName() + "\t" + function.hasNoReturn());
 			}
 
 			// Computed jumps/calls whose targets Ghidra resolved (switch tables etc.)
-			InstructionIterator it = listing.getInstructions(true);
-			while (it.hasNext() && !monitor.isCancelled()) {
-				Instruction ins = it.next();
-				FlowType ft = ins.getFlowType();
-				if (!ft.isComputed()) continue;
-				StringBuilder line = new StringBuilder("computed\t" + hex(ins.getAddress()) + "\t" + (ft.isCall() ? "call" : "jump"));
-				for (Reference r : ins.getReferencesFrom()) {
-					RefType rt = r.getReferenceType();
-					if (rt.isFlow() && r.getToAddress().isMemoryAddress())
-						line.append("\t").append(hex(r.getToAddress()));
+			InstructionIterator instructions = listing.getInstructions(true);
+			while (instructions.hasNext() && !monitor.isCancelled()) {
+				Instruction instruction = instructions.next();
+				FlowType flow = instruction.getFlowType();
+				if (!flow.isComputed()) continue;
+				StringBuilder line = new StringBuilder("computed\t" + hex(instruction.getAddress()) + "\t" + (flow.isCall() ? "call" : "jump"));
+				for (Reference reference : instruction.getReferencesFrom()) {
+					RefType referenceType = reference.getReferenceType();
+					if (referenceType.isFlow() && reference.getToAddress().isMemoryAddress())
+						line.append("\t").append(hex(reference.getToAddress()));
 				}
-				w.println(line);
+				writer.println(line);
 			}
 		}
 		println("wrote " + out);

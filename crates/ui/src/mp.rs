@@ -120,8 +120,8 @@ pub(crate) fn end(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// Whether (x, y) is in the rectangle, its right and bottom edges too.
-pub(crate) fn inside(r: &UiRect, x: i32, y: i32) -> bool {
-	(r.left..=r.right).contains(&x) && (r.top..=r.bottom).contains(&y)
+pub(crate) fn inside(rect: &UiRect, x: i32, y: i32) -> bool {
+	(rect.left..=rect.right).contains(&x) && (rect.top..=rect.bottom).contains(&y)
 }
 
 /// The seconds since timeGetTime's `started`.
@@ -282,10 +282,10 @@ pub(crate) fn session<'a>(
 /// text appended, as the originals' inlined strcpy and strcat; what it
 /// then holds.
 pub(crate) fn set_screen_text(cx: &mut UiCx<'_>, id: WindowId, text: &[u8]) -> Vec<u8> {
-	let s = session(cx, id);
-	s.text.data_mut()[0] = 0;
-	s.text.assign(civ3_base::text::cstr::view(text));
-	s.text.view().to_vec()
+	let session_data = session(cx, id);
+	session_data.text.data_mut()[0] = 0;
+	session_data.text.assign(civ3_base::text::cstr::view(text));
+	session_data.text.view().to_vec()
 }
 
 /// A picker's drop list's choices cleared, as the screens' fills inline

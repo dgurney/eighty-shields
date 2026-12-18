@@ -37,9 +37,9 @@ const NAME_AT: u32 = 0x20;
 const CIVILIZATION_NAME_AT: u32 = 0x140;
 const DIFFICULTY_NAME_AT: u32 = 0x244;
 
-fn members(e: &GameRecord) -> Vec<u8> {
+fn members(record: &GameRecord) -> Vec<u8> {
 	let mut out = vec![0u8; (MEMBERS_END - MEMBERS_FIRST) as usize];
-	save_range(e, MEMBERS_FIRST, MEMBERS_END, &mut out);
+	save_range(record, MEMBERS_FIRST, MEMBERS_END, &mut out);
 	out
 }
 
@@ -181,14 +181,14 @@ impl GameRecord {
 	pub fn total_data_size(&mut self) -> u32 {
 		self.io
 			.set_block_of(BlockOwner::Frame, &GAME_RECORD_VERSION);
-		let mut n = self.io.block_record_size();
+		let mut record_size = self.io.block_record_size();
 		self.io.set_block_of(BlockOwner::Frame, &GAME_RECORD_FIELDS);
-		n += self.io.block_record_size();
+		record_size += self.io.block_record_size();
 		if self.version >= 1 {
 			self.io.set_block_of(BlockOwner::Frame, &GAME_RECORD_NAMES);
-			n += self.io.block_record_size();
+			record_size += self.io.block_record_size();
 		}
-		n
+		record_size
 	}
 
 	/// Cleared: its names empty, its fields 0, its version 1.
@@ -420,13 +420,13 @@ impl CampaignRecord {
 	pub fn total_data_size(&mut self) -> u32 {
 		let owner = BlockOwner::Global(civ3_base::symbols::globals::CAMPAIGN_RECORD);
 		self.io.set_block_of(owner, &CAMPAIGN_RECORD_VERSION);
-		let mut n = self.io.block_record_size();
+		let mut record_size = self.io.block_record_size();
 		self.io.set_block_of(owner, &CAMPAIGN_RECORD_COUNT);
-		n += self.io.block_record_size();
+		record_size += self.io.block_record_size();
 		for i in 0..self.count {
-			n += entry(self, i).total_data_size();
+			record_size += entry(self, i).total_data_size();
 		}
-		n
+		record_size
 	}
 
 	/// Its deleting destructor (slot 0): its entries destroyed and their

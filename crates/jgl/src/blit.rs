@@ -47,10 +47,10 @@ pub struct Ratios {
 }
 
 impl Ratios {
-	pub fn new(s: &Scale) -> Self {
+	pub fn new(scale: &Scale) -> Self {
 		Self {
-			x: (f64::from(wrapping_abs(s.x)) / f64::from(s.unit)) as f32,
-			y: (f64::from(wrapping_abs(s.y)) / f64::from(s.unit)) as f32,
+			x: (f64::from(wrapping_abs(scale.x)) / f64::from(scale.unit)) as f32,
+			y: (f64::from(wrapping_abs(scale.y)) / f64::from(scale.unit)) as f32,
 		}
 	}
 }
@@ -246,7 +246,7 @@ fn plan(
 	surface: &mut JglBuffer,
 	x: i32,
 	y: i32,
-	s: &Scale,
+	scale: &Scale,
 	ratios: Ratios,
 	from_pitch: u32,
 	to_pitch: u32,
@@ -260,7 +260,7 @@ fn plan(
 		};
 		at.expect("a walked surface has pixels").0
 	};
-	if s.unscaled() {
+	if scale.unscaled() {
 		let sprite = Rect {
 			left: x,
 			top: y,
@@ -278,8 +278,8 @@ fn plan(
 		let width = (r.right as u32) - left;
 		// The step along a row and to the next one, as each mirroring has
 		// it.
-		let step = if s.x < 0 { !0u32 } else { 1 };
-		let next = if s.y < 0 {
+		let step = if scale.x < 0 { !0u32 } else { 1 };
+		let next = if scale.y < 0 {
 			0u32 - (from_pitch + step * width)
 		} else {
 			from_pitch - step * width
@@ -305,8 +305,8 @@ fn plan(
 	let to_next = bytes * (surface.pitch() - ((r.right as u32) - to_left));
 	let walked = (r.right as u32) - to_left;
 	let rows = (r.bottom as u32) - to_top;
-	let step_x = step_of(s.unit, s.x, "a sprite's blit");
-	let step_y = step_of(s.unit, s.y, "a sprite's blit");
+	let step_x = step_of(scale.unit, scale.x, "a sprite's blit");
+	let step_y = step_of(scale.unit, scale.y, "a sprite's blit");
 	// Where the clipped rectangle starts in the sprite, and the sprite's
 	// pixels a row takes, as fractions whose low halves stay the fraction.
 	let start_y = (to_top - top) * step_y;
@@ -318,17 +318,17 @@ fn plan(
 	let step_whole_x = (step_x >> 16) & 0xffff;
 	let height = height as u32;
 	let sprite_width = width as u32;
-	let (from, next) = if s.x >= 0 && s.y >= 0 {
+	let (from, next) = if scale.x >= 0 && scale.y >= 0 {
 		(
 			whole_y * from_pitch + whole_x,
 			(rows_y - 1) * from_pitch + (from_pitch - row_span),
 		)
-	} else if s.x >= 0 {
+	} else if scale.x >= 0 {
 		(
 			(height - whole_y - 1) * from_pitch + whole_x,
 			rows_y * from_pitch + row_span,
 		)
-	} else if s.y >= 0 {
+	} else if scale.y >= 0 {
 		(
 			whole_y * from_pitch - whole_x + sprite_width - 1,
 			rows_y * from_pitch + row_span,
@@ -351,7 +351,7 @@ fn plan(
 		step_x,
 		step_y,
 		step_whole_x,
-		backwards: s.x < 0,
+		backwards: scale.x < 0,
 		// The fractions, y's in the upper half and x's in the lower, and
 		// the count of a row's pixels in the upper half of the x step, as
 		// the original's registers hold them: its loop ends when that goes
@@ -461,14 +461,16 @@ fn walk(
 	surface: &mut JglBuffer,
 	x: i32,
 	y: i32,
-	s: &Scale,
+	scale: &Scale,
 	ratios: Ratios,
 	from_pitch: u32,
 	to_pitch: u32,
 	bytes: u32,
 	mut pixel: impl FnMut(u8, &mut [u8], u32),
 ) {
-	let Some(planned) = plan(size, surface, x, y, s, ratios, from_pitch, to_pitch, bytes) else {
+	let Some(planned) = plan(
+		size, surface, x, y, scale, ratios, from_pitch, to_pitch, bytes,
+	) else {
 		return;
 	};
 	lend(surface.dc, from, |to, reads| {
@@ -487,14 +489,14 @@ pub fn walk_8_to_16(
 	surface: &mut JglBuffer,
 	x: i32,
 	y: i32,
-	s: &Scale,
+	scale: &Scale,
 	ratios: Ratios,
 	from_pitch: u32,
 	to_pitch: u32,
 	pixel: impl FnMut(u8, &mut [u8], u32),
 ) {
 	walk(
-		size, from, surface, x, y, s, ratios, from_pitch, to_pitch, 2, pixel,
+		size, from, surface, x, y, scale, ratios, from_pitch, to_pitch, 2, pixel,
 	);
 }
 
@@ -516,14 +518,14 @@ pub fn walk_8_to_8(
 	surface: &mut JglBuffer,
 	x: i32,
 	y: i32,
-	s: &Scale,
+	scale: &Scale,
 	ratios: Ratios,
 	from_pitch: u32,
 	to_pitch: u32,
 	pixel: impl FnMut(u8, &mut [u8], u32),
 ) {
 	walk(
-		size, from, surface, x, y, s, ratios, from_pitch, to_pitch, 1, pixel,
+		size, from, surface, x, y, scale, ratios, from_pitch, to_pitch, 1, pixel,
 	);
 }
 

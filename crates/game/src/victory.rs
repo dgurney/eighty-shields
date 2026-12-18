@@ -57,14 +57,14 @@ fn majority(bits: u32) -> i32 {
 fn alliance_of_race(gs: &GameState, race: i32) -> i32 {
 	gs.scenario.game_setup.civ_alliance(race)
 }
-fn alliance_of(gs: &GameState, p: i32) -> i32 {
-	alliance_of_race(gs, gs.players[p as usize].race)
+fn alliance_of(gs: &GameState, player: i32) -> i32 {
+	alliance_of_race(gs, gs.players[player as usize].race)
 }
-fn allied(gs: &GameState, alliances: bool, p: i32) -> bool {
-	alliances && player_in_game(gs, gs.players[p as usize].id) && alliance_of(gs, p) != 0
+fn allied(gs: &GameState, alliances: bool, player: i32) -> bool {
+	alliances && player_in_game(gs, gs.players[player as usize].id) && alliance_of(gs, player) != 0
 }
-fn in_game(gs: &GameState, p: i32) -> bool {
-	player_in_game(gs, gs.players[p as usize].id)
+fn in_game(gs: &GameState, player: i32) -> bool {
+	player_in_game(gs, gs.players[player as usize].id)
 }
 
 #[derive(Default)]
@@ -74,17 +74,17 @@ struct AllianceSums {
 }
 
 impl AllianceSums {
-	fn add(&mut self, screen: i32, a: usize, p: i32) {
-		if p == screen {
-			self.winner[a] = p;
+	fn add(&mut self, screen: i32, a: usize, player: i32) {
+		if player == screen {
+			self.winner[a] = player;
 		} else if self.winner[a] == 0 {
-			self.winner[a] = p;
+			self.winner[a] = player;
 		}
 	}
 }
 
-fn add_score(sum: i32, gs: &GameState, p: i32) -> i32 {
-	ftol(f64::from(sum) + f64::from(gs.players[p as usize].score.get()))
+fn add_score(sum: i32, gs: &GameState, player: i32) -> i32 {
+	ftol(f64::from(sum) + f64::from(gs.players[player as usize].score.get()))
 }
 
 fn set_text(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8], flags: u32) {
@@ -116,16 +116,16 @@ fn ask_game_over(cx: &mut Cx<'_>) -> bool {
 
 fn show_results(cx: &mut Cx<'_>, popup: &mut Popup, votes: &[i32]) {
 	set_text(cx, popup, STR_DIPLO_VICTORY_VOTE_RESULTS, 0);
-	for p in 1..PLAYER_COUNT {
-		if !in_game(cx.gs, p) {
+	for player in 1..PLAYER_COUNT {
+		if !in_game(cx.gs, player) {
 			continue;
 		}
 		cx.es.temp_str[0] = 0;
 		cx.es.temp_append(STR_CARET);
-		let name = Leader::leader_name(cx, p);
+		let name = Leader::leader_name(cx, player);
 		cx.es.temp_append(&name);
 		cx.es.temp_append(STR_SPACE.get());
-		let choice = votes[p as usize];
+		let choice = votes[player as usize];
 		if choice == 0 {
 			let abstains = label(cx, labels::ABSTAINS);
 			cx.es.temp_append(&abstains);
@@ -144,19 +144,19 @@ fn show_results(cx: &mut Cx<'_>, popup: &mut Popup, votes: &[i32]) {
 }
 
 fn count_votes(gs: &mut GameState, candidates: &[u8], votes: &[i32]) {
-	for p in 1..PLAYER_COUNT {
-		if !in_game(gs, p) || candidates[p as usize] == 0 {
+	for player in 1..PLAYER_COUNT {
+		if !in_game(gs, player) || candidates[player as usize] == 0 {
 			continue;
 		}
 		let mut n = 0;
-		for q in 1..PLAYER_COUNT {
-			if in_game(gs, q) && votes[q as usize] == p {
+		for other in 1..PLAYER_COUNT {
+			if in_game(gs, other) && votes[other as usize] == player {
 				n += 1;
 			}
 		}
 		if n > majority(gs.game.active_players) {
 			gs.game.end_kind = Game::END_DIPLOMATIC;
-			gs.game.winner = p;
+			gs.game.winner = player;
 			return;
 		}
 	}
@@ -175,10 +175,10 @@ fn tell_no_winner(cx: &mut Cx<'_>, popup: &mut Popup) {
 fn add_ballot(cx: &mut Cx<'_>, popup: &mut Popup, candidates: &[u8]) {
 	let abstain = label(cx, labels::ABSTAIN);
 	popup.add_choice(cx, &abstain, 0);
-	for q in 1..PLAYER_COUNT {
-		if in_game(cx.gs, q) && candidates[q as usize] != 0 {
-			let name = Leader::leader_name(cx, q);
-			popup.add_choice(cx, &name, q);
+	for other in 1..PLAYER_COUNT {
+		if in_game(cx.gs, other) && candidates[other as usize] != 0 {
+			let name = Leader::leader_name(cx, other);
+			popup.add_choice(cx, &name, other);
 		}
 	}
 }
@@ -192,11 +192,11 @@ struct Counts {
 }
 
 impl Counts {
-	fn people(&self, p: i32) -> i32 {
-		self.counts[p as usize]
+	fn people(&self, player: i32) -> i32 {
+		self.counts[player as usize]
 	}
-	fn land(&self, p: i32) -> i32 {
-		self.counts[0x40 + p as usize]
+	fn land(&self, player: i32) -> i32 {
+		self.counts[0x40 + player as usize]
 	}
 }
 
@@ -220,16 +220,16 @@ impl Check {
 		let limit = cx.gs.game.victory_point_limit;
 		if self.alliances {
 			let mut s = AllianceSums::default();
-			for p in 1..PLAYER_COUNT {
-				if !in_game(cx.gs, p) {
+			for player in 1..PLAYER_COUNT {
+				if !in_game(cx.gs, player) {
 					continue;
 				}
-				let a = alliance_of(cx.gs, p) as usize;
+				let a = alliance_of(cx.gs, player) as usize;
 				if a == 0 {
 					continue;
 				}
-				s.sum[a] += cx.gs.players[p as usize].victory_points[0];
-				s.add(cx.ui.screen_player(), a, p);
+				s.sum[a] += cx.gs.players[player as usize].victory_points[0];
+				s.add(cx.ui.screen_player(), a, player);
 			}
 			for a in 1..ALLIANCE_COUNT {
 				if s.sum[a] >= limit {
@@ -238,12 +238,12 @@ impl Check {
 				}
 			}
 		}
-		for p in 0..PLAYER_COUNT {
-			if allied(cx.gs, self.alliances, p) {
+		for player in 0..PLAYER_COUNT {
+			if allied(cx.gs, self.alliances, player) {
 				continue;
 			}
-			if cx.gs.players[p as usize].victory_points[0] >= limit {
-				Check::end(cx.gs, Game::END_VICTORY_POINTS, p);
+			if cx.gs.players[player as usize].victory_points[0] >= limit {
+				Check::end(cx.gs, Game::END_VICTORY_POINTS, player);
 				return;
 			}
 		}
@@ -252,9 +252,9 @@ impl Check {
 	fn conquest(&self, cx: &mut Cx<'_>) {
 		let bits = cx.gs.game.active_players;
 		if bits.count_ones() == 2 {
-			for p in 1..PLAYER_COUNT {
-				if in_game(cx.gs, p) {
-					Check::end(cx.gs, Game::END_CONQUEST, p);
+			for player in 1..PLAYER_COUNT {
+				if in_game(cx.gs, player) {
+					Check::end(cx.gs, Game::END_CONQUEST, player);
 					return;
 				}
 			}
@@ -265,12 +265,12 @@ impl Check {
 		}
 		let mut only = -1;
 		let mut last = 0;
-		for p in 1..PLAYER_COUNT {
-			if !in_game(cx.gs, p) {
+		for player in 1..PLAYER_COUNT {
+			if !in_game(cx.gs, player) {
 				continue;
 			}
-			let a = alliance_of(cx.gs, p);
-			last = p;
+			let a = alliance_of(cx.gs, player);
+			last = player;
 			if a == 0 {
 				return;
 			}
@@ -293,8 +293,8 @@ impl Check {
 		if parts <= 0 {
 			return;
 		}
-		for p in 1..PLAYER_COUNT {
-			if !in_game(gs, p) {
+		for player in 1..PLAYER_COUNT {
+			if !in_game(gs, player) {
 				continue;
 			}
 			let needed = gs
@@ -303,7 +303,7 @@ impl Check {
 				.spaceship_parts
 				.as_ref()
 				.expect("the rules' spaceship parts, of their count");
-			let have = gs.players[p as usize]
+			let have = gs.players[player as usize]
 				.spaceship_parts
 				.as_ref()
 				.expect("a player's spaceship parts, of the rules' count");
@@ -315,7 +315,7 @@ impl Check {
 				j += 1;
 			}
 			if j == parts {
-				Check::end(gs, Game::END_SPACE_RACE, p);
+				Check::end(gs, Game::END_SPACE_RACE, player);
 				return;
 			}
 		}
@@ -323,9 +323,9 @@ impl Check {
 
 	fn wonders(&self, cx: &mut Cx<'_>) {
 		let mut all: u8 = 1;
-		for b in 0..cx.gs.scenario.building_count {
-			if scenario::building(cx.gs, b).characteristics & Building::WONDER != 0 {
-				all &= cx.gs.game.has_wonder_been_built(b);
+		for building_id in 0..cx.gs.scenario.building_count {
+			if scenario::building(cx.gs, building_id).characteristics & Building::WONDER != 0 {
+				all &= cx.gs.game.has_wonder_been_built(building_id);
 			}
 		}
 		if all == 0 {
@@ -336,20 +336,20 @@ impl Check {
 		let points = |gs: &GameState| gs.game.flags & POINT_GAMES != 0;
 		if self.alliances {
 			let mut s = AllianceSums::default();
-			for p in 1..PLAYER_COUNT {
-				if !in_game(cx.gs, p) {
+			for player in 1..PLAYER_COUNT {
+				if !in_game(cx.gs, player) {
 					continue;
 				}
-				let a = alliance_of(cx.gs, p) as usize;
+				let a = alliance_of(cx.gs, player) as usize;
 				if a == 0 {
 					continue;
 				}
 				s.sum[a] = if points(cx.gs) {
-					s.sum[a] + cx.gs.players[p as usize].victory_points[0]
+					s.sum[a] + cx.gs.players[player as usize].victory_points[0]
 				} else {
-					add_score(s.sum[a], cx.gs, p)
+					add_score(s.sum[a], cx.gs, player)
 				};
-				s.add(cx.ui.screen_player(), a, p);
+				s.add(cx.ui.screen_player(), a, player);
 			}
 			for a in 1..ALLIANCE_COUNT {
 				if f64::from(s.sum[a]) > f64::from(best) {
@@ -358,24 +358,24 @@ impl Check {
 				}
 			}
 		}
-		for p in 1..PLAYER_COUNT {
-			if allied(cx.gs, self.alliances, p) || !in_game(cx.gs, p) {
+		for player in 1..PLAYER_COUNT {
+			if allied(cx.gs, self.alliances, player) || !in_game(cx.gs, player) {
 				continue;
 			}
 			if points(cx.gs) {
-				let vp = cx.gs.players[p as usize].victory_points[0];
+				let vp = cx.gs.players[player as usize].victory_points[0];
 				if !(f64::from(vp) > f64::from(best)) {
 					continue;
 				}
 				best = f64::from(vp) as f32;
 			} else {
-				let sc = cx.gs.players[p as usize].score.get();
+				let sc = cx.gs.players[player as usize].score.get();
 				if !(f64::from(sc) > f64::from(best)) {
 					continue;
 				}
 				best = sc;
 			}
-			winner = p;
+			winner = player;
 		}
 		Check::end(cx.gs, Game::END_WONDERS, winner);
 	}
@@ -393,17 +393,17 @@ impl Check {
 		if self.alliances {
 			let mut lands = AllianceSums::default();
 			let mut peoples = AllianceSums::default();
-			for p in 1..PLAYER_COUNT {
-				if !in_game(cx.gs, p) {
+			for player in 1..PLAYER_COUNT {
+				if !in_game(cx.gs, player) {
 					continue;
 				}
-				let a = alliance_of(cx.gs, p) as usize;
+				let a = alliance_of(cx.gs, player) as usize;
 				if a == 0 {
 					continue;
 				}
-				lands.sum[a] += self.counts.land(p);
-				peoples.sum[a] += self.counts.people(p);
-				lands.add(cx.ui.screen_player(), a, p);
+				lands.sum[a] += self.counts.land(player);
+				peoples.sum[a] += self.counts.people(player);
+				lands.add(cx.ui.screen_player(), a, player);
 			}
 			for a in 1..ALLIANCE_COUNT {
 				if lands.sum[a] <= land_limit(cx.gs) || peoples.sum[a] <= people_limit(cx.gs) {
@@ -421,14 +421,14 @@ impl Check {
 		if !Check::open(cx.gs) {
 			return;
 		}
-		for p in 1..PLAYER_COUNT {
-			if allied(cx.gs, self.alliances, p) || !in_game(cx.gs, p) {
+		for player in 1..PLAYER_COUNT {
+			if allied(cx.gs, self.alliances, player) || !in_game(cx.gs, player) {
 				continue;
 			}
-			if self.counts.land(p) > land_limit(cx.gs)
-				&& self.counts.people(p) > people_limit(cx.gs)
+			if self.counts.land(player) > land_limit(cx.gs)
+				&& self.counts.people(player) > people_limit(cx.gs)
 			{
-				Check::end(cx.gs, Game::END_DOMINATION, p);
+				Check::end(cx.gs, Game::END_DOMINATION, player);
 				return;
 			}
 		}
@@ -439,9 +439,9 @@ impl Check {
 		let mut id = 0;
 		while id <= cx.gs.city_list.last {
 			if let Some(city) = find_city(cx.gs, id) {
-				let c = &cx.gs.cities[city];
-				let owner = c.owner;
-				if c.culture[usize::from(owner)] >= needed {
+				let city_data = &cx.gs.cities[city];
+				let owner = city_data.owner;
+				if city_data.culture[usize::from(owner)] >= needed {
 					Check::end(cx.gs, Game::END_CULTURE, i32::from(owner));
 					break;
 				}
@@ -454,16 +454,16 @@ impl Check {
 		let to_win = |gs: &mut GameState| Game::civ_culture_limit_for_map(gs);
 		if self.alliances {
 			let mut s = AllianceSums::default();
-			for p in 1..PLAYER_COUNT {
-				if !in_game(cx.gs, p) {
+			for player in 1..PLAYER_COUNT {
+				if !in_game(cx.gs, player) {
 					continue;
 				}
-				let a = alliance_of(cx.gs, p) as usize;
+				let a = alliance_of(cx.gs, player) as usize;
 				if a == 0 {
 					continue;
 				}
-				s.sum[a] += cx.gs.players[p as usize].culture.total;
-				s.add(cx.ui.screen_player(), a, p);
+				s.sum[a] += cx.gs.players[player as usize].culture.total;
+				s.add(cx.ui.screen_player(), a, player);
 			}
 			for a in 1..ALLIANCE_COUNT {
 				let mine = s.sum[a];
@@ -482,23 +482,25 @@ impl Check {
 				}
 			}
 		}
-		for p in 1..PLAYER_COUNT {
-			if !in_game(cx.gs, p) || allied(cx.gs, self.alliances, p) {
+		for player in 1..PLAYER_COUNT {
+			if !in_game(cx.gs, player) || allied(cx.gs, self.alliances, player) {
 				continue;
 			}
-			let mine = cx.gs.players[p as usize].culture.total;
+			let mine = cx.gs.players[player as usize].culture.total;
 			if mine < to_win(cx.gs) {
 				continue;
 			}
 			let mut twice = true;
-			for q in 1..PLAYER_COUNT {
-				if in_game(cx.gs, q) && q != p && cx.gs.players[q as usize].culture.total > mine / 2
+			for other in 1..PLAYER_COUNT {
+				if in_game(cx.gs, other)
+					&& other != player
+					&& cx.gs.players[other as usize].culture.total > mine / 2
 				{
 					twice = false;
 				}
 			}
 			if twice {
-				Check::end(cx.gs, Game::END_CULTURE, p);
+				Check::end(cx.gs, Game::END_CULTURE, player);
 				return;
 			}
 		}
@@ -509,20 +511,20 @@ impl Check {
 		let mut votes = [0i32; Leader::COUNT as usize];
 		let mut owner = -1;
 		let mut count = 0;
-		for p in 1..PLAYER_COUNT {
-			if !in_game(cx.gs, p) {
+		for player in 1..PLAYER_COUNT {
+			if !in_game(cx.gs, player) {
 				continue;
 			}
-			if Leader::count_wonders_with_flag(cx.gs, p, Building::UNITED_NATIONS, None) != 0 {
-				owner = p;
-			} else if self.counts.land(p) <= self.total_land / 4
-				&& self.counts.people(p) <= self.total_people / 4
+			if Leader::count_wonders_with_flag(cx.gs, player, Building::UNITED_NATIONS, None) != 0 {
+				owner = player;
+			} else if self.counts.land(player) <= self.total_land / 4
+				&& self.counts.people(player) <= self.total_people / 4
 			{
 				continue;
 			}
-			candidates[p as usize] = 1;
+			candidates[player as usize] = 1;
 			count += 1;
-			cx.gs.game.un_candidates[p as usize] = 1;
+			cx.gs.game.un_candidates[player as usize] = 1;
 		}
 		if owner == -1 {
 			return;
@@ -600,11 +602,13 @@ impl Check {
 		if count == 1 {
 			let mut most = 0;
 			let mut other = -1;
-			for p in 1..PLAYER_COUNT {
-				if in_game(cx.gs, p) && candidates[p as usize] == 0 && self.counts.people(p) > most
+			for player in 1..PLAYER_COUNT {
+				if in_game(cx.gs, player)
+					&& candidates[player as usize] == 0
+					&& self.counts.people(player) > most
 				{
-					most = self.counts.people(p);
-					other = p;
+					most = self.counts.people(player);
+					other = player;
 				}
 			}
 			if other != -1 {
@@ -612,20 +616,20 @@ impl Check {
 				cx.gs.game.un_candidates[other as usize] = 1;
 			}
 		}
-		for p in 1..PLAYER_COUNT {
-			if !in_game(cx.gs, p) {
+		for player in 1..PLAYER_COUNT {
+			if !in_game(cx.gs, player) {
 				continue;
 			}
-			if p != cx.ui.screen_player() {
-				Leader::ai_diplo_vote(cx.gs, p, candidates, votes);
+			if player != cx.ui.screen_player() {
+				Leader::ai_diplo_vote(cx.gs, player, candidates, votes);
 				continue;
 			}
 			cx.ui.popup_player_list(6);
 			set_text(cx, popup, STR_DIPLO_VICTORY_VOTE, 0);
 			add_ballot(cx, popup, candidates);
 			let choice = popup.show(cx);
-			votes[p as usize] = choice;
-			cx.gs.game.un_votes[p as usize] = choice;
+			votes[player as usize] = choice;
+			cx.gs.game.un_votes[player as usize] = choice;
 			cx.ui.popup_player_list(0);
 			let screen = cx.ui.screen_player();
 			cx.gs.game.un_voted[screen as usize] = 1;
@@ -694,20 +698,20 @@ impl Check {
 		if self.alliances {
 			let mut s = AllianceSums::default();
 			let points = gs.game.flags & POINT_GAMES != 0;
-			for p in 1..PLAYER_COUNT {
-				if !in_game(gs, p) {
+			for player in 1..PLAYER_COUNT {
+				if !in_game(gs, player) {
 					continue;
 				}
-				let a = alliance_of(gs, p) as usize;
+				let a = alliance_of(gs, player) as usize;
 				if a == 0 {
 					continue;
 				}
 				s.sum[a] = if points {
-					s.sum[a] + gs.players[p as usize].victory_points[0]
+					s.sum[a] + gs.players[player as usize].victory_points[0]
 				} else {
-					add_score(s.sum[a], gs, p)
+					add_score(s.sum[a], gs, player)
 				};
-				s.add(cx.ui.screen_player(), a, p);
+				s.add(cx.ui.screen_player(), a, player);
 			}
 			for a in 1..ALLIANCE_COUNT {
 				if points {
@@ -723,22 +727,22 @@ impl Check {
 				}
 			}
 		}
-		for p in 1..PLAYER_COUNT {
-			if allied(gs, self.alliances, p) || !in_game(gs, p) {
+		for player in 1..PLAYER_COUNT {
+			if allied(gs, self.alliances, player) || !in_game(gs, player) {
 				continue;
 			}
-			let sc = gs.players[p as usize].score.get();
+			let sc = gs.players[player as usize].score.get();
 			if f64::from(sc) > f64::from(best) {
-				by_score = p;
+				by_score = player;
 				best = sc;
 			}
-			let vp = gs.players[p as usize].victory_points[0];
+			let vp = gs.players[player as usize].victory_points[0];
 			if most > 0 && vp == most {
-				tied |= 1 << p as u32;
+				tied |= 1 << player as u32;
 			} else if vp > most {
 				most = vp;
-				by_points = p;
-				tied = 1 << p as u32;
+				by_points = player;
+				tied = 1 << player as u32;
 			}
 		}
 		gs.game.end_kind = Game::END_SCORE;
@@ -749,16 +753,16 @@ impl Check {
 		} else {
 			let mut winner = 0;
 			let mut best_tied = 0.0f64;
-			for p in 1..PLAYER_COUNT {
-				if !in_game(gs, p) || tied & (1 << p as u32) == 0 {
+			for player in 1..PLAYER_COUNT {
+				if !in_game(gs, player) || tied & (1 << player as u32) == 0 {
 					continue;
 				}
-				let s = f64::from(gs.players[p as usize].score.get());
+				let s = f64::from(gs.players[player as usize].score.get());
 				if !(best_tied < s) {
 					continue;
 				}
 				best_tied = s;
-				winner = p;
+				winner = player;
 			}
 			gs.game.winner = winner;
 		}
@@ -793,18 +797,18 @@ fn check_with(cx: &mut Cx<'_>, form: &mut Popup, network_game: bool) -> bool {
 	let gs = &*cx.gs;
 	let map = &gs.scenario.map;
 	for i in 0..i32::from(map.tile_count) {
-		let t = &gs.tiles[map.tile(gs, i)];
-		if t.is_water() && t.terrain_type() != LAKE {
+		let tile = &gs.tiles[map.tile(gs, i)];
+		if tile.is_water() && tile.terrain_type() != LAKE {
 			continue;
 		}
-		counts.counts[0x40 + usize::from(t.territory())] += 1;
+		counts.counts[0x40 + usize::from(tile.territory())] += 1;
 		total_land += 1;
 	}
 	for id in 0..=gs.city_list.last {
 		if let Some(city) = find_city(gs, id) {
-			let c = &gs.cities[city];
-			let citizens = c.population.size;
-			let owner = usize::from(c.owner);
+			let city_data = &gs.cities[city];
+			let citizens = city_data.population.size;
+			let owner = usize::from(city_data.owner);
 			counts.counts[owner] += citizens;
 			total_people += citizens;
 		}
@@ -882,28 +886,28 @@ pub fn hotseat_vote(cx: &mut Cx<'_>, player: i32) {
 }
 
 fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
-	let g = &cx.gs.game;
+	let game = &cx.gs.game;
 	if !player_is_human(cx.gs, cx.gs.players[player as usize].id)
-		|| g.un_accepted == 0
-		|| g.is_offline_mp == 0
-		|| g.un_voted[player as usize] != 0
+		|| game.un_accepted == 0
+		|| game.is_offline_mp == 0
+		|| game.un_voted[player as usize] != 0
 	{
 		popup.end(cx, PopupEnd::Destroy);
 		return;
 	}
 	let screen = cx.ui.screen_player();
-	for q in 1..PLAYER_COUNT {
-		if !in_game(cx.gs, q) || q != screen {
+	for other in 1..PLAYER_COUNT {
+		if !in_game(cx.gs, other) || other != screen {
 			continue;
 		}
 		cx.ui.popup_player_list(6);
 		set_text(cx, popup, STR_DIPLO_VICTORY_VOTE, 0);
 		let candidates = cx.gs.game.un_candidates;
 		add_ballot(cx, popup, &candidates);
-		let before = cx.gs.game.un_votes[q as usize];
+		let before = cx.gs.game.un_votes[other as usize];
 		let choice = popup.show(cx);
 		cx.ui.popup_player_list(0);
-		cx.gs.game.un_votes[q as usize] = choice + before;
+		cx.gs.game.un_votes[other as usize] = choice + before;
 		let screen = cx.ui.screen_player();
 		cx.gs.game.un_voted[screen as usize] = 1;
 	}
@@ -922,10 +926,10 @@ fn hotseat_ballot(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 		}
 	}
 	if voted >= people {
-		for q in 1..PLAYER_COUNT {
-			let id = cx.gs.players[q as usize].id;
+		for other in 1..PLAYER_COUNT {
+			let id = cx.gs.players[other as usize].id;
 			if player_in_game(cx.gs, id) && !player_is_human(cx.gs, id) {
-				Leader::ai_diplo_vote(cx.gs, q, &mut candidates, &mut votes);
+				Leader::ai_diplo_vote(cx.gs, other, &mut candidates, &mut votes);
 			}
 		}
 		show_results(cx, popup, &votes);
@@ -946,11 +950,11 @@ impl Leader {
 	pub fn ai_hold_diplo_vote(gs: &mut GameState, player: i32) -> bool {
 		let id = gs.players[player as usize].id;
 		let mut friends = 1;
-		for q in 1..PLAYER_COUNT {
-			if !in_game(gs, q) || q == id {
+		for other in 1..PLAYER_COUNT {
+			if !in_game(gs, other) || other == id {
 				continue;
 			}
-			if Leader::ai_anger_at_level(gs, q, id, true) == 0 {
+			if Leader::ai_anger_at_level(gs, other, id, true) == 0 {
 				friends += 1;
 			}
 		}
@@ -966,18 +970,18 @@ impl Leader {
 		let id = gs.players[player as usize].id;
 		let mut lowest = 0;
 		let mut choice = 0;
-		for q in 1..PLAYER_COUNT {
-			if !in_game(gs, q) || candidates[q as usize] == 0 {
+		for other in 1..PLAYER_COUNT {
+			if !in_game(gs, other) || candidates[other as usize] == 0 {
 				continue;
 			}
-			if q == id {
-				votes[id as usize] = q;
+			if other == id {
+				votes[id as usize] = other;
 				return;
 			}
-			let attitude = Leader::ai_anger_at(gs, player, q, true);
+			let attitude = Leader::ai_anger_at(gs, player, other, true);
 			if attitude < lowest {
 				lowest = attitude;
-				choice = q;
+				choice = other;
 			}
 		}
 		votes[id as usize] = choice;

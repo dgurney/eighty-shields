@@ -73,7 +73,7 @@ pub fn member_place(place: BlockBound, offset: u32) -> BlockBound {
 	}
 }
 
-/// The place of player `player` among the players.
+/// The place of `player` among the players.
 pub fn player_place(player: i32) -> BlockBound {
 	let size = <Leader as layout::OriginalLayout>::LAYOUT.size;
 	global_place(
@@ -561,33 +561,34 @@ impl Leader {
 			scenario.rules.spaceship_part_count,
 			scenario.resource_count,
 		);
-		let p = &mut gs.players[player as usize];
+		let leader = &mut gs.players[player as usize];
 		if buildings != 0 {
 			let n = buildings as u32;
-			p.building_counts = heap_array(n, 2);
-			p.improvements_ordered = heap_array(n, 2);
-			p.improvement_weights = heap_array(n, 2);
-			p.small_wonder_cities = heap_array(n, 4);
-			p.small_wonders_announced = heap_array(n, 1);
+			leader.building_counts = heap_array(n, 2);
+			leader.improvements_ordered = heap_array(n, 2);
+			leader.improvement_weights = heap_array(n, 2);
+			leader.small_wonder_cities = heap_array(n, 4);
+			leader.small_wonders_announced = heap_array(n, 1);
 		}
 		if unit_types != 0 {
 			let n = unit_types as u32;
-			p.unit_type_counts = heap_array(n, 2);
-			p.units_ordered = heap_array(n, 2);
-			p.unit_weights = heap_array(n, 2);
+			leader.unit_type_counts = heap_array(n, 2);
+			leader.units_ordered = heap_array(n, 2);
+			leader.unit_weights = heap_array(n, 2);
 		}
 		if parts != 0 {
-			p.spaceship_parts = heap_array(parts as u32, 2);
+			leader.spaceship_parts = heap_array(parts as u32, 2);
 		}
 		if goods != 0 {
 			let entries = u64::from(goods as u32) * u64::from(Leader::COUNT);
 			let bytes = entries * 3;
 			// A block within the heap's limit holds from 32 to fewer than
 			// 2^31 entries, so the original's signed loop fills them all.
-			p.resource_trades = (bytes <= HEAP_LIMIT).then(|| [0, 0, 1].repeat(entries as usize));
-			p.spare_resources = heap_array(goods as u32, 1);
+			leader.resource_trades =
+				(bytes <= HEAP_LIMIT).then(|| [0, 0, 1].repeat(entries as usize));
+			leader.spare_resources = heap_array(goods as u32, 1);
 		}
-		p.arrays_allocated = 1;
+		leader.arrays_allocated = 1;
 	}
 
 	/// Its arrays emptied: counts, orders and weights 0, the small wonders'
@@ -602,7 +603,7 @@ impl Leader {
 			scenario.rules.spaceship_part_count,
 			scenario.resource_count,
 		);
-		let p = &mut gs.players[player as usize];
+		let leader = &mut gs.players[player as usize];
 		fn fill<T: Copy>(array: &mut Option<Vec<T>>, count: u64, value: T) {
 			if let Some(items) = array {
 				let n = usize::try_from(count).map_or(items.len(), |n| n.min(items.len()));
@@ -612,25 +613,25 @@ impl Leader {
 		// The counts as the original's loops run them: none for a count below 1.
 		let count = |n: i32| u64::try_from(n).unwrap_or(0);
 		let buildings = count(buildings);
-		fill(&mut p.building_counts, buildings, 0);
-		fill(&mut p.improvements_ordered, buildings, 0);
-		fill(&mut p.improvement_weights, buildings, 0);
-		fill(&mut p.small_wonder_cities, buildings, -1);
-		fill(&mut p.small_wonders_announced, buildings, 0);
+		fill(&mut leader.building_counts, buildings, 0);
+		fill(&mut leader.improvements_ordered, buildings, 0);
+		fill(&mut leader.improvement_weights, buildings, 0);
+		fill(&mut leader.small_wonder_cities, buildings, -1);
+		fill(&mut leader.small_wonders_announced, buildings, 0);
 		let unit_types = count(unit_types);
-		fill(&mut p.unit_type_counts, unit_types, 0);
-		fill(&mut p.units_ordered, unit_types, 0);
-		fill(&mut p.unit_weights, unit_types, 0);
-		fill(&mut p.spaceship_parts, count(parts), 0);
+		fill(&mut leader.unit_type_counts, unit_types, 0);
+		fill(&mut leader.units_ordered, unit_types, 0);
+		fill(&mut leader.unit_weights, unit_types, 0);
+		fill(&mut leader.spaceship_parts, count(parts), 0);
 		// Each good's three bytes for each player, the bytes as the
 		// original's loop goes through them all.
 		let goods = count(goods);
 		fill(
-			&mut p.resource_trades,
+			&mut leader.resource_trades,
 			goods * u64::from(Leader::COUNT) * 3,
 			0,
 		);
-		fill(&mut p.spare_resources, goods, 0);
+		fill(&mut leader.spare_resources, goods, 0);
 	}
 
 	/// Its five arrays by landmass, of `count` dwords each, unfilled; none
@@ -680,26 +681,26 @@ impl City {
 
 	fn destruct_base(cx: &mut Cx<'_>, city: CityRef) {
 		{
-			let c = &mut cx.gs.cities[city];
-			c.io.vtable = vtable!(CITY_BASE_VTABLE);
-			c.item_vtable = crate::list_classes::CITY_BASE_ITEM_VTABLE;
+			let city_data = &mut cx.gs.cities[city];
+			city_data.io.vtable = vtable!(CITY_BASE_VTABLE);
+			city_data.item_vtable = crate::list_classes::CITY_BASE_ITEM_VTABLE;
 		}
 		let Cx { gs, es, .. } = cx;
 		gs.cities[city].animation.destruct(es);
 		{
-			let c = &mut cx.gs.cities[city];
-			destruct_dataio(&mut c.plague.io);
-			c.timer_vector.destruct();
-			destruct_dataio(&mut c.founded.io);
-			destruct_dataio(&mut c.improvements_too.io);
-			destruct_dataio(&mut c.improvements.io);
-			destruct_dataio(&mut c.population.io);
+			let city_data = &mut cx.gs.cities[city];
+			destruct_dataio(&mut city_data.plague.io);
+			city_data.timer_vector.destruct();
+			destruct_dataio(&mut city_data.founded.io);
+			destruct_dataio(&mut city_data.improvements_too.io);
+			destruct_dataio(&mut city_data.improvements.io);
+			destruct_dataio(&mut city_data.population.io);
 		}
 		CitizensList::destruct(cx, city);
-		let c = &mut cx.gs.cities[city];
-		c.buildings.destruct();
-		c.item_vtable = TRASH_ITEM_VTABLE;
-		destruct_dataio(&mut c.io);
+		let city_data = &mut cx.gs.cities[city];
+		city_data.buildings.destruct();
+		city_data.item_vtable = TRASH_ITEM_VTABLE;
+		destruct_dataio(&mut city_data.io);
 	}
 }
 

@@ -137,14 +137,14 @@ fn make(
 	copied: u32,
 ) -> u32 {
 	JglSprite::close(jgl, sprite);
-	let s = live(jgl, sprite);
-	s.width = width as i32;
-	s.height = height as i32;
-	s.bits = bits;
-	s.bytes = bytes as i32;
+	let surface_data = live(jgl, sprite);
+	surface_data.width = width as i32;
+	surface_data.height = height as i32;
+	surface_data.bits = bits;
+	surface_data.bytes = bytes as i32;
 	let mut pixels = Vec::new();
 	if pixels.try_reserve_exact(bytes as usize).is_err() {
-		s.pixels = None;
+		surface_data.pixels = None;
 		return OUT_OF_MEMORY;
 	}
 	pixels.resize(bytes as usize, 0);
@@ -154,7 +154,7 @@ fn make(
 		let copied = from.len().min(copied as usize);
 		pixels[..copied].copy_from_slice(&from[..copied]);
 	}
-	s.pixels = Some(SpritePixels::Heap(pixels));
+	surface_data.pixels = Some(SpritePixels::Heap(pixels));
 	jgl.sprite_footprint += counted;
 	live(jgl, sprite).pitch = width as i32;
 	0
@@ -191,20 +191,20 @@ impl JglSprite {
 	/// pixels and the key colour index 0xff.
 	pub fn construct(jgl: &mut JglState, sprite: JglSpriteRef, holder: Option<SpriteHolderId>) {
 		GsObject::construct(jgl, ObjectRef::Sprite(sprite));
-		let s = live(jgl, sprite);
-		s.vtable = civ3_base::jgl_vtable!(JGL_SPRITE_VTABLE);
-		s.holder = holder;
+		let surface_data = live(jgl, sprite);
+		surface_data.vtable = civ3_base::jgl_vtable!(JGL_SPRITE_VTABLE);
+		surface_data.holder = holder;
 
-		s.palette = None;
-		s.pixels = None;
-		s.flags = 0;
-		s.runs = None;
-		s.bits = 0;
-		s.bytes = 0;
-		s.key = 0xff;
-		s.pitch = 0;
-		s.width = 0;
-		s.height = 0;
+		surface_data.palette = None;
+		surface_data.pixels = None;
+		surface_data.flags = 0;
+		surface_data.runs = None;
+		surface_data.bits = 0;
+		surface_data.bytes = 0;
+		surface_data.key = 0xff;
+		surface_data.pitch = 0;
+		surface_data.width = 0;
+		surface_data.height = 0;
 		// The original initializes the critical section `lock` here, which
 		// nothing ever enters.
 	}
@@ -259,18 +259,18 @@ impl JglSprite {
 	/// back. What the original leaves in eax: the runs' pointer, 0, or what
 	/// freeing them returned.
 	pub fn close(jgl: &mut JglState, sprite: JglSpriteRef) {
-		let s = live(jgl, sprite);
-		let freed = if s.pixels.take().is_some() {
-			(s.height as u32) * (s.width as u32)
+		let surface_data = live(jgl, sprite);
+		let freed = if surface_data.pixels.take().is_some() {
+			(surface_data.height as u32) * (surface_data.width as u32)
 		} else {
 			0
 		};
-		s.runs = None;
-		s.pitch = 0;
-		s.width = 0;
-		s.height = 0;
-		s.flags = 0;
-		s.bytes = 0;
+		surface_data.runs = None;
+		surface_data.pitch = 0;
+		surface_data.width = 0;
+		surface_data.height = 0;
+		surface_data.flags = 0;
+		surface_data.bytes = 0;
 		jgl.sprite_footprint -= freed;
 	}
 
@@ -303,16 +303,16 @@ impl JglSprite {
 			from.key,
 			from.bits,
 		);
-		let s = live(jgl, sprite);
-		s.palette = palette;
-		s.flags = flags;
-		s.height = height;
-		s.width = width;
-		s.pitch = pitch;
-		s.key = key;
-		s.bits = bits;
-		s.bytes = bytes as i32;
-		s.pixels = Some(SpritePixels::Heap(pixels));
+		let surface_data = live(jgl, sprite);
+		surface_data.palette = palette;
+		surface_data.flags = flags;
+		surface_data.height = height;
+		surface_data.width = width;
+		surface_data.pitch = pitch;
+		surface_data.key = key;
+		surface_data.bits = bits;
+		surface_data.bytes = bytes as i32;
+		surface_data.pixels = Some(SpritePixels::Heap(pixels));
 		Some(sprite)
 	}
 

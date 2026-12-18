@@ -97,15 +97,15 @@ struct Readable {
 /// Quotes text as ASCII without losing the exact bytes of non-UTF-8 names.
 fn quoted(text: &[u8]) -> String {
 	let mut out = String::from("\"");
-	for &b in civ3_base::text::cstr::view(text) {
-		match b {
+	for &view in civ3_base::text::cstr::view(text) {
+		match view {
 			b'\\' => out.push_str("\\\\"),
 			b'\"' => out.push_str("\\\""),
 			b'\n' => out.push_str("\\n"),
 			b'\r' => out.push_str("\\r"),
 			b'\t' => out.push_str("\\t"),
-			0x20..=0x7e => out.push(char::from(b)),
-			_ => write!(out, "\\x{b:02x}").unwrap(),
+			0x20..=0x7e => out.push(char::from(view)),
+			_ => write!(out, "\\x{view:02x}").unwrap(),
 		}
 	}
 	out.push('\"');
@@ -120,28 +120,33 @@ fn ring_text(ring: &civ3_game::player::TechQueue) -> String {
 	format!("start={} count={} items=[{items}]", ring.start, ring.count)
 }
 
-fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
+fn probe(cx: &mut UiCx<'_>, file: &str, expected: &Expected, out: &mut Readable) {
 	let me = cx.ui.screen_player();
 	let tree = cx.ui.tech_chooser.id;
 	// The tree's art, as the scenario's load builds it (its load_art).
 	let sprites: Vec<_> = {
-		let t = cx.ui.windows.part::<TechChooser>(tree);
-		t.nav_sprites.iter().chain(&t.boxes).map(|s| s.0).collect()
+		let chooser = cx.ui.windows.part::<TechChooser>(tree);
+		chooser
+			.nav_sprites
+			.iter()
+			.chain(&chooser.boxes)
+			.map(|s| s.0)
+			.collect()
 	};
 	for sprite in sprites {
 		cx.es.sprites[sprite] = Sprite::new();
 	}
 	{
-		let t = cx.ui.windows.part_mut::<TechChooser>(tree);
-		t.shown_player = !0;
-		t.player = !0;
+		let chooser = cx.ui.windows.part_mut::<TechChooser>(tree);
+		chooser.shown_player = !0;
+		chooser.player = !0;
 	}
 	TechChooser::build(cx, tree);
 	{
-		let t = cx.ui.windows.part_mut::<TechChooser>(tree);
-		t.player = me as u32;
-		t.thief = -1;
-		t.tech_queue = Some(PlayerTechQueue(me));
+		let chooser = cx.ui.windows.part_mut::<TechChooser>(tree);
+		chooser.player = me as u32;
+		chooser.thief = -1;
+		chooser.tech_queue = Some(PlayerTechQueue(me));
 	}
 	let techs = cx.gs.scenario.tech_count;
 	writeln!(out.rows, "[{file}]").unwrap();
@@ -149,13 +154,13 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 		cx.ui.windows.part_mut::<TechChooser>(tree).era = era;
 		TechChooser::count_rows(cx, tree);
 		TechChooser::init_techs(cx, tree);
-		let t = cx.ui.windows.part::<TechChooser>(tree);
-		let rows = t.rows.as_deref().unwrap();
+		let chooser = cx.ui.windows.part::<TechChooser>(tree);
+		let rows = chooser.rows.as_deref().unwrap();
 		writeln!(
 			out.rows,
 			"era={era} rows={} queued={}",
 			rows.len(),
-			t.queued
+			chooser.queued
 		)
 		.unwrap();
 		for (index, r) in rows.iter().enumerate() {
@@ -220,9 +225,9 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 		ring_text(r)
 	)
 	.unwrap();
-	let t = cx.ui.windows.part::<TechChooser>(tree);
-	writeln!(out.queue, "queued={}", t.queued).unwrap();
-	for (index, row) in t.rows.as_deref().unwrap().iter().enumerate() {
+	let chooser = cx.ui.windows.part::<TechChooser>(tree);
+	writeln!(out.queue, "queued={}", chooser.queued).unwrap();
+	for (index, row) in chooser.rows.as_deref().unwrap().iter().enumerate() {
 		writeln!(
 			out.queue,
 			"row={index} goal={} order={}",
@@ -296,7 +301,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	let v = MiniMap::of(cx.ui, gui);
 	let surfaces = [v.terrain.0, v.shaded.0, v.territory.0];
 	let view = surfaces.map(|s| surface_digest(cx, s));
-	assert_eq!(view, e.view, "{file}: view {view:#018x?}");
+	assert_eq!(view, expected.view, "{file}: view {view:#018x?}");
 
 	// The minimap on a surface whose rows are wider than the map drawn.
 	let minimap = cx.es.surfaces.insert(Buffer::default());
@@ -307,7 +312,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 	});
 	minimap_draw(cx, SurfaceAt::Engine(minimap), 97, 61);
 	let got = surface_digest(cx, minimap);
-	assert_eq!(got, e.minimap, "{file}: minimap {got:#018x}");
+	assert_eq!(got, expected.minimap, "{file}: minimap {got:#018x}");
 	cx.with_surface(SurfaceAt::Engine(minimap), |calls, s| s.destruct(calls));
 
 	let _trade = cx.ui.trade_advisor.id;
@@ -448,7 +453,7 @@ fn probe(cx: &mut UiCx<'_>, file: &str, e: &Expected, out: &mut Readable) {
 			f.mix((d >> 32) as i32);
 		}
 	}
-	assert_eq!(f.0, e.paint, "{file}: paint {:#018x}", f.0);
+	assert_eq!(f.0, expected.paint, "{file}: paint {:#018x}", f.0);
 }
 
 /// FNV-1a 64 of a form's surface's pixels.

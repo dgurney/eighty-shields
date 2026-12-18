@@ -56,9 +56,9 @@ impl Scan<'_> {
 	}
 }
 
-fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
-	let (x, y, width, height) = (a.x, a.y, a.width, a.height);
-	let Some(graphics) = a.source.and_then(|s| s.jgl_buffer) else {
+fn capture(sprite: &mut Sprite, es: &mut EngineState, capture: &Capture<'_>) -> u32 {
+	let (x, y, width, height) = (capture.x, capture.y, capture.width, capture.height);
+	let Some(graphics) = capture.source.and_then(|s| s.jgl_buffer) else {
 		return 3;
 	};
 	if es.jgl_state.surfaces[graphics].get_data().is_none() {
@@ -75,10 +75,11 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 	if y + height > es.jgl_state.surfaces[graphics].height() as i32 {
 		return 3;
 	}
-	sprite.jgl_sprite = JglSystem::get_sprite_data(&mut es.jgl_state, Some(SPRITE_HOLDER), a.flags);
+	sprite.jgl_sprite =
+		JglSystem::get_sprite_data(&mut es.jgl_state, Some(SPRITE_HOLDER), capture.flags);
 	let made = sprite.jgl_sprite.expect("graphsy makes the sprite");
-	sprite.flags = a.flags;
-	es.jgl_state.sprites[made].set_seethru(a.index);
+	sprite.flags = capture.flags;
+	es.jgl_state.sprites[made].set_seethru(capture.index);
 	sprite.height = height;
 	sprite.width = width;
 	let at = |es: &mut EngineState, px: i32, py: i32| {
@@ -95,7 +96,7 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 		return 7;
 	};
 	let scan = Scan {
-		a,
+		a: capture,
 		pitch: es.jgl_state.surfaces[graphics].pitch(),
 	};
 	let pitch = scan.pitch;
@@ -190,10 +191,10 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 			let to = (r * cut_width) as usize;
 			let line = &mut buffer[to..to + cut_width as usize];
 			line.copy_from_slice(&pixels[row as usize..(row + cut_width) as usize]);
-			if a.replace {
+			if capture.replace {
 				for pixel in line.iter_mut() {
 					if scan.in_range(*pixel) {
-						*pixel = a.index as u8;
+						*pixel = capture.index as u8;
 					}
 				}
 			}
@@ -208,7 +209,7 @@ fn capture(sprite: &mut Sprite, es: &mut EngineState, a: &Capture<'_>) -> u32 {
 		cut_width,
 		cut_height,
 		8,
-		a.flags,
+		capture.flags,
 		palette,
 	);
 	if loaded != 0 {

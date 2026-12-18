@@ -47,9 +47,9 @@ impl Console {
 		if cx.gs.game.preferences & Game::SHOW_WONDER_INITIATION == 0 {
 			return;
 		}
-		let s = cx.ui.windows.part::<Console>(id);
-		let screen = s.screen_player;
-		if player == screen || s.turn_waiting != 0 {
+		let console = cx.ui.windows.part::<Console>(id);
+		let screen = console.screen_player;
+		if player == screen || console.turn_waiting != 0 {
 			return;
 		}
 		if cx.gs.players[screen as usize].contact[player as usize] & 1 == 0 {

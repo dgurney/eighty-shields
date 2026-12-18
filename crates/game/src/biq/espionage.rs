@@ -32,26 +32,26 @@ impl EspionageMission {
 
 	/// The texts alone, then the numbers as one group.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		r.field_of(&mut self.description);
-		r.field_of(&mut self.name);
-		r.field_of(&mut self.civilopedia_entry);
-		let _ = r.field_of(&mut self.performed_by) && r.field_of(&mut self.base_cost);
-		self.unread = r.left();
-		r.finish();
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.description);
+		reader.field_of(&mut self.name);
+		reader.field_of(&mut self.civilopedia_entry);
+		let _ = reader.field_of(&mut self.performed_by) && reader.field_of(&mut self.base_cost);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.description);
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia_entry);
-		w.one_field(&self.performed_by);
-		w.one_field(&self.base_cost);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.description);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia_entry);
+		writer.one_field(&self.performed_by);
+		writer.one_field(&self.base_cost);
+		writer.finish();
 	}
 }
 

@@ -16,25 +16,25 @@ use crate::graphics::surface::delete_palette;
 use crate::pcx::{Buffer, BufferOwner};
 use crate::state::EngineState;
 
-/// The jgl palette of the engine's palette `p`, or none.
-fn palette(es: &EngineState, p: Option<Civ3PaletteRef>) -> Option<JglPaletteRef> {
-	p.and_then(|p| es.palettes[p].jgl_palette)
+/// The jgl palette of the engine's palette `palette_ref`, or none.
+fn palette(es: &EngineState, palette_ref: Option<Civ3PaletteRef>) -> Option<JglPaletteRef> {
+	palette_ref.and_then(|p| es.palettes[p].jgl_palette)
 }
 
-fn dimensions(s: &mut Sprite, w: u32, h: u32) {
-	s.trimmed_width = w as i32;
-	s.width = w as i32;
-	s.trimmed_height = h as i32;
-	s.height = h as i32;
-	s.origin_x = 0;
-	s.origin_y = 0;
+fn dimensions(sprite: &mut Sprite, w: u32, h: u32) {
+	sprite.trimmed_width = w as i32;
+	sprite.width = w as i32;
+	sprite.trimmed_height = h as i32;
+	sprite.height = h as i32;
+	sprite.origin_x = 0;
+	sprite.origin_y = 0;
 }
 
 /// A deferred sprite's draw: its file read into the scratch surface
 /// (colours 10 to 0xf5 into no palette), copied onto `dest` (keyed or
 /// not), and the scratch surface released.
 fn deferred(
-	s: &Sprite,
+	sprite: &Sprite,
 	owner: &mut dyn BufferOwner,
 	dest: Option<&Buffer>,
 	x: u32,
@@ -42,7 +42,10 @@ fn deferred(
 	key: u32,
 	keyed: bool,
 ) -> u32 {
-	let path = s.path.as_deref().expect("a deferred sprite has its file");
+	let path = sprite
+		.path
+		.as_deref()
+		.expect("a deferred sprite has its file");
 	let mut temp = std::mem::take(&mut owner.es().sprite_temporary_surface);
 	let result = temp.load_pcx(owner, path, None, 10, 0xec, 0);
 	let es = owner.es();
@@ -62,14 +65,14 @@ fn deferred(
 }
 
 /// The unscaled destinations share the same checks and error order.
-fn direct_draw_error(s: &Sprite, dest: Option<&Buffer>) -> u32 {
-	if s.path.is_some() {
+fn direct_draw_error(sprite: &Sprite, dest: Option<&Buffer>) -> u32 {
+	if sprite.path.is_some() {
 		return 0x18;
 	}
 	let Some(dest) = dest else {
 		return 0x10;
 	};
-	if s.jgl_sprite.is_none() || dest.jgl_buffer.is_none() {
+	if sprite.jgl_sprite.is_none() || dest.jgl_buffer.is_none() {
 		return 7;
 	}
 	0
@@ -82,7 +85,7 @@ fn scaled_origin(origin: i32, numerator: u32, denominator: u32) -> u32 {
 /// `draw` at the sprites' scale `sx` and `sy` over `den`, the sprite's
 /// origin scaled meanwhile, and the scale and origin back after it.
 fn scaled_draw(
-	s: &mut Sprite,
+	sprite: &mut Sprite,
 	es: &mut EngineState,
 	sx: u32,
 	sy: u32,
@@ -92,12 +95,12 @@ fn scaled_draw(
 	let (mut oldx, mut oldy, mut oldden) = (0, 0, 0);
 	JglSystem::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
 	JglSystem::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
-	let (ox, oy) = (s.origin_x, s.origin_y);
-	s.origin_x = scaled_origin(ox, sx, den) as i32;
-	s.origin_y = scaled_origin(oy, sy, den) as i32;
-	let result = draw(s, es);
-	s.origin_x = ox;
-	s.origin_y = oy;
+	let (ox, oy) = (sprite.origin_x, sprite.origin_y);
+	sprite.origin_x = scaled_origin(ox, sx, den) as i32;
+	sprite.origin_y = scaled_origin(oy, sy, den) as i32;
+	let result = draw(sprite, es);
+	sprite.origin_x = ox;
+	sprite.origin_y = oy;
 	JglSystem::set_sprite_scale(&mut es.jgl_state, oldx, oldy, oldden);
 	result
 }
@@ -105,7 +108,7 @@ fn scaled_draw(
 /// `scaled_draw` of a draw that can make a surface (a deferred file's),
 /// which takes the game's context.
 fn scaled_draw_owned(
-	s: &mut Sprite,
+	sprite: &mut Sprite,
 	owner: &mut dyn BufferOwner,
 	sx: u32,
 	sy: u32,
@@ -116,12 +119,12 @@ fn scaled_draw_owned(
 	let (mut oldx, mut oldy, mut oldden) = (0, 0, 0);
 	JglSystem::get_sprite_scale(&es.jgl_state, &mut oldx, &mut oldy, &mut oldden);
 	JglSystem::set_sprite_scale(&mut es.jgl_state, sx, sy, den);
-	let (ox, oy) = (s.origin_x, s.origin_y);
-	s.origin_x = scaled_origin(ox, sx, den) as i32;
-	s.origin_y = scaled_origin(oy, sy, den) as i32;
-	let result = draw(s, owner);
-	s.origin_x = ox;
-	s.origin_y = oy;
+	let (ox, oy) = (sprite.origin_x, sprite.origin_y);
+	sprite.origin_x = scaled_origin(ox, sx, den) as i32;
+	sprite.origin_y = scaled_origin(oy, sy, den) as i32;
+	let result = draw(sprite, owner);
+	sprite.origin_x = ox;
+	sprite.origin_y = oy;
 	JglSystem::set_sprite_scale(&mut owner.es().jgl_state, oldx, oldy, oldden);
 	result
 }

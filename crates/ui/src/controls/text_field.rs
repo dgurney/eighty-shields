@@ -29,13 +29,13 @@ const DEFAULT_LIMIT: u32 = 10;
 
 /// The surface's styles and fonts from the list part's.
 fn style(cx: &mut UiCx<'_>, surface: WindowId, part: WindowId) {
-	let p = cx.ui.windows.part::<ListBoxBase>(part);
+	let list = cx.ui.windows.part::<ListBoxBase>(part);
 	let (colors, shadows, dx, dy, fonts) = (
-		p.text_colors,
-		p.shadow_colors,
-		p.shadow_dx,
-		p.shadow_dy,
-		p.fonts,
+		list.text_colors,
+		list.shadow_colors,
+		list.shadow_dx,
+		list.shadow_dy,
+		list.fonts,
 	);
 	cx.with_surface(SurfaceAt::Form(surface), |calls, s| {
 		s.set_text_color(
@@ -225,21 +225,21 @@ impl EditGroupState {
 		default_text: Option<&[u8]>,
 		limit: u32,
 	) -> u32 {
-		let n = cx.ui.windows.part::<ListBoxBase>(id).rows.list.count as u32;
-		if n >= EditGroupState::COUNT {
+		let list_box = cx.ui.windows.part::<ListBoxBase>(id).rows.list.count as u32;
+		if list_box >= EditGroupState::COUNT {
 			return 1;
 		}
 		let state = EditGroupState::of_mut(&mut cx.ui.windows, id);
 		if let Some(default_text) = default_text {
 			// The original's malloc of the copy, which fails with 4.
-			state.default_text[n as usize] = Some(cstr::view(default_text).to_vec());
+			state.default_text[list_box as usize] = Some(cstr::view(default_text).to_vec());
 		}
 		let list = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		list.name = name.map(|name| cstr::view(name).to_vec());
 		list.pending_metadata = Word::Integer(0);
 		list.tag = 0;
-		list.add(cx.es, n as i32);
-		EditGroupState::of_mut(&mut cx.ui.windows, id).limits[n as usize] = limit;
+		list.add(cx.es, list_box as i32);
+		EditGroupState::of_mut(&mut cx.ui.windows, id).limits[list_box as usize] = limit;
 		0
 	}
 
@@ -515,14 +515,14 @@ fn make_field(
 	let mut default_text = EditGroupState::of_mut(&mut cx.ui.windows, id).default_text[k].take();
 	EditBox::set_text(cx, field, default_text.as_mut());
 	EditGroupState::of_mut(&mut cx.ui.windows, id).default_text[k] = default_text;
-	let f = cx.ui.windows.part_mut::<EditBox>(field);
-	f.background = part.background as i32;
-	f.frame_light = part.frame_colors[0] as i32;
-	f.frame_dark = part.frame_colors[1] as i32;
-	f.frame_width = part.frame_width;
-	f.padding = part.margin;
-	f.selection = 0;
-	f.caret = f.text_len() as i32;
+	let edit = cx.ui.windows.part_mut::<EditBox>(field);
+	edit.background = part.background as i32;
+	edit.frame_light = part.frame_colors[0] as i32;
+	edit.frame_dark = part.frame_colors[1] as i32;
+	edit.frame_width = part.frame_width;
+	edit.padding = part.margin;
+	edit.selection = 0;
+	edit.caret = edit.text_len() as i32;
 	dispatch::redraw(cx, field);
 	dispatch::show(cx, field, 0);
 	0

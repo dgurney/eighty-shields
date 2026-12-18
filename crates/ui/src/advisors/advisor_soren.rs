@@ -31,12 +31,12 @@ fn show_arrows(cx: &mut UiCx<'_>, id: WindowId) {
 		}
 	};
 	let (back, next, first, count) = {
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		(
-			s.back_arrow().id,
-			s.next_arrow().id,
-			i32::from(s.first),
-			i32::from(s.count),
+			screen_data.back_arrow().id,
+			screen_data.next_arrow().id,
+			i32::from(screen_data.first),
+			i32::from(screen_data.count),
 		)
 	};
 	show(cx, back, first != 0);
@@ -46,8 +46,8 @@ fn show_arrows(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// The page turned a player back or on.
 fn turn(cx: &mut UiCx<'_>, id: WindowId, back: bool) {
-	let s = screen_mut(cx, id);
-	s.first = (i32::from(s.first) + if back { -1 } else { 1 }) as i16;
+	let screen = screen_mut(cx, id);
+	screen.first = (i32::from(screen.first) + if back { -1 } else { 1 }) as i16;
 	show_arrows(cx, id);
 }
 
@@ -95,34 +95,34 @@ impl SorenAdvisor {
 		let font = font_get(cx, 8, 0);
 		let bold_font = font_get(cx, 0xc, 1);
 		let small_font = font_get(cx, 8, 4);
-		let s = screen_mut(cx, id);
-		s.font = font;
-		s.bold_font = bold_font;
-		s.small_font = small_font;
+		let screen_data = screen_mut(cx, id);
+		screen_data.font = font;
+		screen_data.bold_font = bold_font;
+		screen_data.small_font = small_font;
 		// RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4) for each,
 		// which answers 0 (jgl's BufferFormat).
-		s.colors = [
+		screen_data.colors = [
 			0x800024a5, 0x80000010, 0x8000001f, 0x80007c00, 0x800024a5, 0x80000000,
 		];
 		let form = SurfaceAt::Form(id);
 		let width = surface_width(cx, form) as i32;
 		let height = surface_height(cx, form) as i32;
-		let s = screen_mut(cx, id);
-		s.arrow_places[0] = width - 0x19;
-		s.arrow_places[1] = height - 0x1e;
-		s.arrow_places[2] = 0xa;
+		let screen_data = screen_mut(cx, id);
+		screen_data.arrow_places[0] = width - 0x19;
+		screen_data.arrow_places[1] = height - 0x1e;
+		screen_data.arrow_places[2] = 0xa;
 		let height = surface_height(cx, form) as i32;
 		screen_mut(cx, id).arrow_places[3] = height - 0x1e;
 		for k in 0..2 {
 			let (arrow, text, tooltip, x, y, font) = {
-				let s = screen(cx, id);
+				let screen_data = screen(cx, id);
 				(
-					s.arrows[k].id,
-					s.arrow_texts[2 * k].view().to_vec(),
-					s.arrow_texts[2 * k + 1].view().to_vec(),
-					s.arrow_places[2 * k],
-					s.arrow_places[2 * k + 1],
-					s.font,
+					screen_data.arrows[k].id,
+					screen_data.arrow_texts[2 * k].view().to_vec(),
+					screen_data.arrow_texts[2 * k + 1].view().to_vec(),
+					screen_data.arrow_places[2 * k],
+					screen_data.arrow_places[2 * k + 1],
+					screen_data.font,
 				)
 			};
 			FlatButton::create_button(
@@ -163,15 +163,15 @@ impl SorenAdvisor {
 			civ3_base::vtable!(SOREN_ADVISOR_VTABLE),
 			civ3_base::vtable!(SOREN_ADVISOR_PART_VTABLE),
 		);
-		let s = screen_mut(cx, id);
-		for text in &mut s.player_texts {
+		let screen_data = screen_mut(cx, id);
+		for text in &mut screen_data.player_texts {
 			text[0] = 0;
 		}
-		s.colors = [0xffffffff; 6];
-		s.arrow_places = [0; 4];
-		s.first = 0;
-		s.count = 0;
-		s.players = [-1; 16];
+		screen_data.colors = [0xffffffff; 6];
+		screen_data.arrow_places = [0; 4];
+		screen_data.first = 0;
+		screen_data.count = 0;
+		screen_data.players = [-1; 16];
 	}
 
 	/// Its destructor: its arrows' and its base's.

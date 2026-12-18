@@ -122,25 +122,25 @@ fn palace_of_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut civ3_game::p
 /// The style shown's count of parts, read by the style whatever it is, as
 /// the original's; a style outside the five has none, where the original
 /// reads the fields beside the counts.
-fn count_of_style(v: &PalaceView) -> i32 {
-	usize::try_from(v.style)
+fn count_of_style(view: &PalaceView) -> i32 {
+	usize::try_from(view.style)
 		.ok()
-		.and_then(|s| v.part_counts.get(s).copied())
+		.and_then(|s| view.part_counts.get(s).copied())
 		.unwrap_or(0)
 }
 
 /// The prerequisite slots for part `i` of the current style, when in range:
 /// the original allows one past the style's count and reads past the style's
 /// array there, which we treat as absent (`None`).
-fn needs_of(v: &PalaceView, i: i32) -> Option<u32> {
-	let style = usize::try_from(v.style).ok()?;
-	let needs = v.part_needs.get(style)?.as_ref()?;
+fn needs_of(view: &PalaceView, i: i32) -> Option<u32> {
+	let style = usize::try_from(view.style).ok()?;
+	let needs = view.part_needs.get(style)?.as_ref()?;
 	needs.get(usize::try_from(i).ok()?).copied()
 }
 
 /// The sprite of part `i` of `style`, where the style has it.
-fn sprite_of(v: &PalaceView, style: i32, i: i32) -> Option<SpriteRef> {
-	let sprites = v
+fn sprite_of(view: &PalaceView, style: i32, i: i32) -> Option<SpriteRef> {
+	let sprites = view
 		.style_sprites
 		.get(usize::try_from(style).ok()?)?
 		.as_ref()?;
@@ -148,21 +148,21 @@ fn sprite_of(v: &PalaceView, style: i32, i: i32) -> Option<SpriteRef> {
 }
 
 /// A part's place on the picture, where the view has it.
-fn place(v: &PalaceView, i: i32) -> Option<PalacePlace> {
-	v.places.as_ref()?.get(usize::try_from(i).ok()?).copied()
+fn place(view: &PalaceView, i: i32) -> Option<PalacePlace> {
+	view.places.as_ref()?.get(usize::try_from(i).ok()?).copied()
 }
 
 /// Whether the style shown's part `i` may be built: not built, within the
 /// style's count (the original allows one past it), and every place it needs
 /// built.
-fn may_build(v: &PalaceView, built: u32, i: i32) -> bool {
+fn may_build(view: &PalaceView, built: u32, i: i32) -> bool {
 	if built & (1u32 << (i as u32 & 31)) != 0 {
 		return false;
 	}
-	if i < 0 || i > count_of_style(v) {
+	if i < 0 || i > count_of_style(view) {
 		return false;
 	}
-	let Some(needs) = needs_of(v, i) else {
+	let Some(needs) = needs_of(view, i) else {
 		return false;
 	};
 	needs & built == needs
@@ -205,8 +205,8 @@ fn pixel_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 /// The close button made at its box, with the exit cross's pictures.
 fn make_close_button(cx: &mut UiCx<'_>, id: WindowId) {
 	let (button, b) = {
-		let v = view(cx, id);
-		(v.close_button.id, v.close_box)
+		let view_data = view(cx, id);
+		(view_data.close_button.id, view_data.close_box)
 	};
 	FlatButton::create_button(
 		cx,
@@ -250,14 +250,17 @@ fn draw_choices(cx: &mut UiCx<'_>, id: WindowId) {
 		if built & (1u32 << (k as u32 & 31)) != 0 || k < 0 || k > count {
 			continue;
 		}
-		let v = view(cx, id);
-		let Some(needs) = needs_of(v, k) else {
+		let view_data = view(cx, id);
+		let Some(needs) = needs_of(view_data, k) else {
 			continue;
 		};
 		if needs & built != needs {
 			continue;
 		}
-		let (Some(p), Some(sprite)) = (place(v, k), sprite_of(v, v.style, k)) else {
+		let (Some(p), Some(sprite)) = (
+			place(view_data, k),
+			sprite_of(view_data, view_data.style, k),
+		) else {
 			continue;
 		};
 		draw_keyed(
@@ -545,8 +548,9 @@ impl PalaceView {
 			// sprite of (a palace of other data files) draws nothing, where
 			// the original reads past the view's arrays.
 			let style = palace.parts[i as usize];
-			let v = view(cx, id);
-			let (Some(sprite), Some(p)) = (sprite_of(v, style, i), place(v, i)) else {
+			let view_data = view(cx, id);
+			let (Some(sprite), Some(p)) = (sprite_of(view_data, style, i), place(view_data, i))
+			else {
 				continue;
 			};
 			draw_sprite(
@@ -564,11 +568,14 @@ impl PalaceView {
 				let k = i;
 				i += 1;
 				let built = palace_of(cx, id).built;
-				let v = view(cx, id);
-				if !may_build(v, built, k) || v.hover != k {
+				let view_data = view(cx, id);
+				if !may_build(view_data, built, k) || view_data.hover != k {
 					continue;
 				}
-				let (Some(sprite), Some(p)) = (sprite_of(v, v.style, k), place(v, k)) else {
+				let (Some(sprite), Some(p)) = (
+					sprite_of(view_data, view_data.style, k),
+					place(view_data, k),
+				) else {
 					continue;
 				};
 				draw_tinted(
@@ -627,8 +634,8 @@ impl PalaceView {
 			crate::popup::BasePopup::exec(cx, popup, 0, None);
 		});
 		let again = cx.ui.screen_player();
-		let p = player_mut(cx.gs, again as u32);
-		p.flags |= INSTRUCTIONS_SHOWN;
+		let leader = player_mut(cx.gs, again as u32);
+		leader.flags |= INSTRUCTIONS_SHOWN;
 	}
 
 	/// (0x0057ca80, its slot 0x6c) The pointer at (x, y): the part to
@@ -670,8 +677,8 @@ impl PalaceView {
 			play_civ_sound(&mut cx.rules(), SOUND_BUILD);
 		}
 		let (style, part) = {
-			let v = view(cx, id);
-			(v.style, v.hover)
+			let view_data = view(cx, id);
+			(view_data.style, view_data.hover)
 		};
 		let palace = palace_of_mut(cx, id);
 		if palace.levels_to_build != 0 {
@@ -797,13 +804,13 @@ impl PalaceView {
 		GraphicWindow::construct(cx, id);
 		PalaceView::set_class(cx, id);
 		let (close, buttons, pictures, picture, surface) = {
-			let v = view(cx, id);
+			let view_data = view(cx, id);
 			(
-				v.close_button.id,
-				v.style_buttons.map(|b| b.id),
-				v.style_pictures,
-				v.picture,
-				v.surface,
+				view_data.close_button.id,
+				view_data.style_buttons.map(|b| b.id),
+				view_data.style_pictures,
+				view_data.picture,
+				view_data.surface,
 			)
 		};
 		FlatButton::construct(cx, close);
@@ -834,13 +841,13 @@ impl PalaceView {
 		}
 		view_mut(cx, id).places = None;
 		let (close, buttons, pictures, picture, surface) = {
-			let v = view(cx, id);
+			let view_data = view(cx, id);
 			(
-				v.close_button.id,
-				v.style_buttons.map(|b| b.id),
-				v.style_pictures,
-				v.picture,
-				v.surface,
+				view_data.close_button.id,
+				view_data.style_buttons.map(|b| b.id),
+				view_data.style_pictures,
+				view_data.picture,
+				view_data.surface,
 			)
 		};
 		cx.with_surface(SurfaceAt::Engine(surface.0), |calls, s| s.destruct(calls));

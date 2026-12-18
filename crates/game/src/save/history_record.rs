@@ -26,16 +26,21 @@ fn point_game(gs: &GameState) -> bool {
 }
 
 /// A turn's arrays' bytes, its count of dwords as the original shifts it.
-fn array_bytes(t: &HistographItem) -> u32 {
-	(t.count as u32) << 2
+fn array_bytes(item: &HistographItem) -> u32 {
+	(item.count as u32) << 2
 }
 
 /// The turn's arrays in the record's order, but the victory points'.
-fn arrays(t: &HistographItem) -> [&Option<Vec<i32>>; 4] {
-	[&t.players, &t.power, &t.scores, &t.cultures]
+fn arrays(item: &HistographItem) -> [&Option<Vec<i32>>; 4] {
+	[&item.players, &item.power, &item.scores, &item.cultures]
 }
-fn arrays_mut(t: &mut HistographItem) -> [&mut Option<Vec<i32>>; 4] {
-	[&mut t.players, &mut t.power, &mut t.scores, &mut t.cultures]
+fn arrays_mut(item: &mut HistographItem) -> [&mut Option<Vec<i32>>; 4] {
+	[
+		&mut item.players,
+		&mut item.power,
+		&mut item.scores,
+		&mut item.cultures,
+	]
 }
 
 fn new_turn() -> HistographItem {
@@ -53,8 +58,8 @@ fn new_turn() -> HistographItem {
 
 /// A turn's array copied to the record at `at`; the original copies from
 /// its pointer, null or not.
-fn write_array(t: &HistographItem, array: &Option<Vec<i32>>, bytes: &mut [u8], at: &mut u32) {
-	let n = array_bytes(t);
+fn write_array(item: &HistographItem, array: &Option<Vec<i32>>, bytes: &mut [u8], at: &mut u32) {
+	let n = array_bytes(item);
 	if n != 0 {
 		let values = array
 			.as_ref()

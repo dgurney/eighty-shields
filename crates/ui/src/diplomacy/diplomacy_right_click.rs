@@ -42,8 +42,8 @@ impl DiplomacyWindow {
 		let other = form(cx, id).other;
 		let person = is_person(cx, other);
 		let trading = |cx: &UiCx<'_>| {
-			let f = form(cx, id);
-			f.mode == 2 && f.trade_state == 1
+			let form_data = form(cx, id);
+			form_data.mode == 2 && form_data.trade_state == 1
 		};
 		// The rows that `pixels` are, in the screen's font.
 		let rows = |cx: &mut UiCx<'_>, pixels: i32| {
@@ -77,11 +77,11 @@ impl DiplomacyWindow {
 			};
 			let mut row = first + rows(cx, (y as u32).wrapping_sub(0xe4) as i32);
 			for k in 0..DiplomacyWindow::CATEGORY_COUNT {
-				let f = form(cx, id);
+				let form_data = form(cx, id);
 				let is_open = if ours {
-					f.our_open[k as usize]
+					form_data.our_open[k as usize]
 				} else {
-					f.their_open[k as usize]
+					form_data.their_open[k as usize]
 				};
 				if is_open == 0 {
 					continue;
@@ -96,14 +96,14 @@ impl DiplomacyWindow {
 					}
 					return;
 				}
-				if f.expanded[k as usize] == 0 {
+				if form_data.expanded[k as usize] == 0 {
 					row -= 1;
 					continue;
 				}
 				let count = if ours {
-					f.our_counts[k as usize]
+					form_data.our_counts[k as usize]
 				} else {
-					f.their_counts[k as usize]
+					form_data.their_counts[k as usize]
 				};
 				if row > count {
 					row = (row as u32).wrapping_sub(1).wrapping_sub(count as u32) as i32;
@@ -111,7 +111,7 @@ impl DiplomacyWindow {
 				}
 				// The row's item: of those the side has and has not
 				// offered. A walk past the category's list finds none.
-				let items = f.items_of(k).map_or(&[][..], |items| &items[..]);
+				let items = form_data.items_of(k).map_or(&[][..], |items| &items[..]);
 				let Ok(nth) = usize::try_from(row - 1) else {
 					return;
 				};
@@ -231,8 +231,8 @@ impl DiplomacyWindow {
 				} else {
 					cx.ui.screen_player()
 				};
-				let p = &cx.gs.players[payer as usize];
-				let treasury = p.gold_rest + p.gold_key;
+				let leader = &cx.gs.players[payer as usize];
+				let treasury = leader.gold_rest + leader.gold_key;
 				if entered(cx) > treasury {
 					let flags = if is_multiplayer(cx.gs) { 0x4000 } else { 0 };
 					dispatch::start_popup(
@@ -258,14 +258,14 @@ impl DiplomacyWindow {
 		} else {
 			// No amount: the offer is taken off the table, deleted.
 			let sub = offers(cx, id, side).nodes[offer].item[1];
-			let f = form_mut(cx, id);
-			if let Some(gold) = f.item_mut(DiplomacyWindow::GOLD, sub) {
+			let form_data = form_mut(cx, id);
+			if let Some(gold) = form_data.item_mut(DiplomacyWindow::GOLD, sub) {
 				gold.offered &= !(if theirs { 1 } else { 2 });
 			}
 			let counts = if theirs {
-				&mut f.their_counts
+				&mut form_data.their_counts
 			} else {
-				&mut f.our_counts
+				&mut form_data.our_counts
 			};
 			counts[DiplomacyWindow::GOLD as usize] += 1;
 			offers_mut(cx, id, side).delete(offer);

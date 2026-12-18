@@ -285,10 +285,10 @@ fn clear_panel(cx: &mut UiCx<'_>, id: WindowId) {
 /// A hand cursor of the system's (0x7f89, and no image) made the arrow
 /// (0x7f00) again, the players' panel drawn and the window blitted.
 fn drop_hand_cursor(cx: &mut UiCx<'_>, id: WindowId) {
-	let w = cx.ui.windows.window(id);
-	if w.cursor_handle.is_some()
-		|| w.cursor_image.is_some()
-		|| w.system_cursor != Window::HAND_CURSOR as u32
+	let window = cx.ui.windows.window(id);
+	if window.cursor_handle.is_some()
+		|| window.cursor_image.is_some()
+		|| window.system_cursor != Window::HAND_CURSOR as u32
 	{
 		return;
 	}
@@ -939,8 +939,8 @@ impl GameInterface {
 		if gui(cx, id).picture_unit == -1 {
 			gui_mut(cx, id).picture_unit = cx.gs.units[unit].id;
 		}
-		let icon_of = |cx: &mut UiCx<'_>, u: UnitRef, owner: i32| {
-			let r#type = cx.gs.units[u].r#type;
+		let icon_of = |cx: &mut UiCx<'_>, unit_ref: UnitRef, owner: i32| {
+			let r#type = cx.gs.units[unit_ref].r#type;
 			let k = civ3_game::unit::unit_screens::icon_index(&mut cx.rules(), r#type, owner, 0);
 			unit_icon(cx, k)
 		};
@@ -984,12 +984,12 @@ impl GameInterface {
 		let tile = map.tile(cx.gs, index as i32);
 		let mut unit_id = Stack { next: &mut next }.first(cx.gs, tile);
 		while unit_id != -1 {
-			if let Some(v) = find_unit(cx.gs, unit_id)
-				&& (cx.gs.units[v].id == cx.gs.units[unit].id
-					|| cx.gs.units[v].container == cx.gs.units[unit].id)
+			if let Some(other_unit) = find_unit(cx.gs, unit_id)
+				&& (cx.gs.units[other_unit].id == cx.gs.units[unit].id
+					|| cx.gs.units[other_unit].container == cx.gs.units[unit].id)
 			{
-				let owner = cx.gs.units[v].owner;
-				let sprite = icon_of(cx, v, owner);
+				let owner = cx.gs.units[other_unit].owner;
+				let sprite = icon_of(cx, other_unit, owner);
 				let colour = cx.gs.players[screen_player as usize].colour;
 				// The scenario's art loads every colour's scheme before a
 				// turn, and each unit icon has its palette, so the checks
@@ -1008,7 +1008,7 @@ impl GameInterface {
 					}
 				}
 				draw(cx, sprite, surface, x, top);
-				if cx.gs.units[v].id == gui(cx, id).picture_unit {
+				if cx.gs.units[other_unit].id == gui(cx, id).picture_unit {
 					let (mw, mh) = (cx.es.sprites[own].width, cx.es.sprites[own].height);
 					cx.with_surface(surface, |calls, s| {
 						s.draw_box(
@@ -1744,16 +1744,20 @@ impl GameInterface {
 				centred(cx, y + 0x18 + h * 4);
 			} else {
 				let status_fonts = gui(cx, id).status_fonts;
-				let mut h = font(cx, status_fonts[0]);
+				let mut font_ref = font(cx, status_fonts[0]);
 				temp_clear(cx);
 				let formal = Leader::civ_formal_name(&mut cx.rules(), me);
 				temp_append(cx, &formal);
 				temp_append(cx, literals::STR_SPACE.get());
 				temp_append(cx, crate::source_literals::STR_HYPHEN);
 				temp_append(cx, literals::STR_SPACE.get());
-				let p = &cx.gs.players[me as usize];
-				let (government, tax, science, luxury) =
-					(p.government, p.tax_rate, p.science_rate, p.luxury_rate);
+				let leader = &cx.gs.players[me as usize];
+				let (government, tax, science, luxury) = (
+					leader.government,
+					leader.tax_rate,
+					leader.science_rate,
+					leader.luxury_rate,
+				);
 				let name = scenario::government(cx.gs, government).name.view().to_vec();
 				temp_append(cx, &name);
 				temp_append(cx, literals::STR_SPACE.get());
@@ -1764,13 +1768,13 @@ impl GameInterface {
 				temp_append(cx, literals::STR_DOT.get());
 				temp_number(cx, luxury);
 				temp_append(cx, literals::STR_CLOSE_PAREN.get());
-				centred(cx, y + 0x18 + h * 4);
-				h = font(cx, status_fonts[2]);
+				centred(cx, y + 0x18 + font_ref * 4);
+				font_ref = font(cx, status_fonts[2]);
 				temp_clear(cx);
 				civ3_game::dates::append_current_date(&mut cx.rules());
 				temp_append(cx, crate::source_literals::STR_INDENT.get());
-				let p = &cx.gs.players[me as usize];
-				let gold = p.gold_rest + p.gold_key;
+				let leader = &cx.gs.players[me as usize];
+				let gold = leader.gold_rest + leader.gold_key;
 				temp_number(cx, gold);
 				temp_append(cx, literals::STR_SPACE.get());
 				let text = label_at(cx, 0x360);
@@ -1787,12 +1791,12 @@ impl GameInterface {
 				let text = label_at(cx, 0x384);
 				temp_append(cx, &text);
 				temp_append(cx, literals::STR_CLOSE_PAREN.get());
-				centred(cx, y + h * 5 + 0x1c);
-				h = font(cx, status_fonts[0]);
+				centred(cx, y + font_ref * 5 + 0x1c);
+				font_ref = font(cx, status_fonts[0]);
 				temp_clear(cx);
-				let p = &cx.gs.players[me as usize];
-				let golden = cx.gs.game.turn < p.golden_age_end;
-				let mobilized = p.mobilized == 1;
+				let leader = &cx.gs.players[me as usize];
+				let golden = cx.gs.game.turn < leader.golden_age_end;
+				let mobilized = leader.mobilized == 1;
 				if golden {
 					let text = label_at(cx, 0x7c4);
 					temp_append(cx, &text);
@@ -1827,7 +1831,7 @@ impl GameInterface {
 					}
 					temp_append(cx, literals::STR_ELLIPSIS);
 				}
-				centred(cx, y + h * 6 + 0x20);
+				centred(cx, y + font_ref * 6 + 0x20);
 			}
 		}
 		// The turns left before the game's limit, on the map's box.
@@ -1868,8 +1872,9 @@ impl GameInterface {
 	/// Scenarios show the introduction button in place of the palace button.
 	pub fn check_for_new_buttons(cx: &mut UiCx<'_>, id: WindowId) {
 		let shown = |cx: &mut UiCx<'_>, b: WindowId| Window::shown(cx, b) != 0;
-		let in_game = |cx: &UiCx<'_>, p: i32| {
-			cx.gs.game.active_players & (1u32 << (cx.gs.players[p as usize].id as u32 & 0x1f)) != 0
+		let in_game = |cx: &UiCx<'_>, player: i32| {
+			cx.gs.game.active_players & (1u32 << (cx.gs.players[player as usize].id as u32 & 0x1f))
+				!= 0
 		};
 		let me = cx.ui.screen_player();
 		let buttons = gui(cx, id).screen_buttons.map(|b| b.id);
@@ -1912,11 +1917,11 @@ impl GameInterface {
 		let spaceship = buttons[4];
 		if !shown(cx, spaceship) && cx.gs.scenario.rules.spaceship_part_count == 10 {
 			for k in 0..cx.gs.scenario.building_count {
-				let b = scenario::building(cx.gs, k);
-				if b.spaceship_part == -1 {
+				let building = scenario::building(cx.gs, k);
+				if building.spaceship_part == -1 {
 					continue;
 				}
-				let tech = i32::from(b.required_tech);
+				let tech = i32::from(building.required_tech);
 				if Leader::has_tech(cx.gs, me, tech) {
 					dispatch::show(cx, spaceship, 0);
 					break;
@@ -2048,14 +2053,14 @@ impl GameInterface {
 			place(field(5), height, field(3), &mut y);
 			y += field(1);
 			let rect = [x, y, field(2) + x, field(3) + y];
-			let g = gui_mut(cx, id);
+			let gui = gui_mut(cx, id);
 			if k == 0 {
-				g.status_left = rect[0];
-				g.status_top = rect[1];
-				g.status_right = rect[2];
-				g.status_bottom = rect[3];
+				gui.status_left = rect[0];
+				gui.status_top = rect[1];
+				gui.status_right = rect[2];
+				gui.status_bottom = rect[3];
 			} else {
-				g.boxes[k - 1] = rect;
+				gui.boxes[k - 1] = rect;
 			}
 		}
 		gui_mut(cx, id).boxes_placed = 1;
@@ -2146,10 +2151,10 @@ impl GameInterface {
 		}
 		BasePopup::set_position(cx, popup, 0x384, 0x2bc);
 		BasePopup::exec(cx, popup, 0, None);
-		let g = gui_mut(cx, id);
-		g.notice = Some(popup);
-		g.notice_shown = 1;
-		g.notice_action = action;
+		let gui = gui_mut(cx, id);
+		gui.notice = Some(popup);
+		gui.notice_shown = 1;
+		gui.notice_action = action;
 		civ3_engine::graphics::snippets::text_params_save(cx.es);
 		let Some(running) = cx.ui.popup_running else {
 			return;
@@ -2847,16 +2852,16 @@ impl GameInterface {
 	/// of its eight rows 0x1c apart, a mark (0x102 to 0x114) and a box (0xd
 	/// to 0x26).
 	pub fn init_player_list(cx: &mut UiCx<'_>, id: WindowId) {
-		let g = gui_mut(cx, id);
-		let (x, y) = (g.boxes[4][0], g.boxes[4][1]);
-		g.players_expanded = 1;
-		g.toggle_hovered = 0;
-		g.multiplayer_clock_box = [x + 0x194, y + 3, x + 0x1c4, y + 0x15];
-		g.players_toggle = [x + 0x124, y + 7, x + 0x14c, y + 0x25];
+		let gui = gui_mut(cx, id);
+		let (x, y) = (gui.boxes[4][0], gui.boxes[4][1]);
+		gui.players_expanded = 1;
+		gui.toggle_hovered = 0;
+		gui.multiplayer_clock_box = [x + 0x194, y + 3, x + 0x1c4, y + 0x15];
+		gui.players_toggle = [x + 0x124, y + 7, x + 0x14c, y + 0x25];
 		for k in 0..8 {
 			let row = y + 0x15 + 0x1c * k as i32;
-			g.players_marks[k] = [x + 0x102, row - 0x10, x + 0x114, row + 1];
-			g.player_color_boxes[k] = [x + 0xd, row - 0x11, x + 0x26, row];
+			gui.players_marks[k] = [x + 0x102, row - 0x10, x + 0x114, row + 1];
+			gui.player_color_boxes[k] = [x + 0xd, row - 0x11, x + 0x26, row];
 		}
 	}
 
@@ -3213,34 +3218,43 @@ mod tests {
 			cx.gs.scenario.screen_height = height;
 			GameInterface::place_boxes(cx, gui);
 			GameInterface::init_player_list(cx, gui);
-			let g = cx.ui.windows.part::<GameInterface>(gui);
+			let interface = cx.ui.windows.part::<GameInterface>(gui);
 			let four = |out: &mut String, name: &str, v: &[i32; 4]| {
 				writeln!(out, "{name} {} {} {} {}", v[0], v[1], v[2], v[3]).unwrap();
 			};
 			writeln!(out, "{width} {height}").unwrap();
-			let status = [g.status_left, g.status_top, g.status_right, g.status_bottom];
+			let status = [
+				interface.status_left,
+				interface.status_top,
+				interface.status_right,
+				interface.status_bottom,
+			];
 			four(&mut out, "status", &status);
-			for b in &g.boxes {
+			for b in &interface.boxes {
 				four(&mut out, "box", b);
 			}
-			four(&mut out, "toggle", &g.players_toggle);
-			four(&mut out, "multiplayer_clock_box", &g.multiplayer_clock_box);
-			for m in &g.players_marks {
+			four(&mut out, "toggle", &interface.players_toggle);
+			four(
+				&mut out,
+				"multiplayer_clock_box",
+				&interface.multiplayer_clock_box,
+			);
+			for m in &interface.players_marks {
 				four(&mut out, "mark", m);
 			}
-			for r in &g.player_color_boxes {
+			for r in &interface.player_color_boxes {
 				four(&mut out, "row", r);
 			}
 			writeln!(
 				out,
 				"flags {} {} {}",
-				g.players_expanded, g.toggle_hovered, g.boxes_placed
+				interface.players_expanded, interface.toggle_hovered, interface.boxes_placed
 			)
 			.unwrap();
 			if (width, height) == (1024, 768) {
 				assert_eq!(status, [725, 492, 1019, 768]);
-				assert_eq!(g.boxes[1], [292, 654, 732, 718]);
-				assert_eq!(g.players_toggle, [846, 19, 886, 49]);
+				assert_eq!(interface.boxes[1], [292, 654, 732, 718]);
+				assert_eq!(interface.players_toggle, [846, 19, 886, 49]);
 			}
 		}
 		for w in 0..7u32 {

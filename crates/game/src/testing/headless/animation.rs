@@ -37,22 +37,24 @@ fn next_action(kind: i32) -> i32 {
 	}
 }
 
-fn art<'a>(es: &'a EngineState, a: &Animation) -> &'a UnitTypeArt {
-	&es.unit_type_arts[a.info.expect("an animation that steps holds its art")]
+fn art<'a>(es: &'a EngineState, animation: &Animation) -> &'a UnitTypeArt {
+	&es.unit_type_arts[animation
+		.info
+		.expect("an animation that steps holds its art")]
 }
 
-fn frame_count(es: &EngineState, a: &Animation, kind: i32) -> i32 {
-	art(es, a).anim_length(kind)
+fn frame_count(es: &EngineState, animation: &Animation, kind: i32) -> i32 {
+	art(es, animation).anim_length(kind)
 }
 
-fn art_has(es: &EngineState, a: &Animation, kind: i32) -> bool {
-	art(es, a).anim_exists(kind as u32) != 0
+fn art_has(es: &EngineState, animation: &Animation, kind: i32) -> bool {
+	art(es, animation).anim_exists(kind as u32) != 0
 }
 
 /// The kinds whose sound plays once: an aircraft's flight (2), the workers'
 /// jobs, a fortify and a death.
-fn is_non_repeatable_sound(gs: &GameState, u: UnitRef, kind: i32) -> bool {
-	let t = scenario::unit_type(gs, gs.units[u].r#type);
+fn is_non_repeatable_sound(gs: &GameState, unit: UnitRef, kind: i32) -> bool {
+	let t = scenario::unit_type(gs, gs.units[unit].r#type);
 	if t.unit_class == UnitPrototype::AIR && kind == 2 {
 		return true;
 	}
@@ -78,21 +80,22 @@ impl Step<'_> {
 	/// wait has run out fidgets instead (8) and draws its next wait.
 	fn set_animation(&mut self, kind: i32, direction: i32) {
 		let es = &*self.es;
-		let a = &self.gs.units[self.u].animation;
-		let count = frame_count(es, a, a.status.current_animation);
-		if a.frame < count {
-			let k = a.status.current_animation;
+		let animation = &self.gs.units[self.u].animation;
+		let count = frame_count(es, animation, animation.status.current_animation);
+		if animation.frame < count {
+			let k = animation.status.current_animation;
 			let cut = (k == 3 && !matches!(kind, 4 | 5))
 				|| (k == 7 && kind != 0 && kind != k)
-				|| a.moving != 0
+				|| animation.moving != 0
 				|| k == 2
 				|| kind == 6;
 			if !cut && (!matches!(k, 1 | 8) || kind == 1) {
 				return;
 			}
 		}
-		let old = a.status.current_animation;
-		if old == Animation::IDLE && kind == 0 && f64::from(a.fidget_countdown.get()) < 0.0 {
+		let old = animation.status.current_animation;
+		if old == Animation::IDLE && kind == 0 && f64::from(animation.fidget_countdown.get()) < 0.0
+		{
 			let r = self.es.rand.rand() as i32;
 			let last_direction = self.a().last_direction;
 			self.a().fidget_countdown =
@@ -100,33 +103,33 @@ impl Step<'_> {
 			self.set_animation(Animation::FIDGET, last_direction);
 			return;
 		}
-		let a = &mut self.gs.units[self.u].animation;
-		a.restarted = u8::from(kind != 1 && kind == old);
-		if a.status.current_animation == 6 {
-			a.visible = 0;
+		let animation = &mut self.gs.units[self.u].animation;
+		animation.restarted = u8::from(kind != 1 && kind == old);
+		if animation.status.current_animation == 6 {
+			animation.visible = 0;
 		}
-		if a.status.current_animation == 7 && kind != 0 {
-			a.holds_last_frame = 0;
+		if animation.status.current_animation == 7 && kind != 0 {
+			animation.holds_last_frame = 0;
 		}
-		if a.holds_last_frame != 0 {
+		if animation.holds_last_frame != 0 {
 			if !matches!(old, 6 | 7 | 0xc) {
-				a.holds_last_frame = 0;
+				animation.holds_last_frame = 0;
 			}
-			let count = frame_count(self.es, a, a.status.current_animation);
-			if a.holds_last_frame != 0 && a.frame >= count {
-				a.frame = count - 1;
+			let count = frame_count(self.es, animation, animation.status.current_animation);
+			if animation.holds_last_frame != 0 && animation.frame >= count {
+				animation.frame = count - 1;
 				return;
 			}
 		}
-		a.status.current_direction = direction;
-		a.status.current_animation = if art_has(self.es, a, kind) {
+		animation.status.current_direction = direction;
+		animation.status.current_animation = if art_has(self.es, animation, kind) {
 			kind
 		} else {
 			Animation::IDLE
 		};
-		a.started = 1;
-		a.status.set_required_animation(0);
-		let (restarted, new_kind) = (a.restarted != 0, a.status.current_animation);
+		animation.started = 1;
+		animation.status.set_required_animation(0);
+		let (restarted, new_kind) = (animation.restarted != 0, animation.status.current_animation);
 		let fidget_unseen = Some(self.u) != self.current_unit && new_kind == 8;
 		let quiet =
 			(restarted && is_non_repeatable_sound(self.gs, self.u, new_kind)) || fidget_unseen;
@@ -147,15 +150,18 @@ impl Step<'_> {
 	/// kind), then the move's seconds on each axis it moves on, and the
 	/// kind's frames for the seconds left.
 	fn animate_move(&mut self) {
-		let a = &self.gs.units[self.u].animation;
-		let queued = a.status.required_animation;
-		if a.status.current_animation != queued && queued != 0 {
-			let d = a.status.current_direction;
+		let animation = &self.gs.units[self.u].animation;
+		let queued = animation.status.required_animation;
+		if animation.status.current_animation != queued && queued != 0 {
+			let d = animation.status.current_direction;
 			self.set_animation(queued, d);
 		} else {
-			let (movement, k) = (a.movement_animation, a.status.current_animation);
+			let (movement, k) = (
+				animation.movement_animation,
+				animation.status.current_animation,
+			);
 			if k != movement && !matches!(k, 3..=6 | 9) {
-				let d = a.status.current_direction;
+				let d = animation.status.current_direction;
 				self.set_animation(movement, d);
 			}
 		}
@@ -203,14 +209,14 @@ impl Step<'_> {
 			}
 		}
 		let es = &*self.es;
-		let a = &self.gs.units[self.u].animation;
-		let length = art(es, a).anim_frame_time(a.status.current_animation);
-		let count = frame_count(es, a, a.status.current_animation);
-		let a = &mut self.gs.units[self.u].animation;
-		a.frame_length = F32::new((length / f64::from(a.speed.get())) as f32);
-		let more = |a: &Animation| {
-			f64::from(a.frame_time.get()) + f64::from(a.pending.get())
-				> f64::from(a.frame_length.get())
+		let animation = &self.gs.units[self.u].animation;
+		let length = art(es, animation).anim_frame_time(animation.status.current_animation);
+		let count = frame_count(es, animation, animation.status.current_animation);
+		let animation = &mut self.gs.units[self.u].animation;
+		animation.frame_length = F32::new((length / f64::from(animation.speed.get())) as f32);
+		let more = |animation: &Animation| {
+			f64::from(animation.frame_time.get()) + f64::from(animation.pending.get())
+				> f64::from(animation.frame_length.get())
 		};
 		while more(&self.gs.units[self.u].animation) {
 			let a = self.a();
@@ -234,53 +240,66 @@ impl Step<'_> {
 	/// next.
 	fn animate_requested(&mut self) {
 		let es = &*self.es;
-		let a = &self.gs.units[self.u].animation;
-		let fl = art(es, a).anim_frame_time(a.status.current_animation) as f32;
-		let a = &mut self.gs.units[self.u].animation;
-		let total = f64::from(a.pending.get()) + f64::from(a.frame_time.get());
-		a.frame_length = F32::new(fl);
+		let animation = &self.gs.units[self.u].animation;
+		let fl = art(es, animation).anim_frame_time(animation.status.current_animation) as f32;
+		let animation = &mut self.gs.units[self.u].animation;
+		let total = f64::from(animation.pending.get()) + f64::from(animation.frame_time.get());
+		animation.frame_length = F32::new(fl);
 		if !(total > f64::from(fl)) {
-			a.frame_time = F32::new(total as f32);
-			a.pending = F32::new(0.0);
+			animation.frame_time = F32::new(total as f32);
+			animation.pending = F32::new(0.0);
 		} else {
-			if a.status.current_animation != 0 {
-				let rem = (f64::from(fl) - f64::from(a.frame_time.get())) as f32;
-				a.frame_time = F32::new(0.0);
-				a.frame_length = F32::new(rem);
+			if animation.status.current_animation != 0 {
+				let rem = (f64::from(fl) - f64::from(animation.frame_time.get())) as f32;
+				animation.frame_time = F32::new(0.0);
+				animation.frame_length = F32::new(rem);
 			}
-			let pend = (f64::from(a.pending.get()) - f64::from(a.frame_length.get())) as f32;
-			a.frame += 1;
-			a.pending = F32::new(pend);
+			let pend = (f64::from(animation.pending.get())
+				- f64::from(animation.frame_length.get())) as f32;
+			animation.frame += 1;
+			animation.pending = F32::new(pend);
 		}
-		let a = &self.gs.units[self.u].animation;
-		let last = a.last_kind;
-		if a.next_kind == 0 && !matches!(last, 7 | 0xc) {
-			if a.status.required_animation != 0 {
-				let (q, d) = (a.status.required_animation, a.last_direction);
+		let animation = &self.gs.units[self.u].animation;
+		let last = animation.last_kind;
+		if animation.next_kind == 0 && !matches!(last, 7 | 0xc) {
+			if animation.status.required_animation != 0 {
+				let (q, d) = (
+					animation.status.required_animation,
+					animation.last_direction,
+				);
 				self.set_animation(q, d);
 				return;
 			}
-			if a.frame >= frame_count(self.es, a, a.status.current_animation) {
-				let d = a.last_direction;
+			if animation.frame
+				>= frame_count(self.es, animation, animation.status.current_animation)
+			{
+				let d = animation.last_direction;
 				self.set_animation(0, d);
 			}
 			return;
 		}
-		if a.status.required_animation != 0 {
-			let (q, d) = (a.status.required_animation, a.last_direction);
+		if animation.status.required_animation != 0 {
+			let (q, d) = (
+				animation.status.required_animation,
+				animation.last_direction,
+			);
 			self.set_animation(q, d);
 			return;
 		}
-		if a.frame < frame_count(self.es, a, a.status.current_animation) {
+		if animation.frame < frame_count(self.es, animation, animation.status.current_animation) {
 			return;
 		}
-		if matches!(a.last_kind, 7 | 0xc) {
-			let d = a.last_direction;
+		if matches!(animation.last_kind, 7 | 0xc) {
+			let d = animation.last_direction;
 			self.set_animation(0, d);
 			return;
 		}
-		let (next, next_direction, last) = (a.next_kind, a.next_direction, a.last_kind);
-		if art_has(self.es, a, next) {
+		let (next, next_direction, last) = (
+			animation.next_kind,
+			animation.next_direction,
+			animation.last_kind,
+		);
+		if art_has(self.es, animation, next) {
 			self.set_animation(next, next_direction);
 		} else {
 			self.set_animation(last, next_direction);
@@ -291,8 +310,8 @@ impl Step<'_> {
 	/// frame where they are over, and it faces its direction.
 	fn turn(&mut self) {
 		let es = &*self.es;
-		let a = &self.gs.units[self.u].animation;
-		let fl = art(es, a).anim_frame_time(a.status.current_animation) as f32;
+		let animation = &self.gs.units[self.u].animation;
+		let fl = art(es, animation).anim_frame_time(animation.status.current_animation) as f32;
 		let a = self.a();
 		a.frame_length = F32::new(fl);
 		let total = f64::from(a.pending.get()) + f64::from(a.frame_time.get());
@@ -314,7 +333,7 @@ impl Step<'_> {
 	/// does not face its direction, a move where it is not where it goes,
 	/// else a kind in place; a move's end stops it.
 	fn animate(&mut self) {
-		let left = |a: &Animation| f64::from(a.pending.get()) != 0.0;
+		let left = |animation: &Animation| f64::from(animation.pending.get()) != 0.0;
 		while left(&self.gs.units[self.u].animation) {
 			let a = self.a();
 			let (kind, direction) = (a.status.current_animation, a.status.current_direction);
@@ -355,19 +374,21 @@ impl Step<'_> {
 	/// plays its queued kind where its art has that, else the idle one.
 	pub fn advance_time(&mut self, seconds: F32) {
 		let es = &*self.es;
-		let a = &mut self.gs.units[self.u].animation;
-		a.unused_step_flag = 0;
-		if art_has(es, a, a.status.current_animation) {
-			let countdown = (f64::from(a.fidget_countdown.get()) - f64::from(seconds.get())) as f32;
-			a.pending = seconds;
-			a.fidget_countdown = F32::new(countdown);
+		let animation = &mut self.gs.units[self.u].animation;
+		animation.unused_step_flag = 0;
+		if art_has(es, animation, animation.status.current_animation) {
+			let countdown =
+				(f64::from(animation.fidget_countdown.get()) - f64::from(seconds.get())) as f32;
+			animation.pending = seconds;
+			animation.fidget_countdown = F32::new(countdown);
 			self.animate();
 			return;
 		}
-		a.status.current_animation = if art_has(es, a, a.status.required_animation) {
-			a.status.required_animation
-		} else {
-			Animation::IDLE
-		};
+		animation.status.current_animation =
+			if art_has(es, animation, animation.status.required_animation) {
+				animation.status.required_animation
+			} else {
+				Animation::IDLE
+			};
 	}
 }

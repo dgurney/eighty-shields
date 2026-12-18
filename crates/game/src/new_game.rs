@@ -218,27 +218,27 @@ pub fn config_game(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			world_size.civ_distance,
 			world_size.civ_count,
 		);
-		let s = &mut *gs.scenario;
-		s.map.width = width.clamp(SIZE_MIN, SIZE_MAX) & !1;
-		s.map.height = height.clamp(SIZE_MIN, SIZE_MAX) & !1;
-		s.map.civ_distance = civ_distance.clamp(1, SIZE_MAX);
-		let players = if s.leader_count > 0 && s.first_human_player > -1 {
-			s.leader_count
+		let scenario = &mut *gs.scenario;
+		scenario.map.width = width.clamp(SIZE_MIN, SIZE_MAX) & !1;
+		scenario.map.height = height.clamp(SIZE_MIN, SIZE_MAX) & !1;
+		scenario.map.civ_distance = civ_distance.clamp(1, SIZE_MAX);
+		let players = if scenario.leader_count > 0 && scenario.first_human_player > -1 {
+			scenario.leader_count
 		} else {
 			size_civs
 		};
-		s.map.civ_count = players.clamp(1, PLAYERS_MAX);
+		scenario.map.civ_count = players.clamp(1, PLAYERS_MAX);
 	}
 	Scenario::validate_players(cx);
 	let mut count = 1;
 	let mut screen_civ = if mode == MODE_AUTOMATIC {
 		let gs = &mut *cx.gs;
 		let ng = &gs.new_game;
-		let g = &mut gs.game;
-		g.flags = ng.rules;
-		g.difficulty = ng.difficulty;
-		g.turn_limit = ng.turn_limit.clamp(1, 1000);
-		g.victory_point_limit = ng.victory_point_limit;
+		let game = &mut gs.game;
+		game.flags = ng.rules;
+		game.difficulty = ng.difficulty;
+		game.turn_limit = ng.turn_limit.clamp(1, 1000);
+		game.victory_point_limit = ng.victory_point_limit;
 		let conditions = [
 			ng.cities_to_eliminate,
 			ng.one_city_culture,
@@ -252,9 +252,9 @@ pub fn config_game(cx: &mut Cx<'_>, mode: i32) -> i32 {
 			ng.points_locations,
 			ng.points_princess,
 		];
-		g.victory_conditions = conditions;
-		g.gold_for_capture = ng.gold_for_capture;
-		g.aggression = ng.aggression;
+		game.victory_conditions = conditions;
+		game.gold_for_capture = ng.gold_for_capture;
+		game.aggression = ng.aggression;
 		let civilization_count = gs.scenario.civilization_count;
 		let mut screen_civ = gs.new_game.factions[0];
 		if screen_civ <= 0 || screen_civ > civilization_count {
@@ -479,33 +479,33 @@ pub fn reset_game(cx: &mut Cx<'_>) {
 	outpost_list.clear(deferred_deletions, true);
 	cx.ui.select_unit(cx.gs, cx.es, None, 0);
 	cx.ui.reset_main_screen(cx.gs, cx.es);
-	let g = &mut cx.gs.game;
-	g.elapsed_time_ms = 0;
-	g.elapsed_time_start_ms = milliseconds();
-	g.debug_bits = 0;
-	g.human_players = 0;
-	g.active_players = 0;
-	g.active_races = 0;
+	let game = &mut cx.gs.game;
+	game.elapsed_time_ms = 0;
+	game.elapsed_time_start_ms = milliseconds();
+	game.debug_bits = 0;
+	game.human_players = 0;
+	game.active_players = 0;
+	game.active_races = 0;
 	if let Some(extra) = &mut cx.gs.expanded_civs {
 		extra.in_play = 0;
 	}
-	g.end_kind = -1;
-	g.winner = -1;
-	g.un_countdown = 0;
-	g.turn = 0;
-	g.unit_count = 0;
-	g.city_count = 0;
-	g.colony_count = 0;
-	g.airbase_count = 0;
-	g.radar_tower_count = 0;
-	g.outpost_count = 0;
-	g.victory_location_count = 0;
-	g.nuclear_events = 0;
-	g.warming_level = 0;
+	game.end_kind = -1;
+	game.winner = -1;
+	game.un_countdown = 0;
+	game.turn = 0;
+	game.unit_count = 0;
+	game.city_count = 0;
+	game.colony_count = 0;
+	game.airbase_count = 0;
+	game.radar_tower_count = 0;
+	game.outpost_count = 0;
+	game.victory_location_count = 0;
+	game.nuclear_events = 0;
+	game.warming_level = 0;
 	Game::init_wonders(cx.gs);
 	Game::reset_techs(cx.gs);
-	let g = &mut cx.gs.game;
-	g.barbarian_tribes_in_use.0[..CLEARED_GAME_BYTES].fill(0);
-	g.reserved_after_rankings = [0; 4];
+	let game = &mut cx.gs.game;
+	game.barbarian_tribes_in_use.0[..CLEARED_GAME_BYTES].fill(0);
+	game.reserved_after_rankings = [0; 4];
 	Game::init_governor_flags(cx.gs);
 }

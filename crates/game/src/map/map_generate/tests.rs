@@ -63,18 +63,18 @@ fn dump_to(name: &str, text: &str) {
 
 #[test]
 fn coordinate_helpers_match_expected() {
-	let mut s = String::new();
+	let mut output = String::new();
 	for n in -3..500 {
 		let (dx, dy) = neighbor_offset(n);
 		put(
-			&mut s,
+			&mut output,
 			format_args!("o{n} {dx} {dy} {}\n", neighbor_direction(n)),
 		);
 	}
 	for dy in -9..=9 {
 		for dx in -9..=9 {
 			put(
-				&mut s,
+				&mut output,
 				format_args!(
 					"d{dx},{dy} {} {}\n",
 					direction_of_offset(dx, dy),
@@ -95,7 +95,7 @@ fn coordinate_helpers_match_expected() {
 				for y2 in (0..62).step_by(13) {
 					for x2 in (1..102).step_by(17) {
 						put(
-							&mut s,
+							&mut output,
 							format_args!(
 								"m{flags} {} {} {} {} {} {x1} {y1} {}\n",
 								m.distance_x(x1, x2),
@@ -111,9 +111,9 @@ fn coordinate_helpers_match_expected() {
 			}
 		}
 	}
-	dump_to("coords", &s);
+	dump_to("coords", &output);
 	assert_eq!(
-		fnv1a64(s.as_bytes(), FNV_BASIS),
+		fnv1a64(output.as_bytes(), FNV_BASIS),
 		EXPECTED_COORDS,
 		"the coordinate helpers"
 	);
@@ -121,7 +121,7 @@ fn coordinate_helpers_match_expected() {
 
 #[test]
 fn noise_maps_match_expected() {
-	let mut s = String::new();
+	let mut output = String::new();
 	let maps: [(i32, i32, i32, u32, i32, bool); 7] = [
 		(100, 100, 2, 1, 12345, false),
 		(60, 60, 3, 9, 777, false),
@@ -147,14 +147,14 @@ fn noise_maps_match_expected() {
 		);
 		let cells: Vec<u8> = map.cells.iter().flatten().copied().collect();
 		put(
-			&mut s,
+			&mut output,
 			format_args!(
 				"noise {w} {h} {f} {flags} {seed} cells {:016x}",
 				fnv1a64(&cells, FNV_BASIS)
 			),
 		);
 		for p in (0..=110).step_by(11) {
-			put(&mut s, format_args!(" {}", map.threshold(p as u8)));
+			put(&mut output, format_args!(" {}", map.threshold(p as u8)));
 		}
 		let mut at = FNV_BASIS;
 		for y in 0..h {
@@ -163,11 +163,11 @@ fn noise_maps_match_expected() {
 				at = at.wrapping_mul(0x0100_0000_01b3);
 			}
 		}
-		put(&mut s, format_args!(" at {at:016x}\n"));
+		put(&mut output, format_args!(" at {at:016x}\n"));
 	}
-	dump_to("noise", &s);
+	dump_to("noise", &output);
 	assert_eq!(
-		fnv1a64(s.as_bytes(), FNV_BASIS),
+		fnv1a64(output.as_bytes(), FNV_BASIS),
 		EXPECTED_NOISE,
 		"the noise maps"
 	);
@@ -288,23 +288,23 @@ pub(crate) fn set_up(cx: &mut Cx<'_>, c: &Case) {
 	cx.gs.tile_map = Some(MapPlace::Scenario);
 	Civ3World::delete_tiles(cx);
 	let gs = &mut *cx.gs;
-	let m = &mut gs.scenario.map;
-	m.width = c.width;
-	m.height = c.height;
-	m.wrap_flags = 5;
-	m.civ_count = c.civ_count;
-	m.civ_distance = c.civ_distance;
-	m.tile_count = ((c.width / 2) * c.height) as u16;
+	let map = &mut gs.scenario.map;
+	map.width = c.width;
+	map.height = c.height;
+	map.wrap_flags = 5;
+	map.civ_count = c.civ_count;
+	map.civ_distance = c.civ_distance;
+	map.tile_count = ((c.width / 2) * c.height) as u16;
 	let tiles = if c.base_tiles {
 		Civ3World::base_init_tile_memory(gs)
 	} else {
 		Civ3World::init_tile_memory(gs)
 	};
 	let goods = gs.scenario.resource_count;
-	let m = &mut gs.scenario.map;
-	m.tiles = Some(tiles);
-	m.resource_counts = Some(vec![0; goods as usize]);
-	m.start_locations = [-1; 32];
+	let map = &mut gs.scenario.map;
+	map.tiles = Some(tiles);
+	map.resource_counts = Some(vec![0; goods as usize]);
+	map.start_locations = [-1; 32];
 	Civ3World::init_continents(gs);
 	let w = &mut gs.scenario.map.world;
 	*w = WorldCharacteristics::default();
@@ -328,11 +328,11 @@ pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
 	}
 	Civ3World::build_oceans(cx);
 	Civ3World::build_hills(cx);
-	let m = &mut cx.gs.scenario.map;
-	if m.continent_count() != 0 {
-		m.landmass_regions = Some(vec![0; m.continent_count() as usize]);
+	let map = &mut cx.gs.scenario.map;
+	if map.continent_count() != 0 {
+		map.landmass_regions = Some(vec![0; map.continent_count() as usize]);
 	}
-	m.tile_regions = Some(vec![0xffff; usize::from(m.tile_count)]);
+	map.tile_regions = Some(vec![0xffff; usize::from(map.tile_count)]);
 	Civ3World::build_regions(cx.gs);
 	Civ3World::finalize_tiles(cx);
 	cx.gs.scenario.map.landmass_regions = None;
@@ -340,11 +340,11 @@ pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
 	Civ3World::build_fresh_water(cx);
 	Civ3World::build_rivers(cx);
 	for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-		let t = cx.gs.scenario.map.tile_unchecked(i);
-		if !cx.gs.tiles[t].has_river() || cx.gs.tiles[t].terrain_type() != Tile::DESERT {
+		let tile = cx.gs.scenario.map.tile_unchecked(i);
+		if !cx.gs.tiles[tile].has_river() || cx.gs.tiles[tile].terrain_type() != Tile::DESERT {
 			continue;
 		}
-		Tile::change_terrain(cx, t, Tile::FLOOD_PLAIN, -1, -1);
+		Tile::change_terrain(cx, tile, Tile::FLOOD_PLAIN, -1, -1);
 	}
 	if c.base_tiles {
 		Civ3World::fix_tundra_and_coasts(cx);
@@ -363,24 +363,24 @@ pub(crate) fn run(cx: &mut Cx<'_>, c: &Case) {
 /// Formats generated map fields, landmasses, and base tile fields for
 /// digesting.
 fn dump_map(gs: &GameState) -> String {
-	let m = &gs.scenario.map;
-	let mut s = String::new();
+	let map = &gs.scenario.map;
+	let mut output = String::new();
 	put(
-		&mut s,
+		&mut output,
 		format_args!(
 			"map {} {} {} {} {} {} {}\n",
-			m.width,
-			m.height,
-			m.seed,
-			m.largest_sea,
-			m.reserved_map_word,
-			m.wrap_flags,
-			m.stored_continent_count
+			map.width,
+			map.height,
+			map.seed,
+			map.largest_sea,
+			map.reserved_map_word,
+			map.wrap_flags,
+			map.stored_continent_count
 		),
 	);
-	let w = &m.world;
+	let w = &map.world;
 	put(
-		&mut s,
+		&mut output,
 		format_args!(
 			"world {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
 			w.aridity,
@@ -398,77 +398,77 @@ fn dump_map(gs: &GameState) -> String {
 			w.world_size
 		),
 	);
-	s.push_str("jobs");
-	for job in &m.jobs {
+	output.push_str("jobs");
+	for job in &map.jobs {
 		put(
-			&mut s,
+			&mut output,
 			format_args!(
 				" {},{},{},{},{}",
 				job.adds, job.removes, job.needs, job.worker_job, job.terrain_change_to
 			),
 		);
 	}
-	s.push('\n');
-	s.push_str("starts");
-	for start in m.start_locations {
-		put(&mut s, format_args!(" {start}"));
+	output.push('\n');
+	output.push_str("starts");
+	for start in map.start_locations {
+		put(&mut output, format_args!(" {start}"));
 	}
-	s.push('\n');
-	if let Some(counts) = &m.resource_counts {
-		s.push_str("resources");
+	output.push('\n');
+	if let Some(counts) = &map.resource_counts {
+		output.push_str("resources");
 		for count in counts
 			.iter()
 			.take(gs.scenario.resource_count.max(0) as usize)
 		{
-			put(&mut s, format_args!(" {count}"));
+			put(&mut output, format_args!(" {count}"));
 		}
-		s.push('\n');
+		output.push('\n');
 	}
-	let count = m.continent_count();
-	put(&mut s, format_args!("continents {count}\n"));
+	let count = map.continent_count();
+	put(&mut output, format_args!("continents {count}\n"));
 	for k in 0..count {
-		let c = &gs.continents[m.continent(k)];
+		let c = &gs.continents[map.continent(k)];
 		put(
-			&mut s,
+			&mut output,
 			format_args!("c{k} {} {}\n", c.is_land, c.tile_count),
 		);
 	}
-	for i in 0..i32::from(m.tile_count) {
-		let t = &gs.tiles[m.tile_unchecked(i)];
+	for i in 0..i32::from(map.tile_count) {
+		let tile = &gs.tiles[map.tile_unchecked(i)];
 		put(
-			&mut s,
+			&mut output,
 			format_args!(
 				"t{i} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {} {}\n",
-				t.rivers,
-				t.territory,
-				t.resource,
-				t.stack_index,
-				t.art_vert,
-				t.old_flags,
-				t.barbarian_camp_id,
-				t.city_index,
-				t.satellite_index,
-				t.continent,
-				t.version,
-				t.victory_location,
-				t.ruins,
-				t.flags[0],
-				t.flags[1],
-				t.flags[2],
-				t.volcano_state
+				tile.rivers,
+				tile.territory,
+				tile.resource,
+				tile.stack_index,
+				tile.art_vert,
+				tile.old_flags,
+				tile.barbarian_camp_id,
+				tile.city_index,
+				tile.satellite_index,
+				tile.continent,
+				tile.version,
+				tile.victory_location,
+				tile.ruins,
+				tile.flags[0],
+				tile.flags[1],
+				tile.flags[2],
+				tile.volcano_state
 			),
 		);
 	}
-	s
+	output
 }
 
 /// Formats map query results for each tile for digesting.
 fn queries(gs: &mut GameState) -> String {
-	let mut s = String::new();
+	let mut output = String::new();
 	let goods = gs.scenario.resource_count;
 	for i in 0..i32::from(gs.scenario.map.tile_count) {
-		let p = gs.scenario.map.tile_coords(i, "probe");
-		let (x, y) = (p.x, p.y);
+		let coords = gs.scenario.map.tile_coords(i, "probe");
+		let (x, y) = (coords.x, coords.y);
 		let (mut d, mut l) = (0, 0);
 		let sea = Civ3World::sea_direction(gs, x, y, -1, Some(&mut d), Some(&mut l));
 		let (mut tx, mut ty, mut rx, mut ry) = (0, 0, 0, 0);
@@ -522,13 +522,13 @@ fn queries(gs: &mut GameState) -> String {
 			rx,
 			ry,
 		];
-		put(&mut s, format_args!("q{i}"));
+		put(&mut output, format_args!("q{i}"));
 		for answer in answers {
-			put(&mut s, format_args!(" {answer}"));
+			put(&mut output, format_args!(" {answer}"));
 		}
-		s.push('\n');
+		output.push('\n');
 	}
-	s
+	output
 }
 
 /// A scratch folder of the test's own, removed when it ends.

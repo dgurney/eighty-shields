@@ -51,8 +51,8 @@ fn set_new_copy(cell: &mut Option<Vec<u8>>, text: Option<&[u8]>) {
 /// A row size, half as much again on a screen 1024 or more wide for a
 /// popup of its own (no owner) without the flag 0x400.
 fn scaled(cx: &mut UiCx<'_>, id: WindowId, value: i32) -> i32 {
-	let p = popup(cx, id);
-	if p.owner.is_some() || p.flags & 0x400 != 0 {
+	let popup_data = popup(cx, id);
+	if popup_data.owner.is_some() || popup_data.flags & 0x400 != 0 {
 		return value;
 	}
 	let Some(graphics) = cx.es.window_graphics() else {
@@ -113,12 +113,12 @@ impl BasePopup {
 
 	/// Where it wants to be shown; 0x2000 keeps a coordinate.
 	pub fn set_position(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		let p = popup(cx, id);
+		let popup_data = popup(cx, id);
 		if x != BasePopup::KEEP {
-			p.want_x = x;
+			popup_data.want_x = x;
 		}
 		if y != BasePopup::KEEP {
-			p.want_y = y;
+			popup_data.want_y = y;
 		}
 		y as u32
 	}
@@ -208,10 +208,10 @@ impl BasePopup {
 			let chosen = chosen(cx, id);
 			popup(cx, id).result = chosen;
 		}
-		let p = popup(cx, id);
+		let popup_data = popup(cx, id);
 		if answer == -2 {
-			if p.flags & CANCEL_FLAG != 0 {
-				p.result = -1;
+			if popup_data.flags & CANCEL_FLAG != 0 {
+				popup_data.result = -1;
 			} else {
 				let kind = cx.ui.windows.part::<Dialogs>(choices).kind;
 				if kind != KIND_NONE {
@@ -221,7 +221,7 @@ impl BasePopup {
 			}
 			popup(cx, id).answer_button = 0;
 		} else {
-			p.answer_button = if answer == -1 { 0 } else { answer };
+			popup_data.answer_button = if answer == -1 { 0 } else { answer };
 		}
 		finish(cx, id, false);
 		if popup(cx, id).flags & CLOSES_FLAG != 0 {
@@ -504,11 +504,11 @@ fn chosen(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
 /// The popup's modal loop ended where it is shown: its owner's, else its
 /// own (refreshed where `redraw` asks).
 fn finish(cx: &mut UiCx<'_>, id: WindowId, redraw: bool) {
-	let p = popup(cx, id);
-	if p.flags & HIDDEN_FLAG != 0 {
+	let popup_data = popup(cx, id);
+	if popup_data.flags & HIDDEN_FLAG != 0 {
 		return;
 	}
-	if let Some(owner) = p.owner {
+	if let Some(owner) = popup_data.owner {
 		crate::dispatch::release_modal(cx, owner);
 	} else {
 		crate::dispatch::release_modal(cx, id);

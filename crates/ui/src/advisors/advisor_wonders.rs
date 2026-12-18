@@ -79,8 +79,12 @@ fn last_page(count: i32) -> i32 {
 /// The first of the page's boxes that holds a place, or -1.
 fn row_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	for k in 0..6 {
-		let b = &screen(cx, id).boxes[k];
-		if x >= b.left && x <= b.right && y <= b.bottom && y >= b.top {
+		let screen_data = &screen(cx, id).boxes[k];
+		if x >= screen_data.left
+			&& x <= screen_data.right
+			&& y <= screen_data.bottom
+			&& y >= screen_data.top
+		{
 			return k as i32;
 		}
 	}
@@ -123,8 +127,8 @@ fn game_label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
 }
 
 /// Whether a city of the player's builds the wonder.
-pub fn player_building_wonder(gs: &GameState, p: i32, building: i32) -> bool {
-	let id = player(gs, p as u32).id;
+pub fn player_building_wonder(gs: &GameState, player_slot: i32, building: i32) -> bool {
+	let id = player(gs, player_slot as u32).id;
 	for k in 0..=gs.city_list.last {
 		let Some(city) = gs.city_list.object(k) else {
 			continue;
@@ -247,37 +251,39 @@ impl WonderWindow {
 	/// city of that player builds, where the screen's player knows that
 	/// player.
 	pub fn fill(cx: &mut UiCx<'_>, id: WindowId) {
-		let s = screen_mut(cx, id);
-		s.count = 0;
-		s.shown = [-1; 6];
+		let screen_data = screen_mut(cx, id);
+		screen_data.count = 0;
+		screen_data.shown = [-1; 6];
 		let mut shown = 0usize;
-		let mut row = |cx: &mut UiCx<'_>, p: i32, b: i32, building_it: bool| {
+		let mut row = |cx: &mut UiCx<'_>, player_slot: i32, building_id: i32, building_it: bool| {
 			let (top, count) = (screen(cx, id).top, screen(cx, id).count);
 			if count >= top + top && count < top + top + 6 {
-				WonderWindow::draw_row(cx, id, p, b, building_it);
-				screen_mut(cx, id).shown[shown] = b;
+				WonderWindow::draw_row(cx, id, player_slot, building_id, building_it);
+				screen_mut(cx, id).shown[shown] = building_id;
 				shown += 1;
 			}
 			screen_mut(cx, id).count += 1;
 		};
-		for b in 0..cx.gs.scenario.building_count {
-			if scenario::building(cx.gs, b).characteristics & Building::WONDER == 0 {
+		for building_id in 0..cx.gs.scenario.building_count {
+			if scenario::building(cx.gs, building_id).characteristics & Building::WONDER == 0 {
 				continue;
 			}
-			for p in 0..32 {
-				let who = player(cx.gs, p as u32);
+			for player_slot in 0..32 {
+				let who = player(cx.gs, player_slot as u32);
 				if cx.gs.game.active_players & (1u32 << (who.id & 31)) == 0 {
 					continue;
 				}
-				if Leader::has_wonder(cx.gs, p, b) {
-					row(cx, p, b, false);
+				if Leader::has_wonder(cx.gs, player_slot, building_id) {
+					row(cx, player_slot, building_id, false);
 				}
-				if !player_building_wonder(cx.gs, p, b) {
+				if !player_building_wonder(cx.gs, player_slot, building_id) {
 					continue;
 				}
 				let me = cx.ui.screen_player();
-				if me == p || player(cx.gs, me as u32).contact[p as usize] & 1 != 0 {
-					row(cx, p, b, true);
+				if me == player_slot
+					|| player(cx.gs, me as u32).contact[player_slot as usize] & 1 != 0
+				{
+					row(cx, player_slot, building_id, true);
 				}
 			}
 		}
@@ -387,11 +393,11 @@ impl WonderWindow {
 			let Some(city) = at else {
 				continue;
 			};
-			let c = &cx.gs.cities[city];
-			if i32::from(c.owner) != player_id {
+			let city_data = &cx.gs.cities[city];
+			if i32::from(city_data.owner) != player_id {
 				continue;
 			}
-			if c.order.r#type == 1 && c.order.id == building {
+			if city_data.order.r#type == 1 && city_data.order.id == building {
 				break;
 			}
 			if City::has_improvement(cx.gs, city, building, true) {
@@ -495,13 +501,13 @@ impl WonderWindow {
 		if k < 0 {
 			return;
 		}
-		let b = screen(cx, id).shown[k as usize];
-		if b <= 0 {
+		let screen_data = screen(cx, id).shown[k as usize];
+		if screen_data <= 0 {
 			return;
 		}
-		let kind = civilopedia_kind(cx.gs, b as u32);
+		let kind = civilopedia_kind(cx.gs, screen_data as u32);
 		let civilopedia = cx.ui.civilopedia.id;
-		let entry = Civilopedia::entry_index(cx.ui, civilopedia, b, kind as i32) as u32;
+		let entry = Civilopedia::entry_index(cx.ui, civilopedia, screen_data, kind as i32) as u32;
 		Civilopedia::view_entry(cx, civilopedia, entry as i32, true);
 	}
 
@@ -538,8 +544,8 @@ impl WonderWindow {
 
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c: the hand cursor
 	/// over a row with a wonder, where the game's preference has it.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, raw_x: u32, raw_y: u32) {
+		let (x, y) = (raw_x as i32, raw_y as i32);
 		let k = row_at(cx, id, x, y);
 		if k >= 0 && screen(cx, id).shown[k as usize] > 0 {
 			if cx.gs.game.preferences & Game::CIVILOPEDIA_BOOK_CURSOR == 0
@@ -571,15 +577,23 @@ impl WonderWindow {
 		// them.
 		let mut surface_storage = Buffer::new(cx);
 		let mut reader = TextReader::new();
-		let art =
-			|cx: &mut UiCx<'_>, s: &mut Buffer, name: &[u8], sprite: SpriteRef, w: i32, h: i32| {
-				let path = Art::resolve(cx, name);
-				s.load_pcx(cx, &path, None, 0, 0x100, 2);
-				cut_from(cx, sprite, s, 0, 0, w, h, 1, 1);
-			};
+		let art = |cx: &mut UiCx<'_>,
+		           buffer: &mut Buffer,
+		           name: &[u8],
+		           sprite: SpriteRef,
+		           w: i32,
+		           h: i32| {
+			let path = Art::resolve(cx, name);
+			buffer.load_pcx(cx, &path, None, 0, 0x100, 2);
+			cut_from(cx, sprite, buffer, 0, 0, w, h, 1, 1);
+		};
 		let (background, row_back, row_front) = {
-			let s = screen(cx, id);
-			(s.background.0, s.row_back.0, s.row_front.0)
+			let screen_data = screen(cx, id);
+			(
+				screen_data.background.0,
+				screen_data.row_back.0,
+				screen_data.row_front.0,
+			)
 		};
 		art(
 			cx,
@@ -709,11 +723,15 @@ impl WonderWindow {
 		GraphicWindow::construct(cx, id);
 		WonderWindow::set_class(cx, id);
 		let (sprites, bar, button) = {
-			let s = screen(cx, id);
+			let screen_data = screen(cx, id);
 			(
-				[s.background.0, s.row_back.0, s.row_front.0],
-				s.scroll.id,
-				s.close_button.id,
+				[
+					screen_data.background.0,
+					screen_data.row_back.0,
+					screen_data.row_front.0,
+				],
+				screen_data.scroll.id,
+				screen_data.close_button.id,
 			)
 		};
 		for sprite in sprites {
@@ -728,11 +746,15 @@ impl WonderWindow {
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		WonderWindow::set_class(cx, id);
 		let (sprites, bar, button) = {
-			let s = screen(cx, id);
+			let screen_data = screen(cx, id);
 			(
-				[s.background.0, s.row_back.0, s.row_front.0],
-				s.scroll.id,
-				s.close_button.id,
+				[
+					screen_data.background.0,
+					screen_data.row_back.0,
+					screen_data.row_front.0,
+				],
+				screen_data.scroll.id,
+				screen_data.close_button.id,
 			)
 		};
 		FlatButton::destruct(cx, button);

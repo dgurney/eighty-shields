@@ -244,7 +244,11 @@ renderer_sprites! {
 /// an array after it. None before the renderer's first sprite or past its
 /// last, where the original reads the renderer's other fields or the memory
 /// after it as a sprite.
-pub(crate) fn sprite_at(r: &mut Civ3Painter, sprites: Sprites, index: i32) -> Option<&mut Sprite> {
+pub(crate) fn sprite_at(
+	painter: &mut Civ3Painter,
+	sprites: Sprites,
+	index: i32,
+) -> Option<&mut Sprite> {
 	let first: usize = SPRITE_COUNTS[..sprites as usize].iter().sum();
 	let mut at = first as i64 + i64::from(index);
 	if at < 0 {
@@ -252,7 +256,7 @@ pub(crate) fn sprite_at(r: &mut Civ3Painter, sprites: Sprites, index: i32) -> Op
 	}
 	for (k, &count) in SPRITE_COUNTS.iter().enumerate() {
 		if at < count as i64 {
-			return Some(&mut sprite_array(r, SPRITE_ARRAYS[k])[at as usize]);
+			return Some(&mut sprite_array(painter, SPRITE_ARRAYS[k])[at as usize]);
 		}
 		at -= count as i64;
 	}
@@ -1125,11 +1129,11 @@ enum Cached {
 	Terrain(usize),
 }
 
-fn cached_path(r: &mut Civ3Painter, at: Cached) -> &mut FixedString<0x104> {
+fn cached_path(painter: &mut Civ3Painter, at: Cached) -> &mut FixedString<0x104> {
 	match at {
-		Cached::Art(k) => &mut r.cached_art_paths[k],
-		Cached::River(k) => &mut r.cached_river_paths[k],
-		Cached::Terrain(k) => &mut r.cached_terrain_paths[k],
+		Cached::Art(k) => &mut painter.cached_art_paths[k],
+		Cached::River(k) => &mut painter.cached_river_paths[k],
+		Cached::Terrain(k) => &mut painter.cached_terrain_paths[k],
 	}
 }
 
@@ -1646,11 +1650,11 @@ fn delete_array(es: &mut EngineState, sprites: &mut [Sprite]) {
 	}
 }
 
-fn unload_good_icons_in(es: &mut EngineState, r: &mut Civ3Painter) {
-	if let Some(mut array) = r.resource_sprites.take() {
+fn unload_good_icons_in(es: &mut EngineState, painter: &mut Civ3Painter) {
+	if let Some(mut array) = painter.resource_sprites.take() {
 		delete_array(es, &mut array);
 	}
-	if let Some(mut array) = r.resource_shadow_sprites.take() {
+	if let Some(mut array) = painter.resource_shadow_sprites.take() {
 		delete_array(es, &mut array);
 	}
 }
@@ -1659,11 +1663,11 @@ fn unload_good_icons_in(es: &mut EngineState, r: &mut Civ3Painter) {
 /// none where the scenario has no goods' pictures or the pictures have no
 /// cell of the icon, where the original reads past the heap's array.
 pub fn good_icon(gs: &mut GameState, icon: i32, shadow: bool) -> Option<&mut Sprite> {
-	let r = &mut gs.scenario.map.renderer;
+	let renderer = &mut gs.scenario.map.renderer;
 	let sprites = if shadow {
-		r.resource_shadow_sprites.as_deref_mut()
+		renderer.resource_shadow_sprites.as_deref_mut()
 	} else {
-		r.resource_sprites.as_deref_mut()
+		renderer.resource_sprites.as_deref_mut()
 	};
 	sprites?.get_mut(usize::try_from(icon).ok()?)
 }
@@ -1714,30 +1718,30 @@ pub fn draw_irrigation(
 /// mode's range (0x004c57a0, slot 36) where it is shown and the tile is
 /// within it: four lines of a diamond of the zoom's size.
 pub fn draw_grid(cx: &mut UiCx<'_>, surface: SurfaceAt, px: i32, py: i32) {
-	let r = &cx.gs.scenario.map.renderer;
-	if r.grid == 0 && (is_multiplayer(cx.gs) || cx.gs.tutorial.active == 0) {
+	let renderer = &cx.gs.scenario.map.renderer;
+	if renderer.grid == 0 && (is_multiplayer(cx.gs) || cx.gs.tutorial.active == 0) {
 		return;
 	}
-	let color = r.grid_color;
+	let color = renderer.grid_color;
 	outline(cx, surface, px, py, color);
 }
 
 pub fn draw_highlight(cx: &mut UiCx<'_>, surface: SurfaceAt, x: i32, y: i32, px: i32, py: i32) {
-	let r = &cx.gs.scenario.map.renderer;
-	if r.range_shown == 0 {
+	let renderer = &cx.gs.scenario.map.renderer;
+	if renderer.range_shown == 0 {
 		return;
 	}
-	let range = r.highlight_range;
+	let range = renderer.highlight_range;
 	if cx
 		.gs
 		.scenario
 		.map
-		.distance_sum(r.highlight_x, r.highlight_y, x, y)
+		.distance_sum(renderer.highlight_x, renderer.highlight_y, x, y)
 		> range
 	{
 		return;
 	}
-	let color = r.highlight_color;
+	let color = renderer.highlight_color;
 	outline(cx, surface, px, py, color);
 }
 
@@ -1837,8 +1841,8 @@ pub fn draw_city(
 	if debug_bits(cx.gs) & REVEAL_ALL != REVEAL_ALL {
 		// The city's tile by its coordinates' words, unsigned.
 		let gs = &*cx.gs;
-		let c = &gs.cities[city];
-		let (cx_, cy_) = (i32::from(c.x as u16), i32::from(c.y as u16));
+		let city_data = &gs.cities[city];
+		let (cx_, cy_) = (i32::from(city_data.x as u16), i32::from(city_data.y as u16));
 		let t = tile_of(gs, cx_, cy_);
 		let viewer = civ3_game::state::player(gs, player as u32 & 0xff);
 		if gs.tiles[t].explored & (1u32 << (viewer.id & 31)) == 0 {
@@ -2410,9 +2414,9 @@ pub fn draw_victory_point_sprite(cx: &mut UiCx<'_>, surface: SurfaceAt, px: i32,
 
 /// Slot 68: the grid flipped and its preference ("GridOn") written.
 pub fn toggle_grid(cx: &mut UiCx<'_>) {
-	let r = &mut cx.gs.scenario.map.renderer;
-	r.grid ^= 1;
-	let on = u32::from(r.grid != 0);
+	let renderer = &mut cx.gs.scenario.map.renderer;
+	renderer.grid ^= 1;
+	let on = u32::from(renderer.grid != 0);
 	civ3_game::prefs::write_int(
 		&mut cx.rules(),
 		civ3_base::literals::source::STR_GRID_ON,
@@ -2516,12 +2520,12 @@ pub fn draw_fog_of_war(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect:
 		return;
 	}
 	let (left, right, top, bottom) = {
-		let s = screen(cx);
+		let screen_data = screen(cx);
 		(
-			s.screen_tile_left,
-			s.screen_tile_right,
-			s.screen_tile_top,
-			s.screen_tile_bottom,
+			screen_data.screen_tile_left,
+			screen_data.screen_tile_right,
+			screen_data.screen_tile_top,
+			screen_data.screen_tile_bottom,
 		)
 	};
 	let (x0, x1, y0, y1) = if let Some(clip) = rect {
@@ -2619,8 +2623,8 @@ pub fn draw_fog_of_war(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect:
 			// Where the tile is on the renderer: by the main screen's
 			// scroll, a half tile at a time.
 			let (scroll_x, scroll_y) = {
-				let s = screen(cx);
-				(s.scroll_x, s.scroll_y)
+				let screen_data = screen(cx);
+				(screen_data.scroll_x, screen_data.scroll_y)
 			};
 			let gs = &*cx.gs;
 			let hw = tile_width(gs) / 2;

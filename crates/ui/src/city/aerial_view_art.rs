@@ -287,34 +287,37 @@ enum Into {
 	Shadows,
 }
 
-fn building_slot(view: &CityView, into: Into, b: i32) -> Option<SpriteRef> {
+fn building_slot(view: &CityView, into: Into, building_id: i32) -> Option<SpriteRef> {
 	match into {
-		Into::Pictures => view.building_sprites[b as usize],
-		Into::Shadows => view.building_shadows[b as usize],
+		Into::Pictures => view.building_sprites[building_id as usize],
+		Into::Shadows => view.building_shadows[building_id as usize],
 	}
 }
 
-/// Building `b` claims `art` (`CityView::claim_art`, as the original
+/// Building `building_id` claims `art` (`CityView::claim_art`, as the original
 /// inlines it here).
-fn claim(cx: &mut UiCx<'_>, id: WindowId, b: i32, art: i32) -> bool {
+fn claim(cx: &mut UiCx<'_>, id: WindowId, building_id: i32, art: i32) -> bool {
 	let gs: &GameState = cx.gs;
-	cx.ui.windows.part_mut::<CityView>(id).claim_art(gs, b, art)
+	cx.ui
+		.windows
+		.part_mut::<CityView>(id)
+		.claim_art(gs, building_id, art)
 }
 
 /// Each cell's art claimed by its building, and its picture cut into the
 /// building's.
-fn cut_cells(cx: &mut UiCx<'_>, l: &mut Loader, cells: &[Cell], into: Into, how: Cut) {
+fn cut_cells(cx: &mut UiCx<'_>, loader: &mut Loader, cells: &[Cell], into: Into, how: Cut) {
 	let mut first = true;
 	for c in cells {
-		let b = view(cx, l.id).building_of(cx.gs, c.art);
-		if !claim(cx, l.id, b, c.art) {
+		let view_data = view(cx, loader.id).building_of(cx.gs, c.art);
+		if !claim(cx, loader.id, view_data, c.art) {
 			continue;
 		}
-		let sprite = building_slot(view(cx, l.id), into, b);
+		let sprite = building_slot(view(cx, loader.id), into, view_data);
 		if first || how == Cut::EachCopied {
-			l.copy(cx, sprite, c.x, c.y, c.w, c.h);
+			loader.copy(cx, sprite, c.x, c.y, c.w, c.h);
 		} else {
-			l.cut(cx, sprite, c.x, c.y, c.w, c.h);
+			loader.cut(cx, sprite, c.x, c.y, c.w, c.h);
 		}
 		first = false;
 	}
@@ -326,15 +329,22 @@ fn any_art(cx: &UiCx<'_>, id: WindowId, cells: &[Cell]) -> bool {
 }
 
 /// A sheet and its shadow's, where the city has one of its arts.
-fn sheet(cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], shadow: &[u8], cells: &[Cell], how: Cut) {
-	if !any_art(cx, l.id, cells) {
+fn sheet(
+	cx: &mut UiCx<'_>,
+	loader: &mut Loader,
+	name: &[u8],
+	shadow: &[u8],
+	cells: &[Cell],
+	how: Cut,
+) {
+	if !any_art(cx, loader.id, cells) {
 		return;
 	}
-	if l.read(cx, name, false) {
-		cut_cells(cx, l, cells, Into::Pictures, how);
+	if loader.read(cx, name, false) {
+		cut_cells(cx, loader, cells, Into::Pictures, how);
 	}
-	if l.read(cx, shadow, false) {
-		cut_cells(cx, l, cells, Into::Shadows, Cut::FirstCopied);
+	if loader.read(cx, shadow, false) {
+		cut_cells(cx, loader, cells, Into::Shadows, Cut::FirstCopied);
 	}
 }
 
@@ -346,7 +356,7 @@ fn sheet(cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], shadow: &[u8], cells: &
 #[allow(clippy::too_many_arguments)]
 fn single(
 	cx: &mut UiCx<'_>,
-	l: &mut Loader,
+	loader: &mut Loader,
 	art: i32,
 	name: &[u8],
 	shadow: &[u8],
@@ -354,28 +364,28 @@ fn single(
 	h: i32,
 	slot: i32,
 ) {
-	let b = view(cx, l.id).building_of(cx.gs, art);
-	let v = view(cx, l.id);
-	let Some(&taken) = v.art_taken.get(b as u32 as usize) else {
+	let view_data = view(cx, loader.id).building_of(cx.gs, art);
+	let v = view(cx, loader.id);
+	let Some(&taken) = v.art_taken.get(view_data as u32 as usize) else {
 		return;
 	};
-	if taken != 0 && b != art && v.art_of[b as usize] != art {
+	if taken != 0 && view_data != art && v.art_of[view_data as usize] != art {
 		return;
 	}
-	if !v.city_has(cx.gs, b) {
+	if !v.city_has(cx.gs, view_data) {
 		return;
 	}
-	let v = view_mut(cx, l.id);
-	v.art_of[b as usize] = art;
-	v.art_taken[b as usize] = 1;
-	let at = if slot < 0 { b } else { slot } as usize;
-	if l.read(cx, name, false) {
-		let sprite = view(cx, l.id).building_sprites[at];
-		l.copy(cx, sprite, 0, 0, w, h);
+	let v = view_mut(cx, loader.id);
+	v.art_of[view_data as usize] = art;
+	v.art_taken[view_data as usize] = 1;
+	let at = if slot < 0 { view_data } else { slot } as usize;
+	if loader.read(cx, name, false) {
+		let sprite = view(cx, loader.id).building_sprites[at];
+		loader.copy(cx, sprite, 0, 0, w, h);
 	}
-	if l.read(cx, shadow, false) {
-		let sprite = view(cx, l.id).building_shadows[at];
-		l.copy(cx, sprite, 0, 0, w, h);
+	if loader.read(cx, shadow, false) {
+		let sprite = view(cx, loader.id).building_shadows[at];
+		loader.copy(cx, sprite, 0, 0, w, h);
 	}
 }
 
@@ -421,10 +431,10 @@ impl CityView {
 	/// takes read (where the scenario resolves it, or the game ends) and
 	/// copied whole into the terrain's sprite.
 	pub fn load_water_art(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut l = Loader::new(cx, id);
+		let mut loader = Loader::new(cx, id);
 		let water = view(cx, id).water;
 		if water <= CityView::INLAND {
-			l.end(cx);
+			loader.end(cx);
 			return;
 		}
 		// The terrain's folder of its pictures by water (the terrain is one
@@ -441,19 +451,20 @@ impl CityView {
 		const COAST_BACK: usize = 4;
 		const ISLAND_LEFT: usize = 5;
 		const HARBOR: usize = 6;
-		let load = |cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], k: usize| {
+		let load = |cx: &mut UiCx<'_>, loader: &mut Loader, name: &[u8], k: usize| {
 			let file = build(&folder, name);
 			let resolved = Scenario::resolve(&mut cx.rules(), &file, true).to_vec();
-			l.surface
+			loader
+				.surface
 				.load_pcx(cx, &resolved, None, 0, 0x100, OWN_PALETTE);
 			let part = view(cx, id).terrain_sprites[terrain as usize][k].0;
-			l.copy_whole(cx, Some(part));
+			loader.copy_whole(cx, Some(part));
 		};
 		let flood_plain = water == CityView::FLOOD_PLAIN
 			|| water == CityView::FLOOD_PLAIN + CityView::WATER_TRADE;
 		load(
 			cx,
-			&mut l,
+			&mut loader,
 			if flood_plain {
 				b"RiverFore-FP.pcx"
 			} else {
@@ -462,25 +473,25 @@ impl CityView {
 			RIVER_FRONT,
 		);
 		if water == CityView::BY_RIVER || water == CityView::RIVER_AND_SEA {
-			load(cx, &mut l, b"RiverBack.pcx", RIVER_BACK);
+			load(cx, &mut loader, b"RiverBack.pcx", RIVER_BACK);
 			if water == CityView::RIVER_AND_SEA {
-				load(cx, &mut l, b"IslandLeft.pcx", ISLAND_LEFT);
+				load(cx, &mut loader, b"IslandLeft.pcx", ISLAND_LEFT);
 			}
 		} else {
-			load(cx, &mut l, b"NOTtheRiver.pcx", NO_RIVER);
-			load(cx, &mut l, b"CoastRight.pcx", COAST_RIGHT);
+			load(cx, &mut loader, b"NOTtheRiver.pcx", NO_RIVER);
+			load(cx, &mut loader, b"CoastRight.pcx", COAST_RIGHT);
 			if water > 3 {
-				load(cx, &mut l, b"CoastBack.pcx", COAST_BACK);
+				load(cx, &mut loader, b"CoastBack.pcx", COAST_BACK);
 			}
 			if water > 5 {
-				load(cx, &mut l, b"IslandLeft.pcx", ISLAND_LEFT);
+				load(cx, &mut loader, b"IslandLeft.pcx", ISLAND_LEFT);
 			}
 			if water == 3 || water == 5 || water == 7 || water == 10 {
-				load(cx, &mut l, b"Harbor.pcx", HARBOR);
+				load(cx, &mut loader, b"Harbor.pcx", HARBOR);
 			}
 		}
-		l.finish(cx);
-		l.end(cx);
+		loader.finish(cx);
+		loader.end(cx);
 	}
 
 	/// The background of the terrain and the plan's size read into its
@@ -488,7 +499,7 @@ impl CityView {
 	/// roads' grid made anew from the plan unless `keep_roads`.
 	pub fn set_background_art(cx: &mut UiCx<'_>, id: WindowId, keep_roads: bool) {
 		// Two surfaces of its frame; the second is only made and released.
-		let mut l = Loader::new(cx, id);
+		let mut loader = Loader::new(cx, id);
 		let mut unused = Buffer::new(cx);
 		let layout = view(cx, id).layout;
 		// The pictures by terrain, from plains' back to grassland's, each of
@@ -501,11 +512,11 @@ impl CityView {
 				_ => 2,
 			};
 			let path = AERIAL_VIEW_BACKGROUND_PATHS[(3 * (3 - terrain) + size) as usize];
-			l.read(cx, path, true);
+			loader.read(cx, path, true);
 			view_mut(cx, id).backgrounds_loaded[(3 * terrain + size) as usize] = 1;
 		}
 		let background = view(cx, id).background.0;
-		l.copy_whole(cx, Some(background));
+		loader.copy_whole(cx, Some(background));
 		if !keep_roads {
 			// No road but around the houses', parks' and towers' lots, then
 			// the main road's corners: both where it may turn (an even row,
@@ -553,24 +564,24 @@ impl CityView {
 				}
 			}
 		}
-		l.surface.close(cx.es);
+		loader.surface.close(cx.es);
 		unused.close(cx.es);
 		unused.destruct(cx);
-		l.end(cx);
+		loader.end(cx);
 	}
 
 	/// The roads of the city's era (0x00408a70; the ancient era's without a
 	/// city), in the terrain's row of the sheet: its 18 cells cut into the
 	/// roads' sprites, each made where it is none.
 	pub fn load_roads(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut l = Loader::new(cx, id);
+		let mut loader = Loader::new(cx, id);
 		for k in 0..18 {
 			ensure!(cx, id, road_sprites[k]);
 		}
 		// The sheet of the city's era (the ancient era's without a city), and
 		// its row of the terrain.
 		let y = if view(cx, id).city.is_none() {
-			l.read(cx, STR_CITY_VIEW_ROADS_ANC, true);
+			loader.read(cx, STR_CITY_VIEW_ROADS_ANC, true);
 			1
 		} else {
 			let sheets = [
@@ -581,7 +592,7 @@ impl CityView {
 			];
 			let era = owner_era(cx.gs, view(cx, id));
 			if (0..4).contains(&era) {
-				l.read(cx, sheets[era as usize], true);
+				loader.read(cx, sheets[era as usize], true);
 			}
 			const ROWS: [i32; 4] = [1, 0xdb, 0x1b5, 0x28f];
 			let terrain = view(cx, id).terrain;
@@ -599,13 +610,13 @@ impl CityView {
 			let at_y = if k < 9 { y } else { y + 0x6d };
 			let sprite = view(cx, id).road_sprites[slot];
 			if k == 0 {
-				l.copy(cx, sprite, x, at_y, 0x4b, 0x6c);
+				loader.copy(cx, sprite, x, at_y, 0x4b, 0x6c);
 			} else {
-				l.cut(cx, sprite, x, at_y, 0x4b, 0x6c);
+				loader.cut(cx, sprite, x, at_y, 0x4b, 0x6c);
 			}
 		}
-		l.finish(cx);
-		l.end(cx);
+		loader.finish(cx);
+		loader.end(cx);
 	}
 
 	/// The buildings' art (0x00408ee0): the towers', plots', buildings',
@@ -645,38 +656,38 @@ impl CityView {
 			ensure!(cx, id, pieces[k]);
 		}
 
-		let mut l = Loader::new(cx, id);
+		let mut loader = Loader::new(cx, id);
 		// The houses of the culture, in the era's row.
 		{
 			let y = view(cx, id).era * 0x6d + 1;
 			let culture = view(cx, id).culture;
 			let folder: &[u8] = b"art\\city view\\Miscellaneous\\FILLER-";
-			let houses = |cx: &mut UiCx<'_>, l: &mut Loader, suffix: &[u8], shadows: bool| {
+			let houses = |cx: &mut UiCx<'_>, loader: &mut Loader, suffix: &[u8], shadows: bool| {
 				let name = if (0..5).contains(&culture) {
 					[CULTURE_NAMES[culture as usize], suffix].concat()
 				} else {
 					Vec::new()
 				};
-				if !l.read(cx, &build(folder, &name), false) {
+				if !loader.read(cx, &build(folder, &name), false) {
 					return;
 				}
 				for k in 0..12 {
-					let v = view(cx, id);
+					let view_data = view(cx, id);
 					let sprite = if shadows {
-						v.house_shadows[k]
+						view_data.house_shadows[k]
 					} else {
-						v.house_sprites[k]
+						view_data.house_sprites[k]
 					};
-					l.copy(cx, sprite, 1 + 0x4c * k as i32, y, 0x4b, 0x6c);
+					loader.copy(cx, sprite, 1 + 0x4c * k as i32, y, 0x4b, 0x6c);
 				}
 			};
-			houses(cx, &mut l, b".pcx", false);
-			houses(cx, &mut l, b"_sh.pcx", true);
+			houses(cx, &mut loader, b".pcx", false);
+			houses(cx, &mut loader, b"_sh.pcx", true);
 		}
 		// The Conquests' buildings, each of a sheet of its own.
 		single(
 			cx,
-			&mut l,
+			&mut loader,
 			0x4a,
 			STR_CITY_VIEW_X_INTERNET,
 			STR_CITY_VIEW_X_INTERNET_SHADOW,
@@ -686,7 +697,7 @@ impl CityView {
 		);
 		single(
 			cx,
-			&mut l,
+			&mut loader,
 			0x4d,
 			STR_CITY_VIEW_X_COMMDOCK,
 			STR_CITY_VIEW_X_COMMDOCK_SHADOW,
@@ -696,7 +707,7 @@ impl CityView {
 		);
 		single(
 			cx,
-			&mut l,
+			&mut loader,
 			0x4c,
 			STR_CITY_VIEW_X_STOCKEXCHANGE,
 			STR_CITY_VIEW_X_STOCKEXCHANGE_SHADOW,
@@ -706,7 +717,7 @@ impl CityView {
 		);
 		single(
 			cx,
-			&mut l,
+			&mut loader,
 			0x4b,
 			STR_CITY_VIEW_X_CIVILDEFENCE,
 			STR_CITY_VIEW_X_CIVILDEFENCE_SHADOW,
@@ -735,7 +746,7 @@ impl CityView {
 			];
 			sheet(
 				cx,
-				&mut l,
+				&mut loader,
 				STR_CITY_VIEW_IMP_AGES1,
 				STR_CITY_VIEW_IMP_AGES1_SH,
 				&cells,
@@ -751,7 +762,7 @@ impl CityView {
 			];
 			sheet(
 				cx,
-				&mut l,
+				&mut loader,
 				STR_CITY_VIEW_SWON_MONUMENTS1,
 				STR_CITY_VIEW_SWON_MONUMENTS1_SH,
 				&SMALL,
@@ -769,11 +780,11 @@ impl CityView {
 				.into_iter()
 				.any(|art| view(cx, id).has_art(cx.gs, art));
 			if has_any {
-				if l.read(cx, STR_CITY_VIEW_WON_MONUMENTS1, false) {
-					cut_cells(cx, &mut l, &GREAT, Into::Pictures, Cut::FirstCopied);
+				if loader.read(cx, STR_CITY_VIEW_WON_MONUMENTS1, false) {
+					cut_cells(cx, &mut loader, &GREAT, Into::Pictures, Cut::FirstCopied);
 				}
-				if l.read(cx, STR_CITY_VIEW_WON_MONUMENTS1_SH, false) {
-					cut_cells(cx, &mut l, &GREAT, Into::Shadows, Cut::FirstCopied);
+				if loader.read(cx, STR_CITY_VIEW_WON_MONUMENTS1_SH, false) {
+					cut_cells(cx, &mut loader, &GREAT, Into::Shadows, Cut::FirstCopied);
 				}
 			}
 		}
@@ -783,7 +794,7 @@ impl CityView {
 			let up = [cell(1, x, 1, 0x70, 0x6c), cell(4, x, 0x6e, 0x70, 0x6c)];
 			sheet(
 				cx,
-				&mut l,
+				&mut loader,
 				STR_CITY_VIEW_IMP_AGES2_UP,
 				STR_CITY_VIEW_IMP_AGES2_UP_SH,
 				&up,
@@ -795,7 +806,7 @@ impl CityView {
 			];
 			sheet(
 				cx,
-				&mut l,
+				&mut loader,
 				STR_CITY_VIEW_SWON_AGES2_DOWN,
 				STR_CITY_VIEW_SWON_AGES2_DOWN_SH,
 				&down,
@@ -807,7 +818,7 @@ impl CityView {
 			];
 			sheet(
 				cx,
-				&mut l,
+				&mut loader,
 				STR_CITY_VIEW_SWON_AGES2_UP,
 				STR_CITY_VIEW_SWON_AGES2_UP_SH,
 				&small_up,
@@ -818,13 +829,13 @@ impl CityView {
 		{
 			let b = view(cx, id).building_of(cx.gs, 0x22);
 			if claim(cx, id, b, 0x22) {
-				if l.read(cx, STR_CITY_VIEW_WON_AGES3, false) {
+				if loader.read(cx, STR_CITY_VIEW_WON_AGES3, false) {
 					let sprite = view(cx, id).building_sprites[b as usize];
-					l.copy(cx, sprite, 1, 1, 0x96, 0x8c);
+					loader.copy(cx, sprite, 1, 1, 0x96, 0x8c);
 				}
-				if l.read(cx, STR_CITY_VIEW_WON_AGES3_SH, false) {
+				if loader.read(cx, STR_CITY_VIEW_WON_AGES3_SH, false) {
 					let sprite = view(cx, id).building_shadows[b as usize];
-					l.copy(cx, sprite, 1, 1, 0x96, 0x8c);
+					loader.copy(cx, sprite, 1, 1, 0x96, 0x8c);
 				}
 			}
 		}
@@ -834,7 +845,7 @@ impl CityView {
 			let improvements = [cell(0xc, x, 1, 0x96, 0x7c), cell(0xb, x, 0x7e, 0x96, 0x7c)];
 			sheet(
 				cx,
-				&mut l,
+				&mut loader,
 				STR_CITY_VIEW_IMP_AGES4,
 				STR_CITY_VIEW_IMP_AGES4_SH,
 				&improvements,
@@ -846,7 +857,7 @@ impl CityView {
 			];
 			sheet(
 				cx,
-				&mut l,
+				&mut loader,
 				STR_CITY_VIEW_WON_AGES4,
 				STR_CITY_VIEW_WON_AGES4_SH,
 				&wonders,
@@ -865,26 +876,26 @@ impl CityView {
 				cell(0, 1, 0x178, 0x7c, 0x36),
 				cell(0, 0x7d, 0x178, 0x7c, 0x36),
 			];
-			let cut_plots = |cx: &mut UiCx<'_>, l: &mut Loader, shadows: bool| {
+			let cut_plots = |cx: &mut UiCx<'_>, loader: &mut Loader, shadows: bool| {
 				for (k, p) in PLOTS.iter().enumerate() {
-					let v = view(cx, id);
+					let view_data = view(cx, id);
 					let sprite = if shadows {
-						v.plot_shadows[k]
+						view_data.plot_shadows[k]
 					} else {
-						v.plot_sprites[k]
+						view_data.plot_sprites[k]
 					};
 					if k == 0 {
-						l.copy(cx, sprite, p.x, p.y, p.w, p.h);
+						loader.copy(cx, sprite, p.x, p.y, p.w, p.h);
 					} else {
-						l.cut(cx, sprite, p.x, p.y, p.w, p.h);
+						loader.cut(cx, sprite, p.x, p.y, p.w, p.h);
 					}
 				}
 			};
-			if l.read(cx, STR_CITY_VIEW_RUINS, false) {
-				cut_plots(cx, &mut l, false);
+			if loader.read(cx, STR_CITY_VIEW_RUINS, false) {
+				cut_plots(cx, &mut loader, false);
 			}
-			if l.read(cx, STR_CITY_VIEW_RUINS_SH, false) {
-				cut_plots(cx, &mut l, true);
+			if loader.read(cx, STR_CITY_VIEW_RUINS_SH, false) {
+				cut_plots(cx, &mut loader, true);
 			}
 		}
 		CityView::load_buildings_based_on_terrain(cx, id);
@@ -893,34 +904,34 @@ impl CityView {
 		if view(cx, id).culture > -1 {
 			CityView::load_buildings_by_culture(cx, id);
 		}
-		l.finish(cx);
-		l.end(cx);
+		loader.finish(cx);
+		loader.end(cx);
 	}
 }
 
 /// A building of a picture of its own (claimed as `CityView::claim_art`,
 /// which the original inlines here): its picture and its shadow, whole,
 /// into the building's slots.
-fn whole_single(cx: &mut UiCx<'_>, l: &mut Loader, art: i32, name: &[u8], shadow: &[u8]) {
-	let b = view(cx, l.id).building_of(cx.gs, art);
-	if !claim(cx, l.id, b, art) {
+fn whole_single(cx: &mut UiCx<'_>, loader: &mut Loader, art: i32, name: &[u8], shadow: &[u8]) {
+	let view_data = view(cx, loader.id).building_of(cx.gs, art);
+	if !claim(cx, loader.id, view_data, art) {
 		return;
 	}
-	if l.read(cx, name, false) {
-		let sprite = view(cx, l.id).building_sprites[b as usize];
-		l.copy_whole(cx, sprite);
+	if loader.read(cx, name, false) {
+		let sprite = view(cx, loader.id).building_sprites[view_data as usize];
+		loader.copy_whole(cx, sprite);
 	}
-	if l.read(cx, shadow, false) {
-		let sprite = view(cx, l.id).building_shadows[b as usize];
-		l.copy_whole(cx, sprite);
+	if loader.read(cx, shadow, false) {
+		let sprite = view(cx, loader.id).building_shadows[view_data as usize];
+		loader.copy_whole(cx, sprite);
 	}
 }
 
 /// The walls' pieces, whole, by their place among `CityView::pieces`.
-fn whole_piece(cx: &mut UiCx<'_>, l: &mut Loader, name: &[u8], k: usize) {
-	if l.read(cx, name, false) {
-		let sprite = view(cx, l.id).pieces[k];
-		l.copy_whole(cx, sprite);
+fn whole_piece(cx: &mut UiCx<'_>, loader: &mut Loader, name: &[u8], k: usize) {
+	if loader.read(cx, name, false) {
+		let sprite = view(cx, loader.id).pieces[k];
+		loader.copy_whole(cx, sprite);
 	}
 }
 
@@ -938,56 +949,58 @@ impl CityView {
 	/// shadows, the walls' shadow without the coastal fortress or with it,
 	/// and the shadow by no harbour.
 	pub fn load_walls(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut l = Loader::new(cx, id);
+		let mut loader = Loader::new(cx, id);
 		whole_single(
 			cx,
-			&mut l,
+			&mut loader,
 			0x1a,
 			STR_CITY_VIEW_IMP_OFFSHORE,
 			STR_CITY_VIEW_IMP_OFFSHORE_SH,
 		);
 		whole_single(
 			cx,
-			&mut l,
+			&mut loader,
 			0x21,
 			STR_CITY_VIEW_WON_LHALEX,
 			STR_CITY_VIEW_WON_LHALEX_SH,
 		);
 		whole_single(
 			cx,
-			&mut l,
+			&mut loader,
 			0x3d,
 			STR_CITY_VIEW_SWON_SDI,
 			STR_CITY_VIEW_SWON_SDI_SH,
 		);
-		whole_piece(cx, &mut l, STR_CITY_VIEW_WALL0SMLOLD_SH, 0);
-		whole_piece(cx, &mut l, STR_CITY_VIEW_WALL0SML_SH, 1);
+		whole_piece(cx, &mut loader, STR_CITY_VIEW_WALL0SMLOLD_SH, 0);
+		whole_piece(cx, &mut loader, STR_CITY_VIEW_WALL0SML_SH, 1);
 		// The walls' shadow without the coastal fortress, where the city lacks
 		// its art, into the walls' shadow (building 7's), made where it is
 		// none.
-		let walls_shadow = |cx: &mut UiCx<'_>, l: &mut Loader| {
+		let walls_shadow = |cx: &mut UiCx<'_>, loader: &mut Loader| {
 			ensure!(cx, id, building_shadows[7]);
 			let sprite = view(cx, id).building_shadows[7];
-			l.copy_whole(cx, sprite);
+			loader.copy_whole(cx, sprite);
 		};
-		if l.read(cx, STR_CITY_VIEW_WALL0_NOFORT_SH, false) && !view(cx, id).has_art(cx.gs, 0x17) {
-			walls_shadow(cx, &mut l);
+		if loader.read(cx, STR_CITY_VIEW_WALL0_NOFORT_SH, false)
+			&& !view(cx, id).has_art(cx.gs, 0x17)
+		{
+			walls_shadow(cx, &mut loader);
 		}
-		whole_piece(cx, &mut l, STR_CITY_VIEW_WALL0_NOHARB_SH, 4);
+		whole_piece(cx, &mut loader, STR_CITY_VIEW_WALL0_NOHARB_SH, 4);
 		// With it, where the city has its art (claimed).
 		let fortress = view(cx, id).building_of(cx.gs, 0x17);
-		if claim(cx, id, fortress, 0x17) && l.read(cx, STR_CITY_VIEW_WALL0_FORT_SH, false) {
-			walls_shadow(cx, &mut l);
+		if claim(cx, id, fortress, 0x17) && loader.read(cx, STR_CITY_VIEW_WALL0_FORT_SH, false) {
+			walls_shadow(cx, &mut loader);
 		}
-		l.finish(cx);
-		l.end(cx);
+		loader.finish(cx);
+		loader.end(cx);
 	}
 
 	/// The harbour's and the towers' art (0x0040efb0): the harbour of the
 	/// era where it is claimed, and the towers' storeys of the city's
 	/// variants in the industrial and modern eras.
 	pub fn load_buildings_based_on_terrain(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut l = Loader::new(cx, id);
+		let mut loader = Loader::new(cx, id);
 		// The era's tag of the pictures' names.
 		const TAGS: [&[u8]; 4] = [b"ANC", b"REN", b"IND", b"MOD"];
 		let era = view(cx, id).era;
@@ -999,16 +1012,16 @@ impl CityView {
 		.to_vec();
 		// The harbour, where it is claimed.
 		{
-			let b = view(cx, id).building_of(cx.gs, 0x19);
-			if claim(cx, id, b, 0x19) {
+			let view_data = view(cx, id).building_of(cx.gs, 0x19);
+			if claim(cx, id, view_data, 0x19) {
 				let name = [b"art\\city view\\Buildings\\IMP-Harbor-".as_slice(), &tag].concat();
-				if l.read(cx, &build(&name, b".pcx"), false) {
-					let sprite = view(cx, id).building_sprites[b as usize];
-					l.copy_whole(cx, sprite);
+				if loader.read(cx, &build(&name, b".pcx"), false) {
+					let sprite = view(cx, id).building_sprites[view_data as usize];
+					loader.copy_whole(cx, sprite);
 				}
-				if l.read(cx, &build(&name, b"_Sh.pcx"), false) {
-					let sprite = view(cx, id).building_shadows[b as usize];
-					l.copy_whole(cx, sprite);
+				if loader.read(cx, &build(&name, b"_Sh.pcx"), false) {
+					let sprite = view(cx, id).building_shadows[view_data as usize];
+					loader.copy_whole(cx, sprite);
 				}
 			}
 		}
@@ -1027,14 +1040,14 @@ impl CityView {
 			HighShadows,
 		}
 		let towers = |cx: &mut UiCx<'_>,
-		              l: &mut Loader,
+		              loader: &mut Loader,
 		              tag: &mut Vec<u8>,
 		              folder: &[u8],
 		              suffix: &[u8],
 		              storeys: Storeys,
 		              h: i32,
 		              counts_in_tag: bool| {
-			if !l.read(
+			if !loader.read(
 				cx,
 				&build(&[folder, tag.as_slice()].concat(), suffix),
 				false,
@@ -1048,18 +1061,26 @@ impl CityView {
 			} as usize;
 			for k in 0..count {
 				let v = view(cx, id);
-				let c = &cx.gs.cities[city];
+				let city_data = &cx.gs.cities[city];
 				let (variant, sprite) = match storeys {
-					Storeys::LowPictures => (c.low_tower_variants[k], v.low_tower_sprites[k]),
-					Storeys::LowShadows => (c.low_tower_variants[k], v.low_tower_shadows[k]),
-					Storeys::HighPictures => (c.high_tower_variants[k], v.high_tower_sprites[k]),
-					Storeys::HighShadows => (c.high_tower_variants[k], v.high_tower_shadows[k]),
+					Storeys::LowPictures => {
+						(city_data.low_tower_variants[k], v.low_tower_sprites[k])
+					}
+					Storeys::LowShadows => {
+						(city_data.low_tower_variants[k], v.low_tower_shadows[k])
+					}
+					Storeys::HighPictures => {
+						(city_data.high_tower_variants[k], v.high_tower_sprites[k])
+					}
+					Storeys::HighShadows => {
+						(city_data.high_tower_variants[k], v.high_tower_shadows[k])
+					}
 				};
 				let x = variant * 0x4c + 1;
 				if k == 0 {
-					l.copy(cx, sprite, x, 1, 0x4b, h);
+					loader.copy(cx, sprite, x, 1, 0x4b, h);
 				} else {
-					l.cut(cx, sprite, x, 1, 0x4b, h);
+					loader.cut(cx, sprite, x, 1, 0x4b, h);
 				}
 			}
 			if counts_in_tag {
@@ -1073,7 +1094,7 @@ impl CityView {
 		if view(cx, id).era > 1 {
 			towers(
 				cx,
-				&mut l,
+				&mut loader,
 				&mut tag,
 				high,
 				b".pcx",
@@ -1083,7 +1104,7 @@ impl CityView {
 			);
 			towers(
 				cx,
-				&mut l,
+				&mut loader,
 				&mut tag,
 				high,
 				b"_Sh.pcx",
@@ -1095,7 +1116,7 @@ impl CityView {
 		if view(cx, id).era > 2 {
 			towers(
 				cx,
-				&mut l,
+				&mut loader,
 				&mut tag,
 				sky,
 				b".pcx",
@@ -1105,7 +1126,7 @@ impl CityView {
 			);
 			towers(
 				cx,
-				&mut l,
+				&mut loader,
 				&mut tag,
 				sky,
 				b"_Sh.pcx",
@@ -1114,15 +1135,15 @@ impl CityView {
 				false,
 			);
 		}
-		l.finish(cx);
-		l.end(cx);
+		loader.finish(cx);
+		loader.end(cx);
 	}
 
 	/// The wonders' art by the terrain (0x0040f7e0): each wonder claimed,
 	/// its picture of the terrain and its shadow; the airport by the screen
 	/// player's era; and the trees by the walls.
 	pub fn load_wonders(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut l = Loader::new(cx, id);
+		let mut loader = Loader::new(cx, id);
 		// The terrain's tag of the pictures' names (grassland's for one of
 		// none).
 		const TAGS: [&[u8]; 4] = [b"G.pcx", b"D.pcx", b"T.pcx", b"P.pcx"];
@@ -1136,42 +1157,42 @@ impl CityView {
 		// A wonder claimed: its picture of the terrain, then its shadow's
 		// (none for the SETI program's); the aqueduct's shadow first.
 		let wonder = |cx: &mut UiCx<'_>,
-		              l: &mut Loader,
+		              loader: &mut Loader,
 		              art: i32,
 		              name: &[u8],
 		              shadow: Option<&[u8]>,
 		              shadow_first: bool| {
-			let b = view(cx, id).building_of(cx.gs, art);
-			if !claim(cx, id, b, art) {
+			let view_data = view(cx, id).building_of(cx.gs, art);
+			if !claim(cx, id, view_data, art) {
 				return;
 			}
-			let picture = |cx: &mut UiCx<'_>, l: &mut Loader| {
-				if l.read(cx, &build(&[buildings, name].concat(), tag), false) {
-					let sprite = view(cx, id).building_sprites[b as usize];
-					l.copy_whole(cx, sprite);
+			let picture = |cx: &mut UiCx<'_>, loader: &mut Loader| {
+				if loader.read(cx, &build(&[buildings, name].concat(), tag), false) {
+					let sprite = view(cx, id).building_sprites[view_data as usize];
+					loader.copy_whole(cx, sprite);
 				}
 			};
-			let shade = |cx: &mut UiCx<'_>, l: &mut Loader| {
+			let shade = |cx: &mut UiCx<'_>, loader: &mut Loader| {
 				if let Some(shadow) = shadow
-					&& l.read(cx, shadow, false)
+					&& loader.read(cx, shadow, false)
 				{
-					let sprite = view(cx, id).building_shadows[b as usize];
-					l.copy_whole(cx, sprite);
+					let sprite = view(cx, id).building_shadows[view_data as usize];
+					loader.copy_whole(cx, sprite);
 				}
 			};
 			if shadow_first {
-				shade(cx, l);
+				shade(cx, loader);
 			}
-			picture(cx, l);
+			picture(cx, loader);
 			if !shadow_first {
-				shade(cx, l);
+				shade(cx, loader);
 			}
 		};
-		wonder(cx, &mut l, 0x35, b"WON-SETI-", None, false);
+		wonder(cx, &mut loader, 0x35, b"WON-SETI-", None, false);
 		if view(cx, id).era < 3 {
 			wonder(
 				cx,
-				&mut l,
+				&mut loader,
 				8,
 				b"IMP-Aqueduct-ANC-",
 				Some(STR_CITY_VIEW_IMP_AQUEDUCT_ANC_SH),
@@ -1180,7 +1201,7 @@ impl CityView {
 		} else {
 			wonder(
 				cx,
-				&mut l,
+				&mut loader,
 				8,
 				b"IMP-Aqueduct-MOD-",
 				Some(STR_CITY_VIEW_IMP_AQUEDUCT_MOD_SH),
@@ -1189,7 +1210,7 @@ impl CityView {
 		}
 		wonder(
 			cx,
-			&mut l,
+			&mut loader,
 			0x18,
 			b"IMP-PlantSolar-",
 			Some(STR_CITY_VIEW_IMP_PLANTSOLAR_SH),
@@ -1197,7 +1218,7 @@ impl CityView {
 		);
 		wonder(
 			cx,
-			&mut l,
+			&mut loader,
 			0x11,
 			b"IMP-PlantHydro-",
 			Some(STR_CITY_VIEW_IMP_PLANTHYDRO_SH),
@@ -1205,7 +1226,7 @@ impl CityView {
 		);
 		wonder(
 			cx,
-			&mut l,
+			&mut loader,
 			0x12,
 			b"IMP-PlantNuke-",
 			Some(STR_CITY_VIEW_IMP_PLANTNUKE_SH),
@@ -1213,8 +1234,8 @@ impl CityView {
 		);
 		// The airport, by the screen player's era (not the city's owner's).
 		{
-			let b = view(cx, id).building_of(cx.gs, 0x1b);
-			if claim(cx, id, b, 0x1b) {
+			let view_data = view(cx, id).building_of(cx.gs, 0x1b);
+			if claim(cx, id, view_data, 0x1b) {
 				let screen = cx
 					.ui
 					.windows
@@ -1230,13 +1251,13 @@ impl CityView {
 					},
 				]
 				.concat();
-				if l.read(cx, &build(&[name.as_slice(), b"-"].concat(), tag), false) {
-					let sprite = view(cx, id).building_sprites[b as usize];
-					l.copy_whole(cx, sprite);
+				if loader.read(cx, &build(&[name.as_slice(), b"-"].concat(), tag), false) {
+					let sprite = view(cx, id).building_sprites[view_data as usize];
+					loader.copy_whole(cx, sprite);
 				}
-				if l.read(cx, &build(&name, b"_Sh.pcx"), false) {
-					let sprite = view(cx, id).building_shadows[b as usize];
-					l.copy_whole(cx, sprite);
+				if loader.read(cx, &build(&name, b"_Sh.pcx"), false) {
+					let sprite = view(cx, id).building_shadows[view_data as usize];
+					loader.copy_whole(cx, sprite);
 				}
 			}
 		}
@@ -1252,9 +1273,9 @@ impl CityView {
 			(0x28, b"WON-SolarSys-", STR_CITY_VIEW_WON_SOLARSYS_SH),
 		];
 		for (art, name, shadow) in wonders {
-			wonder(cx, &mut l, art, name, Some(shadow), false);
+			wonder(cx, &mut loader, art, name, Some(shadow), false);
 		}
-		wonder(cx, &mut l, 0x24, b"WON-GreatWall-", None, false);
+		wonder(cx, &mut loader, 0x24, b"WON-GreatWall-", None, false);
 		// The trees by the walls, of the terrain, made where they are none.
 		ensure!(cx, id, pieces[2]);
 		ensure!(cx, id, pieces[3]);
@@ -1268,23 +1289,23 @@ impl CityView {
 			},
 		]
 		.concat();
-		if l.read(cx, &build(&trees, b"Tree_Sh.pcx"), false) {
+		if loader.read(cx, &build(&trees, b"Tree_Sh.pcx"), false) {
 			let sprite = view(cx, id).pieces[3];
-			l.copy_whole(cx, sprite);
+			loader.copy_whole(cx, sprite);
 		}
-		if l.read(cx, &build(&trees, b"Tree.pcx"), false) {
+		if loader.read(cx, &build(&trees, b"Tree.pcx"), false) {
 			let sprite = view(cx, id).pieces[2];
-			l.copy_whole(cx, sprite);
+			loader.copy_whole(cx, sprite);
 		}
-		l.finish(cx);
-		l.end(cx);
+		loader.finish(cx);
+		loader.end(cx);
 	}
 
 	/// The culture's art (0x0040cfd0): its column of the cultures' sheets,
 	/// the palace's by its owner's palace's stage, the fourth sheets', and
 	/// its walls' pieces 5 to 13.
 	pub fn load_buildings_by_culture(cx: &mut UiCx<'_>, id: WindowId) {
-		let mut l = Loader::new(cx, id);
+		let mut loader = Loader::new(cx, id);
 		let culture = view(cx, id).culture;
 		// Whether it is one of the five that have names. Its caller passes any
 		// culture above -1 (0x0040cf53), and a scenario's RACE record may give
@@ -1297,48 +1318,48 @@ impl CityView {
 			let cells = [cell(3, x, 1, 0x4b, 0x6c), cell(0xa, x, 0x6e, 0x4b, 0x6c)];
 			sheet(
 				cx,
-				&mut l,
+				&mut loader,
 				STR_CITY_VIEW_IMP_CULTURES1,
 				STR_CITY_VIEW_IMP_CULTURES1_SH,
 				&cells,
 				Cut::FirstCopied,
 			);
-			let b = view(cx, id).building_of(cx.gs, 0x27);
-			if claim(cx, id, b, 0x27) {
-				if l.read(cx, STR_CITY_VIEW_WON_CULTURES1, false) {
-					let sprite = view(cx, id).building_sprites[b as usize];
-					l.copy(cx, sprite, x, 1, 0x4b, 0x6c);
+			let view_data = view(cx, id).building_of(cx.gs, 0x27);
+			if claim(cx, id, view_data, 0x27) {
+				if loader.read(cx, STR_CITY_VIEW_WON_CULTURES1, false) {
+					let sprite = view(cx, id).building_sprites[view_data as usize];
+					loader.copy(cx, sprite, x, 1, 0x4b, 0x6c);
 				}
-				if l.read(cx, STR_CITY_VIEW_WON_CULTURES1_SH, false) {
-					let sprite = view(cx, id).building_shadows[b as usize];
-					l.copy(cx, sprite, x, 1, 0x4b, 0x6c);
+				if loader.read(cx, STR_CITY_VIEW_WON_CULTURES1_SH, false) {
+					let sprite = view(cx, id).building_shadows[view_data as usize];
+					loader.copy(cx, sprite, x, 1, 0x4b, 0x6c);
 				}
 			}
 		}
 		{
 			let x = culture * 0x73 + 1;
 			let one = |cx: &mut UiCx<'_>,
-			           l: &mut Loader,
+			           loader: &mut Loader,
 			           art: i32,
 			           name: &[u8],
 			           shadow: &[u8],
 			           h: i32| {
-				let b = view(cx, id).building_of(cx.gs, art);
-				if !claim(cx, id, b, art) {
+				let view_data = view(cx, id).building_of(cx.gs, art);
+				if !claim(cx, id, view_data, art) {
 					return;
 				}
-				if l.read(cx, name, false) {
-					let sprite = view(cx, id).building_sprites[b as usize];
-					l.copy(cx, sprite, x, 1, 0x70, h);
+				if loader.read(cx, name, false) {
+					let sprite = view(cx, id).building_sprites[view_data as usize];
+					loader.copy(cx, sprite, x, 1, 0x70, h);
 				}
-				if l.read(cx, shadow, false) {
-					let sprite = view(cx, id).building_shadows[b as usize];
-					l.copy(cx, sprite, x, 1, 0x70, h);
+				if loader.read(cx, shadow, false) {
+					let sprite = view(cx, id).building_shadows[view_data as usize];
+					loader.copy(cx, sprite, x, 1, 0x70, h);
 				}
 			};
 			one(
 				cx,
-				&mut l,
+				&mut loader,
 				0x26,
 				STR_CITY_VIEW_WON_CULTURES2_UP,
 				STR_CITY_VIEW_WON_CULTURES2_UP_SH,
@@ -1346,7 +1367,7 @@ impl CityView {
 			);
 			one(
 				cx,
-				&mut l,
+				&mut loader,
 				0x31,
 				STR_CITY_VIEW_WON_CULTURES2_DOWN,
 				STR_CITY_VIEW_WON_CULTURES2_DOWN_SH,
@@ -1363,21 +1384,21 @@ impl CityView {
 			if owner_palace_stage(cx, id) < 1 {
 				let v = view(cx, id);
 				if v.building_sprites[0].is_some() && v.building_sprites[0x4e].is_some() {
-					if l.read(cx, STR_CITY_VIEW_IMP_PALACE_CAVE, false) {
+					if loader.read(cx, STR_CITY_VIEW_IMP_PALACE_CAVE, false) {
 						let (first, second) = palace(cx, Into::Pictures);
-						l.copy(cx, first, 1, 1, 0x96, 0x6c);
-						l.cut(cx, second, 1, 0x6e, 0x4b, 0x6c);
+						loader.copy(cx, first, 1, 1, 0x96, 0x6c);
+						loader.cut(cx, second, 1, 0x6e, 0x4b, 0x6c);
 					}
-					if l.read(cx, STR_CITY_VIEW_IMP_PALACE_CAVE_SH, false) {
+					if loader.read(cx, STR_CITY_VIEW_IMP_PALACE_CAVE_SH, false) {
 						let (first, second) = palace(cx, Into::Shadows);
-						l.copy(cx, first, 1, 1, 0x96, 0x6c);
-						l.cut(cx, second, 1, 0x6e, 0x4b, 0x6c);
+						loader.copy(cx, first, 1, 1, 0x96, 0x6c);
+						loader.cut(cx, second, 1, 0x6e, 0x4b, 0x6c);
 					}
 				}
 			} else {
-				let staged = |cx: &mut UiCx<'_>, l: &mut Loader, suffix: &[u8], into: Into| {
+				let staged = |cx: &mut UiCx<'_>, loader: &mut Loader, suffix: &[u8], into: Into| {
 					let name = [CULTURE_NAMES[culture as usize], suffix].concat();
-					if !l.read(
+					if !loader.read(
 						cx,
 						&build(b".\\art\\city view\\Buildings\\Imp-Palace-", &name),
 						false,
@@ -1386,29 +1407,29 @@ impl CityView {
 					}
 					let (first, second) = palace(cx, into);
 					let at = owner_palace_stage(cx, id) * 0x9a - 0x99;
-					l.copy(cx, first, at, 1, 0x96, 0x6c);
+					loader.copy(cx, first, at, 1, 0x96, 0x6c);
 					let x = owner_palace_stage(cx, id) * 0x4c - 0x4b;
 					if second.is_some() {
-						l.cut(cx, second, x, 0x6e, 0x4b, 0x6c);
+						loader.cut(cx, second, x, 0x6e, 0x4b, 0x6c);
 					}
 				};
 				if named {
-					staged(cx, &mut l, b".pcx", Into::Pictures);
-					staged(cx, &mut l, b"_sh.pcx", Into::Shadows);
+					staged(cx, &mut loader, b".pcx", Into::Pictures);
+					staged(cx, &mut loader, b"_sh.pcx", Into::Shadows);
 				}
 			}
 		}
 		{
 			let x = culture * 0x9a + 1;
-			let b = view(cx, id).building_of(cx.gs, 0x38);
-			if claim(cx, id, b, 0x38) {
-				if l.read(cx, STR_CITY_VIEW_SWON_CULTURES4, false) {
-					let sprite = view(cx, id).building_sprites[b as usize];
-					l.copy(cx, sprite, x, 1, 0x96, 0x7c);
+			let view_data = view(cx, id).building_of(cx.gs, 0x38);
+			if claim(cx, id, view_data, 0x38) {
+				if loader.read(cx, STR_CITY_VIEW_SWON_CULTURES4, false) {
+					let sprite = view(cx, id).building_sprites[view_data as usize];
+					loader.copy(cx, sprite, x, 1, 0x96, 0x7c);
 				}
-				if l.read(cx, STR_CITY_VIEW_SWON_CULTURES4_SH, false) {
-					let sprite = view(cx, id).building_shadows[b as usize];
-					l.copy(cx, sprite, x, 1, 0x96, 0x7c);
+				if loader.read(cx, STR_CITY_VIEW_SWON_CULTURES4_SH, false) {
+					let sprite = view(cx, id).building_shadows[view_data as usize];
+					loader.copy(cx, sprite, x, 1, 0x96, 0x7c);
 				}
 			}
 			let cells = [
@@ -1417,7 +1438,7 @@ impl CityView {
 			];
 			sheet(
 				cx,
-				&mut l,
+				&mut loader,
 				STR_CITY_VIEW_WON_CULTURES4,
 				STR_CITY_VIEW_WON_CULTURES4_SH,
 				&cells,
@@ -1443,13 +1464,13 @@ impl CityView {
 				b"4-SMLold.pcx",
 			];
 			for (k, part) in PARTS.iter().enumerate() {
-				if l.read(cx, &build(&folder, part), false) {
+				if loader.read(cx, &build(&folder, part), false) {
 					let sprite = view(cx, id).pieces[5 + k];
-					l.copy_whole(cx, sprite);
+					loader.copy_whole(cx, sprite);
 				}
 			}
 		}
-		l.finish(cx);
-		l.end(cx);
+		loader.finish(cx);
+		loader.end(cx);
 	}
 }

@@ -98,7 +98,7 @@ impl Leader {
 		killer: i32,
 		forced: bool,
 	) -> bool {
-		let pl = player as usize;
+		let player_index = player as usize;
 		let (mut dx, mut dy) = (0, 0);
 		let id = id_of(cx.gs, player);
 		if id == 0 {
@@ -109,7 +109,7 @@ impl Leader {
 			// stays; in regicide, one of a king, whatever its cities.
 			if !forced {
 				let flags = cx.gs.game.flags;
-				if flags & REGICIDE_GAMES == 0 && cx.gs.players[pl].city_count > 0 {
+				if flags & REGICIDE_GAMES == 0 && cx.gs.players[player_index].city_count > 0 {
 					return false;
 				}
 				let gs = &*cx.gs;
@@ -136,13 +136,13 @@ impl Leader {
 				if k as i32 == id || cx.gs.game.active_players & bit(cx.gs.players[k].id) == 0 {
 					continue;
 				}
-				cx.gs.players[pl].embassy[k] = 0;
+				cx.gs.players[player_index].embassy[k] = 0;
 				cx.gs.players[k].embassy[id as usize] = 0;
-				cx.gs.players[pl].spy[k] = 0;
+				cx.gs.players[player_index].spy[k] = 0;
 				cx.gs.players[k].spy[id as usize] = 0;
 			}
 			let was_human = cx.gs.game.human_players & bit(id) != 0;
-			let race = cx.gs.players[pl].race;
+			let race = cx.gs.players[player_index].race;
 			let game = &mut cx.gs.game;
 			game.human_players &= !bit(id);
 			game.active_players &= !bit(id);
@@ -183,23 +183,25 @@ impl Leader {
 			remove_buildings(cx, |gs| &gs.outpost_list, id, MapBuilding::remove_outpost);
 			let mut i = 0;
 			while i <= cx.gs.unit_list.last {
-				let u = find_unit(cx.gs, i);
+				let unit_ref = find_unit(cx.gs, i);
 				i += 1;
-				let Some(u) = u else {
+				let Some(unit_ref) = unit_ref else {
 					continue;
 				};
-				if cx.gs.units[u].owner != id {
+				if cx.gs.units[unit_ref].owner != id {
 					continue;
 				}
-				if Unit::has_ability(cx.gs, u, UnitPrototype::FLAG_UNIT as i32) {
+				if Unit::has_ability(cx.gs, unit_ref, UnitPrototype::FLAG_UNIT as i32) {
 					continue;
 				}
-				if !Unit::has_ability(cx.gs, u, UnitPrototype::ARMY as i32)
-					&& Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage <= 0
+				if !Unit::has_ability(cx.gs, unit_ref, UnitPrototype::ARMY as i32)
+					&& Unit::max_hit_points(cx.gs, unit_ref) - cx.gs.units[unit_ref].damage <= 0
 				{
 					continue;
 				}
-				Unit::kill(cx, u, killer, false, false, true, false, false, false);
+				Unit::kill(
+					cx, unit_ref, killer, false, false, true, false, false, false,
+				);
 			}
 			if removed {
 				PathManager::recompute_all_trade(cx, false);
@@ -210,7 +212,7 @@ impl Leader {
 			// around, and its units and gold.
 			if !was_human
 				&& landmass != -1
-				&& cx.gs.players[pl].flags & RESPAWNED == 0
+				&& cx.gs.players[player_index].flags & RESPAWNED == 0
 				&& cx.gs.game.flags & RESPAWN_GAMES != 0
 			{
 				let (mut best, mut best_x, mut best_y) = (0, -1, -1);
@@ -290,7 +292,7 @@ impl Leader {
 							ONE_KING
 						};
 						for _ in 0..kings {
-							let race = cx.gs.players[pl].race;
+							let race = cx.gs.players[player_index].race;
 							let king = scenario::civilization(cx.gs, race).king_unit;
 							spawn(cx, king);
 						}
@@ -299,7 +301,7 @@ impl Leader {
 						&& cx.gs.scenario.game_setup.place_captured_units != 0
 					{
 						let gs = &*cx.gs;
-						let race = gs.players[pl].race;
+						let race = gs.players[player_index].race;
 						let has_flag = (0..=gs.unit_list.last)
 							.filter_map(|i| find_unit(gs, i))
 							.any(|u| {
@@ -323,11 +325,11 @@ impl Leader {
 						}
 					}
 					let start = cx.gs.scenario.rules.starting_treasury * START_GOLD_TIMES;
-					let p = &mut cx.gs.players[pl];
-					let total = p.gold_rest + start + p.gold_key;
-					(p.gold_key, p.gold_rest) = split_treasury(total);
-					p.flags |= RESPAWNED;
-					let race = p.race;
+					let leader = &mut cx.gs.players[player_index];
+					let total = leader.gold_rest + start + leader.gold_key;
+					(leader.gold_key, leader.gold_rest) = split_treasury(total);
+					leader.flags |= RESPAWNED;
+					let race = leader.race;
 					cx.gs.game.active_players |= bit(id);
 					cx.gs.set_civ_in_play(race, true);
 					return false;
@@ -377,7 +379,7 @@ impl Leader {
 			// The person's end is the game's, won by the killer, or by the
 			// barbarians by the best score of the others; another's is a
 			// message.
-			cx.gs.players[pl].destroyed_by = killer as i8;
+			cx.gs.players[player_index].destroyed_by = killer as i8;
 			if id == cx.ui.screen_player() {
 				let winner = if killer == 0 {
 					let mut winner = -1;

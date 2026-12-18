@@ -34,9 +34,9 @@ fn cursor_lines(es: &EngineState, rows: &NameList) -> i32 {
 /// columns, else by the rows' lines from the first shown. None where it is
 /// above the rows, or none is.
 fn row_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
-	let b = cx.ui.windows.part_mut::<ListBox>(id);
-	let top = b.top;
-	let p = &mut b.part;
+	let list = cx.ui.windows.part_mut::<ListBox>(id);
+	let top = list.top;
+	let p = &mut list.part;
 	let mut below = y - p.top_margin;
 	if below < 0 {
 		return None;
@@ -95,30 +95,30 @@ fn mark_next(cx: &mut UiCx<'_>, id: WindowId, n: i32, on: u32) {
 /// hovered rows drawn, with the box's sound; over the selected row the
 /// hover goes.
 pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
-	let b = cx.ui.windows.part_mut::<ListBox>(form);
-	if b.part.rows.list.count == 0 {
+	let list = cx.ui.windows.part_mut::<ListBox>(form);
+	if list.part.rows.list.count == 0 {
 		return;
 	}
-	let old = b.part.hovered_row;
-	b.mouse_x = x;
-	b.mouse_y = y;
+	let old = list.part.hovered_row;
+	list.mouse_x = x;
+	list.mouse_y = y;
 	let Some(k) = row_at(cx, form, x, y) else {
 		return;
 	};
-	let b = cx.ui.windows.part_mut::<ListBox>(form);
-	let row = b.top + k;
-	if row >= b.part.rows.list.count {
+	let list = cx.ui.windows.part_mut::<ListBox>(form);
+	let row = list.top + k;
+	if row >= list.part.rows.list.count {
 		return;
 	}
-	if row == b.part.selected {
-		if b.part.hovered_row == -1 {
+	if row == list.part.selected {
+		if list.part.hovered_row == -1 {
 			return;
 		}
-		b.part.hovered_row = -1;
+		list.part.hovered_row = -1;
 		draw_row(cx, form, old);
 	} else {
-		b.part.hovered_row = row;
-		if b.look & 1 != 0 {
+		list.part.hovered_row = row;
+		if list.look & 1 != 0 {
 			ListBox::set_selected_pos(cx, form, row, 1);
 		}
 		let hovered = cx.ui.windows.part::<ListBoxBase>(form).hovered_row;
@@ -141,24 +141,24 @@ pub fn list_box_mouse_move(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 /// The parent's slot 0xd4 gets -1 where the part's look asks.
 pub fn list_box_mouse_down(cx: &mut UiCx<'_>, form: WindowId, x: i32, y: i32) {
 	dispatch_to_parent(cx, form);
-	let b = cx.ui.windows.part_mut::<ListBox>(form);
-	if b.part.rows.list.count == 0 {
+	let list = cx.ui.windows.part_mut::<ListBox>(form);
+	if list.part.rows.list.count == 0 {
 		return;
 	}
-	b.mouse_x = x;
-	b.mouse_y = y;
+	list.mouse_x = x;
+	list.mouse_y = y;
 	let Some(k) = row_at(cx, form, x, y) else {
 		return;
 	};
-	let b = cx.ui.windows.part::<ListBox>(form);
-	if k >= b.shown {
+	let list = cx.ui.windows.part::<ListBox>(form);
+	if k >= list.shown {
 		return;
 	}
-	let row = b.top + k;
-	if row >= b.part.rows.list.count {
+	let row = list.top + k;
+	if row >= list.part.rows.list.count {
 		return;
 	}
-	if b.multi_select != 0 && row != b.part.selected {
+	if list.multi_select != 0 && row != list.part.selected {
 		if !is_key_down(cx, key::CONTROL) {
 			let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(form).rows;
 			rows.seek(cx.es, -1);
@@ -202,18 +202,18 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) {
 		return;
 	};
 	cx.ui.window_system.event_window = Some(parent);
-	let b = cx.ui.windows.part_mut::<ListBox>(form);
-	if b.part.columns == 1 && b.top >= 0 {
-		b.shown = 0;
-		let top = b.top;
-		b.part.rows.seek(cx.es, top);
+	let list = cx.ui.windows.part_mut::<ListBox>(form);
+	if list.part.columns == 1 && list.top >= 0 {
+		list.shown = 0;
+		let top = list.top;
+		list.part.rows.seek(cx.es, top);
 		let mut lines = 0;
-		if b.part.column_rows > 0 {
-			for _ in top..b.part.rows.list.count {
-				lines += cursor_lines(cx.es, &b.part.rows);
-				b.part.rows.list.advance(&cx.es.name_nodes);
-				b.shown += 1;
-				if lines >= b.part.column_rows {
+		if list.part.column_rows > 0 {
+			for _ in top..list.part.rows.list.count {
+				lines += cursor_lines(cx.es, &list.part.rows);
+				list.part.rows.list.advance(&cx.es.name_nodes);
+				list.shown += 1;
+				if lines >= list.part.column_rows {
 					break;
 				}
 			}
@@ -226,15 +226,19 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) {
 		draw_background(cx, form);
 	}
 	let mut rect: UiRect = surface_bounds(cx, SurfaceAt::Form(form)).unwrap_or_default();
-	let p = cx.ui.windows.part::<ListBoxBase>(form);
-	let (count, light, dark) = (p.frame_width, p.frame_colors[0], p.frame_colors[1]);
+	let list_box = cx.ui.windows.part::<ListBoxBase>(form);
+	let (count, light, dark) = (
+		list_box.frame_width,
+		list_box.frame_colors[0],
+		list_box.frame_colors[1],
+	);
 	draw_frame_lines(cx, form, &mut rect, count, light, dark);
 	if cx.ui.windows.part::<ListBoxBase>(form).rows.list.count == 0 {
 		return;
 	}
-	let b = cx.ui.windows.part_mut::<ListBox>(form);
-	let top = b.top;
-	b.part.rows.seek(cx.es, top - 1);
+	let list = cx.ui.windows.part_mut::<ListBox>(form);
+	let top = list.top;
+	list.part.rows.seek(cx.es, top - 1);
 	cx.ui.list_box_shown_row = 0;
 	let mut column = 0;
 	while column < cx.ui.windows.part::<ListBoxBase>(form).columns {
@@ -248,12 +252,12 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) {
 			dispatch::draw_row(cx, form, row);
 			let next = cx.ui.list_box_shown_row + 1;
 			cx.ui.list_box_shown_row = next;
-			let b = cx.ui.windows.part::<ListBox>(form);
-			if next == b.part.rows.list.count - b.top {
+			let list = cx.ui.windows.part::<ListBox>(form);
+			if next == list.part.rows.list.count - list.top {
 				break;
 			}
-			lines += cursor_lines(cx.es, &b.part.rows);
-			if lines >= b.part.column_rows {
+			lines += cursor_lines(cx.es, &list.part.rows);
+			if lines >= list.part.column_rows {
 				break;
 			}
 		}
@@ -270,33 +274,33 @@ pub fn list_box_paint(cx: &mut UiCx<'_>, form: WindowId) {
 pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 	const FUNCTION: &str = "list_box_key_down";
 	dispatch_to_parent(cx, form);
-	let b = cx.ui.windows.part_mut::<ListBox>(form);
-	let count = b.part.rows.list.count;
-	b.mouse_x = -1;
-	b.mouse_y = -1;
-	let mut columns = checked_div(count, b.part.column_rows, FUNCTION);
-	if b.part.column_rows * columns < count {
+	let list = cx.ui.windows.part_mut::<ListBox>(form);
+	let count = list.part.rows.list.count;
+	list.mouse_x = -1;
+	list.mouse_y = -1;
+	let mut columns = checked_div(count, list.part.column_rows, FUNCTION);
+	if list.part.column_rows * columns < count {
 		columns += 1;
 	}
-	let last_shown = b.shown + b.top - 1;
-	if b.part.selected == -1 {
-		b.part.selected = 0;
+	let last_shown = list.shown + list.top - 1;
+	if list.part.selected == -1 {
+		list.part.selected = 0;
 	}
-	let (old_top, old) = (b.top, b.part.selected);
-	let (top, shown, cr) = (b.top, b.shown, b.part.column_rows);
+	let (old_top, old) = (list.top, list.part.selected);
+	let (top, shown, cr) = (list.top, list.shown, list.part.column_rows);
 	match key {
 		// VK_UP, VK_NUMPAD8
 		0x26 | 0x68 => {
 			if old == 0 {
 				return 1;
 			}
-			b.part.selected = old - 1;
+			list.part.selected = old - 1;
 			// A box of columns scrolls back by the rows shown (the
 			// original's jump into the Left key's code keeps them where that
 			// has the column's rows).
-			if shown < count && b.part.selected < top {
-				b.top = if b.part.columns == 1 {
-					b.part.selected
+			if shown < count && list.part.selected < top {
+				list.top = if list.part.columns == 1 {
+					list.part.selected
 				} else {
 					top - shown
 				};
@@ -305,56 +309,56 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 		// VK_DOWN, VK_NUMPAD2
 		0x28 | 0x62 => {
 			if shown < count {
-				if b.part.columns == 1 {
+				if list.part.columns == 1 {
 					if (old + 1 > cr + top - 1 || old == count - 1) && top < count - 1 {
-						b.top = top + 1;
+						list.top = top + 1;
 					}
 				} else {
 					if old + 1 > last_shown && cr + top <= count - 1 {
-						b.top = top + shown;
+						list.top = top + shown;
 					}
-					if b.part.selected == count - 1 && b.top < cr * (columns - 1) {
-						b.top += shown;
+					if list.part.selected == count - 1 && list.top < cr * (columns - 1) {
+						list.top += shown;
 					}
 				}
 			}
-			if b.part.selected < count - 1 {
-				b.part.selected += 1;
+			if list.part.selected < count - 1 {
+				list.part.selected += 1;
 			}
 		}
 		// VK_LEFT, VK_NUMPAD4
 		0x25 | 0x64 => {
-			if b.part.columns == 1 {
+			if list.part.columns == 1 {
 				return 0;
 			}
 			if old >= cr {
-				b.part.selected = old - cr;
+				list.part.selected = old - cr;
 			}
-			if shown < count && b.part.selected < top {
-				b.top = top - b.part.column_rows;
+			if shown < count && list.part.selected < top {
+				list.top = top - list.part.column_rows;
 			}
 		}
 		// VK_RIGHT, VK_NUMPAD6
 		0x27 | 0x66 => {
-			if b.part.columns == 1 {
+			if list.part.columns == 1 {
 				return 0;
 			}
 			if shown < count {
-				if old >= (b.part.columns - 1) * cr + top {
+				if old >= (list.part.columns - 1) * cr + top {
 					if top + cr <= count - 1 {
-						b.top = top + cr;
+						list.top = top + cr;
 					}
 				} else {
 					let before_last = (columns - 1) * cr;
 					if old >= top + before_last && top < before_last {
-						b.top = top + cr;
+						list.top = top + cr;
 					}
 				}
 			}
-			if b.part.selected < (columns - 1) * b.part.column_rows {
-				b.part.selected += b.part.column_rows;
+			if list.part.selected < (columns - 1) * list.part.column_rows {
+				list.part.selected += list.part.column_rows;
 			}
-			b.part.selected = b.part.selected.min(count - 1);
+			list.part.selected = list.part.selected.min(count - 1);
 		}
 		_ => {
 			if key.wrapping_sub(0x60) <= 0xf && key != 0x6c {
@@ -364,7 +368,7 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 			if ch & 0xff == 0 {
 				return 0;
 			}
-			let selected = b.part.selected;
+			let selected = list.part.selected;
 			let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(form).rows;
 			rows.seek(cx.es, selected);
 			// The C runtime's tolower in the C locale, which the game never
@@ -387,12 +391,12 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 			return 0;
 		}
 	}
-	let b = cx.ui.windows.part_mut::<ListBox>(form);
-	let selected = b.part.selected;
-	if selected < b.top || selected >= b.shown + b.top {
-		b.top = selected;
+	let list = cx.ui.windows.part_mut::<ListBox>(form);
+	let selected = list.part.selected;
+	if selected < list.top || selected >= list.shown + list.top {
+		list.top = selected;
 	}
-	let (top, columns) = (b.top, b.part.columns);
+	let (top, columns) = (list.top, list.part.columns);
 	Window::scroll_v_to(cx, form, top);
 	Window::scroll_h_to(cx, form, checked_div(top, columns, FUNCTION));
 	if let Some(on_select) = cx.ui.windows.part::<ListBox>(form).on_select {

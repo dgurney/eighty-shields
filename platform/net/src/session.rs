@@ -171,18 +171,18 @@ impl Session {
 		self.state.borrow_mut().next = 1;
 	}
 	pub fn stop(&self) {
-		let mut s = self.state.borrow_mut();
-		if s.active()
-			&& let Some(w) = &s.worker
+		let mut state = self.state.borrow_mut();
+		if state.active()
+			&& let Some(w) = &state.worker
 		{
 			w.leave();
 		}
-		s.reset(&self.options);
-		s.search = None;
-		s.queue.clear();
-		s.queued_bytes = 0;
-		s.info = PlayerInfo::default();
-		s.worker.take();
+		state.reset(&self.options);
+		state.search = None;
+		state.queue.clear();
+		state.queued_bytes = 0;
+		state.info = PlayerInfo::default();
+		state.worker.take();
 	}
 	// The machine's network gone: it stops without telling the others,
 	// who notice at the link's timeout.
@@ -197,8 +197,8 @@ impl Session {
 		mut desc: Description,
 		mut info: PlayerInfo,
 	) -> Status {
-		let mut s = self.state.borrow_mut();
-		if s.role != Role::Idle {
+		let mut state = self.state.borrow_mut();
+		if state.role != Role::Idle {
 			return Status::InSession;
 		}
 		if !info.fits() || !desc.fits() {
@@ -209,35 +209,35 @@ impl Session {
 		}
 		info.host = true;
 		info.local = true;
-		let id = s.issue_id();
+		let id = state.issue_id();
 		let migrate = desc.migrate_host;
-		s.role = Role::Hosting;
-		s.local = id;
-		s.host = id;
-		s.desc = desc;
-		s.info = info.clone();
-		let m = Member {
+		state.role = Role::Hosting;
+		state.local = id;
+		state.host = id;
+		state.desc = desc;
+		state.info = info.clone();
+		let member = Member {
 			id,
 			rejoin_hash: [0; 32],
 			info,
 			addr: Address::default(),
 		};
-		s.members = vec![m.clone()];
-		let online = s
+		state.members = vec![member.clone()];
+		let online = state
 			.transport(&self.options)
-			.and_then(|w| w.call(move |w| w.host(m, migrate)))
+			.and_then(|w| w.call(move |w| w.host(member, migrate)))
 			.unwrap_or(false);
-		s.register(&self.options, online);
+		state.register(&self.options, online);
 		if online {
 			self.options.log(
-				&format!("hosting at port {}", s.worker.as_ref().unwrap().port()),
+				&format!("hosting at port {}", state.worker.as_ref().unwrap().port()),
 				false,
 			);
 		} else {
 			self.options
 				.log("hosting without a network: no other machine can join", true);
 		}
-		drop(s);
+		drop(state);
 		cb.created(id);
 		Status::Ok
 	}
@@ -245,24 +245,24 @@ impl Session {
 		if data.len() > MAX_MESSAGE {
 			return Status::NotAllowed;
 		}
-		let mut s = self.state.borrow_mut();
-		s.search = Some(Search {
+		let mut state = self.state.borrow_mut();
+		state.search = Some(Search {
 			app: *app,
 			at: direct.then_some(addr),
 			data: data.into(),
 			next: 0,
 			sent: BTreeMap::new(),
 		});
-		if let Some(w) = s.transport(&self.options) {
+		if let Some(w) = state.transport(&self.options) {
 			w.call(|w| w.finding(true));
 		}
-		s.query(now_us());
+		state.query(now_us());
 		Status::Pending
 	}
 	pub fn stop_finding(&self) {
-		let mut s = self.state.borrow_mut();
-		s.search = None;
-		if let Some(w) = &s.worker {
+		let mut state = self.state.borrow_mut();
+		state.search = None;
+		if let Some(w) = &state.worker {
 			w.post(|w| w.finding(false));
 		}
 	}
@@ -274,8 +274,8 @@ impl Session {
 		data: &[u8],
 		wait: bool,
 	) -> Status {
-		let mut s = self.state.borrow_mut();
-		if s.role != Role::Idle {
+		let mut state = self.state.borrow_mut();
+		if state.role != Role::Idle {
 			return Status::InSession;
 		}
 		if !info.fits() || data.len() > MAX_MESSAGE {
@@ -284,7 +284,7 @@ impl Session {
 		addr.port = game_port(self.options.base, addr.port);
 		info.local = true;
 		info.host = false;
-		s.info = info.clone();
+		state.info = info.clone();
 		let packet = Packet::Join(
 			self.options.build.clone(),
 			self.options.allow,
@@ -295,51 +295,54 @@ impl Session {
 		if packet.len() > MAX_PACKET {
 			return Status::NotAllowed;
 		}
-		s.role = Role::Joining;
-		s.join_started = Some(now_us());
-		let sent = s
+		state.role = Role::Joining;
+		state.join_started = Some(now_us());
+		let sent = state
 			.transport(&self.options)
 			.and_then(|w| w.call(move |w| w.join(addr, packet)))
 			.unwrap_or(false);
 		if !sent {
-			s.pending_failure = true;
+			state.pending_failure = true;
 		}
 		if !wait {
 			return Status::Pending;
 		}
-		if sent && let Some(w) = &s.worker {
+		if sent && let Some(w) = &state.worker {
 			w.await_join();
 		}
-		s.join_started = None;
-		let generation = s.generation;
-		drop(s);
+		state.join_started = None;
+		let generation = state.generation;
+		drop(state);
 		self.take();
 		if let Some(result) = self.deliver_due(cb, u64::MAX) {
 			return result;
 		}
-		let mut s = self.state.borrow_mut();
-		if s.role == Role::Joining && s.generation == generation {
-			if let Some(w) = &s.worker {
+		let mut state = self.state.borrow_mut();
+		if state.role == Role::Joining && state.generation == generation {
+			if let Some(w) = &state.worker {
 				w.call(|w| w.cancel());
 			}
-			s.reset(&self.options);
-			drop(s);
+			state.reset(&self.options);
+			drop(state);
 			cb.joined(Status::NoResponse, 0, &[]);
 		}
 		Status::NoResponse
 	}
 	pub fn stop_joining(&self) {
-		let mut s = self.state.borrow_mut();
-		if s.role == Role::Joining {
-			s.reset(&self.options);
-			if let Some(w) = &s.worker {
+		let mut state = self.state.borrow_mut();
+		if state.role == Role::Joining {
+			state.reset(&self.options);
+			if let Some(w) = &state.worker {
 				w.call(|w| w.cancel());
 			}
-			s.queue
+			state
+				.queue
 				.retain(|(_, item)| !matches!(item, Item::Arrival(a) if !a.independent_of_join()));
-			s.queue.push_back((0, Item::JoinResult(Status::Cancelled)));
+			state
+				.queue
+				.push_back((0, Item::JoinResult(Status::Cancelled)));
 		} else {
-			for (due, item) in &mut s.queue {
+			for (due, item) in &mut state.queue {
 				if *due != 0 && matches!(item, Item::JoinResult(_)) {
 					*due = 0;
 					*item = Item::JoinResult(Status::Cancelled);
@@ -348,65 +351,66 @@ impl Session {
 		}
 	}
 	pub fn leave(&self, cb: &mut dyn Callbacks) -> Status {
-		let mut s = self.state.borrow_mut();
-		if s.role == Role::Joining {
-			drop(s);
+		let mut state = self.state.borrow_mut();
+		if state.role == Role::Joining {
+			drop(state);
 			self.stop_joining();
 			return Status::Ok;
 		}
-		if !s.active() {
+		if !state.active() {
 			return Status::NoSession;
 		}
-		if s.ending {
+		if state.ending {
 			return Status::Ok;
 		}
-		s.queue.clear();
-		s.queued_bytes = 0;
-		if let Some(w) = &s.worker {
+		state.queue.clear();
+		state.queued_bytes = 0;
+		if let Some(w) = &state.worker {
 			w.clear();
 			w.leave();
 			w.clear();
 		}
-		drop(s);
+		drop(state);
 		self.end(cb, Reason::Left);
 		Status::Ok
 	}
 	fn end(&self, cb: &mut dyn Callbacks, reason: Reason) -> bool {
-		let mut s = self.state.borrow_mut();
-		s.ending = true;
-		let generation = s.generation;
-		while let Some(m) = s.members.last() {
+		let mut state = self.state.borrow_mut();
+		state.ending = true;
+		let generation = state.generation;
+		while let Some(m) = state.members.last() {
 			let id = m.id;
-			drop(s);
+			drop(state);
 			cb.destroyed(id, reason);
-			s = self.state.borrow_mut();
-			if s.generation != generation {
+			state = self.state.borrow_mut();
+			if state.generation != generation {
 				return false;
 			}
-			s.members.retain(|m| m.id != id);
+			state.members.retain(|m| m.id != id);
 		}
-		s.reset(&self.options);
+		state.reset(&self.options);
 		true
 	}
 	pub fn send(&self, to: u32, data: &[u8], loopback: bool) -> Status {
-		let mut s = self.state.borrow_mut();
-		if !s.active() {
+		let mut state = self.state.borrow_mut();
+		if !state.active() {
 			return Status::NoSession;
 		}
-		if to != 0 && !s.members.iter().any(|m| m.id == to) {
+		if to != 0 && !state.members.iter().any(|m| m.id == to) {
 			return Status::NoPlayer;
 		}
 		if data.len() > MAX_MESSAGE {
 			return Status::NotAllowed;
 		}
-		let from = s.local;
-		if (to == from || (to == 0 && loopback)) && !s.enqueue(Arrival::Received(from, data.into()))
+		let from = state.local;
+		if (to == from || (to == 0 && loopback))
+			&& !state.enqueue(Arrival::Received(from, data.into()))
 		{
 			return Status::NotAllowed;
 		}
 		if to != from
-			&& s.members.len() > 1
-			&& let Some(w) = &s.worker
+			&& state.members.len() > 1
+			&& let Some(w) = &state.worker
 		{
 			let bytes = data.to_vec();
 			w.post(move |w| w.message(to, bytes));
@@ -428,17 +432,17 @@ impl Session {
 		if !info.fits() {
 			return Status::NotAllowed;
 		}
-		let mut s = self.state.borrow_mut();
-		let local = s.local;
-		info.local = s.role != Role::Idle;
-		info.host = s.role == Role::Hosting;
-		s.info = info.clone();
-		if let Some(m) = s.members.iter_mut().find(|m| m.id == local) {
+		let mut state = self.state.borrow_mut();
+		let local = state.local;
+		info.local = state.role != Role::Idle;
+		info.host = state.role == Role::Hosting;
+		state.info = info.clone();
+		if let Some(m) = state.members.iter_mut().find(|m| m.id == local) {
 			m.info = info.clone();
 		}
-		if s.active()
-			&& s.members.len() > 1
-			&& let Some(w) = &s.worker
+		if state.active()
+			&& state.members.len() > 1
+			&& let Some(w) = &state.worker
 		{
 			w.post(move |w| w.info(info));
 		}
@@ -476,13 +480,13 @@ impl Session {
 			.unwrap_or(u64::MAX)
 	}
 	pub fn take(&self) {
-		let mut s = self.state.borrow_mut();
-		if std::mem::take(&mut s.pending_failure) {
-			s.queue.push_back((0, Item::Arrival(Arrival::Failed)));
+		let mut state = self.state.borrow_mut();
+		if std::mem::take(&mut state.pending_failure) {
+			state.queue.push_back((0, Item::Arrival(Arrival::Failed)));
 		}
-		if let Some(w) = &s.worker {
+		if let Some(w) = &state.worker {
 			for a in w.take() {
-				s.enqueue(a);
+				state.enqueue(a);
 			}
 		}
 	}
@@ -514,23 +518,23 @@ impl Session {
 			self.take();
 		}
 		let now = now_us();
-		let mut s = self.state.borrow_mut();
-		if s.search.as_ref().is_some_and(|f| f.next <= now) {
-			s.query(now);
+		let mut state = self.state.borrow_mut();
+		if state.search.as_ref().is_some_and(|f| f.next <= now) {
+			state.query(now);
 		}
-		drop(s);
+		drop(state);
 		self.deliver_due(cb, now);
 	}
 	fn deliver_due(&self, cb: &mut dyn Callbacks, now: u64) -> Option<Status> {
-		let mut s = self.state.borrow_mut();
-		let (due, later) = std::mem::take(&mut s.queue)
+		let mut state = self.state.borrow_mut();
+		let (due, later) = std::mem::take(&mut state.queue)
 			.into_iter()
 			.partition::<VecDeque<_>, _>(|(at, _)| *at <= now);
-		s.queue = later;
+		state.queue = later;
 		// Only delayed join results can remain here, with no payload.
-		s.queued_bytes = 0;
-		let generation = s.generation;
-		drop(s);
+		state.queued_bytes = 0;
+		let generation = state.generation;
+		drop(state);
 		let mut answer = None;
 		for (_, item) in due {
 			if self.state.borrow().generation != generation {
@@ -551,16 +555,16 @@ impl Session {
 		answer
 	}
 	fn warn(&self, cb: &mut dyn Callbacks, build: BuildIdentity, why: Status, host: bool) {
-		let mut s = self.state.borrow_mut();
-		if !s.told.contains(&build) {
-			s.told.push(build.clone());
-			drop(s);
+		let mut state = self.state.borrow_mut();
+		if !state.told.contains(&build) {
+			state.told.push(build.clone());
+			drop(state);
 			cb.warn_build(build, why, host);
 		}
 	}
 	fn act(&self, cb: &mut dyn Callbacks, arrival: Arrival) -> Option<Status> {
-		let mut s = self.state.borrow_mut();
-		let generation = s.generation;
+		let mut state = self.state.borrow_mut();
+		let generation = state.generation;
 		match arrival {
 			Arrival::Welcome {
 				you,
@@ -568,27 +572,27 @@ impl Session {
 				desc,
 				mut members,
 				reply,
-			} if s.role == Role::Joining => {
-				s.role = Role::Member;
-				s.local = you;
-				s.host = host;
-				s.desc = desc;
+			} if state.role == Role::Joining => {
+				state.role = Role::Member;
+				state.local = you;
+				state.host = host;
+				state.desc = desc;
 				let mut ids = Vec::with_capacity(members.len());
 				for m in &mut members {
 					if m.id == you {
-						m.info = s.info.clone();
+						m.info = state.info.clone();
 					}
 					m.info.local = m.id == you;
 					m.info.host = m.id == host;
 					ids.push(m.id);
-					s.next = s.next.max(m.id.wrapping_add(1));
+					state.next = state.next.max(m.id.wrapping_add(1));
 				}
 				self.options.log(
 					&format!("joined as player {you}, of {} players", members.len()),
 					false,
 				);
-				s.members = members;
-				drop(s);
+				state.members = members;
+				drop(state);
 				for id in ids {
 					cb.created(id);
 					if self.state.borrow().generation != generation {
@@ -598,63 +602,67 @@ impl Session {
 				cb.joined(Status::Ok, you, &reply);
 				return Some(Status::Ok);
 			}
-			Arrival::Refused(why, b, reply) if s.role == Role::Joining => {
-				s.role = Role::Idle;
-				drop(s);
+			Arrival::Refused(why, b, reply) if state.role == Role::Joining => {
+				state.role = Role::Idle;
+				drop(state);
 				if matches!(why, Status::OtherBuild | Status::UncomparedBuild) {
 					self.warn(cb, b, why, true);
 				}
 				cb.joined(why, 0, &reply);
 				return Some(why);
 			}
-			Arrival::Failed if s.role == Role::Joining => {
-				s.role = Role::Idle;
-				let due = s
+			Arrival::Failed if state.role == Role::Joining => {
+				state.role = Role::Idle;
+				let due = state
 					.join_started
 					.take()
 					.map_or(0, |t| t.saturating_add(JOIN_US));
 				if due > now_us() {
-					s.queue
+					state
+						.queue
 						.push_back((due, Item::JoinResult(Status::NoResponse)));
 				} else {
-					drop(s);
+					drop(state);
 					cb.joined(Status::NoResponse, 0, &[]);
 					return Some(Status::NoResponse);
 				}
 			}
 			Arrival::Joined(m)
-				if s.role == Role::Member && !s.members.iter().any(|old| old.id == m.id) =>
+				if state.role == Role::Member
+					&& !state.members.iter().any(|old| old.id == m.id) =>
 			{
 				let id = m.id;
-				s.members.push(m);
-				s.next = s.next.max(id.wrapping_add(1));
-				drop(s);
+				state.members.push(m);
+				state.next = state.next.max(id.wrapping_add(1));
+				drop(state);
 				cb.created(id);
 			}
-			Arrival::Left(id, reason) if id != s.local && s.members.iter().any(|m| m.id == id) => {
-				drop(s);
+			Arrival::Left(id, reason)
+				if id != state.local && state.members.iter().any(|m| m.id == id) =>
+			{
+				drop(state);
 				cb.destroyed(id, reason);
-				let mut s = self.state.borrow_mut();
-				if s.generation == generation {
-					s.members.retain(|m| m.id != id);
+				let mut state = self.state.borrow_mut();
+				if state.generation == generation {
+					state.members.retain(|m| m.id != id);
 				}
 			}
-			Arrival::Migrated(id) if s.active() => {
+			Arrival::Migrated(id) if state.active() => {
 				self.options.log(&format!("player {id} hosts now"), false);
-				s.host = id;
-				s.info.host = id == s.local;
-				for m in &mut s.members {
+				state.host = id;
+				state.info.host = id == state.local;
+				for m in &mut state.members {
 					m.info.host = m.id == id;
 				}
-				if s.info.host {
-					s.role = Role::Hosting;
-					s.register(&self.options, true);
+				if state.info.host {
+					state.role = Role::Hosting;
+					state.register(&self.options, true);
 				}
-				drop(s);
+				drop(state);
 				cb.migrated(id);
 			}
-			Arrival::Ended(reason) if s.role == Role::Member => {
-				drop(s);
+			Arrival::Ended(reason) if state.role == Role::Member => {
+				drop(state);
 				if self.end(
 					cb,
 					if reason == Reason::ConnectionLost {
@@ -666,20 +674,23 @@ impl Session {
 					cb.ended(reason);
 				}
 			}
-			Arrival::Received(id, data) if s.active() && s.members.iter().any(|m| m.id == id) => {
-				drop(s);
+			Arrival::Received(id, data)
+				if state.active() && state.members.iter().any(|m| m.id == id) =>
+			{
+				drop(state);
 				cb.received(id, &data);
 			}
-			Arrival::PlayerInfo(id, mut info) if id != s.local => {
-				if let Some(m) = s.members.iter_mut().find(|m| m.id == id) {
+			Arrival::PlayerInfo(id, mut info) if id != state.local => {
+				if let Some(m) = state.members.iter_mut().find(|m| m.id == id) {
 					info.host = m.info.host;
 					m.info = info;
 				}
 			}
 			Arrival::Query(to, n, app, data)
-				if s.role == Role::Hosting && (app == [0; 16] || app == s.desc.application) =>
+				if state.role == Role::Hosting
+					&& (app == [0; 16] || app == state.desc.application) =>
 			{
-				drop(s);
+				drop(state);
 				let answer = cb.query(false, &data);
 				let s = self.state.borrow();
 				if answer.accept
@@ -691,16 +702,16 @@ impl Session {
 				}
 			}
 			Arrival::Found(addr, n, d, data) => {
-				let f = s.search.as_ref()?;
+				let f = state.search.as_ref()?;
 				let sent = *f.sent.get(&n)?;
 				if f.app == [0; 16] || f.app == d.application {
 					let rtt = (now_us().saturating_sub(sent) / 1000) as u32;
-					drop(s);
+					drop(state);
 					cb.found(d, addr, rtt, data);
 				}
 			}
 			Arrival::RefusedPeer(why, b) => {
-				drop(s);
+				drop(state);
 				self.warn(cb, b, why, false);
 			}
 			Arrival::Request {
@@ -709,7 +720,7 @@ impl Session {
 				info,
 				data,
 			} => {
-				drop(s);
+				drop(state);
 				self.request(cb, link, addr, info, data);
 			}
 			_ => {}
@@ -726,12 +737,13 @@ impl Session {
 	) {
 		let s = self.state.borrow();
 		let generation = s.generation;
-		let full = |s: &State| {
-			s.members.len() >= MAX_MEMBERS
-				|| (s.desc.max_players != 0 && s.members.len() >= s.desc.max_players as usize)
+		let full = |state: &State| {
+			state.members.len() >= MAX_MEMBERS
+				|| (state.desc.max_players != 0
+					&& state.members.len() >= state.desc.max_players as usize)
 		};
-		let refuse = |s: &State, why, reply| {
-			if let Some(w) = &s.worker {
+		let refuse = |state: &State, why, reply| {
+			if let Some(w) = &state.worker {
 				w.post(move |w| w.refuse(link, why, reply));
 			}
 		};
@@ -743,57 +755,58 @@ impl Session {
 		}
 		drop(s);
 		let answer = cb.query(true, &data);
-		let mut s = self.state.borrow_mut();
-		if s.generation != generation {
+		let mut state = self.state.borrow_mut();
+		if state.generation != generation {
 			return;
 		}
 		if answer.reply.len() > MAX_MESSAGE {
-			return refuse(&s, Status::NotAllowed, vec![]);
+			return refuse(&state, Status::NotAllowed, vec![]);
 		}
 		if !answer.accept {
-			return refuse(&s, Status::NotAllowed, answer.reply);
+			return refuse(&state, Status::NotAllowed, answer.reply);
 		}
-		if full(&s) {
-			return refuse(&s, Status::SessionFull, vec![]);
+		if full(&state) {
+			return refuse(&state, Status::SessionFull, vec![]);
 		}
-		let id = s.issue_id();
+		let id = state.issue_id();
 		// Only the joining machine gets the token. Any successor can check it
 		// against the hash in the roster without sharing it with other players.
 		let mut token = [0; 16];
 		if getrandom::fill(&mut token).is_err() {
-			return refuse(&s, Status::NotAllowed, vec![]);
+			return refuse(&state, Status::NotAllowed, vec![]);
 		}
-		let m = Member {
+		let member = Member {
 			id,
 			rejoin_hash: Sha256::digest(token).into(),
 			info,
 			addr,
 		};
-		s.members.push(m.clone());
+		state.members.push(member.clone());
 		let welcome = Packet::Welcome(
 			id,
-			s.local,
-			s.description(),
-			s.members.clone(),
+			state.local,
+			state.description(),
+			state.members.clone(),
 			answer.reply,
 			token,
 		)
 		.encode();
 		if welcome.len() > MAX_PACKET {
-			s.members.pop();
-			return refuse(&s, Status::NotAllowed, vec![]);
+			state.members.pop();
+			return refuse(&state, Status::NotAllowed, vec![]);
 		}
 		// The link can expire while the game is deciding on the request.
-		if s.worker
+		if state
+			.worker
 			.as_ref()
-			.and_then(|w| w.call(move |w| w.accept(link, m, welcome)))
+			.and_then(|w| w.call(move |w| w.accept(link, member, welcome)))
 			!= Some(true)
 		{
-			s.members.pop();
+			state.members.pop();
 			return;
 		}
 		self.options.log(&format!("player {id} joined"), false);
-		drop(s);
+		drop(state);
 		cb.created(id);
 	}
 }

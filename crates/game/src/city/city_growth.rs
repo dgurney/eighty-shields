@@ -28,9 +28,9 @@ fn add_citizen(gs: &mut GameState, city: CityRef) {
 	let race = player(gs, u32::from(gs.cities[city].owner)).race;
 	let id = gs.cities[city].id;
 	Citizen::init(gs, z, index, id, race);
-	let c = &mut gs.cities[city];
-	c.population.size += 1;
-	c.tile_yields = [0; 3];
+	let city_data = &mut gs.cities[city];
+	city_data.population.size += 1;
+	city_data.tile_yields = [0; 3];
 }
 
 impl City {
@@ -48,10 +48,12 @@ impl City {
 		let own = cx.gs.cities[city].owner;
 		let x = i32::from(cx.gs.cities[city].x);
 		let y = i32::from(cx.gs.cities[city].y);
-		let c = &mut cx.gs.cities[city];
-		c.food = (c.food as u32).wrapping_add(c.yields[City::FOOD_SURPLUS as usize] as u32) as i32;
-		if c.food < 0 {
-			c.food = 0;
+		let city_data = &mut cx.gs.cities[city];
+		city_data.food = (city_data.food as u32)
+			.wrapping_add(city_data.yields[City::FOOD_SURPLUS as usize] as u32)
+			as i32;
+		if city_data.food < 0 {
+			city_data.food = 0;
 			if i32::from(own) == cx.ui.screen_player() && !is_multiplayer(cx.gs) {
 				let name = cx.gs.cities[city].name.view().to_vec();
 				text_param_string(cx.es, 0, &name, -1, -1);
@@ -62,14 +64,14 @@ impl City {
 				City::raze(cx, city, i32::from(own), false);
 				if cx.ui.tile_on_screen(cx.gs, x, y, 0, 0) {
 					let screen_id = player(cx.gs, cx.ui.screen_player() as u32).id;
-					let c = &cx.gs.cities[city];
-					let t = map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y));
+					let city_data = &cx.gs.cities[city];
+					let t = map::tile_at(cx.gs, i32::from(city_data.x), i32::from(city_data.y));
 					if cx.gs.tiles[t].explored & bit(screen_id) != 0 {
 						cx.ui.redraw_map();
 					}
 				}
-				let c = &cx.gs.cities[city];
-				let t = map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y));
+				let city_data = &cx.gs.cities[city];
+				let t = map::tile_at(cx.gs, i32::from(city_data.x), i32::from(city_data.y));
 				let landmass = cx.gs.tiles[t].continent();
 				Leader::check_elimination(cx, i32::from(own), i32::from(landmass), 0, false);
 				return;
@@ -125,10 +127,10 @@ impl City {
 			City::working_tile_yield(gs, city, 0, true);
 			for n in 1..AREA_TILES {
 				let (dx, dy) = neighbor_offset(n);
-				let m = &gs.scenario.map;
-				let tx = m.wrap_x(x + dx);
-				let ty = m.wrap_y(y + dy);
-				if !m.in_bounds(tx, ty) {
+				let map = &gs.scenario.map;
+				let tx = map.wrap_x(x + dx);
+				let ty = map.wrap_y(y + dy);
+				if !map.in_bounds(tx, ty) {
 					continue;
 				}
 				if i32::from(gs.tiles[map::tile_at(gs, tx, ty)].city_area) != gs.cities[city].id {
@@ -146,9 +148,9 @@ impl City {
 		{
 			add_citizen(gs, city);
 			// Its own tile's yields, at neighbor_offset's (0, 0).
-			let m = &gs.scenario.map;
-			let (tx, ty) = (m.wrap_x(x), m.wrap_y(y));
-			if m.in_bounds(tx, ty) {
+			let map = &gs.scenario.map;
+			let (tx, ty) = (map.wrap_x(x), map.wrap_y(y));
+			if map.in_bounds(tx, ty) {
 				for k in 0..3 {
 					let v = City::square_yield(gs, city, k, tx, ty);
 					let t = &mut gs.cities[city].tile_yields[k as usize];

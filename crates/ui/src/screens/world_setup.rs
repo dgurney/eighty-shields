@@ -251,9 +251,14 @@ impl WorldSetup {
 			civ3_base::vtable!(WORLD_SETUP_VTABLE),
 			civ3_base::vtable!(WORLD_SETUP_SURFACE_VTABLE),
 		);
-		let s = screen(cx, id);
-		let sprites: Vec<Held<Sprite>> = s.sprites().collect();
-		let (seed, ok, back, hit) = (s.seed_field.id, s.ok_button.id, s.back_button.id, s.hit_map);
+		let screen_data = screen(cx, id);
+		let sprites: Vec<Held<Sprite>> = screen_data.sprites().collect();
+		let (seed, ok, back, hit) = (
+			screen_data.seed_field.id,
+			screen_data.ok_button.id,
+			screen_data.back_button.id,
+			screen_data.hit_map,
+		);
 		for sprite in sprites {
 			cx.es.sprites[sprite.0] = Sprite::new();
 		}
@@ -272,9 +277,14 @@ impl WorldSetup {
 			civ3_base::vtable!(WORLD_SETUP_VTABLE),
 			civ3_base::vtable!(WORLD_SETUP_SURFACE_VTABLE),
 		);
-		let s = screen(cx, id);
-		let sprites: Vec<Held<Sprite>> = s.sprites().collect();
-		let (seed, ok, back, hit) = (s.seed_field.id, s.ok_button.id, s.back_button.id, s.hit_map);
+		let screen_data = screen(cx, id);
+		let sprites: Vec<Held<Sprite>> = screen_data.sprites().collect();
+		let (seed, ok, back, hit) = (
+			screen_data.seed_field.id,
+			screen_data.ok_button.id,
+			screen_data.back_button.id,
+			screen_data.hit_map,
+		);
 		cx.with_surface(SurfaceAt::Engine(hit.0), |calls, s| s.destruct(calls));
 		FlatButton::destruct(cx, back);
 		FlatButton::destruct(cx, ok);
@@ -311,38 +321,39 @@ impl WorldSetup {
 			lent.close(cx.es);
 			cx.es.sprites[sprite.0] = lent;
 		};
-		let s = screen(cx, id).clone();
-		cx.with_surface(SurfaceAt::Engine(s.hit_map.0), |calls, surface| {
-			surface.close(civ3_engine::pcx::BufferOwner::es(calls))
-		});
+		let screen_data = screen(cx, id).clone();
+		cx.with_surface(
+			SurfaceAt::Engine(screen_data.hit_map.0),
+			|calls, surface| surface.close(civ3_engine::pcx::BufferOwner::es(calls)),
+		);
 		for k in 0..9 {
-			release(cx, s.landmass_pictures[k]);
+			release(cx, screen_data.landmass_pictures[k]);
 			for state in 0..3 {
-				release(cx, s.landmass_buttons[9 * state + k]);
+				release(cx, screen_data.landmass_buttons[9 * state + k]);
 			}
 		}
 		// The climate's buttons (by 3 * state + choice, draw_row): the first
 		// state's three released three times each, the other states' not at
 		// all; the temperature's the same.
 		for k in 0..3 {
-			release(cx, s.climate_pictures[k]);
+			release(cx, screen_data.climate_pictures[k]);
 			for _ in 0..3 {
-				release(cx, s.climate_buttons[k]);
+				release(cx, screen_data.climate_buttons[k]);
 			}
 		}
 		for k in 0..3 {
-			release(cx, s.temperature_pictures[k]);
+			release(cx, screen_data.temperature_pictures[k]);
 			for _ in 0..3 {
-				release(cx, s.temperature_buttons[k]);
+				release(cx, screen_data.temperature_buttons[k]);
 			}
 		}
 		for k in 0..3 {
-			release(cx, s.age_pictures[k]);
+			release(cx, screen_data.age_pictures[k]);
 			for state in 0..3 {
-				release(cx, s.age_buttons[3 * state + k]);
+				release(cx, screen_data.age_buttons[3 * state + k]);
 			}
 		}
-		release(cx, s.background);
+		release(cx, screen_data.background);
 		GraphicWindow::close(cx, id);
 	}
 
@@ -478,8 +489,8 @@ impl WorldSetup {
 	pub fn draw_land_water(cx: &mut UiCx<'_>, id: WindowId) {
 		let at = SurfaceAt::Form(id);
 		let (landmass, ocean) = {
-			let s = screen(cx, id);
-			(s.landmass, s.ocean_coverage)
+			let screen_data = screen(cx, id);
+			(screen_data.landmass, screen_data.ocean_coverage)
 		};
 		let row = if landmass == WorldSetup::RANDOM_CHOICE {
 			WorldSetup::RANDOM_CHOICE
@@ -612,10 +623,10 @@ impl WorldSetup {
 		let spot_random = WorldSetup::SPOT_CLIMATE + 3;
 		spot(cx, id, 0x53, 0x2a1, 0x354, 0x14, spot_random);
 		let all_random = |cx: &UiCx<'_>| {
-			let s = screen(cx, id);
-			s.age == WorldSetup::RANDOM_CHOICE
-				&& s.temperature == WorldSetup::RANDOM_CHOICE
-				&& s.aridity == WorldSetup::RANDOM_CHOICE
+			let screen_data = screen(cx, id);
+			screen_data.age == WorldSetup::RANDOM_CHOICE
+				&& screen_data.temperature == WorldSetup::RANDOM_CHOICE
+				&& screen_data.aridity == WorldSetup::RANDOM_CHOICE
 		};
 		let hovered = screen(cx, id).hovered == spot_random;
 		let colour = if all_random(cx) {

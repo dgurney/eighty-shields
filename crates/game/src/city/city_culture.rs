@@ -21,25 +21,25 @@ const STR_CULTURE_BORDER_VERBOSE: &[u8] = b"CULTUREBORDERVERBOSE";
 
 const CATASTROPHIC: i32 = 4;
 
-fn points(gs: &mut GameState, city: CityRef, b: i32) -> i32 {
+fn points(gs: &mut GameState, city: CityRef, building_id: i32) -> i32 {
 	let owner = i32::from(gs.cities[city].owner);
-	Culture::adjusted_building_culture_value(gs, owner, b, city)
+	Culture::adjusted_building_culture_value(gs, owner, building_id, city)
 }
 
-fn earns(gs: &mut GameState, city: CityRef, b: i32) -> bool {
-	if !City::has_improvement(gs, city, b, true) {
+fn earns(gs: &mut GameState, city: CityRef, building_id: i32) -> bool {
+	if !City::has_improvement(gs, city, building_id, true) {
 		return false;
 	}
-	!City::improvement_obsolete(gs, city, b)
-		|| scenario::building(gs, b).characteristics & Building::WONDER != 0
+	!City::improvement_obsolete(gs, city, building_id)
+		|| scenario::building(gs, building_id).characteristics & Building::WONDER != 0
 }
 
 fn add_income(gs: &mut GameState, city: CityRef) {
 	gs.cities[city].culture_income = 0;
-	for b in 0..gs.scenario.building_count {
-		if earns(gs, city, b) {
+	for building_id in 0..gs.scenario.building_count {
+		if earns(gs, city, building_id) {
 			let income = gs.cities[city].culture_income;
-			let earned = points(gs, city, b);
+			let earned = points(gs, city, building_id);
 			gs.cities[city].culture_income = (earned + income).max(0);
 		}
 	}
@@ -76,18 +76,18 @@ impl City {
 				}
 			}
 		}
-		for b in 0..gs.scenario.building_count {
-			if earns(gs, city, b) {
-				let culture = building_entry(gs, city, b).map_or(0, |e| e.culture);
-				let earned = points(gs, city, b);
-				if let Some(e) = building_entry_mut(gs, city, b) {
+		for building_id in 0..gs.scenario.building_count {
+			if earns(gs, city, building_id) {
+				let culture = building_entry(gs, city, building_id).map_or(0, |e| e.culture);
+				let earned = points(gs, city, building_id);
+				if let Some(e) = building_entry_mut(gs, city, building_id) {
 					e.culture = earned + culture;
 				}
 			}
 		}
-		let c = &mut gs.cities[city];
-		let own = usize::from(c.owner);
-		c.culture[own] = (c.culture[own] + c.culture_income).max(0);
+		let city_data = &mut gs.cities[city];
+		let own = usize::from(city_data.owner);
+		city_data.culture[own] = (city_data.culture[own] + city_data.culture_income).max(0);
 		City::recompute_borders(cx, city, false, false, false);
 	}
 
@@ -125,8 +125,8 @@ fn cultural_level(
 	let mut level = 1;
 	let mut needed = factor;
 	while level < MOST_LEVELS {
-		let c = &cx.gs.cities[city];
-		if c.culture[usize::from(c.owner)] < needed {
+		let city_data = &cx.gs.cities[city];
+		if city_data.culture[usize::from(city_data.owner)] < needed {
 			break;
 		}
 		level += 1;
@@ -184,13 +184,13 @@ fn cultural_level(
 fn building_entry_mut(
 	gs: &mut GameState,
 	city: CityRef,
-	b: i32,
+	building_id: i32,
 ) -> Option<&mut crate::city::BuildingEntry> {
 	gs.cities[city]
 		.buildings
 		.entries
 		.as_mut()?
-		.get_mut(b as u32 as usize)
+		.get_mut(building_id as u32 as usize)
 }
 
 impl Culture {
@@ -224,16 +224,16 @@ impl Culture {
 pub fn opinion(gs: &GameState, mine: i32, theirs: i32) -> i32 {
 	let pct = f64::from(mine) * f64::from(FLOAT_100) / f64::from(theirs) + f64::from(FLOAT_HALF);
 	let ratio = ftol(pct);
-	let s = &gs.scenario;
-	let ratio_of = |i: i32| scenario::record(s.cultures.as_deref(), i).ratio_percent;
+	let scenario = &gs.scenario;
+	let ratio_of = |i: i32| scenario::record(scenario.cultures.as_deref(), i).ratio_percent;
 	let mut best = None;
-	for i in 0..s.culture_count {
+	for i in 0..scenario.culture_count {
 		let r = ratio_of(i);
 		if ratio >= r && best.is_none_or(|best| r > ratio_of(best)) {
 			best = Some(i);
 		}
 	}
-	best.unwrap_or(match s.lowest_culture_ratio_index {
+	best.unwrap_or(match scenario.lowest_culture_ratio_index {
 		-1 => 0,
 		lowest => lowest,
 	})

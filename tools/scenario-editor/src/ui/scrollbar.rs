@@ -77,11 +77,14 @@ pub(crate) fn track(
 			let grab = drag.clone();
 			let jump = set.clone();
 			let target = hitbox.clone();
-			window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
-				if !phase.capture() || e.button != MouseButton::Left || !target.is_hovered(window) {
+			window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+				if !phase.capture()
+					|| event.button != MouseButton::Left
+					|| !target.is_hovered(window)
+				{
 					return;
 				}
-				let y = e.position.y - bounds.top();
+				let y = event.position.y - bounds.top();
 				let mut at = y - thumb.top;
 				if at < px(0.) || at > thumb.height {
 					at = thumb.height * 0.5;
@@ -94,22 +97,22 @@ pub(crate) fn track(
 			// Capture the drag even outside the track. Releasing it over a
 			// menu item or an input must not activate that control.
 			let release = drag.clone();
-			window.on_mouse_event(move |e: &MouseUpEvent, phase, window, cx| {
+			window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
 				if phase.capture()
-					&& e.button == MouseButton::Left
+					&& event.button == MouseButton::Left
 					&& release.read(cx).take().is_some()
 				{
 					cx.stop_propagation();
 					window.refresh();
 				}
 			});
-			window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
+			window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
 				if !phase.capture() {
 					return;
 				}
 				if let Some(at) = drag.read(cx).get() {
-					if e.dragging() {
-						set(thumb.position(e.position.y - bounds.top() - at), cx);
+					if event.dragging() {
+						set(thumb.position(event.position.y - bounds.top() - at), cx);
 						cx.stop_propagation();
 					} else {
 						drag.read(cx).set(None);

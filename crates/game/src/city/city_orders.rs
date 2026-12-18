@@ -47,9 +47,9 @@ impl City {
 	/// can supply an unknown order kind (CityBase::read, 0x004bbed0), which
 	/// costs nothing.
 	pub fn order_cost(gs: &mut GameState, city: CityRef) -> i32 {
-		let c = &gs.cities[city];
-		let (id, owner) = (c.order.id, i32::from(c.owner));
-		match c.order.r#type {
+		let city_data = &gs.cities[city];
+		let (id, owner) = (city_data.order.id, i32::from(city_data.owner));
+		match city_data.order.r#type {
 			City::IMPROVEMENT => Leader::improvement_cost(gs, owner, id, false),
 			City::UNIT => Leader::unit_cost(gs, owner, id, false),
 			_ => 0,
@@ -63,8 +63,8 @@ impl City {
 		order: &mut CityOrder,
 		use_stored: bool,
 	) -> i32 {
-		let o = *order;
-		City::turns_to_build(gs, city, o.r#type, o.id, use_stored)
+		let current_order = *order;
+		City::turns_to_build(gs, city, current_order.r#type, current_order.id, use_stored)
 	}
 
 	/// The city screen opened on it, `opener` passed on.
@@ -107,11 +107,11 @@ impl City {
 			return false;
 		}
 		loop {
-			let c = &mut cx.gs.cities[city];
-			let CityOrder { id, r#type } = c.queue[0];
-			c.queue_count = queue_room(c.queue_count - 1);
-			for i in 0..c.queue_count {
-				copy_entry(c, i, i + 1);
+			let city_data = &mut cx.gs.cities[city];
+			let CityOrder { id, r#type } = city_data.queue[0];
+			city_data.queue_count = queue_room(city_data.queue_count - 1);
+			for i in 0..city_data.queue_count {
+				copy_entry(city_data, i, i + 1);
 			}
 			let found = match r#type {
 				City::IMPROVEMENT => City::can_build_improvement(cx.gs, city, id, true),
@@ -170,13 +170,13 @@ impl City {
 
 	/// The rally point of its owner's cities on its landmass.
 	pub fn set_landmass_rally(gs: &mut GameState, city: CityRef, x: i32, y: i32) {
-		let landmass = |gs: &GameState, k: CityRef| {
-			let m = &gs.scenario.map;
-			let c = &gs.cities[k];
-			let index = (((m.width >> 1) as u32).wrapping_mul(i32::from(c.y) as u32)
-				+ ((i32::from(c.x) as u32 & 0xFFFF) >> 1))
+		let landmass = |gs: &GameState, city_ref: CityRef| {
+			let map = &gs.scenario.map;
+			let city_data = &gs.cities[city_ref];
+			let index = (((map.width >> 1) as u32).wrapping_mul(i32::from(city_data.y) as u32)
+				+ ((i32::from(city_data.x) as u32 & 0xFFFF) >> 1))
 				& 0xFFFF;
-			gs.tiles[m.tile(gs, index as i32)].landmass_of()
+			gs.tiles[map.tile(gs, index as i32)].landmass_of()
 		};
 		let land = landmass(gs, city);
 		let owner = gs.cities[city].owner;
@@ -185,9 +185,9 @@ impl City {
 				&& gs.cities[other].owner == owner
 				&& landmass(gs, other) == land
 			{
-				let o = &mut gs.cities[other];
-				o.rally_x = i32::from(x as i16);
-				o.rally_y = i32::from(y as i16);
+				let other_city = &mut gs.cities[other];
+				other_city.rally_x = i32::from(x as i16);
+				other_city.rally_y = i32::from(y as i16);
 			}
 		}
 	}

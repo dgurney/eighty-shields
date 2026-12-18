@@ -16,16 +16,16 @@ mod source_literals {
 use source_literals::*;
 
 /// A hit point lost; whether it was the unit's last.
-fn hit(gs: &mut GameState, u: UnitRef) -> bool {
-	let damage = (gs.units[u].damage as u32).wrapping_add(1) as i32;
-	gs.units[u].damage = if damage < 0 { 0 } else { damage };
-	let maximum = Unit::max_hit_points(gs, u);
-	((maximum as u32).wrapping_sub(gs.units[u].damage as u32) as i32) <= 0
+fn hit(gs: &mut GameState, unit: UnitRef) -> bool {
+	let damage = (gs.units[unit].damage as u32).wrapping_add(1) as i32;
+	gs.units[unit].damage = if damage < 0 { 0 } else { damage };
+	let maximum = Unit::max_hit_points(gs, unit);
+	((maximum as u32).wrapping_sub(gs.units[unit].damage as u32) as i32) <= 0
 }
 
-fn hit_points(gs: &GameState, u: UnitRef) -> i32 {
-	let maximum = Unit::max_hit_points(gs, u);
-	let left = (maximum as u32).wrapping_sub(gs.units[u].damage as u32) as i32;
+fn hit_points(gs: &GameState, unit: UnitRef) -> i32 {
+	let maximum = Unit::max_hit_points(gs, unit);
+	let left = (maximum as u32).wrapping_sub(gs.units[unit].damage as u32) as i32;
 	left.clamp(0, 9999)
 }
 
@@ -53,13 +53,13 @@ impl BattleManager {
 	/// Attacker's win probability against (x, y)'s defender out of 1024.
 	pub fn attack_odds(cx: &mut Cx<'_>, attacker: UnitRef, x: i32, y: i32) -> i32 {
 		let (ax, ay) = (cx.gs.units[attacker].x, cx.gs.units[attacker].y);
-		let f = &mut cx.gs.scenario.battle_manager;
-		f.attack_direction = -1;
-		f.attacker_x = ax;
-		f.attacker_y = ay;
-		f.defender_x = x;
-		f.defender_y = y;
-		f.attacker = Some(attacker);
+		let battle_manager = &mut cx.gs.scenario.battle_manager;
+		battle_manager.attack_direction = -1;
+		battle_manager.attacker_x = ax;
+		battle_manager.attacker_y = ay;
+		battle_manager.defender_x = x;
+		battle_manager.defender_y = y;
+		battle_manager.attacker = Some(attacker);
 		let defender = BattleManager::best_defender(cx, x, y);
 		cx.gs.scenario.battle_manager.defender = defender;
 		let Some(defender) = defender else {

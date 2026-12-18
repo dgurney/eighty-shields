@@ -87,11 +87,11 @@ impl Scenario {
 			if !Tile::read_biq(cx, tile, file, old_format, old_version) {
 				return false;
 			}
-			let t = &mut cx.gs.tiles[tile];
-			t.set_city_index(-1);
-			t.set_satellite_index(-1);
-			t.set_stack_index(-1);
-			t.set_territory(0);
+			let tile_data = &mut cx.gs.tiles[tile];
+			tile_data.set_city_index(-1);
+			tile_data.set_satellite_index(-1);
+			tile_data.set_stack_index(-1);
+			tile_data.set_territory(0);
 		}
 		true
 	}

@@ -46,9 +46,9 @@ pub const EDITS: [(Edit, &str, &str); 7] = [
 ];
 
 impl Edit {
-	fn shortcut(e: &KeyDownEvent, cx: &Context<Editor>) -> Option<Self> {
-		let mods = e.keystroke.modifiers;
-		match (e.keystroke.key.as_str(), mods.secondary(cx), mods.shift) {
+	fn shortcut(event: &KeyDownEvent, cx: &Context<Editor>) -> Option<Self> {
+		let mods = event.keystroke.modifiers;
+		match (event.keystroke.key.as_str(), mods.secondary(cx), mods.shift) {
 			("z", true, false) => Some(Self::Undo),
 			("y", true, _) | ("z", true, true) => Some(Self::Redo),
 			("a", true, _) => Some(Self::SelectAll),
@@ -330,13 +330,13 @@ impl Inputs {
 impl Editor {
 	pub fn type_filter(
 		&mut self,
-		e: &KeyDownEvent,
-		w: &mut Window,
+		event: &KeyDownEvent,
+		window: &mut Window,
 		cx: &mut Context<Self>,
 	) -> bool {
 		use super::Popup;
-		let mods = e.keystroke.modifiers;
-		let Some(text) = e.keystroke.key_char.as_deref() else {
+		let mods = event.keystroke.modifiers;
+		let Some(text) = event.keystroke.key_char.as_deref() else {
 			return false;
 		};
 		if mods.control
@@ -359,9 +359,9 @@ impl Editor {
 			_ => return false,
 		}
 		// The platform only installed a text input handler for the previous focus.
-		w.prevent_default();
+		window.prevent_default();
 		cx.stop_propagation();
-		self.replace_text_in_range(None, text, w, cx);
+		self.replace_text_in_range(None, text, window, cx);
 		true
 	}
 	// Platform input callbacks can arrive after focus has moved, before the next paint.
@@ -411,14 +411,19 @@ impl Editor {
 		cx.notify();
 		true
 	}
-	pub fn text_menu_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
-		w.prevent_default();
+	pub fn text_menu_key(
+		&mut self,
+		event: &KeyDownEvent,
+		window: &mut Window,
+		cx: &mut Context<Self>,
+	) {
+		window.prevent_default();
 		cx.stop_propagation();
-		let key = e.keystroke.key.as_str();
+		let key = event.keystroke.key.as_str();
 		if let Some(edit) =
-			Edit::shortcut(e, cx).or_else(|| (key == "delete").then_some(Edit::Delete))
+			Edit::shortcut(event, cx).or_else(|| (key == "delete").then_some(Edit::Delete))
 		{
-			self.edit_text(edit, w, cx);
+			self.edit_text(edit, window, cx);
 			return;
 		}
 		let Some(mut menu) = self.inputs.menu else {
@@ -428,7 +433,7 @@ impl Editor {
 		match key {
 			"enter" | "space" => {
 				if let Some(i) = menu.selected {
-					self.edit_text(EDITS[i].0, w, cx);
+					self.edit_text(EDITS[i].0, window, cx);
 				}
 				return;
 			}
@@ -489,88 +494,90 @@ impl Editor {
 			_ => {}
 		}
 	}
-	pub fn edit_text(&mut self, edit: Edit, w: &mut Window, cx: &mut Context<Self>) {
+	pub fn edit_text(&mut self, edit: Edit, window: &mut Window, cx: &mut Context<Self>) {
 		if !self.inputs.edit_enabled(edit) {
 			return;
 		}
 		self.inputs.menu = None;
-		let f = self.inputs.current_mut();
-		let selected = f.selection();
-		f.manual_scroll = false;
+		let current = self.inputs.current_mut();
+		let selected = current.selection();
+		current.manual_scroll = false;
 		match edit {
-			Edit::Undo | Edit::Redo => f.history(edit == Edit::Redo),
-			Edit::SelectAll => f.select(0..f.text.len()),
+			Edit::Undo | Edit::Redo => current.history(edit == Edit::Redo),
+			Edit::SelectAll => current.select(0..current.text.len()),
 			Edit::Copy | Edit::Cut => {
-				cx.write_to_clipboard(ClipboardItem::new_string(f.text[selected].to_owned()));
+				cx.write_to_clipboard(ClipboardItem::new_string(current.text[selected].to_owned()));
 				if edit == Edit::Cut {
-					f.replace(None, "");
+					current.replace(None, "");
 				}
 			}
 			Edit::Paste => {
 				if let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) {
-					f.replace(None, &f.normalize(&text));
+					current.replace(None, &current.normalize(&text));
 				}
 			}
 			Edit::Delete => {
-				f.replace(None, "");
+				current.replace(None, "");
 			}
 		}
 		if !matches!(edit, Edit::Copy | Edit::SelectAll) {
 			self.text_changed();
 		}
-		w.notify_text_input_changed(&self.focus);
+		window.notify_text_input_changed(&self.focus);
 		cx.stop_propagation();
-		w.prevent_default();
+		window.prevent_default();
 		cx.notify();
 	}
 
-	pub fn input_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+	pub fn input_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
 		if !self.text_focused() {
 			return;
 		}
-		let mods = e.keystroke.modifiers;
-		let key = e.keystroke.key.as_str();
+		let mods = event.keystroke.modifiers;
+		let key = event.keystroke.key.as_str();
 		let ctrl = mods.secondary(cx);
-		if let Some(edit) = Edit::shortcut(e, cx) {
-			self.edit_text(edit, w, cx);
+		if let Some(edit) = Edit::shortcut(event, cx) {
+			self.edit_text(edit, window, cx);
 			return;
 		}
-		let f = self.inputs.current_mut();
-		let selected = f.selection();
+		let current = self.inputs.current_mut();
+		let selected = current.selection();
 		let word = mods.control || mods.alt;
-		let line_edge = |end: bool| match &f.layout {
-			Some(layout) if f.mode != TextMode::Line => layout.line_edge(f.cursor, end),
-			_ if end => f.text.len(),
+		let line_edge = |end: bool| match &current.layout {
+			Some(layout) if current.mode != TextMode::Line => layout.line_edge(current.cursor, end),
+			_ if end => current.text.len(),
 			_ => 0,
 		};
 		let destination = match key {
 			"backspace" | "delete" => {
 				if selected.is_empty() {
-					f.anchor = if mods.platform {
+					current.anchor = if mods.platform {
 						line_edge(key == "delete")
 					} else {
-						f.step(key == "delete", word)
+						current.step(key == "delete", word)
 					};
 				}
-				f.replace(None, "");
+				current.replace(None, "");
 				None
 			}
-			"enter" if f.mode == TextMode::Lines => {
-				f.replace(None, "\n");
+			"enter" if current.mode == TextMode::Lines => {
+				current.replace(None, "\n");
 				None
 			}
 			"home" if ctrl => Some(0),
-			"end" if ctrl => Some(f.text.len()),
+			"end" if ctrl => Some(current.text.len()),
 			"up" if mods.platform => Some(0),
-			"down" if mods.platform => Some(f.text.len()),
+			"down" if mods.platform => Some(current.text.len()),
 			"left" | "right" if mods.platform => Some(line_edge(key == "right")),
 			"home" | "end" => Some(line_edge(key == "end")),
 			"left" if !mods.shift && !selected.is_empty() => Some(selected.start),
 			"right" if !mods.shift && !selected.is_empty() => Some(selected.end),
-			"left" | "right" => Some(f.step(key == "right", word)),
-			"up" | "down" | "pageup" | "pagedown" if f.mode != TextMode::Line => {
-				let Some(layout) = &f.layout else { return };
-				let mut p = layout.position(f.cursor);
+			"left" | "right" => Some(current.step(key == "right", word)),
+			"up" | "down" | "pageup" | "pagedown" if current.mode != TextMode::Line => {
+				let Some(layout) = &current.layout else {
+					return;
+				};
+				let mut p = layout.position(current.cursor);
 				p.y += px(LINE_HEIGHT
 					* match key {
 						"up" => -0.5,
@@ -583,18 +590,18 @@ impl Editor {
 			_ => return,
 		};
 		if let Some(i) = destination {
-			f.cursor = i;
+			current.cursor = i;
 			if !mods.shift {
-				f.anchor = f.cursor;
+				current.anchor = current.cursor;
 			}
 		}
-		f.manual_scroll = false;
+		current.manual_scroll = false;
 		if destination.is_none() {
 			self.text_changed();
 		}
-		w.notify_text_input_changed(&self.focus);
+		window.notify_text_input_changed(&self.focus);
 		cx.stop_propagation();
-		w.prevent_default();
+		window.prevent_default();
 		cx.notify();
 	}
 
@@ -629,19 +636,19 @@ impl Editor {
 			.cursor(CursorStyle::IBeam)
 			.on_mouse_down(
 				MouseButton::Left,
-				cx.listener(move |v, e: &MouseDownEvent, w, cx| {
+				cx.listener(move |v, event: &MouseDownEvent, w, cx| {
 					v.inputs.active = which;
-					let f = v.inputs.current_mut();
-					if let Some(i) = f.index(e.position) {
-						f.manual_scroll = false;
-						match e.click_count {
-							2 => f.select(f.word_at(i)),
-							3 => f.select(f.line_at(i)),
-							4.. => f.select(0..f.text.len()),
+					let current = v.inputs.current_mut();
+					if let Some(i) = current.index(event.position) {
+						current.manual_scroll = false;
+						match event.click_count {
+							2 => current.select(current.word_at(i)),
+							3 => current.select(current.line_at(i)),
+							4.. => current.select(0..current.text.len()),
 							_ => {
-								f.cursor = i;
-								if !e.modifiers.shift {
-									f.anchor = i;
+								current.cursor = i;
+								if !event.modifiers.shift {
+									current.anchor = i;
 								}
 							}
 						}
@@ -652,27 +659,28 @@ impl Editor {
 			)
 			.on_mouse_down(
 				MouseButton::Right,
-				cx.listener(move |v, e: &MouseDownEvent, w, cx| {
+				cx.listener(move |v, event: &MouseDownEvent, w, cx| {
 					let same = v.inputs.active == which;
 					v.inputs.active = which;
-					let f = v.inputs.current_mut();
-					if let Some(i) = f.index(e.position)
-						&& (!same || !(f.selection().start..=f.selection().end).contains(&i))
+					let current = v.inputs.current_mut();
+					if let Some(i) = current.index(event.position)
+						&& (!same
+							|| !(current.selection().start..=current.selection().end).contains(&i))
 					{
-						f.select(i..i);
+						current.select(i..i);
 					}
-					v.show_text_menu(Some(e.position), cx);
+					v.show_text_menu(Some(event.position), cx);
 					w.notify_text_selection_changed(&v.focus);
 					cx.stop_propagation();
 				}),
 			)
-			.on_scroll(cx.listener(move |v, e: &ScrollEvent, _, cx| {
+			.on_scroll(cx.listener(move |v, event: &ScrollEvent, _, cx| {
 				if !multiline {
 					return;
 				}
 				let f = &mut v.inputs.fields[which.index()];
 				let Some(layout) = &f.layout else { return };
-				let next = (f.scroll - e.delta.pixel_delta(px(LINE_HEIGHT * 3.)).y)
+				let next = (f.scroll - event.delta.pixel_delta(px(LINE_HEIGHT * 3.)).y)
 					.clamp(px(0.), layout.max_scroll);
 				if next != f.scroll {
 					f.scroll = next;
@@ -681,10 +689,10 @@ impl Editor {
 					cx.notify();
 				}
 			}))
-			.on_mouse_move(cx.listener(move |v, e: &MouseMoveEvent, w, cx| {
+			.on_mouse_move(cx.listener(move |v, event: &MouseMoveEvent, w, cx| {
 				if v.inputs.active == which
-					&& e.pressed_button == Some(MouseButton::Left)
-					&& let Some(i) = v.inputs.current().index(e.position)
+					&& event.pressed_button == Some(MouseButton::Left)
+					&& let Some(i) = v.inputs.current().index(event.position)
 				{
 					v.inputs.current_mut().cursor = i;
 					v.inputs.current_mut().manual_scroll = false;
@@ -847,15 +855,15 @@ impl EntityInputHandler for Editor {
 	fn set_selected_text_range(
 		&mut self,
 		range: Range<usize>,
-		w: &mut Window,
+		window: &mut Window,
 		cx: &mut Context<Self>,
 	) {
 		if !self.text_focused() {
 			return;
 		}
-		let f = self.inputs.current_mut();
-		f.select(f.byte_range(range));
-		w.notify_text_selection_changed(&self.focus);
+		let current = self.inputs.current_mut();
+		current.select(current.byte_range(range));
+		window.notify_text_selection_changed(&self.focus);
 		cx.notify();
 	}
 	fn text_length_utf16(&mut self, _: &mut Window, _: &mut Context<Self>) -> Option<usize> {
@@ -874,28 +882,28 @@ impl EntityInputHandler for Editor {
 			.clone()
 			.map(|r| self.inputs.current().to_utf16(r))
 	}
-	fn unmark_text(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+	fn unmark_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
 		if !self.text_focused() {
 			return;
 		}
 		self.inputs.current_mut().marked = None;
-		w.notify_text_input_changed(&self.focus);
+		window.notify_text_input_changed(&self.focus);
 		cx.notify();
 	}
 	fn replace_text_in_range(
 		&mut self,
 		range: Option<Range<usize>>,
 		text: &str,
-		w: &mut Window,
+		window: &mut Window,
 		cx: &mut Context<Self>,
 	) {
 		if !self.text_focused() {
 			return;
 		}
-		let f = self.inputs.current_mut();
-		f.replace(range, &f.normalize(text));
+		let current = self.inputs.current_mut();
+		current.replace(range, &current.normalize(text));
 		self.text_changed();
-		w.notify_text_input_changed(&self.focus);
+		window.notify_text_input_changed(&self.focus);
 		cx.notify();
 	}
 	fn replace_and_mark_text_in_range(
@@ -903,21 +911,21 @@ impl EntityInputHandler for Editor {
 		range: Option<Range<usize>>,
 		text: &str,
 		selection: Option<Range<usize>>,
-		w: &mut Window,
+		window: &mut Window,
 		cx: &mut Context<Self>,
 	) {
 		if !self.text_focused() {
 			return;
 		}
-		let f = self.inputs.current_mut();
-		let inserted = f.replace(range, text);
+		let current = self.inputs.current_mut();
+		let inserted = current.replace(range, text);
 		if let Some(r) = selection {
-			let start = f.utf16(inserted.start);
-			f.select(f.byte_range(start + r.start..start + r.end));
+			let start = current.utf16(inserted.start);
+			current.select(current.byte_range(start + r.start..start + r.end));
 		}
-		f.marked = (!inserted.is_empty()).then_some(inserted);
+		current.marked = (!inserted.is_empty()).then_some(inserted);
 		self.text_changed();
-		w.notify_text_input_changed(&self.focus);
+		window.notify_text_input_changed(&self.focus);
 		cx.notify();
 	}
 	fn bounds_for_range(

@@ -439,7 +439,7 @@ pub fn score(score: i32, difficulty: i32) -> i32 {
 /// written and the game carries on, where the original writes through the
 /// null stream.
 pub fn scores_write(cx: &mut Cx<'_>, victory: i32, won: i32) {
-	let f = fopen(
+	let file = fopen(
 		source_literals::STR_HIGH_SCORES,
 		source_literals::STR_APPEND,
 	);
@@ -452,24 +452,24 @@ pub fn scores_write(cx: &mut Cx<'_>, victory: i32, won: i32) {
 	}
 	let mut buffer = FixedString::<0x100>::new();
 	buffer.assign(&name);
-	let p = &cx.gs.players[id as usize];
+	let leader = &cx.gs.players[id as usize];
 	let score = if cx.gs.game.flags & VICTORY_POINT_FLAGS != 0 {
-		p.victory_points[0]
+		leader.victory_points[0]
 	} else {
-		ftol(f64::from(p.score.get()))
+		ftol(f64::from(leader.score.get()))
 	};
 	let line = sprintf(
 		source_literals::STR_HIGH_SCORE_FORMAT,
 		&[
 			Arg::from(buffer.view()),
-			Arg::from(p.race),
+			Arg::from(leader.race),
 			Arg::from(score),
-			Arg::from(p.difficulty),
+			Arg::from(leader.difficulty),
 			Arg::from(victory),
 			Arg::from(won),
 		],
 	);
-	if let Some(mut f) = f {
+	if let Some(mut f) = file {
 		put_text(&mut f, &line);
 		fclose(f);
 	}

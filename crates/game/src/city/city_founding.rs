@@ -81,9 +81,9 @@ const NAME_SIZE: usize = 24;
 /// The n-th tile around (x, y), by neighbor_offset's offsets, through the
 /// map's wrap_x and wrap_y.
 fn around(gs: &GameState, n: i32, x: i32, y: i32) -> (i32, i32) {
-	let m = &gs.scenario.map;
+	let map = &gs.scenario.map;
 	let (dx, dy) = neighbor_offset(n);
-	(m.wrap_x(x + dx), m.wrap_y(y + dy))
+	(map.wrap_x(x + dx), map.wrap_y(y + dy))
 }
 
 /// Whether (x, y) is on the main screen.
@@ -111,8 +111,8 @@ fn difficulty(gs: &GameState) -> &crate::biq::difficulty::DifficultyLevel {
 	scenario::difficulty(gs, gs.game.difficulty)
 }
 
-fn spawn(cx: &mut Cx<'_>, p: i32, r#type: i32, x: i32, y: i32) {
-	Leader::spawn_unit(cx, p, r#type, x, y, -1, -1, 0, 0, -1);
+fn spawn(cx: &mut Cx<'_>, player: i32, r#type: i32, x: i32, y: i32) {
+	Leader::spawn_unit(cx, player, r#type, x, y, -1, -1, 0, 0, -1);
 }
 
 impl Unit {
@@ -133,32 +133,33 @@ impl Unit {
 fn found_city(
 	cx: &mut Cx<'_>,
 	popup: &mut Popup,
-	u: UnitRef,
+	unit_ref: UnitRef,
 	name: &[u8],
 	id: i32,
 ) -> Option<CityRef> {
 	let viewer = cx.ui.screen_player();
-	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (ux, uy) = (cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 	if Game::has_debug_bit(cx.gs, SEE_EVERYTHING)
 		|| Leader::sees_tile(cx.gs, viewer, ux, uy)
-		|| Unit::owner_on_military_map_of(cx.gs, u, viewer)
+		|| Unit::owner_on_military_map_of(cx.gs, unit_ref, viewer)
 	{
 		cx.ui.show_tile(cx.gs, cx.es, ux, uy);
-		if cx.gs.units[u].animation.holds_art != 0 && !is_multiplayer(cx.gs) {
+		if cx.gs.units[unit_ref].animation.holds_art != 0 && !is_multiplayer(cx.gs) {
 			cx.ui.set_animating(true);
-			cx.gs.units[u].animating_action = 1;
-			cx.ui.play_unit(cx.gs, cx.es, u, Animation::BUILD, false);
-			cx.gs.units[u].animating_action = 0;
+			cx.gs.units[unit_ref].animating_action = 1;
+			cx.ui
+				.play_unit(cx.gs, cx.es, unit_ref, Animation::BUILD, false);
+			cx.gs.units[unit_ref].animating_action = 0;
 			cx.ui.set_animating(false);
 		}
 	}
-	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (ux, uy) = (cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 	let territory = cx.gs.tiles[map::tile_at(cx.gs, ux, uy)].territory();
-	Unit::do_act_of_aggression(cx, u, i32::from(territory), true);
-	let unit = &cx.gs.units[u];
+	Unit::do_act_of_aggression(cx, unit_ref, i32::from(territory), true);
+	let unit = &cx.gs.units[unit_ref];
 	let (owner, ux, uy, race) = (unit.owner, unit.x, unit.y, unit.race);
 	let Some(city) = Leader::create_city(cx, owner, ux, uy, race, id, name, true) else {
-		if cx.gs.units[u].owner != cx.ui.screen_player() {
+		if cx.gs.units[unit_ref].owner != cx.ui.screen_player() {
 			return None;
 		}
 		let network = if is_multiplayer(cx.gs) {
@@ -173,15 +174,15 @@ fn found_city(
 	// Where the screen player sees the place or has the unit's owner's
 	// military map, the unit's byte at 0x400 is cleared.
 	let now = cx.ui.screen_player();
-	let unit = &cx.gs.units[u];
+	let unit = &cx.gs.units[unit_ref];
 	let (owner, ux, uy) = (unit.owner, unit.x, unit.y);
 	if sees_everything(cx.gs)
 		|| Leader::sees_tile(cx.gs, now, ux, uy)
 		|| player(cx.gs, now as u32).contact[owner as usize] & Leader::MILITARY_MAP != 0
 	{
-		cx.gs.units[u].animation.visible = 0;
+		cx.gs.units[unit_ref].animation.visible = 0;
 	}
-	Unit::kill(cx, u, 0, true, false, false, false, false, false);
+	Unit::kill(cx, unit_ref, 0, true, false, false, false, false, false);
 	if !is_multiplayer(cx.gs) {
 		City::ai_base_reset(cx, city, true);
 	}
@@ -243,10 +244,10 @@ impl Leader {
 		while i <= cx.gs.unit_list.last {
 			let at = i;
 			i += 1;
-			let Some(u) = find_unit(cx.gs, at) else {
+			let Some(unit_ref) = find_unit(cx.gs, at) else {
 				continue;
 			};
-			let unit = &cx.gs.units[u];
+			let unit = &cx.gs.units[unit_ref];
 			if unit.owner == p_id || unit.x != x || unit.y != y {
 				continue;
 			}
@@ -254,7 +255,7 @@ impl Leader {
 				let uid = unit.id;
 				cx.ui.send_kill_unit(cx.gs, cx.es, uid, p_id, 0, 0, 0, 1);
 			} else {
-				Unit::kill(cx, u, p_id, false, false, false, true, false, false);
+				Unit::kill(cx, unit_ref, p_id, false, false, false, true, false, false);
 			}
 		}
 
@@ -302,8 +303,8 @@ impl Leader {
 
 		City::set_up(cx, city, id, x, y, p_id, race, name, recompute_borders);
 		let viewer = cx.ui.screen_player();
-		let c = &cx.gs.cities[city];
-		let t = map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y));
+		let city_data = &cx.gs.cities[city];
+		let t = map::tile_at(cx.gs, i32::from(city_data.x), i32::from(city_data.y));
 		let viewer_id = crate::state::player(cx.gs, (viewer & 0xff) as u32).id;
 		if (sees_everything(cx.gs) || cx.gs.tiles[t].explored & bit(viewer_id) != 0)
 			&& on_screen(cx, x, y)
@@ -414,14 +415,14 @@ impl City {
 		recompute_borders: bool,
 	) {
 		{
-			let c = &mut cx.gs.cities[city];
-			c.id = id;
-			c.y = y as i16;
-			c.rally_x = -1;
-			c.rally_y = -1;
-			c.x = x as i16;
-			c.owner = owner as u8;
-			c.name.data_mut()[0] = 0;
+			let city_data = &mut cx.gs.cities[city];
+			city_data.id = id;
+			city_data.y = y as i16;
+			city_data.rally_x = -1;
+			city_data.rally_y = -1;
+			city_data.x = x as i16;
+			city_data.owner = owner as u8;
+			city_data.name.data_mut()[0] = 0;
 		}
 		if !name.is_empty() && name[0] != 0 {
 			lstrcpyn(cx.gs.cities[city].name.data_mut(), name, NAME_SIZE);
@@ -434,31 +435,31 @@ impl City {
 		cx.gs.cities[city].resources = 0;
 		City::renew_citizens(cx, city);
 		{
-			let c = &mut cx.gs.cities[city];
-			c.culture_income = 0;
-			c.culture = [0; 32];
-			c.propaganda_unhappy = 0;
-			c.rush_unhappy_turns = 0;
-			c.status = 0;
+			let city_data = &mut cx.gs.cities[city];
+			city_data.culture_income = 0;
+			city_data.culture = [0; 32];
+			city_data.propaganda_unhappy = 0;
+			city_data.rush_unhappy_turns = 0;
+			city_data.status = 0;
 		}
 		City::set_default_governor(cx.gs, city);
 		let turn = cx.gs.game.turn;
 		{
-			let c = &mut cx.gs.cities[city];
-			c.upkeep = 0;
-			c.food = 0;
-			c.shields = 0;
-			c.pollution = 0;
-			c.animation_id = 0;
+			let city_data = &mut cx.gs.cities[city];
+			city_data.upkeep = 0;
+			city_data.food = 0;
+			city_data.shields = 0;
+			city_data.pollution = 0;
+			city_data.animation_id = 0;
 			// The original leaves the order's id (City+0x4c) unset until
 			// ai_base_reset calls set_production(0, -1, 0): stale heap
 			// bytes of -1 make set_production return early. -2 ("no order
 			// yet") so nothing reads unset heap bytes and the first
 			// set_production runs.
-			c.order.r#type = City::NOTHING;
-			c.order.id = -2;
-			c.queue_count = 0;
-			for order in &mut c.queue {
+			city_data.order.r#type = City::NOTHING;
+			city_data.order.id = -2;
+			city_data.queue_count = 0;
+			for order in &mut city_data.queue {
 				order.r#type = City::NOTHING;
 			}
 		}
@@ -467,32 +468,32 @@ impl City {
 		cx.gs.cities[city].founded = founded;
 		City::set_flip_grace(cx.gs, city, NEW_CITY_GRACE);
 		{
-			let c = &mut cx.gs.cities[city];
-			c.culture_level = NEW_CITY_CULTURE_LEVEL;
-			c.diseased = 0;
-			c.disease_kind = 0;
-			c.draft_count = 0;
-			c.draft_unhappy_turns = 0;
+			let city_data = &mut cx.gs.cities[city];
+			city_data.culture_level = NEW_CITY_CULTURE_LEVEL;
+			city_data.diseased = 0;
+			city_data.disease_kind = 0;
+			city_data.draft_count = 0;
+			city_data.draft_unhappy_turns = 0;
 			// The original leaves teleports unset on the heap until the
 			// first upkeep.
-			c.teleports = 0;
+			city_data.teleports = 0;
 		}
 		let specialists = cx.gs.cities[city].population.specialists;
 		City::decrement_specialists(cx.gs, city, specialists, -1);
 		{
-			let c = &mut cx.gs.cities[city];
-			c.improvements.bits = [0; 32];
-			c.improvements_too.bits = [0; 32];
-			c.yields = [0; 12];
+			let city_data = &mut cx.gs.cities[city];
+			city_data.improvements.bits = [0; 32];
+			city_data.improvements_too.bits = [0; 32];
+			city_data.yields = [0; 12];
 			// add_or_remove_improvement below calls recompute_production
 			// before the tiles' yields are tallied.
-			c.tile_yields = [0; 3];
-			c.hud_icons = [-1; 9];
-			c.hud_drawn = 0;
+			city_data.tile_yields = [0; 3];
+			city_data.hud_icons = [-1; 9];
+			city_data.hud_drawn = 0;
 		}
 		for k in 0..AREA_TILES {
-			let c = &cx.gs.cities[city];
-			let (nx, ny) = around(cx.gs, k, i32::from(c.x), i32::from(c.y));
+			let city_data = &cx.gs.cities[city];
+			let (nx, ny) = around(cx.gs, k, i32::from(city_data.x), i32::from(city_data.y));
 			if !cx.gs.scenario.map.in_bounds(nx, ny) {
 				continue;
 			}
@@ -532,13 +533,13 @@ impl City {
 		ReplaySystem::log_replay_event(cx.gs, kind, owner, x, y, Some(&city_name), 0);
 
 		// Its tile's roads, with the railroad where the owner knows its tech.
-		let t = map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[t].road_bonus(cx.gs) != 0 {
+		let tile = map::tile_at(cx.gs, x, y);
+		if cx.gs.tiles[tile].road_bonus(cx.gs) != 0 {
 			let own = i32::from(cx.gs.cities[city].owner);
 			let railroad = knows_job_tech(cx.gs, own, RAILROAD_JOB);
 			Tile::set_flags(
 				cx,
-				t,
+				tile,
 				OVERLAYS,
 				if railroad { ROAD_AND_RAILROAD } else { ROAD },
 				x,
@@ -552,10 +553,10 @@ impl City {
 		// constructor's.
 		let gs = &mut *cx.gs;
 		let count = gs.scenario.building_count as u32;
-		let c = &mut gs.cities[city];
-		c.extra_shields = 0;
-		c.timer_count = count as i32;
-		let timers = &mut c.timer_vector;
+		let city_data = &mut gs.cities[city];
+		city_data.extra_shields = 0;
+		city_data.timer_count = count as i32;
+		let timers = &mut city_data.timer_vector;
 		let size = if timers.first.is_some() {
 			timers.last
 		} else {
@@ -576,8 +577,8 @@ impl City {
 		gs.cities[city].tile_yields = [0; 3];
 		City::working_tile_yield(gs, city, 0, true);
 		for k in 1..AREA_TILES {
-			let c = &gs.cities[city];
-			let (nx, ny) = around(gs, k, i32::from(c.x), i32::from(c.y));
+			let city_data = &gs.cities[city];
+			let (nx, ny) = around(gs, k, i32::from(city_data.x), i32::from(city_data.y));
 			if !gs.scenario.map.in_bounds(nx, ny) {
 				continue;
 			}
@@ -639,16 +640,16 @@ impl City {
 		City::ai_employ_citizens(cx.gs, city, true);
 
 		// The colony, airbase, radar tower or outpost that was there goes.
-		let t = map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[t].has_colony() {
-			let at = cx.gs.tiles[t].satellite_index();
+		let tile = map::tile_at(cx.gs, x, y);
+		if cx.gs.tiles[tile].has_colony() {
+			let at = cx.gs.tiles[tile].satellite_index();
 			if let Some(colony) = cx.gs.colony_list.object(i32::from(at)) {
 				MapBuilding::remove_colony(cx, colony, true);
 			}
 		}
-		let t = map::tile_at(cx.gs, x, y);
-		if cx.gs.tiles[t].has_airfield(0) {
-			let at = cx.gs.tiles[t].satellite_index();
+		let tile = map::tile_at(cx.gs, x, y);
+		if cx.gs.tiles[tile].has_airfield(0) {
+			let at = cx.gs.tiles[tile].satellite_index();
 			if let Some(airbase) = cx.gs.airbase_list.object(i32::from(at)) {
 				MapBuilding::remove_airbase(cx, airbase, true);
 			}
@@ -664,19 +665,19 @@ impl City {
 		cx.ui.refresh_minimap(MINIMAP_REFRESH_BIT);
 
 		// Tower designs use the C runtime RNG, with retries for duplicates.
-		let c = &mut cx.gs.cities[city];
-		c.low_tower_variants.fill(-1);
-		c.high_tower_variants.fill(-1);
+		let city_data = &mut cx.gs.cities[city];
+		city_data.low_tower_variants.fill(-1);
+		city_data.high_tower_variants.fill(-1);
 		let mut drawn = 0;
 		while drawn < LOW_TOWER_COUNT {
 			let v = (cx.es.rand.rand() as i32 % TOWER_VARIANT_COUNT) & 0xffff;
-			let c = &mut cx.gs.cities[city];
-			if c.low_tower_variants[..drawn].contains(&v) {
+			let city_data = &mut cx.gs.cities[city];
+			if city_data.low_tower_variants[..drawn].contains(&v) {
 				continue;
 			}
-			c.low_tower_variants[drawn] = v;
+			city_data.low_tower_variants[drawn] = v;
 			if drawn < HIGH_TOWER_COUNT {
-				c.high_tower_variants[drawn] = v;
+				city_data.high_tower_variants[drawn] = v;
 			}
 			drawn += 1;
 		}
@@ -687,8 +688,8 @@ impl City {
 	pub fn set_flip_grace(gs: &mut GameState, city: CityRef, turns: i32) {
 		gs.cities[city].flip_grace = turns;
 		for k in 1..FLIP_TILES {
-			let c = &gs.cities[city];
-			let (x, y) = around(gs, k, i32::from(c.x), i32::from(c.y));
+			let city_data = &gs.cities[city];
+			let (x, y) = around(gs, k, i32::from(city_data.x), i32::from(city_data.y));
 			if !gs.scenario.map.in_bounds(x, y) {
 				continue;
 			}
@@ -722,9 +723,9 @@ impl City {
 			let civ = scenario::civilization(gs, owner.race);
 			(civ.governor_settings, civ.build_never, civ.build_often)
 		};
-		let c = &mut gs.cities[city];
-		c.governor = governor;
-		c.build_never = never;
-		c.build_often = often;
+		let city_data = &mut gs.cities[city];
+		city_data.governor = governor;
+		city_data.build_never = never;
+		city_data.build_often = often;
 	}
 }

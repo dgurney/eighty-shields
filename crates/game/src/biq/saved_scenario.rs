@@ -43,11 +43,11 @@ fn owner() -> BlockOwner {
 	BlockOwner::Global(globals::SCENARIO)
 }
 
-/// The "BIC " record of `s` written at `bytes`: its bytes with the header.
-fn write_record(s: &mut Scenario, bytes: &mut [u8]) -> u32 {
-	let mut io = s.io;
-	let n = write_saved_record(&mut io, owner(), &*s, &SCENARIO_BLOCK, bytes);
-	s.io = io;
+/// The "BIC " record of `scenario` written at `bytes`: its bytes with the header.
+fn write_record(scenario: &mut Scenario, bytes: &mut [u8]) -> u32 {
+	let mut io = scenario.io;
+	let n = write_saved_record(&mut io, owner(), &*scenario, &SCENARIO_BLOCK, bytes);
+	scenario.io = io;
 	n
 }
 
@@ -73,26 +73,30 @@ impl Scenario {
 	/// where the record was whole and the scenario had one, or where the load
 	/// loaded the default rules again, and is 0 otherwise. The bytes of both.
 	pub fn read_data(cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		let s = &mut *cx.gs.scenario;
-		let folder = s.path.view().to_vec();
-		let mut io = s.io;
-		let n = read_saved_record(&mut io, owner(), s, &SCENARIO_BLOCK, bytes);
-		s.io = io;
+		let scenario = &mut *cx.gs.scenario;
+		let folder = scenario.path.view().to_vec();
+		let mut io = scenario.io;
+		let n = read_saved_record(&mut io, owner(), scenario, &SCENARIO_BLOCK, bytes);
+		scenario.io = io;
 		// The kind stays only for a whole record.
-		let whole = n == s.io.block_record_size();
-		let mut kind = if whole { s.rules_kind } else { 0 };
+		let whole = n == scenario.io.block_record_size();
+		let mut kind = if whole { scenario.rules_kind } else { 0 };
 		let mut keep = kind != 0;
-		s.rules_kind = kind;
-		s.path_changed = u8::from(!same_ignoring_case(s.path.view(), &folder));
-		s.from_saved_game = 1;
+		scenario.rules_kind = kind;
+		scenario.path_changed = u8::from(!same_ignoring_case(scenario.path.view(), &folder));
+		scenario.from_saved_game = 1;
 		let data = Scenario::load_from_file_stream(cx, bytes.get(n as usize..).unwrap_or_default());
-		let s = &mut *cx.gs.scenario;
-		s.from_saved_game = 0;
-		if !keep && default_rules_loaded(s) {
+		let scenario = &mut *cx.gs.scenario;
+		scenario.from_saved_game = 0;
+		if !keep && default_rules_loaded(scenario) {
 			keep = true;
-			kind = s.rules_kind;
+			kind = scenario.rules_kind;
 		}
-		s.rules_kind = if keep && s.rules_kind != 0 { kind } else { 0 };
+		scenario.rules_kind = if keep && scenario.rules_kind != 0 {
+			kind
+		} else {
+			0
+		};
 		data + n
 	}
 

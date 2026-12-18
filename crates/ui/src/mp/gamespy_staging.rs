@@ -59,13 +59,13 @@ struct Members {
 }
 
 fn members(cx: &UiCx<'_>, id: WindowId) -> Members {
-	let s = cx.ui.windows.part::<NetStagingWindow>(id);
+	let staging = cx.ui.windows.part::<NetStagingWindow>(id);
 	Members {
-		button: s.button.id,
-		pickers: s.pickers.map(|p| p.picker),
-		chat_field: s.chat_field.id,
-		scroll: s.scroll.id,
-		buttons: s.buttons.map(|b| b.id),
+		button: staging.button.id,
+		pickers: staging.pickers.map(|p| p.picker),
+		chat_field: staging.chat_field.id,
+		scroll: staging.scroll.id,
+		buttons: staging.buttons.map(|b| b.id),
 	}
 }
 
@@ -77,12 +77,12 @@ impl NetStagingWindow {
 		GraphicWindow::construct(cx, id);
 		let m = members(cx, id);
 		FlatButton::construct(cx, m.button);
-		let s = cx.ui.windows.part_mut::<NetStagingWindow>(id);
-		for sprite in std::iter::once(&mut s.sprite_c48)
-			.chain(&mut s.sprites_c74)
-			.chain(&mut s.sprites_cf8)
-			.chain(&mut s.sprites_d7c)
-			.chain(std::iter::once(&mut s.sprite_e00))
+		let staging = cx.ui.windows.part_mut::<NetStagingWindow>(id);
+		for sprite in std::iter::once(&mut staging.sprite_c48)
+			.chain(&mut staging.sprites_c74)
+			.chain(&mut staging.sprites_cf8)
+			.chain(&mut staging.sprites_d7c)
+			.chain(std::iter::once(&mut staging.sprite_e00))
 		{
 			*sprite = civ3_engine::flc::Sprite::new();
 		}
@@ -110,18 +110,18 @@ impl NetStagingWindow {
 			crate::gamespy_staging::NetStagingComboBox::destruct(cx, picker);
 		}
 		let es = &mut *cx.es;
-		let s = cx.ui.windows.part_mut::<NetStagingWindow>(id);
-		s.sprite_e00.destruct(es);
-		for sprite in s
+		let staging = cx.ui.windows.part_mut::<NetStagingWindow>(id);
+		staging.sprite_e00.destruct(es);
+		for sprite in staging
 			.sprites_d7c
 			.iter_mut()
 			.rev()
-			.chain(s.sprites_cf8.iter_mut().rev())
-			.chain(s.sprites_c74.iter_mut().rev())
+			.chain(staging.sprites_cf8.iter_mut().rev())
+			.chain(staging.sprites_c74.iter_mut().rev())
 		{
 			sprite.destruct(es);
 		}
-		s.sprite_c48.destruct(es);
+		staging.sprite_c48.destruct(es);
 		FlatButton::destruct(cx, m.button);
 		GraphicWindow::destruct(cx, id);
 	}

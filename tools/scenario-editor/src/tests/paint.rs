@@ -158,8 +158,8 @@ fn mirrored_edges_corners_and_flood_plains() {
 		(8, 6, 96, 0),
 		(7, 7, 3, 0),
 	] {
-		let r = lake.data.row(b"TILE", at(x, y));
-		assert_eq!((r[0], r[40] & 15), (mask, bit));
+		let row = lake.data.row(b"TILE", at(x, y));
+		assert_eq!((row[0], row[40] & 15), (mask, bit));
 	}
 	let back = brush(
 		&lake.data,
@@ -185,27 +185,27 @@ fn all_overlays_and_unknown_tile_bytes() {
 	let mut view = ScenarioView::fresh(&root, true).unwrap();
 	let mut map = plain(&view);
 	let tile = 77;
-	let r = map.edit(b"TILE", tile);
-	r.extend([50, 51, 52, 53]);
-	put(r, 10, 1024);
-	let flags = number(r, WORKS);
-	put(r, WORKS, flags | 1 << 17);
+	let edit = map.edit(b"TILE", tile);
+	edit.extend([50, 51, 52, 53]);
+	put(edit, 10, 1024);
+	let flags = number(edit, WORKS);
+	put(edit, WORKS, flags | 1 << 17);
 	let defaults = &view.defaults;
 	for overlay in Overlay::ALL {
 		let kind = Kind::Overlay(overlay);
 		let placed = brush(&map, defaults, kind, tile, false).data;
-		let r = placed.row(b"TILE", tile);
+		let row = placed.row(b"TILE", tile);
 		if let Some(k) = overlay.structure() {
 			assert_eq!(number(placed.row(b"CLNY", 0), 16), k);
-			assert_eq!(layout::short(r, 18), 0);
+			assert_eq!(layout::short(row, 18), 0);
 		} else {
-			assert!(overlay.present(r), "{overlay:?}");
+			assert!(overlay.present(row), "{overlay:?}");
 		}
 		if overlay == Overlay::Camp {
-			assert_eq!(layout::short(r, 14), 75);
+			assert_eq!(layout::short(row, 14), 75);
 		}
 		if overlay == Overlay::Railroad {
-			assert!(Overlay::Road.present(r));
+			assert!(Overlay::Road.present(row));
 		}
 		let erase = if overlay == Overlay::Railroad {
 			Kind::Overlay(Overlay::Road)
@@ -284,9 +284,9 @@ fn terrain_transitions_and_loss_review() {
 	assert!(lake.data.rows(b"UNIT").is_empty());
 	assert!(lake.data.rows(b"CITY").is_empty());
 	assert!(lake.data.rows(b"SLOC").is_empty());
-	let r = lake.data.row(b"TILE", tile);
-	assert_eq!(number(r, 2), -1);
-	assert!(paint::flag(r, FEATURES, Tile::INITIALLY_REVEALED));
+	let row = lake.data.row(b"TILE", tile);
+	assert_eq!(number(row, 2), -1);
+	assert!(paint::flag(row, FEATURES, Tile::INITIALLY_REVEALED));
 	assert_eq!(lake.data.rows(b"CONT").len(), 2);
 	assert_eq!(lake.data.row(b"TILE", other), before.row(b"TILE", other));
 	let counts = crate::catalog::array(lake.data.row(b"WMAP", 0), 0);
@@ -351,40 +351,40 @@ fn tile_form_and_multi_tile_brush() {
 	let Outcome::Document(draft) = task.apply(&root, &catalog, &fields).unwrap() else {
 		panic!()
 	};
-	let r = draft.row(b"TILE", tile);
-	assert!(Overlay::Railroad.present(r) && Overlay::Road.present(r));
-	assert!(Overlay::Mine.present(r) && !Overlay::Irrigation.present(r));
-	assert_eq!(paint::territory_owner(r), Owner { kind: 2, id: 1 });
-	assert!(Overlay::Start.present(r));
-	assert!(Overlay::River.present(r));
-	assert!(Overlay::Victory.present(r));
-	assert!(paint::flag(r, WORKS, Tile::RADAR));
-	assert_eq!(number(r, 2), 0);
+	let row = draft.row(b"TILE", tile);
+	assert!(Overlay::Railroad.present(row) && Overlay::Road.present(row));
+	assert!(Overlay::Mine.present(row) && !Overlay::Irrigation.present(row));
+	assert_eq!(paint::territory_owner(row), Owner { kind: 2, id: 1 });
+	assert!(Overlay::Start.present(row));
+	assert!(Overlay::River.present(row));
+	assert!(Overlay::Victory.present(row));
+	assert!(paint::flag(row, WORKS, Tile::RADAR));
+	assert_eq!(number(row, 2), 0);
 	assert_eq!(number(draft.row(b"WMAP", 0), 4), 1);
-	assert_eq!(layout::short(r, 18), 0);
+	assert_eq!(layout::short(row, 18), 0);
 	let tiles: Tiles = (20..80).collect();
-	let mut s = Stroke::new(Brush::new(paint::Kind::Fog));
-	s.tiles = tiles;
-	let edit = paint::apply(&root, &catalog, &s).unwrap();
+	let mut stroke = Stroke::new(Brush::new(paint::Kind::Fog));
+	stroke.tiles = tiles;
+	let edit = paint::apply(&root, &catalog, &stroke).unwrap();
 	for (i, tile) in edit.data.rows(b"TILE").iter().enumerate() {
 		assert_eq!(
 			paint::flag(tile, FEATURES, Tile::INITIALLY_REVEALED),
-			s.tiles.contains(&i)
+			stroke.tiles.contains(&i)
 		);
 	}
 	data = edit.data;
-	s.brush.reverse();
+	stroke.brush.reverse();
 	let back = paint::apply(
 		&root,
 		&Catalog {
 			data: &data,
 			defaults,
 		},
-		&s,
+		&stroke,
 	)
 	.unwrap();
 	assert_eq!(back.data.bytes(), initial.bytes());
-	s.brush = Brush::new(paint::Kind::Resource(1));
+	stroke.brush = Brush::new(paint::Kind::Resource(1));
 	assert!(
 		paint::apply(
 			&root,
@@ -392,7 +392,7 @@ fn tile_form_and_multi_tile_brush() {
 				data: &data,
 				defaults
 			},
-			&s
+			&stroke
 		)
 		.is_err()
 	);
@@ -404,8 +404,8 @@ fn changing_a_structure_keeps_its_record_and_owners() {
 	let root = install();
 	let view = ScenarioView::fresh(&root, false).unwrap();
 	let mut map = plain(&view);
-	for (i, o) in [(25, Overlay::Colony), (35, Overlay::Radar)] {
-		map = brush(&map, &view.defaults, Kind::Overlay(o), i, false).data;
+	for (i, overlay) in [(25, Overlay::Colony), (35, Overlay::Radar)] {
+		map = brush(&map, &view.defaults, Kind::Overlay(overlay), i, false).data;
 	}
 	map.edit(b"CLNY", 0).extend_from_slice(&[21, 88]);
 	let before = map.clone();
@@ -921,10 +921,10 @@ fn join_and_erase_river_points_and_copy_their_markers() {
 	let markers = [(6, 4, 8), (5, 5, 4), (7, 5, 2), (6, 6, 1)];
 	let start = point(&map, 6, 6, 0, false);
 	for (x, y, mask) in markers {
-		let r = start.row(b"TILE", at(x, y));
-		assert_eq!(r[40] & 15, mask);
-		assert_eq!(r[0], 0);
-		assert!(Overlay::River.present(r));
+		let row = start.row(b"TILE", at(x, y));
+		assert_eq!(row[40] & 15, mask);
+		assert_eq!(row[0], 0);
+		assert!(Overlay::River.present(row));
 	}
 	let cleared = brush(&start, &view.defaults, Kind::Clear, at(6, 4), false).data;
 	assert_eq!(cleared.bytes(), map.bytes());

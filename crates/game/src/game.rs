@@ -557,10 +557,12 @@ impl Game {
 	/// scenario's rules of its own (not the default rules that it loaded,
 	/// inlined 0x0059b680).
 	pub fn is_mod(gs: &GameState, kinds: u8) -> bool {
-		let s = &gs.scenario;
-		(kinds & 1 != 0 && s.map.civ_count > 8)
+		let scenario = &gs.scenario;
+		(kinds & 1 != 0 && scenario.map.civ_count > 8)
 			|| (kinds & 2 != 0
-				&& !(s.loaded != 0 && s.rules_kind != 0 && s.default_rules_kind == s.rules_kind))
+				&& !(scenario.loaded != 0
+					&& scenario.rules_kind != 0
+					&& scenario.default_rules_kind == scenario.rules_kind))
 	}
 
 	/// Whether the debug bits hold all of `bits`; in a network game the

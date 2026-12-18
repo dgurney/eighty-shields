@@ -76,37 +76,37 @@ struct Members {
 }
 
 fn members(cx: &UiCx<'_>, id: WindowId) -> Members {
-	let f = cx.ui.windows.part::<CityManagementWindow>(id);
-	let mut before = vec![f.background];
-	before.extend(f.hurry_pictures);
-	before.extend(f.governor_pictures);
-	before.extend(f.draft_pictures);
-	before.extend(f.production_pictures);
-	before.push(f.citizens_head);
+	let form = cx.ui.windows.part::<CityManagementWindow>(id);
+	let mut before = vec![form.background];
+	before.extend(form.hurry_pictures);
+	before.extend(form.governor_pictures);
+	before.extend(form.draft_pictures);
+	before.extend(form.production_pictures);
+	before.push(form.citizens_head);
 	let mut after = Vec::new();
-	after.extend(f.icons);
-	after.extend(f.large_icons);
+	after.extend(form.icons);
+	after.extend(form.large_icons);
 	Members {
-		production_button: f.production_button.id,
+		production_button: form.production_button.id,
 		buttons: [
-			f.city_view_button.id,
-			f.close_button.id,
-			f.next_button.id,
-			f.previous_button.id,
-			f.hurry_button.id,
-			f.draft_button.id,
-			f.governor_button.id,
-			f.resources_button.id,
+			form.city_view_button.id,
+			form.close_button.id,
+			form.next_button.id,
+			form.previous_button.id,
+			form.hurry_button.id,
+			form.draft_button.id,
+			form.governor_button.id,
+			form.resources_button.id,
 		],
 		sprites_before_surface: before,
 		sprites_after_surface: after,
-		units_scroll_bar: f.units_scroll_bar.id,
-		production_list: f.production_list.id,
-		queue_list: f.queue_list.id,
-		improvements_list: f.improvements_list.id,
-		queue_window: f.queue_window.id,
-		unit_animation: f.unit_animation,
-		queue_base: f.queue_base,
+		units_scroll_bar: form.units_scroll_bar.id,
+		production_list: form.production_list.id,
+		queue_list: form.queue_list.id,
+		improvements_list: form.improvements_list.id,
+		queue_window: form.queue_window.id,
+		unit_animation: form.unit_animation,
+		queue_base: form.queue_base,
 	}
 }
 
@@ -114,20 +114,20 @@ fn members(cx: &UiCx<'_>, id: WindowId) -> Members {
 /// the order of their places: the strategic resources' button's pictures,
 /// the previous, next, City View and close buttons', and the bars.
 fn bar_sprites(cx: &UiCx<'_>, id: WindowId) -> Vec<Held<Sprite>> {
-	let f = cx.ui.windows.part::<CityManagementWindow>(id);
+	let form = cx.ui.windows.part::<CityManagementWindow>(id);
 	let mut sprites = Vec::new();
-	sprites.extend(f.resources_pictures);
-	sprites.extend(f.previous_pictures);
-	sprites.extend(f.next_pictures);
-	sprites.extend(f.city_view_pictures);
-	sprites.extend(f.close_pictures);
+	sprites.extend(form.resources_pictures);
+	sprites.extend(form.previous_pictures);
+	sprites.extend(form.next_pictures);
+	sprites.extend(form.city_view_pictures);
+	sprites.extend(form.close_pictures);
 	sprites.extend([
-		f.bottom_bar,
-		f.bottom_alpha,
-		f.top_bar,
-		f.top_alpha,
-		f.queue_box,
-		f.queue_bar,
+		form.bottom_bar,
+		form.bottom_alpha,
+		form.top_bar,
+		form.top_alpha,
+		form.queue_box,
+		form.queue_bar,
 	]);
 	sprites
 }
@@ -161,9 +161,9 @@ impl CityManagementWindow {
 		for sprite in bar_sprites(cx, id) {
 			construct_sprite(cx, sprite);
 		}
-		let f = cx.ui.windows.part_mut::<CityManagementWindow>(id);
-		f.sprite_6664 = Sprite::new();
-		f.sprite_6690 = Sprite::new();
+		let form = cx.ui.windows.part_mut::<CityManagementWindow>(id);
+		form.sprite_6664 = Sprite::new();
+		form.sprite_6690 = Sprite::new();
 		ScrollBar::construct(cx, m.units_scroll_bar);
 		ProductionList::construct(cx, m.production_list);
 		CityWindowListBox::construct(cx, m.queue_list);
@@ -173,28 +173,28 @@ impl CityManagementWindow {
 		cx.es.animations[m.unit_animation.0] = animation;
 		construct_sprite(cx, m.queue_base);
 
-		let f = cx.ui.windows.part_mut::<CityManagementWindow>(id);
-		f.city = None;
-		f.started_up = 0;
-		f.list_shown = 0;
-		f.queue_shown = 0;
-		f.adding_to_queue = 0;
-		f.is_open = 0;
-		f.tip_shown = 0;
-		f.hover_citizen = -1;
-		f.citizens_due = 0;
-		f.line_copy = None;
-		f.opener = 0;
-		f.improvement_icons_small = None;
-		f.improvement_icons_large = None;
-		f.luxury_icons = None;
-		f.section_labels = Default::default();
-		f.city_name_texts = Default::default();
-		f.culture_texts = Default::default();
-		f.queue_texts = Default::default();
-		f.garrison_texts = Default::default();
+		let form = cx.ui.windows.part_mut::<CityManagementWindow>(id);
+		form.city = None;
+		form.started_up = 0;
+		form.list_shown = 0;
+		form.queue_shown = 0;
+		form.adding_to_queue = 0;
+		form.is_open = 0;
+		form.tip_shown = 0;
+		form.hover_citizen = -1;
+		form.citizens_due = 0;
+		form.line_copy = None;
+		form.opener = 0;
+		form.improvement_icons_small = None;
+		form.improvement_icons_large = None;
+		form.luxury_icons = None;
+		form.section_labels = Default::default();
+		form.city_name_texts = Default::default();
+		form.culture_texts = Default::default();
+		form.queue_texts = Default::default();
+		form.garrison_texts = Default::default();
 		// The paths it read its art from last: none yet.
-		for path in &mut f.paths {
+		for path in &mut form.paths {
 			path.data_mut()[0] = 0;
 		}
 	}
@@ -205,13 +205,13 @@ impl CityManagementWindow {
 		write_vtables(cx, id);
 		// Its texts of Text\labels.txt, each a block of the heap, and the
 		// copy of a line.
-		let f = cx.ui.windows.part_mut::<CityManagementWindow>(id);
-		f.section_labels = Default::default();
-		f.city_name_texts = Default::default();
-		f.culture_texts = Default::default();
-		f.queue_texts = Default::default();
-		f.garrison_texts = Default::default();
-		f.line_copy = None;
+		let form = cx.ui.windows.part_mut::<CityManagementWindow>(id);
+		form.section_labels = Default::default();
+		form.city_name_texts = Default::default();
+		form.culture_texts = Default::default();
+		form.queue_texts = Default::default();
+		form.garrison_texts = Default::default();
+		form.line_copy = None;
 		// Its arrays of sprites of new[], by their deleting destructors.
 		CityManagementWindow::delete_sprite_array(cx, id, |f| &mut f.improvement_icons_small);
 		CityManagementWindow::delete_sprite_array(cx, id, |f| &mut f.improvement_icons_large);
@@ -228,9 +228,9 @@ impl CityManagementWindow {
 		ProductionList::destruct(cx, m.production_list);
 		ScrollBar::destruct(cx, m.units_scroll_bar);
 		let es = &mut *cx.es;
-		let f = cx.ui.windows.part_mut::<CityManagementWindow>(id);
-		f.sprite_6690.destruct(es);
-		f.sprite_6664.destruct(es);
+		let form = cx.ui.windows.part_mut::<CityManagementWindow>(id);
+		form.sprite_6690.destruct(es);
+		form.sprite_6664.destruct(es);
 		for sprite in bar_sprites(cx, id).into_iter().rev() {
 			destruct_sprite(cx, sprite);
 		}

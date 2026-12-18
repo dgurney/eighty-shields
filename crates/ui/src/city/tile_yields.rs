@@ -119,8 +119,8 @@ pub fn draw_tile_yields(
 			for _ in 0..n {
 				at -= sprite(cx, icon).origin_x;
 				draw(cx, k, at);
-				let s = sprite(cx, icon);
-				at += s.origin_x + s.trimmed_width;
+				let sprite_data = sprite(cx, icon);
+				at += sprite_data.origin_x + sprite_data.trimmed_width;
 			}
 		}
 	} else {

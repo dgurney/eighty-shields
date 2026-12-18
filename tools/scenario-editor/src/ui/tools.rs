@@ -137,8 +137,9 @@ impl Tools {
 			Mode::Select | Mode::Move(_) => false,
 		};
 		let selection = match self.selection {
-			Selection::Object(o)
-				if before.rows(o.tag).get(o.id) != after.data.rows(o.tag).get(o.id) =>
+			Selection::Object(object)
+				if before.rows(object.tag).get(object.id)
+					!= after.data.rows(object.tag).get(object.id) =>
 			{
 				Selection::Automatic
 			}
@@ -258,10 +259,11 @@ impl Editor {
 		let cell = view.world.as_ref()?.cells.get(tile)?;
 		match self.tools.selection {
 			Selection::Tile => return None,
-			Selection::Object(o) => {
+			Selection::Object(object) => {
 				let data = view.document.data();
-				let row = data.rows(o.tag).get(o.id)?;
-				return (crate::layout::tile_of(data, o.tag, row) == Some(tile)).then_some(o);
+				let row = data.rows(object.tag).get(object.id)?;
+				return (crate::layout::tile_of(data, object.tag, row) == Some(tile))
+					.then_some(object);
 			}
 			Selection::Automatic => {}
 		}

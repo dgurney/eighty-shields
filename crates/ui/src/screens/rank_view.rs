@@ -153,8 +153,8 @@ fn frames_of(cx: &UiCx<'_>, flc: civ3_engine::flc::FlicAnimRef) -> u32 {
 
 /// The screen player's score's bulbs, before floor.
 fn score_bulbs(cx: &UiCx<'_>) -> f64 {
-	let p = civ3_game::state::player(cx.gs, cx.ui.screen_player() as u32);
-	f64::from(p.score.get()) * f64::from(BULBS_A_POINT)
+	let leader = civ3_game::state::player(cx.gs, cx.ui.screen_player() as u32);
+	f64::from(leader.score.get()) * f64::from(BULBS_A_POINT)
 }
 
 fn bulbs_held(cx: &UiCx<'_>) -> f64 {
@@ -591,9 +591,9 @@ impl RankView {
 			"rank_view_draw_smash",
 		);
 		set_font(cx, id, HEADING_FONT);
-		let r = lay_out(cx, id);
-		let floor_y = BANNER_FLOOR - r.height;
-		let raised_y = (RankView::BULB_COUNT - lit) * r.height + r.top;
+		let layout = lay_out(cx, id);
+		let floor_y = BANNER_FLOOR - layout.height;
+		let raised_y = (RankView::BULB_COUNT - lit) * layout.height + layout.top;
 		let bx = banner_x(cx, id);
 		let mut frame = 0;
 		set_font(cx, id, RANK_FONT);
@@ -602,7 +602,7 @@ impl RankView {
 			for k in 0..count {
 				let sprite = bulb(cx, id, k);
 				draw_at(cx, sprite, id, BULBS_X, 0);
-				let y = sprite_height(cx, banner(cx, id, 0)) * row + r.text_dy + r.top;
+				let y = sprite_height(cx, banner(cx, id, 0)) * row + layout.text_dy + layout.top;
 				draw_title(cx, id, labels::RANK_TITLES + 4 * k as u32, y);
 				row -= 1;
 			}
@@ -654,7 +654,7 @@ impl RankView {
 					cx,
 					id,
 					labels::RANK_TITLES.wrapping_add(4 * at as u32),
-					r.text_dy + y,
+					layout.text_dy + y,
 				);
 			}
 		} else {

@@ -355,10 +355,10 @@ impl CityManagementWindow {
 			None,
 		);
 		dispatch::hide(cx, id);
-		let f = cx.ui.windows.part_mut::<CityManagementWindow>(id);
-		f.hover_unit_row = -1;
-		f.cursor_set = 0;
-		let units = f.units_scroll_bar.id;
+		let form = cx.ui.windows.part_mut::<CityManagementWindow>(id);
+		form.hover_unit_row = -1;
+		form.cursor_set = 0;
+		let units = form.units_scroll_bar.id;
 		scroll_bar_defaults_small(cx);
 		ScrollBar::create(
 			cx,
@@ -376,12 +376,12 @@ impl CityManagementWindow {
 		let list_bar = cx.ui.list_bar_sprite;
 		cx.ui.windows.part_mut::<ScrollBar>(units).colors[1] = Some(list_bar);
 		dispatch::hide(cx, units);
-		let f = cx.ui.windows.part_mut::<CityManagementWindow>(id);
-		f.first_unit_row = 0;
-		f.culture_group = -1;
-		f.art_culture_group = -1;
-		f.era = -1;
-		f.art_era = -1;
+		let form = cx.ui.windows.part_mut::<CityManagementWindow>(id);
+		form.first_unit_row = 0;
+		form.culture_group = -1;
+		form.art_culture_group = -1;
+		form.era = -1;
+		form.art_era = -1;
 		let (w, h) = (the_screen_width(cx), the_screen_height(cx));
 		surface.init(cx, w as u32, h as u32, 0, 1, 0);
 		let path = Scenario::resolve(&mut cx.rules(), STR_ART_CITY_BACKGROUND, true).to_vec();
@@ -411,8 +411,8 @@ impl CityManagementWindow {
 		surface.close(cx.es);
 		CityManagementWindow::place_boxes(cx, id);
 		let (x, y) = CityManagementWindow::background_corner(cx, id);
-		let f = cx.ui.windows.part::<CityManagementWindow>(id);
-		let (queue, b, queue_box) = (f.queue_window.id, f.queue_window_box, f.queue_box);
+		let form = cx.ui.windows.part::<CityManagementWindow>(id);
+		let (queue, b, queue_box) = (form.queue_window.id, form.queue_window_box, form.queue_box);
 		let mut rect = UiRect {
 			left: b[0],
 			top: b[1],
@@ -459,34 +459,34 @@ impl CityManagementWindow {
 			None => 1,
 		};
 		let left_end = x - places * 0x19 + 0x200;
-		let f = cx.ui.windows.part_mut::<CityManagementWindow>(id);
-		f.map_box = [x, y + 0x5c, x + 0x3ff, y + 0x1fc];
-		f.citizens_box = [
+		let form = cx.ui.windows.part_mut::<CityManagementWindow>(id);
+		form.map_box = [x, y + 0x5c, x + 0x3ff, y + 0x1fc];
+		form.citizens_box = [
 			left_end,
 			y + 0x1b1,
 			left_end + (places * 5 + 10) * 10,
 			y + 0x1e3,
 		];
-		f.bottom_fade_bar_box = [x, y + 0x1e8, x + 0x400, y + 0x1fc];
-		f.top_fade_bar_box = [x, y + 0x5c, x + 0x400, y + 0x74];
-		f.improvements_box = [x + 2, y + 0x200, x + 0x98, y + 0x304];
-		f.luxuries_column_box = [x + 0x9b, y + 0x20a, x + 0x114, y + 1];
-		f.culture_box = [x + 0x2c6, y + 1, x + 0x346, y + 0x58];
-		f.shields_box = [x + 0x11a, y + 0x1fe, x + 0x341, y + 0x23a];
-		f.zero_height_box = [x + 0x11a, y + 0x168, x + 0x37f, y + 0x168];
-		f.surplus_box = [x + 0x217, y + 0x23a, x + 0x303, y + 0x24e];
-		f.eaten_box = [x + 0x120, y + 0x23a, x + 0x1f8, y + 0x24e];
-		f.commerce_box = [x + 0x11a, y + 0x25e, x + 0x2be, y + 0x300];
-		f.tax_box = [x + 0x1e4, y + 0x26d, x + 0x2a2, y + 0x281];
-		f.science_box = [x + 0x1e4, y + 0x28c, x + 0x2a2, y + 0x2a0];
-		f.luxury_box = [x + 0x1e4, y + 0x2ad, x + 0x2a2, y + 0x2c1];
-		f.corruption_box = [x + 0x12a, y + 0x28d, x + 0x1be, y + 0x2a9];
-		f.food_box = [x + 0x303, y + 0x243, x + 0x384, y + 0x2f8];
-		f.shields_stock_box = [x + 0x387, y + 0x26d, x + 0x400, y + 0x300];
-		f.units_box = [x + 0x127, y + 0x2cb, x + 0x300, y + 0x300];
-		f.pollution_box = [x + 0x8e, y + 0x2d6, x + 0x118, y + 0x300];
-		f.lower_panel_box = [x, y + 0x1fc, x + 0x400, y + 0x300];
-		f.queue_window_box = [x + 0x32e, y + 0x80, x + 0x3f9, y + 0x1e8];
+		form.bottom_fade_bar_box = [x, y + 0x1e8, x + 0x400, y + 0x1fc];
+		form.top_fade_bar_box = [x, y + 0x5c, x + 0x400, y + 0x74];
+		form.improvements_box = [x + 2, y + 0x200, x + 0x98, y + 0x304];
+		form.luxuries_column_box = [x + 0x9b, y + 0x20a, x + 0x114, y + 1];
+		form.culture_box = [x + 0x2c6, y + 1, x + 0x346, y + 0x58];
+		form.shields_box = [x + 0x11a, y + 0x1fe, x + 0x341, y + 0x23a];
+		form.zero_height_box = [x + 0x11a, y + 0x168, x + 0x37f, y + 0x168];
+		form.surplus_box = [x + 0x217, y + 0x23a, x + 0x303, y + 0x24e];
+		form.eaten_box = [x + 0x120, y + 0x23a, x + 0x1f8, y + 0x24e];
+		form.commerce_box = [x + 0x11a, y + 0x25e, x + 0x2be, y + 0x300];
+		form.tax_box = [x + 0x1e4, y + 0x26d, x + 0x2a2, y + 0x281];
+		form.science_box = [x + 0x1e4, y + 0x28c, x + 0x2a2, y + 0x2a0];
+		form.luxury_box = [x + 0x1e4, y + 0x2ad, x + 0x2a2, y + 0x2c1];
+		form.corruption_box = [x + 0x12a, y + 0x28d, x + 0x1be, y + 0x2a9];
+		form.food_box = [x + 0x303, y + 0x243, x + 0x384, y + 0x2f8];
+		form.shields_stock_box = [x + 0x387, y + 0x26d, x + 0x400, y + 0x300];
+		form.units_box = [x + 0x127, y + 0x2cb, x + 0x300, y + 0x300];
+		form.pollution_box = [x + 0x8e, y + 0x2d6, x + 0x118, y + 0x300];
+		form.lower_panel_box = [x, y + 0x1fc, x + 0x400, y + 0x300];
+		form.queue_window_box = [x + 0x32e, y + 0x80, x + 0x3f9, y + 0x1e8];
 	}
 }
 
@@ -599,13 +599,13 @@ pub fn map_renderer_init(cx: &mut UiCx<'_>, left: i32, top: i32, width: i32, hei
 			s.init(calls, width as u32, height as u32, 0x10, 1, 0)
 		})
 	});
-	let r = &mut cx.gs.scenario.map.renderer;
-	r.area_left = left;
-	r.area_top = top;
-	r.area_right = left + width;
-	r.area_bottom = top + height;
-	init_painter(r, Some(TheMap));
-	r.city = None;
+	let renderer = &mut cx.gs.scenario.map.renderer;
+	renderer.area_left = left;
+	renderer.area_top = top;
+	renderer.area_right = left + width;
+	renderer.area_bottom = top + height;
+	init_painter(renderer, Some(TheMap));
+	renderer.city = None;
 }
 
 /// The screens' part of the scenario's start-up, in its order: the main

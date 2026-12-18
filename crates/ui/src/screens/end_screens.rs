@@ -61,13 +61,13 @@ fn add_campaign_win(cx: &mut UiCx<'_>) {
 	if let Some(dot) = basename.iter().rposition(|&b| b == b'.') {
 		name.data_mut()[dot] = 0;
 	}
-	let p = &cx.gs.players[screen as usize];
+	let leader = &cx.gs.players[screen as usize];
 	let score = if cx.gs.game.flags & POINT_GAMES != 0 {
-		p.victory_points[0]
+		leader.victory_points[0]
 	} else {
-		ftol(f64::from(p.score.get()))
+		ftol(f64::from(leader.score.get()))
 	};
-	let (race, difficulty) = (p.race, p.difficulty);
+	let (race, difficulty) = (leader.race, leader.difficulty);
 	let end_kind = cx.gs.game.end_kind;
 	if !CampaignRecord::add_better_record(
 		&mut cx.rules(),

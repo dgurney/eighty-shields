@@ -70,8 +70,8 @@ fn center_on(cx: &mut UiCx<'_>, unit: UnitRef) {
 fn hide_list_bars(cx: &mut UiCx<'_>, id: WindowId) {
 	for k in 0..6 {
 		let (ours, theirs) = {
-			let s = screen(cx, id);
-			(s.row_bars[0][k].id, s.row_bars[1][k].id)
+			let screen_data = screen(cx, id);
+			(screen_data.row_bars[0][k].id, screen_data.row_bars[1][k].id)
 		};
 		dispatch::hide(cx, ours);
 		dispatch::hide(cx, theirs);
@@ -118,9 +118,9 @@ fn frame_menu<T>(cx: &mut UiCx<'_>, f: impl FnOnce(&mut UiCx<'_>, WindowId) -> T
 
 /// The two lists made anew, with no leaders kept.
 fn reset_lists(cx: &mut UiCx<'_>, id: WindowId) {
-	let s = screen_mut(cx, id);
-	s.leader_count = 0;
-	s.first_leader = None;
+	let screen = screen_mut(cx, id);
+	screen.leader_count = 0;
+	screen.first_leader = None;
 	rows_reset(cx, id, false);
 	rows_reset(cx, id, true);
 }
@@ -148,14 +148,18 @@ impl MilitaryAdvisor {
 				if !left && screen(cx, id).shown_player == -1 {
 					return;
 				}
-				let s = screen_mut(cx, id);
-				let cities = (if left { s.our_cities } else { s.shown_cities }) != 0;
-				let side = usize::from(!left);
-				let limit = s.panel_row_limits[side + if cities { 0 } else { 2 }];
-				let page = if cities {
-					&mut s.first_city_row[side]
+				let screen_data = screen_mut(cx, id);
+				let cities = (if left {
+					screen_data.our_cities
 				} else {
-					&mut s.first_type_row[side]
+					screen_data.shown_cities
+				}) != 0;
+				let side = usize::from(!left);
+				let limit = screen_data.panel_row_limits[side + if cities { 0 } else { 2 }];
+				let page = if cities {
+					&mut screen_data.first_city_row[side]
+				} else {
+					&mut screen_data.first_type_row[side]
 				};
 				if wheel_value(page, limit, if delta <= 0 { -1 } else { 1 }) {
 					reset_row_scrolls(cx, id);
@@ -173,30 +177,34 @@ impl MilitaryAdvisor {
 		for k in 0..8 {
 			// The wheel also tests the first two adjacent name rectangles.
 			let rect: UiRect = {
-				let s = screen(cx, id);
+				let screen_data = screen(cx, id);
 				let (hit_rows, name_rows) = if left {
-					(&s.our_hit_rows, &s.our_city_names)
+					(&screen_data.our_hit_rows, &screen_data.our_city_names)
 				} else {
-					(&s.shown_hit_rows, &s.shown_city_names)
+					(&screen_data.shown_hit_rows, &screen_data.shown_city_names)
 				};
 				if k < 6 { hit_rows[k] } else { name_rows[k - 6] }
 			};
 			if x < rect.left || x > rect.right || y > rect.bottom || y < rect.top {
 				continue;
 			}
-			let s = screen_mut(cx, id);
-			let cities = (if left { s.our_cities } else { s.shown_cities }) != 0;
+			let screen_data = screen_mut(cx, id);
+			let cities = (if left {
+				screen_data.our_cities
+			} else {
+				screen_data.shown_cities
+			}) != 0;
 			let column = 6 * (side + if cities { 0 } else { 2 }) + k;
 			let range = 6 * side + k;
 			let limit = if range < 12 {
-				s.row_ranges[range / 6][range % 6]
+				screen_data.row_ranges[range / 6][range % 6]
 			} else {
-				s.capture_ranges[range - 12]
+				screen_data.capture_ranges[range - 12]
 			};
 			let position = if column < 24 {
-				&mut s.row_columns[column / 6][column % 6]
+				&mut screen_data.row_columns[column / 6][column % 6]
 			} else {
-				&mut s.panel_columns[column - 24]
+				&mut screen_data.panel_columns[column - 24]
 			};
 			if wheel_value(position, limit, delta) {
 				dispatch::redraw(cx, id);
@@ -210,13 +218,13 @@ impl MilitaryAdvisor {
 			(0x24c, 0x304, 0x3ac)
 		};
 		let panel = 2 * side;
-		let s = screen_mut(cx, id);
+		let screen_data = screen_mut(cx, id);
 		let changed = if x >= first && x <= middle && in_y {
-			let limit = s.capture_ranges[panel];
-			wheel_value(&mut s.panel_columns[panel], limit, delta)
+			let limit = screen_data.capture_ranges[panel];
+			wheel_value(&mut screen_data.panel_columns[panel], limit, delta)
 		} else if x >= middle && x <= end && in_y {
-			let limit = s.capture_ranges[panel + 1];
-			wheel_value(&mut s.panel_columns[panel + 1], limit, delta)
+			let limit = screen_data.capture_ranges[panel + 1];
+			wheel_value(&mut screen_data.panel_columns[panel + 1], limit, delta)
 		} else {
 			false
 		};
@@ -229,8 +237,8 @@ impl MilitaryAdvisor {
 	/// word box's, the tabs lit, the player chooser lit, the leaders'
 	/// panel's cursor, and the unit or city under the pointer kept, with
 	/// their sounds.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, raw_x: u32, raw_y: u32) {
+		let (x, y) = (raw_x as i32, raw_y as i32);
 		// What the region and the hit test leave, where the original's frame
 		// has them.
 		let mut unit_at: Option<UnitRef>;
@@ -327,8 +335,8 @@ impl MilitaryAdvisor {
 			}
 		}
 		let (pointed, lit) = {
-			let s = screen(cx, id);
-			(s.pointed_tab, s.highlighted_tab)
+			let screen_data = screen(cx, id);
+			(screen_data.pointed_tab, screen_data.highlighted_tab)
 		};
 		if pointed != lit {
 			screen_mut(cx, id).highlighted_tab = pointed;
@@ -349,8 +357,8 @@ impl MilitaryAdvisor {
 		MilitaryAdvisor::hit(cx, id, x, y, &mut unit_at, &mut city_at);
 		let (unit, city) = (unit_at, city_at);
 		let (hovered_unit, hovered_city) = {
-			let s = screen(cx, id);
-			(s.hovered_unit, s.hovered_city)
+			let screen_data = screen(cx, id);
+			(screen_data.hovered_unit, screen_data.hovered_city)
 		};
 		if hovered_unit != unit || hovered_city != city {
 			let who = match (unit, city) {
@@ -366,9 +374,9 @@ impl MilitaryAdvisor {
 				};
 				set_area(cx, -1);
 			}
-			let s = screen_mut(cx, id);
-			s.hovered_unit = unit;
-			s.hovered_city = city;
+			let screen_data = screen_mut(cx, id);
+			screen_data.hovered_unit = unit;
+			screen_data.hovered_city = city;
 			refresh(cx);
 		}
 		let form = advisors(cx);
@@ -387,15 +395,15 @@ impl MilitaryAdvisor {
 			dispatch::redraw(cx, id);
 			PullDown::init(cx, menu, None);
 			let mut count = 0;
-			for p in 1..32 {
+			for player_slot in 1..32 {
 				let me = screen_player(cx);
 				let in_game = cx.gs.game.active_players
-					& (1u32 << (player(cx.gs, p as u32).id as u32 & 31))
+					& (1u32 << (player(cx.gs, player_slot as u32).id as u32 & 31))
 					!= 0;
-				if !in_game || p == me {
+				if !in_game || player_slot == me {
 					continue;
 				}
-				if player(cx.gs, me as u32).contact[p as usize] & 1 == 0 {
+				if player(cx.gs, me as u32).contact[player_slot as usize] & 1 == 0 {
 					if is_multiplayer(cx.gs) {
 						continue;
 					}
@@ -412,10 +420,10 @@ impl MilitaryAdvisor {
 				temp_append(cx, STR_SPACE.get());
 				temp_append(cx, STR_COLON_SHORT);
 				temp_append(cx, STR_SPACE.get());
-				let name = Leader::civ_formal_name(&mut cx.rules(), p);
+				let name = Leader::civ_formal_name(&mut cx.rules(), player_slot);
 				temp_append(cx, &name);
 				let text = temp(cx);
-				PullDown::add_item(cx, menu, p, Some(&text), false, None);
+				PullDown::add_item(cx, menu, player_slot, Some(&text), false, None);
 				count += 1;
 			}
 			if count != 0 {
@@ -445,18 +453,20 @@ impl MilitaryAdvisor {
 		let (mut at_x, mut at_y) = (x, y);
 		frame_menu(cx, |cx, menu| {
 			PullDown::init(cx, menu, None);
-			if let Some(u) = unit {
+			if let Some(unit_ref) = unit {
 				let can = |cx: &mut UiCx<'_>, command: u32| {
-					Unit::can_perform_action(&mut cx.rules(), u, command)
+					Unit::can_perform_action(&mut cx.rules(), unit_ref, command)
 				};
-				let r#type = cx.gs.units[u].r#type;
+				let r#type = cx.gs.units[unit_ref].r#type;
 				let type_name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 				let me = screen_player(cx);
-				if cx.gs.units[u].owner == me && Unit::containing_army(cx.gs, u).is_none() {
+				if cx.gs.units[unit_ref].owner == me
+					&& Unit::containing_army(cx.gs, unit_ref).is_none()
+				{
 					temp_clear(cx);
 					// The activation's label (Labels 0x400 or 0x3fc), empty
 					// where the labels have none.
-					let orders = cx.gs.units[u].orders;
+					let orders = cx.gs.units[unit_ref].orders;
 					let activate = label_at(
 						cx,
 						if orders == Unit::FORTIFIED {
@@ -467,15 +477,15 @@ impl MilitaryAdvisor {
 					);
 					temp_append(cx, &activate);
 					temp_append(cx, STR_SPACE.get());
-					let name = if cx.gs.units[u].name[0] != 0 {
-						cx.gs.units[u].name.view().to_vec()
+					let name = if cx.gs.units[unit_ref].name[0] != 0 {
+						cx.gs.units[unit_ref].name.view().to_vec()
 					} else {
 						type_name
 					};
 					temp_append(cx, &name);
 					temp_append(cx, STR_SPACE.get());
 					temp_append(cx, STR_SPACE.get());
-					temp_append_int(cx, Unit::attack_strength(cx.gs, u));
+					temp_append_int(cx, Unit::attack_strength(cx.gs, unit_ref));
 					let bombard = scenario::unit_type(cx.gs, r#type).bombard_strength;
 					if bombard > 0 {
 						temp_append(cx, STR_OPEN_PAREN.get());
@@ -483,11 +493,11 @@ impl MilitaryAdvisor {
 						temp_append(cx, STR_CLOSE_PAREN.get());
 					}
 					temp_append(cx, STR_DOT.get());
-					temp_append_int(cx, Unit::defence_strength(cx.gs, u));
+					temp_append_int(cx, Unit::defence_strength(cx.gs, unit_ref));
 					temp_append(cx, STR_DOT.get());
 					let rate = cx.gs.scenario.rules.road_movement_rate;
-					let used = cx.gs.units[u].moves_used;
-					let max = Unit::max_move_points(cx.gs, u);
+					let used = cx.gs.units[unit_ref].moves_used;
+					let max = Unit::max_move_points(cx.gs, unit_ref);
 					let left = clamp_int(max - used, 0, 0x270f);
 					if rate == 0 {
 						divide_error("MilitaryAdvisor::unit_right_click_menu");
@@ -495,7 +505,7 @@ impl MilitaryAdvisor {
 					temp_append_int(cx, (left + rate - 1) / rate);
 					temp_append(cx, STR_SLASH.get());
 					let rate2 = cx.gs.scenario.rules.road_movement_rate;
-					let most = Unit::max_move_points(cx.gs, u);
+					let most = Unit::max_move_points(cx.gs, unit_ref);
 					if rate2 == 0 {
 						divide_error("MilitaryAdvisor::unit_right_click_menu");
 					}
@@ -506,7 +516,7 @@ impl MilitaryAdvisor {
 						let text = label(cx, id, 15);
 						PullDown::add_item(cx, menu, 2, Some(&text), false, None);
 					}
-					if cx.gs.units[u].orders != Unit::FORTIFIED && can(cx, 4) {
+					if cx.gs.units[unit_ref].orders != Unit::FORTIFIED && can(cx, 4) {
 						let text = label(cx, id, 16);
 						PullDown::add_item(cx, menu, 1, Some(&text), false, None);
 					}
@@ -515,13 +525,13 @@ impl MilitaryAdvisor {
 						let text = label(cx, id, 17);
 						temp_append(cx, &text);
 						temp_append(cx, STR_SPACE.get());
-						let upgrade = Unit::upgrade_type(cx.gs, u) as u32 as i32;
+						let upgrade = Unit::upgrade_type(cx.gs, unit_ref) as u32 as i32;
 						let name = scenario::unit_type(cx.gs, upgrade).name.view().to_vec();
 						temp_append(cx, &name);
 						temp_append(cx, STR_SPACE.get());
 						let text = label(cx, id, 18);
 						temp_append(cx, &text);
-						let cost = Unit::upgrade_cost(cx.gs, u);
+						let cost = Unit::upgrade_cost(cx.gs, unit_ref);
 						temp_append_int(cx, cost);
 						temp_append(cx, STR_SPACE.get());
 						let text = label(cx, id, 19);
@@ -536,7 +546,7 @@ impl MilitaryAdvisor {
 				let text = label(cx, id, 31);
 				temp_append(cx, &text);
 				temp_append(cx, STR_SPACE.get());
-				let r#type = cx.gs.units[u].r#type;
+				let r#type = cx.gs.units[unit_ref].r#type;
 				let name = scenario::unit_type(cx.gs, r#type).name.view().to_vec();
 				temp_append(cx, &name);
 				let text = temp(cx);
@@ -704,15 +714,15 @@ impl MilitaryAdvisor {
 				}
 				4 => {
 					MilitaryAdvisor::choose_player(cx, id);
-					let s = screen_mut(cx, id);
-					s.first_city_row[1] = 0;
-					s.first_type_row[1] = 0;
+					let screen_data = screen_mut(cx, id);
+					screen_data.first_city_row[1] = 0;
+					screen_data.first_type_row[1] = 0;
 					for k in 0..6 {
 						let bar = screen(cx, id).row_bars[1][k].id;
 						dispatch::hide(cx, bar);
-						let s = screen_mut(cx, id);
-						s.row_columns[1][k] = 0;
-						s.row_columns[3][k] = 0;
+						let screen_data = screen_mut(cx, id);
+						screen_data.row_columns[1][k] = 0;
+						screen_data.row_columns[3][k] = 0;
 					}
 					hide_list_bars(cx, id);
 					dispatch::redraw(cx, id);
@@ -742,68 +752,116 @@ impl MilitaryAdvisor {
 	/// state cleared, its rectangles, regions and rows placed, its bars and
 	/// close button made.
 	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
-		let s = screen_mut(cx, id);
-		s.leader_count = 0;
-		s.first_leader = None;
+		let screen_data = screen_mut(cx, id);
+		screen_data.leader_count = 0;
+		screen_data.first_leader = None;
 		rows_reset(cx, id, false);
 		rows_reset(cx, id, true);
-		let s = screen_mut(cx, id);
-		s.unused_tip_text.data_mut()[0] = 0;
-		s.map_cursor = 0;
-		s.closing = 0;
-		let base = &mut s.advisor;
+		let screen_data = screen_mut(cx, id);
+		screen_data.unused_tip_text.data_mut()[0] = 0;
+		screen_data.map_cursor = 0;
+		screen_data.closing = 0;
+		let base = &mut screen_data.advisor;
 		base.said_at = 0;
 		base.faded_at = 0;
 		base.fade = 0;
 		base.fading = 0;
-		s.sounded_unit = None;
-		s.sounded_city = None;
-		s.pointed_tab = -1;
-		s.highlighted_tab = -1;
-		s.advisor.mouse_away = -1;
+		screen_data.sounded_unit = None;
+		screen_data.sounded_city = None;
+		screen_data.pointed_tab = -1;
+		screen_data.highlighted_tab = -1;
+		screen_data.advisor.mouse_away = -1;
 		let (width, height) = (cx.gs.scenario.screen_width, cx.gs.scenario.screen_height);
-		let s = screen_mut(cx, id);
-		s.screen_left = (width - 0x400) / 2;
-		s.panel_row_limits = [0; 4];
-		s.capture_ranges = [0; 4];
-		s.screen_top = (height - 0x300) / 2;
+		let screen_data = screen_mut(cx, id);
+		screen_data.screen_left = (width - 0x400) / 2;
+		screen_data.panel_row_limits = [0; 4];
+		screen_data.capture_ranges = [0; 4];
+		screen_data.screen_top = (height - 0x300) / 2;
 		scroll_bar_defaults_small(cx);
 		screen_mut(cx, id).row_ranges = [[0; 6]; 2];
 		let font = advisor_text::font(cx, 0xa);
-		let s = screen_mut(cx, id);
-		s.caption_font = font;
+		let screen_data = screen_mut(cx, id);
+		screen_data.caption_font = font;
 		let set_rect = |rect: &mut UiRect, l: i32, t: i32, r: i32, b: i32| {
 			rect.left = l;
 			rect.top = t;
 			rect.right = r;
 			rect.bottom = b;
 		};
-		set_rect(&mut s.leader_controls[0], 0x184, 0x5c, 0x21a, 0x8a);
-		set_rect(&mut s.leader_controls[1], 0x184, 0x8e, 0x21a, 0xbc);
-		set_rect(&mut s.leader_controls[2], 0x224, 0x6e, 0x320, 0xd0);
-		set_rect(&mut s.our_heading, 0x4f, 0xf9, 0x211, 0x121);
-		set_rect(&mut s.shown_heading, 0x230, 0xf9, 0x3bb, 0x121);
-		set_rect(&mut s.tabs[0], 0x9d, 0x141, 0xb5, 0x14d);
-		set_rect(&mut s.tabs[1], 0xc2, 0x141, 0xda, 0x14d);
-		set_rect(&mut s.tabs[2], 0x25a, 0x141, 0x272, 0x14d);
-		set_rect(&mut s.tabs[3], 0x27f, 0x141, 0x297, 0x14d);
-		set_rect(&mut s.unused_header_box, 0x29a, 0, 0x42a, 0x7d);
-		set_rect(&mut s.leaders_panel, 0x26e, 0x90, 0x322, 0xc5);
-		set_rect(&mut s.leader_controls[3], 0x238, 0x104, 0x244, 0x11c);
-		set_rect(&mut s.chooser_box, 0x24c, 0x104, 0x260, 0x118);
-		set_rect(&mut s.capture_panels[0], 0x9c, 0x2a9, 0x136, 0x2c9);
-		set_rect(&mut s.capture_panels[1], 0x154, 0x2a9, 0x1ac, 0x2c9);
-		set_rect(&mut s.capture_panels[2], 0x262, 0x2a9, 0x2fc, 0x2c9);
-		set_rect(&mut s.capture_panels[3], 0x31a, 0x2a9, 0x372, 0x2c9);
+		set_rect(
+			&mut screen_data.leader_controls[0],
+			0x184,
+			0x5c,
+			0x21a,
+			0x8a,
+		);
+		set_rect(
+			&mut screen_data.leader_controls[1],
+			0x184,
+			0x8e,
+			0x21a,
+			0xbc,
+		);
+		set_rect(
+			&mut screen_data.leader_controls[2],
+			0x224,
+			0x6e,
+			0x320,
+			0xd0,
+		);
+		set_rect(&mut screen_data.our_heading, 0x4f, 0xf9, 0x211, 0x121);
+		set_rect(&mut screen_data.shown_heading, 0x230, 0xf9, 0x3bb, 0x121);
+		set_rect(&mut screen_data.tabs[0], 0x9d, 0x141, 0xb5, 0x14d);
+		set_rect(&mut screen_data.tabs[1], 0xc2, 0x141, 0xda, 0x14d);
+		set_rect(&mut screen_data.tabs[2], 0x25a, 0x141, 0x272, 0x14d);
+		set_rect(&mut screen_data.tabs[3], 0x27f, 0x141, 0x297, 0x14d);
+		set_rect(&mut screen_data.unused_header_box, 0x29a, 0, 0x42a, 0x7d);
+		set_rect(&mut screen_data.leaders_panel, 0x26e, 0x90, 0x322, 0xc5);
+		set_rect(
+			&mut screen_data.leader_controls[3],
+			0x238,
+			0x104,
+			0x244,
+			0x11c,
+		);
+		set_rect(&mut screen_data.chooser_box, 0x24c, 0x104, 0x260, 0x118);
+		set_rect(
+			&mut screen_data.capture_panels[0],
+			0x9c,
+			0x2a9,
+			0x136,
+			0x2c9,
+		);
+		set_rect(
+			&mut screen_data.capture_panels[1],
+			0x154,
+			0x2a9,
+			0x1ac,
+			0x2c9,
+		);
+		set_rect(
+			&mut screen_data.capture_panels[2],
+			0x262,
+			0x2a9,
+			0x2fc,
+			0x2c9,
+		);
+		set_rect(
+			&mut screen_data.capture_panels[3],
+			0x31a,
+			0x2a9,
+			0x372,
+			0x2c9,
+		);
 		let regions = [
-			s.tabs[0],
-			s.tabs[1],
-			s.tabs[2],
-			s.tabs[3],
-			s.shown_heading,
-			s.leader_controls[0],
-			s.leader_controls[1],
-			s.leader_controls[2],
+			screen_data.tabs[0],
+			screen_data.tabs[1],
+			screen_data.tabs[2],
+			screen_data.tabs[3],
+			screen_data.shown_heading,
+			screen_data.leader_controls[0],
+			screen_data.leader_controls[1],
+			screen_data.leader_controls[2],
 		];
 		for (k, rect) in regions.iter().enumerate() {
 			let map = &mut cx.ui.windows.part_mut::<MilitaryAdvisor>(id).hit_regions;
@@ -819,35 +877,53 @@ impl MilitaryAdvisor {
 				None,
 			);
 		}
-		let s = screen_mut(cx, id);
+		let screen_data = screen_mut(cx, id);
 		for k in 0..6 {
 			let top = 0x165 + 0x2d * k as i32;
 			let bottom = top + 0x2d;
-			set_rect(&mut s.our_hit_rows[k], 0x67, top, 0x211, bottom);
-			set_rect(&mut s.our_city_names[k], 0x67, top, 0xb7, bottom);
-			set_rect(&mut s.our_unit_rows[k], 0xb7, top, 0x211, bottom);
-			set_rect(&mut s.shown_hit_rows[k], 0x225, top, 0x3b0, bottom);
-			set_rect(&mut s.shown_city_names[k], 0x22c, top, 0x27c, bottom);
-			set_rect(&mut s.shown_unit_rows[k], 0x27c, top, 0x3b0, bottom);
+			set_rect(&mut screen_data.our_hit_rows[k], 0x67, top, 0x211, bottom);
+			set_rect(&mut screen_data.our_city_names[k], 0x67, top, 0xb7, bottom);
+			set_rect(&mut screen_data.our_unit_rows[k], 0xb7, top, 0x211, bottom);
+			set_rect(
+				&mut screen_data.shown_hit_rows[k],
+				0x225,
+				top,
+				0x3b0,
+				bottom,
+			);
+			set_rect(
+				&mut screen_data.shown_city_names[k],
+				0x22c,
+				top,
+				0x27c,
+				bottom,
+			);
+			set_rect(
+				&mut screen_data.shown_unit_rows[k],
+				0x27c,
+				top,
+				0x3b0,
+				bottom,
+			);
 		}
 		reset_row_scrolls(cx, id);
-		let s = screen_mut(cx, id);
-		s.shown_player = -1;
-		s.hovered_unit = None;
-		s.hovered_city = None;
+		let screen_data = screen_mut(cx, id);
+		screen_data.shown_player = -1;
+		screen_data.hovered_unit = None;
+		screen_data.hovered_city = None;
 		MilitaryAdvisor::lay_out_rows(cx, id);
 		let advisors_form = advisors(cx);
-		let s = screen_mut(cx, id);
-		s.first_type_row = [0; 2];
-		s.type_row_count = [0; 2];
-		s.first_city_row = [0; 2];
-		s.city_row_count = [0; 2];
-		s.panel_columns = [0; 4];
-		s.our_cities = 1;
-		s.shown_cities = 0;
-		s.minimap = Some(advisors_form);
-		s.chooser_pointed_at = 0;
-		s.chooser_highlighted = 0;
+		let screen_data = screen_mut(cx, id);
+		screen_data.first_type_row = [0; 2];
+		screen_data.type_row_count = [0; 2];
+		screen_data.first_city_row = [0; 2];
+		screen_data.city_row_count = [0; 2];
+		screen_data.panel_columns = [0; 4];
+		screen_data.our_cities = 1;
+		screen_data.shown_cities = 0;
+		screen_data.minimap = Some(advisors_form);
+		screen_data.chooser_pointed_at = 0;
+		screen_data.chooser_highlighted = 0;
 		let make_bar =
 			|cx: &mut UiCx<'_>, bar: WindowId, x: i32, y: i32, w: i32, h: i32, bar_id: i32| {
 				ScrollBar::create(cx, bar, x, y, w, h, Some(id), bar_id, 0);
@@ -855,12 +931,18 @@ impl MilitaryAdvisor {
 		let list_bar = cx.ui.list_bar_sprite;
 		for k in 0..6 {
 			let (bar, other, ours, theirs) = {
-				let s = screen(cx, id);
+				let screen_data = screen(cx, id);
 				(
-					s.row_bars[0][k].id,
-					s.row_bars[1][k].id,
-					(s.our_type_scrolls[k], s.our_city_scrolls[k]),
-					(s.shown_type_scrolls[k], s.shown_city_scrolls[k]),
+					screen_data.row_bars[0][k].id,
+					screen_data.row_bars[1][k].id,
+					(
+						screen_data.our_type_scrolls[k],
+						screen_data.our_city_scrolls[k],
+					),
+					(
+						screen_data.shown_type_scrolls[k],
+						screen_data.shown_city_scrolls[k],
+					),
 				)
 			};
 			let x = ours.0[0];
@@ -882,13 +964,13 @@ impl MilitaryAdvisor {
 		}
 		for k in 0..4 {
 			let (bar, edge) = {
-				let s = screen(cx, id);
+				let screen_data = screen(cx, id);
 				let edge = if k % 2 != 0 {
-					s.right_list_edge
+					screen_data.right_list_edge
 				} else {
-					s.left_list_edge
+					screen_data.left_list_edge
 				};
-				(s.page_bars[k].id, edge)
+				(screen_data.page_bars[k].id, edge)
 			};
 			make_bar(cx, bar, edge.left, edge.top, 0xa, 0x11e, k as i32);
 		}

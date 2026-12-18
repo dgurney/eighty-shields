@@ -91,10 +91,12 @@ pub fn production_done_popup(
 	let name = cx.gs.cities[city].name.view().to_vec();
 	text_param_string(cx.es, 1, &name, NONE as i32, NONE as i32);
 	let pedia = cx.ui.civilopedia.id;
-	let link = |cx: &mut UiCx<'_>, t: i32, k: i32| Civilopedia::entry_index(cx.ui, pedia, t, k);
-	let improvement_link = |cx: &mut UiCx<'_>, b: i32| {
-		let kind = civilopedia_kind(cx.gs, b as u32) as i32;
-		link(cx, b, kind)
+	let link = |cx: &mut UiCx<'_>, unit_type: i32, k: i32| {
+		Civilopedia::entry_index(cx.ui, pedia, unit_type, k)
+	};
+	let improvement_link = |cx: &mut UiCx<'_>, building_id: i32| {
+		let kind = civilopedia_kind(cx.gs, building_id as u32) as i32;
+		link(cx, building_id, kind)
 	};
 	let unit_name =
 		(r#type == City::UNIT).then(|| scenario::unit_type(cx.gs, id).name.view().to_vec());
@@ -107,8 +109,8 @@ pub fn production_done_popup(
 		text_param_link(cx.es, 0, &unit_name.unwrap_or_default(), target);
 	}
 	let (next_type, next) = {
-		let c = &cx.gs.cities[city];
-		(c.order.r#type, c.order.id)
+		let city_data = &cx.gs.cities[city];
+		(city_data.order.r#type, city_data.order.id)
 	};
 	if next_type == City::IMPROVEMENT {
 		let target = improvement_link(cx, next);
@@ -145,8 +147,8 @@ pub fn production_done_popup(
 		picture(cx, icon);
 	}
 	let (x, y) = {
-		let c = &cx.gs.cities[city];
-		(i32::from(c.x), i32::from(c.y))
+		let city_data = &cx.gs.cities[city];
+		(i32::from(city_data.x), i32::from(city_data.y))
 	};
 	crate::main_screen::Console::show_tile(cx, main, x, y);
 	let shown = BasePopup::exec(cx, popup, 0, None) as u32;

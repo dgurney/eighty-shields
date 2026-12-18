@@ -101,10 +101,10 @@ pub(crate) fn draw_frame_lines(
 /// its parent's surface under a box with the window flag 0x80000, or its
 /// colour.
 pub(crate) fn draw_background(cx: &mut UiCx<'_>, id: WindowId) {
-	let b = cx.ui.windows.part::<ListBox>(id);
-	let (frame, x, y, background) = (b.frame, b.part.x, b.part.y, b.part.background);
-	let w = cx.ui.windows.window(id);
-	let (flags, parent) = (w.flags, w.parent);
+	let list = cx.ui.windows.part::<ListBox>(id);
+	let (frame, x, y, background) = (list.frame, list.part.x, list.part.y, list.part.background);
+	let window = cx.ui.windows.window(id);
+	let (flags, parent) = (window.flags, window.parent);
 	let surface = SurfaceAt::Form(id);
 	if let Some(frame) = frame {
 		let area = surface_bounds(cx, surface);
@@ -186,9 +186,9 @@ impl ListBox {
 		cx.ui.windows.part_mut::<ListBox>(id).layout = 0;
 		set_styles(cx, id, None);
 		set_part_font(cx, id);
-		let p = cx.ui.windows.part_mut::<ListBoxBase>(id);
-		p.column_rows = p.rows.list.count.min(p.most_column_rows);
-		let count = p.rows.list.count;
+		let list = cx.ui.windows.part_mut::<ListBoxBase>(id);
+		list.column_rows = list.rows.list.count.min(list.most_column_rows);
+		let count = list.rows.list.count;
 		let mut widest = 0;
 		for _ in 0..count {
 			let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
@@ -203,10 +203,10 @@ impl ListBox {
 			0
 		};
 		let scroll_bar_width = cx.es.scroll_bar_width;
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		let selected_frame_width = b.selected_frame_width;
-		let lines = b.lines;
-		let p = &mut b.part;
+		let list_box = cx.ui.windows.part_mut::<ListBox>(id);
+		let selected_frame_width = list_box.selected_frame_width;
+		let lines = list_box.lines;
+		let p = &mut list_box.part;
 		if widest == 0 {
 			widest = p.width;
 		}
@@ -254,63 +254,67 @@ impl ListBox {
 			p.window_height = p.row_height * p.column_rows - p.gap + p.bottom_margin + p.top_margin;
 		}
 		if fixed_height && bar_outside(cx) {
-			let p = &mut cx.ui.windows.part_mut::<ListBox>(id).part;
-			if p.column_rows * p.columns < lines {
+			let list = &mut cx.ui.windows.part_mut::<ListBox>(id).part;
+			if list.column_rows * list.columns < lines {
 				let bar = scroll_bar_width;
-				if p.columns > 1 {
-					p.window_height = p.height - bar;
-					p.column_rows = checked_div(p.window_height, p.row_height, FUNCTION);
+				if list.columns > 1 {
+					list.window_height = list.height - bar;
+					list.column_rows = checked_div(list.window_height, list.row_height, FUNCTION);
 				} else {
-					p.window_width = p.width - bar;
-					p.columns = 1;
+					list.window_width = list.width - bar;
+					list.columns = 1;
 				}
 			}
 		}
-		let p = &mut cx.ui.windows.part_mut::<ListBox>(id).part;
-		p.row_height -= p.gap;
+		let list = &mut cx.ui.windows.part_mut::<ListBox>(id).part;
+		list.row_height -= list.gap;
 		let fit = checked_div(
-			p.window_height - p.bottom_margin - p.top_margin + p.gap,
-			p.row_height + p.gap,
+			list.window_height - list.bottom_margin - list.top_margin + list.gap,
+			list.row_height + list.gap,
 			FUNCTION,
 		);
-		if p.rows.list.count <= fit {
-			if p.flags & ListBoxBase::FIXED_WIDTH != 0 {
-				p.column_width =
-					checked_div(p.window_width - margins + p.gap, p.columns, FUNCTION) - p.gap;
+		if list.rows.list.count <= fit {
+			if list.flags & ListBoxBase::FIXED_WIDTH != 0 {
+				list.column_width = checked_div(
+					list.window_width - margins + list.gap,
+					list.columns,
+					FUNCTION,
+				) - list.gap;
 			} else {
-				p.column_width = p.window_width - margins;
+				list.column_width = list.window_width - margins;
 			}
 		}
 		let outside = bar_outside(cx);
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		b.shown = b.part.column_rows * b.part.columns;
-		if b.lines > b.shown {
-			if b.part.columns > 1 {
+		let list_box = cx.ui.windows.part_mut::<ListBox>(id);
+		list_box.shown = list_box.part.column_rows * list_box.part.columns;
+		if list_box.lines > list_box.shown {
+			if list_box.part.columns > 1 {
 				if outside {
-					b.part.window_height += scroll_bar_width;
+					list_box.part.window_height += scroll_bar_width;
 				}
-				b.layout |= 1;
+				list_box.layout |= 1;
 			} else {
 				if outside {
-					b.part.window_width += scroll_bar_width;
+					list_box.part.window_width += scroll_bar_width;
 				}
-				if b.part.flags & ListBoxBase::FIXED_WIDTH != 0 {
-					b.part.column_width -= checked_div(scroll_bar_width, b.part.columns, FUNCTION);
+				if list_box.part.flags & ListBoxBase::FIXED_WIDTH != 0 {
+					list_box.part.column_width -=
+						checked_div(scroll_bar_width, list_box.part.columns, FUNCTION);
 				}
-				b.layout |= 2;
+				list_box.layout |= 2;
 			}
 		}
-		b.part.rows.list.rewind();
+		list_box.part.rows.list.rewind();
 		for _ in 0..count {
-			let p = cx.ui.windows.part::<ListBoxBase>(id);
-			let rows = &p.rows;
+			let list = cx.ui.windows.part::<ListBoxBase>(id);
+			let rows = &list.rows;
 			let wrapped = rows.list.first.is_some() && {
 				let item = rows.list.current(&cx.es.name_nodes).expect("a row's item");
 				cx.es.name_items[item].tag as i32 > 1
 			};
 			if wrapped {
 				let name = cursor_name(cx.es, rows);
-				let width = p.column_width - p.text_indent;
+				let width = list.column_width - list.text_indent;
 				Buffer::wrap(cx, surface, name.as_deref(), width, None, None);
 				let lines = surface.get(cx).lines;
 				set_cursor_lines(cx.es, &cx.ui.windows.part::<ListBoxBase>(id).rows, lines);
@@ -318,9 +322,9 @@ impl ListBox {
 			let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 			rows.list.advance(&cx.es.name_nodes);
 		}
-		let p = cx.ui.windows.part_mut::<ListBoxBase>(id);
-		if p.window_width > 1 && p.window_width & 1 != 0 {
-			p.window_width -= 1;
+		let list = cx.ui.windows.part_mut::<ListBoxBase>(id);
+		if list.window_width > 1 && list.window_width & 1 != 0 {
+			list.window_width -= 1;
 		}
 		0
 	}
@@ -343,9 +347,9 @@ impl ListBox {
 		if row < 0 {
 			return;
 		}
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		let top = b.top;
-		let p = &mut b.part;
+		let list = cx.ui.windows.part_mut::<ListBox>(id);
+		let top = list.top;
+		let p = &mut list.part;
 		let (pad, margin) = (p.top_margin, p.margin);
 		let mut rect = UiRect {
 			left: margin,
@@ -378,10 +382,10 @@ impl ListBox {
 		if row >= p.rows.list.count {
 			return;
 		}
-		let chosen = if b.multi_select == 0 {
-			b.part.selected == row
+		let chosen = if list.multi_select == 0 {
+			list.part.selected == row
 		} else {
-			let rows = &mut b.part.rows;
+			let rows = &mut list.part.rows;
 			rows.seek(cx.es, row);
 			let item = rows.list.current(&cx.es.name_nodes).expect("a row's item");
 			cx.es.name_items[item].metadata != 0
@@ -399,11 +403,11 @@ impl ListBox {
 		set_part_font(cx, id);
 		if chosen {
 			set_clip(cx, id, &rect);
-			let b = cx.ui.windows.part::<ListBox>(id);
-			let color = if b.selected_text == -1 {
-				b.part.background as i32
+			let list = cx.ui.windows.part::<ListBox>(id);
+			let color = if list.selected_text == -1 {
+				list.part.background as i32
 			} else {
-				b.selected_text
+				list.selected_text
 			};
 			set_styles(cx, id, Some(color));
 		} else {
@@ -419,8 +423,12 @@ impl ListBox {
 			}
 			if drawn == 0 {
 				let mut frame = surface_bounds(cx, SurfaceAt::Form(id)).unwrap_or_default();
-				let p = cx.ui.windows.part::<ListBoxBase>(id);
-				let (count, light, dark) = (p.frame_width, p.frame_colors[0], p.frame_colors[1]);
+				let list_box = cx.ui.windows.part::<ListBoxBase>(id);
+				let (count, light, dark) = (
+					list_box.frame_width,
+					list_box.frame_colors[0],
+					list_box.frame_colors[1],
+				);
 				draw_frame_lines(cx, id, &mut frame, count, light, dark);
 			}
 		}
@@ -440,8 +448,8 @@ impl ListBox {
 		}
 		if chosen && drawn == 0 && Window::is_focused(cx, id) != 0 {
 			set_clip(cx, id, &rect);
-			let b = cx.ui.windows.part::<ListBox>(id);
-			let (row_color, tint) = (b.row_color, b.selected_tint_percent);
+			let list = cx.ui.windows.part::<ListBox>(id);
+			let (row_color, tint) = (list.row_color, list.selected_tint_percent);
 			if row_color != u32::MAX {
 				if tint > 0 {
 					if let Some(jgl) = jgl_surface_of(cx, SurfaceAt::Form(id)) {
@@ -476,9 +484,9 @@ impl ListBox {
 			);
 		}
 		// The text inside the chosen row's frame and after the indent.
-		let b = cx.ui.windows.part::<ListBox>(id);
-		let inset = b.selected_frame_width + 1;
-		let indent = b.part.text_indent;
+		let list = cx.ui.windows.part::<ListBox>(id);
+		let inset = list.selected_frame_width + 1;
+		let indent = list.part.text_indent;
 		rect.right -= inset;
 		rect.left += indent + inset;
 		set_clip(cx, id, &rect);
@@ -489,11 +497,11 @@ impl ListBox {
 		if !chosen || drawn != 0 {
 			return;
 		}
-		let b = cx.ui.windows.part::<ListBox>(id);
+		let list = cx.ui.windows.part::<ListBox>(id);
 		let (count, light, dark) = (
-			b.selected_frame_width,
-			b.selected_frame_light as u32,
-			b.selected_frame_dark as u32,
+			list.selected_frame_width,
+			list.selected_frame_light as u32,
+			list.selected_frame_dark as u32,
 		);
 		draw_frame_lines(cx, id, &mut rect, count, light, dark);
 	}

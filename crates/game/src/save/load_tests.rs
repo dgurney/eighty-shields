@@ -137,16 +137,16 @@ fn every_save_loads_and_resaves() {
 	);
 }
 
-/// The save of `e` loaded, dumped and saved back in this process, which
+/// The save of `expected` loaded, dumped and saved back in this process, which
 /// runs in deterministic mode: why it differs from the recorded results, if
 /// it does.
-fn round_trip(install: &Path, e: &Expected) -> Result<(), String> {
+fn round_trip(install: &Path, expected: &Expected) -> Result<(), String> {
 	assert!(
 		civ3_core::clock::deterministic(),
 		"the load runs in deterministic mode"
 	);
 	let install = std::fs::canonicalize(install).unwrap();
-	let scratch = Scratch::new(&format!("load-{}", e.name));
+	let scratch = Scratch::new(&format!("load-{}", expected.name));
 	let conquests = scratch.path().join("Conquests");
 	let folder = conquests.join("Saves").join("RoundTrip");
 	std::fs::create_dir_all(&folder).unwrap();
@@ -157,7 +157,7 @@ fn round_trip(install: &Path, e: &Expected) -> Result<(), String> {
 		b"[Conquests]\r\nNoSound=1\r\nNoForceFeedback=1\r\nNoAIPatrol=1\r\n",
 	)
 	.unwrap();
-	std::fs::copy(saves().join(&e.file), folder.join("in.SAV")).unwrap();
+	std::fs::copy(saves().join(&expected.file), folder.join("in.SAV")).unwrap();
 	let _files = files(&install, Some(scratch.path()));
 
 	let mut s = Session::start();
@@ -191,10 +191,10 @@ fn round_trip(install: &Path, e: &Expected) -> Result<(), String> {
 		}
 	};
 	reading("elapsed_time_start_ms", own.0, &mut why);
-	game.elapsed_time_start_ms = e.ticks;
+	game.elapsed_time_start_ms = expected.ticks;
 	if reseeded {
 		reading("the reseeded random state", own.1, &mut why);
-		game.random.state = e.random;
+		game.random.state = expected.random;
 	}
 	let mut dump = Vec::new();
 	let value = value_hash(&s.gs, &s.es, Some(&mut dump));
@@ -207,26 +207,26 @@ fn round_trip(install: &Path, e: &Expected) -> Result<(), String> {
 	let counts = Counts::of(&s.gs);
 	let compared = save_bytes::compared(&saved, &counts);
 
-	if value.hash != e.hash || value.elsewhere != e.elsewhere {
+	if value.hash != expected.hash || value.elsewhere != expected.elsewhere {
 		why.push(format!(
 			"loaded state differs, hash {:016x} (expected {:016x}), elsewhere {} (expected {})",
-			value.hash, e.hash, value.elsewhere, e.elsewhere
+			value.hash, expected.hash, value.elsewhere, expected.elsewhere
 		));
 	}
 	// The diagnostic dump includes field paths. A rename changes this
 	// digest even when the state hash and resaved bytes stay identical.
 	let dump_digest = digest(&dump);
-	if dump_digest != e.dump {
+	if dump_digest != expected.dump {
 		why.push(format!(
 			"diagnostic dump differs, {} bytes, {:016x} (expected {} bytes, {:016x})",
-			dump_digest.0, dump_digest.1, e.dump.0, e.dump.1
+			dump_digest.0, dump_digest.1, expected.dump.0, expected.dump.1
 		));
 	}
-	if digest(&compared) != e.saved {
+	if digest(&compared) != expected.saved {
 		why.push(format!(
 			"the saved file differs: {:?} (expected {:?})",
 			digest(&compared),
-			e.saved
+			expected.saved
 		));
 	}
 	if why.is_empty() {

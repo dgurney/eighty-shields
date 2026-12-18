@@ -118,8 +118,8 @@ fn network(gs: &GameState) -> u32 {
 	}
 }
 
-fn relation(gs: &mut GameState, p: i32, other: i32, k: u32) -> &mut i32 {
-	&mut gs.players[p as usize].relations[other as usize][k as usize]
+fn relation(gs: &mut GameState, player: i32, other: i32, k: u32) -> &mut i32 {
+	&mut gs.players[player as usize].relations[other as usize][k as usize]
 }
 
 fn text_param(cx: &mut Cx<'_>, index: u32, text: &[u8]) {
@@ -132,8 +132,8 @@ fn int_param(cx: &mut Cx<'_>, index: u32, value: i32) {
 
 /// The leader's title of a player of its government and gender, as the
 /// original inlines Leader::leader_gender.
-fn ruler_title(cx: &mut Cx<'_>, p: i32) -> Vec<u8> {
-	let pl = player(cx.gs, p as u32);
+fn ruler_title(cx: &mut Cx<'_>, player_slot: i32) -> Vec<u8> {
+	let pl = player(cx.gs, player_slot as u32);
 	let gender = if pl.custom_leader_name.data()[0] != 0 {
 		pl.custom_gender
 	} else {
@@ -144,8 +144,8 @@ fn ruler_title(cx: &mut Cx<'_>, p: i32) -> Vec<u8> {
 }
 
 /// The noun of its civilization, as the original inlines Leader::civ_noun.
-fn noun(cx: &mut Cx<'_>, p: i32) -> Vec<u8> {
-	let pl = player(cx.gs, p as u32);
+fn noun(cx: &mut Cx<'_>, player_slot: i32) -> Vec<u8> {
+	let pl = player(cx.gs, player_slot as u32);
 	if pl.custom_noun.data()[0] != 0 {
 		return pl.custom_noun.view().to_vec();
 	}
@@ -154,8 +154,8 @@ fn noun(cx: &mut Cx<'_>, p: i32) -> Vec<u8> {
 
 /// The adjective of its civilization, as the original inlines
 /// Leader::civ_adjective.
-fn adjective(gs: &GameState, p: i32) -> Vec<u8> {
-	let pl = player(gs, p as u32);
+fn adjective(gs: &GameState, player_slot: i32) -> Vec<u8> {
+	let pl = player(gs, player_slot as u32);
 	if pl.custom_adjective.data()[0] != 0 {
 		return pl.custom_adjective.view().to_vec();
 	}
@@ -164,9 +164,9 @@ fn adjective(gs: &GameState, p: i32) -> Vec<u8> {
 
 /// A raiding barbarian's tribe: the first RACE record's city names, 0x18
 /// bytes each.
-fn tribe_name(gs: &GameState, u: UnitRef) -> Vec<u8> {
+fn tribe_name(gs: &GameState, unit: UnitRef) -> Vec<u8> {
 	let civ = scenario::civilization(gs, 0);
-	scenario::record(civ.city_names.as_deref(), gs.units[u].barbarian_tribe)
+	scenario::record(civ.city_names.as_deref(), gs.units[unit].barbarian_tribe)
 		.text
 		.view()
 		.to_vec()
@@ -188,10 +188,10 @@ fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
 /// last one's is in it. Whether it has one.
 fn wonders_param(cx: &mut Cx<'_>, city: CityRef) -> bool {
 	let mut any = false;
-	for b in 0..cx.gs.scenario.building_count {
-		let bldg = scenario::building(cx.gs, b);
+	for building_id in 0..cx.gs.scenario.building_count {
+		let bldg = scenario::building(cx.gs, building_id);
 		if bldg.characteristics & 0xff & Building::WONDER != Building::WONDER
-			|| !City::has_improvement(cx.gs, city, b, false)
+			|| !City::has_improvement(cx.gs, city, building_id, false)
 		{
 			continue;
 		}
@@ -281,8 +281,8 @@ impl Citizen {
 		}
 		let name = city_name(cx.gs, city);
 		text_param(cx, 0, &name);
-		let c = &cx.gs.cities[city];
-		let (x, y) = (i32::from(c.x), i32::from(c.y));
+		let city_data = &cx.gs.cities[city];
+		let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 		cx.ui.map_message(cx.gs, cx.es, x, y, STR_RESISTANCEENDS, 1);
 	}
 }
@@ -341,22 +341,22 @@ impl City {
 	/// Its animation off the map, and its id cleared: with `force`, or for
 	/// any but a kind 0xb with CTPG's byte set.
 	pub fn remove_animation(cx: &mut Cx<'_>, city: CityRef, force: bool) {
-		let c = &mut cx.gs.cities[city];
-		let kind = c.animation_id;
+		let city_data = &mut cx.gs.cities[city];
+		let kind = city_data.animation_id;
 		if kind == 0 {
 			return;
 		}
-		if !force && kind == KEPT_ANIMATION && c.plague.infected != 0 {
+		if !force && kind == KEPT_ANIMATION && city_data.plague.infected != 0 {
 			return;
 		}
-		UnitArt::release_animation(cx.es, &mut c.animation);
-		c.animation_id = 0;
+		UnitArt::release_animation(cx.es, &mut city_data.animation);
+		city_data.animation_id = 0;
 	}
 }
 
 impl Leader {
 	/// Its taking of cities. A city taken by it (C3X's Leader_capture_city),
-	/// by `u` (none for a culture flip or a propaganda's): the barbarians
+	/// by `unit` (none for a culture flip or a propaganda's): the barbarians
 	/// (player 0) raid it instead, its walls, gold, a citizen or its
 	/// production, and their unit leaves; else, `involuntary`, its gold shared
 	/// out, the city destroyed for a lone citizen of its owner's, or razed as
@@ -370,12 +370,12 @@ impl Leader {
 		cx: &mut Cx<'_>,
 		player: i32,
 		city: CityRef,
-		u: Option<UnitRef>,
+		unit: Option<UnitRef>,
 		involuntary: bool,
 		converted: bool,
 	) -> bool {
 		let mut popup = Popup::new(cx, PopupKind::Shared);
-		let taken = acquire_city(cx, &mut popup, player, city, u, involuntary, converted);
+		let taken = acquire_city(cx, &mut popup, player, city, unit, involuntary, converted);
 		popup.release(cx);
 		taken
 	}
@@ -396,20 +396,22 @@ impl Leader {
 	) -> bool {
 		// The city's CTPG is kept through the change and put back after it.
 		let saved = cx.gs.cities[city].plague.clone();
-		let p = player as usize;
-		let p_id = cx.gs.players[p].id;
-		let c = &cx.gs.cities[city];
-		let owner = i32::from(c.owner);
-		let o = owner as usize;
-		let level = c.culture_level;
-		let landmass =
-			i32::from(cx.gs.tiles[map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y))].continent());
+		let player_index = player as usize;
+		let p_id = cx.gs.players[player_index].id;
+		let city_data = &cx.gs.cities[city];
+		let owner = i32::from(city_data.owner);
+		let owner_index = owner as usize;
+		let level = city_data.culture_level;
+		let landmass = i32::from(
+			cx.gs.tiles[map::tile_at(cx.gs, i32::from(city_data.x), i32::from(city_data.y))]
+				.continent(),
+		);
 		let has = |gs: &GameState, b: i32| City::has_improvement(gs, city, b, false);
 		let remove = |cx: &mut Cx<'_>, b: i32| City::add_or_remove_improvement(cx, city, b, 0, 0);
 		let unprotected = |gs: &GameState, b: i32| City::has_unprotected_improvement(gs, city, b);
 		let each_building = |cx: &mut Cx<'_>, f: &mut dyn FnMut(&mut Cx<'_>, i32)| {
-			for b in 0..cx.gs.scenario.building_count {
-				f(cx, b);
+			for building_id in 0..cx.gs.scenario.building_count {
+				f(cx, building_id);
 			}
 		};
 
@@ -417,8 +419,8 @@ impl Leader {
 		// palace gone.
 		if cx.gs.cities[city].id == crate::state::player(cx.gs, owner as u32).capital {
 			Leader::lose_spaceship(cx, owner, p_id);
-			cx.gs.players[o].capital_taker = p_id;
-			cx.gs.players[o].capital_loss_turns = 1;
+			cx.gs.players[owner_index].capital_taker = p_id;
+			cx.gs.players[owner_index].capital_loss_turns = 1;
 			Leader::ai_find_new_capital(cx, owner, Some(city));
 			each_building(cx, &mut |cx, b| {
 				if has(cx.gs, b) && scenario::building(cx.gs, b).flags & PALACE != 0 {
@@ -433,7 +435,7 @@ impl Leader {
 				remove(cx, b);
 			}
 		});
-		let race = cx.gs.players[p].race;
+		let race = cx.gs.players[player_index].race;
 		if involuntary && !converted && City::count_citizens_of_race(cx.gs, city, race) == 0 {
 			each_building(cx, &mut |cx, b| {
 				if !unprotected(cx.gs, b) {
@@ -475,10 +477,10 @@ impl Leader {
 		// The units it was the city of wake.
 		let mut i = 0;
 		while i <= cx.gs.unit_list.last {
-			if let Some(u) = find_unit(cx.gs, i)
-				&& cx.gs.units[u].worker_city_id == cx.gs.cities[city].id
+			if let Some(unit_ref) = find_unit(cx.gs, i)
+				&& cx.gs.units[unit_ref].worker_city_id == cx.gs.cities[city].id
 			{
-				Unit::wake(cx, u);
+				Unit::wake(cx, unit_ref);
 			}
 			i += 1;
 		}
@@ -487,40 +489,44 @@ impl Leader {
 		// The counts of its buildings, cities and cities by landmass, and its
 		// owner.
 		let gs = &mut *cx.gs;
-		for b in 0..gs.scenario.building_count {
-			if has(gs, b) {
-				if let Some(lost) = entry_at(&mut gs.players[o].building_counts, b)
+		for building_id in 0..gs.scenario.building_count {
+			if has(gs, building_id) {
+				if let Some(lost) =
+					entry_at(&mut gs.players[owner_index].building_counts, building_id)
 					&& *lost > 0
 				{
 					*lost -= 1;
 				}
-				if let Some(n) = entry_at(&mut gs.players[p].building_counts, b) {
+				if let Some(n) =
+					entry_at(&mut gs.players[player_index].building_counts, building_id)
+				{
 					*n += 1;
 				}
 			}
 		}
-		gs.players[o].city_count -= 1;
-		gs.players[p].city_count += 1;
-		if let Some(n) = entry_at(&mut gs.players[o].cities_on_landmass, landmass) {
+		gs.players[owner_index].city_count -= 1;
+		gs.players[player_index].city_count += 1;
+		if let Some(n) = entry_at(&mut gs.players[owner_index].cities_on_landmass, landmass) {
 			*n -= 1;
 		}
-		if let Some(n) = entry_at(&mut gs.players[p].cities_on_landmass, landmass) {
+		if let Some(n) = entry_at(&mut gs.players[player_index].cities_on_landmass, landmass) {
 			*n += 1;
 		}
 		gs.cities[city].owner = p_id as u8;
 
 		// Its tile's roads, with the railroad where the taker knows its tech.
-		let c = &gs.cities[city];
-		let (x, y) = (i32::from(c.x), i32::from(c.y));
-		let m = &gs.scenario.map;
-		let index = ((((m.width >> 1) as u32).wrapping_mul(y as u32)) + ((x as u32 & 0xffff) >> 1))
+		let city_data = &gs.cities[city];
+		let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
+		let map = &gs.scenario.map;
+		let index = ((((map.width >> 1) as u32).wrapping_mul(y as u32))
+			+ ((x as u32 & 0xffff) >> 1))
 			& 0xffff;
-		let t = m.tile(gs, index as i32);
-		if gs.tiles[t].road_bonus(gs) != 0 {
+		let tile = map.tile(gs, index as i32);
+		if gs.tiles[tile].road_bonus(gs) != 0 {
 			let railroad = knows_job_tech(gs, player, RAILROAD_JOB);
 			Tile::set_flags(
 				cx,
-				t,
+				tile,
 				0,
 				if railroad { ROAD_AND_RAILROAD } else { ROAD },
 				x,
@@ -535,39 +541,42 @@ impl Leader {
 		while i <= cx.gs.unit_list.last {
 			let at = i;
 			i += 1;
-			let Some(u) = find_unit(cx.gs, at) else {
+			let Some(unit_ref) = find_unit(cx.gs, at) else {
 				continue;
 			};
-			let (unit, c) = (&cx.gs.units[u], &cx.gs.cities[city]);
-			if unit.x != i32::from(c.x) || unit.y != i32::from(c.y) || unit.owner != owner {
+			let (unit, city_data) = (&cx.gs.units[unit_ref], &cx.gs.cities[city]);
+			if unit.x != i32::from(city_data.x)
+				|| unit.y != i32::from(city_data.y)
+				|| unit.owner != owner
+			{
 				continue;
 			}
-			if Unit::containing_army(cx.gs, u).is_some() {
+			if Unit::containing_army(cx.gs, unit_ref).is_some() {
 				continue;
 			}
 			if involuntary {
-				Unit::kill(cx, u, p_id, false, false, false, false, false, false);
+				Unit::kill(cx, unit_ref, p_id, false, false, false, false, false, false);
 				continue;
 			}
 			let capital = find_city(cx.gs, crate::state::player(cx.gs, owner as u32).capital);
 			if let Some(capital) = capital {
-				Unit::set_orders(cx, u, Unit::NO_ORDERS);
+				Unit::set_orders(cx, unit_ref, Unit::NO_ORDERS);
 				let mut home = true;
-				if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == SEA {
+				if scenario::unit_type(cx.gs, cx.gs.units[unit_ref].r#type).unit_class == SEA {
 					let s = City::largest_adjacent_sea(cx.gs, capital);
 					if s == -1 || continent_tiles(cx.gs, s) <= SMALL_SEA {
 						home = false;
-						let c = &cx.gs.cities[city];
-						let (x, y) = (i32::from(c.x), i32::from(c.y));
+						let city_data = &cx.gs.cities[city];
+						let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 						let mut direction = 0;
 						Civ3World::sea_direction(cx.gs, x, y, owner, Some(&mut direction), None);
 						if direction != 0 {
 							let (dx, dy) = neighbor_offset(direction);
-							let m = &cx.gs.scenario.map;
-							let nx = m.wrap_x(x + dx);
-							let ny = m.wrap_y(y + dy);
-							if (0..m.width).contains(&nx) && (0..m.height).contains(&ny) {
-								Unit::r#move(cx, u, nx, ny);
+							let map = &cx.gs.scenario.map;
+							let nx = map.wrap_x(x + dx);
+							let ny = map.wrap_y(y + dy);
+							if (0..map.width).contains(&nx) && (0..map.height).contains(&ny) {
+								Unit::r#move(cx, unit_ref, nx, ny);
 							}
 						}
 					}
@@ -575,12 +584,14 @@ impl Leader {
 				if home {
 					let k = &cx.gs.cities[capital];
 					let (kx, ky) = (i32::from(k.x), i32::from(k.y));
-					Unit::r#move(cx, u, kx, ky);
+					Unit::r#move(cx, unit_ref, kx, ky);
 				}
 			}
-			let (unit, c) = (&cx.gs.units[u], &cx.gs.cities[city]);
-			if unit.x == i32::from(c.x) && unit.y == i32::from(c.y) {
-				Unit::kill(cx, u, owner, false, false, false, false, false, false);
+			let (unit, city_data) = (&cx.gs.units[unit_ref], &cx.gs.cities[city]);
+			if unit.x == i32::from(city_data.x) && unit.y == i32::from(city_data.y) {
+				Unit::kill(
+					cx, unit_ref, owner, false, false, false, false, false, false,
+				);
 			}
 		}
 		if is_multiplayer(cx.gs) {
@@ -589,7 +600,7 @@ impl Leader {
 		}
 
 		// The taker's first city is its capital, with the palace.
-		if cx.gs.players[p].city_count == 1 {
+		if cx.gs.players[player_index].city_count == 1 {
 			Leader::move_capital_city(cx, player, Some(city));
 			if let Some(palace) = palace(cx.gs) {
 				City::add_or_remove_improvement(cx, city, palace, 1, 0);
@@ -620,18 +631,18 @@ impl Leader {
 		);
 		let owner_id = crate::state::player(gs, owner as u32).id;
 		if involuntary && (!player_is_human(gs, p_id) || !player_is_human(gs, owner_id)) {
-			let c = &mut gs.cities[city];
-			c.draft_unhappy_turns /= 2;
-			c.rush_unhappy_turns /= 2;
+			let city_data = &mut gs.cities[city];
+			city_data.draft_unhappy_turns /= 2;
+			city_data.rush_unhappy_turns /= 2;
 		}
-		let c = &mut gs.cities[city];
-		c.status &= !STATUS_CLEARED;
-		c.propaganda_unhappy = 0;
+		let city_data = &mut gs.cities[city];
+		city_data.status &= !STATUS_CLEARED;
+		city_data.propaganda_unhappy = 0;
 		// The original restores the saved DataIO fields and CTPG values while
 		// retaining the city's vtable (player_do_capture_city at 0x00564800).
-		c.plague = CityPlague {
+		city_data.plague = CityPlague {
 			io: DataIOBase {
-				vtable: c.plague.io.vtable,
+				vtable: city_data.plague.io.vtable,
 				..saved.io
 			},
 			..saved
@@ -653,13 +664,13 @@ impl Leader {
 		// Its culture: the loser's, with the GAME section's rule, else its own
 		// income anew.
 		if cx.gs.scenario.game_setup.retain_culture != 0 {
-			let c = &mut cx.gs.cities[city];
-			c.culture[usize::from(c.owner)] = c.culture[o].max(0);
+			let city_data = &mut cx.gs.cities[city];
+			city_data.culture[usize::from(city_data.owner)] = city_data.culture[owner_index].max(0);
 		} else {
 			City::recompute_culture(cx.gs, city);
 		}
 		City::recompute_borders(cx, city, true, false, false);
-		let government = cx.gs.players[p].government;
+		let government = cx.gs.players[player_index].government;
 		if scenario::government(cx.gs, government).force_resettlement != 0 {
 			City::force_resettlement(cx, city);
 		}
@@ -669,8 +680,12 @@ impl Leader {
 		Leader::recompute_all_maintenance(cx.gs, owner);
 		City::ai_employ_citizens(cx.gs, city, false);
 		City::ai_base_reset(cx, city, false);
-		let c = &cx.gs.cities[city];
-		let (rx, ry, name) = (i32::from(c.x), i32::from(c.y), c.name.view().to_vec());
+		let city_data = &cx.gs.cities[city];
+		let (rx, ry, name) = (
+			i32::from(city_data.x),
+			i32::from(city_data.y),
+			city_data.name.view().to_vec(),
+		);
 		ReplaySystem::log_replay_event(cx.gs, REPLAY_TAKEN, p_id, rx, ry, Some(&name), 0);
 
 		// A defender for a converted city, or one that changed hands between
@@ -680,8 +695,8 @@ impl Leader {
 			|| (!involuntary && !player_is_human(cx.gs, p_id) && !player_is_human(cx.gs, owner_id))
 		{
 			let r#type = City::ai_best_defensive_land_unit(cx.gs, city, false, true);
-			let c = &cx.gs.cities[city];
-			let (x, y) = (i32::from(c.x), i32::from(c.y));
+			let city_data = &cx.gs.cities[city];
+			let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 			Leader::spawn_unit(cx, player, r#type, x, y, -1, -1, 0, 0, -1);
 		}
 		if involuntary && p_id == cx.ui.screen_player() && !is_multiplayer(cx.gs) {
@@ -691,8 +706,8 @@ impl Leader {
 		// The map around it refreshed: the original first looks for a tile
 		// of the area that the screen player sees, but tests the search's
 		// flag rather than its index, so the refresh always comes.
-		let c = &cx.gs.cities[city];
-		let (x, y) = (i32::from(c.x), i32::from(c.y));
+		let city_data = &cx.gs.cities[city];
+		let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 		cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
 		cx.ui.redraw_map();
 
@@ -715,9 +730,9 @@ impl Leader {
 		cx.gs.players[owner].relations[p_id as usize][Leader::ABANDONED_CITIES as usize] += 1;
 		for _ in 0..cx.gs.cities[city].population.size / 2 {
 			let captured = cx.gs.scenario.rules.captured_unit;
-			let c = &cx.gs.cities[city];
-			let (x, y) = (i32::from(c.x), i32::from(c.y));
-			let race = crate::state::player(cx.gs, u32::from(c.owner)).race;
+			let city_data = &cx.gs.cities[city];
+			let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
+			let race = crate::state::player(cx.gs, u32::from(city_data.owner)).race;
 			Leader::spawn_unit(cx, player, captured, x, y, -1, -1, 0, 0, race);
 		}
 		City::raze(cx, city, p_id, false);
@@ -739,35 +754,35 @@ impl Leader {
 				continue;
 			}
 			let race = gs.players[player as usize].race;
-			let c = &gs.cities[city];
-			let (x0, y0) = (i32::from(c.x), i32::from(c.y));
-			let mut score = c.population.size;
+			let city_data = &gs.cities[city];
+			let (x0, y0) = (i32::from(city_data.x), i32::from(city_data.y));
+			let mut score = city_data.population.size;
 			score += count_units_at(gs, x0, y0, CAPITAL_UNITS, -1, 0, -1);
 			score += City::count_citizens_of_race(gs, city, race) * 2;
 			for k in 1..CAPITAL_TILES {
 				let (dx, dy) = neighbor_offset(k);
-				let m = &gs.scenario.map;
+				let map = &gs.scenario.map;
 				let mut x = x0 + dx;
-				if m.wrap_flags & Civ3World::WRAPS_X != 0 {
+				if map.wrap_flags & Civ3World::WRAPS_X != 0 {
 					x = if x < 0 {
-						x + m.width
-					} else if x >= m.width {
-						x - m.width
+						x + map.width
+					} else if x >= map.width {
+						x - map.width
 					} else {
 						x
 					};
 				}
 				let mut y = y0 + dy;
-				if m.wrap_flags & Civ3World::WRAPS_Y != 0 {
+				if map.wrap_flags & Civ3World::WRAPS_Y != 0 {
 					y = if y < 0 {
-						y + m.height
-					} else if y >= m.height {
-						y - m.height
+						y + map.height
+					} else if y >= map.height {
+						y - map.height
 					} else {
 						y
 					};
 				}
-				if !(0..m.width).contains(&x) || !(0..m.height).contains(&y) {
+				if !(0..map.width).contains(&x) || !(0..map.height).contains(&y) {
 					continue;
 				}
 				let Some(near) = city_at(gs, x, y) else {
@@ -843,30 +858,32 @@ fn acquire_city(
 	popup: &mut Popup,
 	player: i32,
 	city: CityRef,
-	u: Option<UnitRef>,
+	unit: Option<UnitRef>,
 	involuntary: bool,
 	converted: bool,
 ) -> bool {
-	let p = player as usize;
-	let p_id = cx.gs.players[p].id;
-	let c = &cx.gs.cities[city];
-	let owner = i32::from(c.owner);
-	let landmass =
-		i32::from(cx.gs.tiles[map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y))].continent());
-	let level = c.culture_level;
+	let player_index = player as usize;
+	let p_id = cx.gs.players[player_index].id;
+	let city_data = &cx.gs.cities[city];
+	let owner = i32::from(city_data.owner);
+	let landmass = i32::from(
+		cx.gs.tiles[map::tile_at(cx.gs, i32::from(city_data.x), i32::from(city_data.y))]
+			.continent(),
+	);
+	let level = city_data.culture_level;
 	let loser = owner;
 	let screen = |cx: &Cx<'_>| cx.ui.screen_player();
 
 	if p_id == 0 {
-		let Some(u) = u else {
+		let Some(unit) = unit else {
 			return true;
 		};
 		let count_owners = |gs: &GameState| {
 			City::count_citizens_of_race(gs, city, crate::state::player(gs, owner as u32).race)
 		};
 		let owner_gold = |gs: &GameState| {
-			let o = crate::state::player(gs, owner as u32);
-			o.gold_rest + o.gold_key
+			let owner_data = crate::state::player(gs, owner as u32);
+			owner_data.gold_rest + owner_data.gold_key
 		};
 		if City::size_level(cx.gs, city) <= TOWN && City::bombard_defence(cx.gs, city) > 0 {
 			// The walls go.
@@ -876,7 +893,7 @@ fn acquire_city(
 				text_param(cx, 0, &title);
 				let name = city_name(cx.gs, city);
 				text_param(cx, 1, &name);
-				let tribe = tribe_name(cx.gs, u);
+				let tribe = tribe_name(cx.gs, unit);
 				text_param(cx, 2, &tribe);
 				let building = scenario::building(cx.gs, b).name.view().to_vec();
 				text_param(cx, 3, &building);
@@ -897,7 +914,7 @@ fn acquire_city(
 			if owner == screen(cx) {
 				let name = city_name(cx.gs, city);
 				text_param(cx, 0, &name);
-				let tribe = tribe_name(cx.gs, u);
+				let tribe = tribe_name(cx.gs, unit);
 				text_param(cx, 1, &tribe);
 				let order = cx.gs.cities[city].order;
 				if order.r#type == ORDER_IMPROVEMENT {
@@ -918,7 +935,7 @@ fn acquire_city(
 			if owner == screen(cx) {
 				let name = city_name(cx.gs, city);
 				text_param(cx, 0, &name);
-				let tribe = tribe_name(cx.gs, u);
+				let tribe = tribe_name(cx.gs, unit);
 				text_param(cx, 1, &tribe);
 				popup_text(cx, popup, STR_BARBARIAN_CAPTURE_CITY_POPULATION);
 				play_city_sound(cx, RAID_SOUND);
@@ -933,12 +950,12 @@ fn acquire_city(
 				taken => taken,
 			};
 			let total = gold - taken;
-			let o = &mut cx.gs.players[owner as usize];
-			(o.gold_key, o.gold_rest) = split_treasury(total);
+			let owner_data = &mut cx.gs.players[owner as usize];
+			(owner_data.gold_key, owner_data.gold_rest) = split_treasury(total);
 			if owner == screen(cx) {
 				let name = city_name(cx.gs, city);
 				text_param(cx, 0, &name);
-				let tribe = tribe_name(cx.gs, u);
+				let tribe = tribe_name(cx.gs, unit);
 				text_param(cx, 1, &tribe);
 				int_param(cx, 0, taken);
 				popup_text(cx, popup, STR_BARBARIAN_CAPTURE_CITY_GOLD);
@@ -946,7 +963,7 @@ fn acquire_city(
 				popup.show(cx);
 			}
 		}
-		Unit::kill(cx, u, 0, false, false, false, false, false, false);
+		Unit::kill(cx, unit, 0, false, false, false, false, false, false);
 		return true;
 	}
 
@@ -1050,8 +1067,8 @@ fn acquire_city(
 	}
 	if gs.game.flags & SCORE_GAMES != 0 {
 		let points = gs.game.victory_conditions[CITY_POINTS] * gs.cities[city].population.size;
-		gs.players[p].victory_points[0] += points;
-		gs.players[p].victory_points_by_source[3] += points;
+		gs.players[player_index].victory_points[0] += points;
+		gs.players[player_index].victory_points_by_source[3] += points;
 	}
 	// Collateral Damage doubles the captor's share without charging the
 	// loser twice. Taking the last city always transfers the whole treasury.
@@ -1070,7 +1087,7 @@ fn acquire_city(
 		} else if at == CITY_LEVEL {
 			taken = (taken * 3) / 4;
 		}
-		let plunders = u.is_some_and(|u| {
+		let plunders = unit.is_some_and(|u| {
 			scenario::unit_type(gs, gs.units[u].r#type).actions
 				[UnitPrototype::SPECIAL_ACTIONS as usize]
 				& UnitPrototype::COLLATERAL_DAMAGE_ACTION
@@ -1078,7 +1095,7 @@ fn acquire_city(
 		});
 		(taken, if plunders { taken } else { 0 })
 	};
-	let pl = &mut gs.players[p];
+	let pl = &mut gs.players[player_index];
 	let total = pl.gold_rest + bonus + taken + pl.gold_key;
 	pl.set_treasury(total);
 	let total = gs.players[loser as usize].treasury() - taken;
@@ -1087,7 +1104,7 @@ fn acquire_city(
 	// A city of none of the taker's citizens and none of its culture: a lone
 	// citizen of the loser's in a city of the first cultural level is
 	// destroyed with it, else the city loses a citizen.
-	let race = gs.players[p].race;
+	let race = gs.players[player_index].race;
 	if City::count_citizens_of_race(gs, city, race) == 0
 		&& gs.cities[city].culture[p_id as usize] == 0
 	{

@@ -96,27 +96,33 @@ impl ConsoleRender {
 	/// tenth after it, until the unit has no art, the animation is on its
 	/// kind's last frame (a fortification's one before it) or started
 	/// again, 400 frames have played, or the unit is off the map.
-	pub fn wait_draw_unit(cx: &mut UiCx<'_>, u: UnitRef, kind: i32, pump: u8) {
-		cx.gs.units[u].animation.status.set_required_animation(kind);
+	pub fn wait_draw_unit(cx: &mut UiCx<'_>, unit: UnitRef, kind: i32, pump: u8) {
+		cx.gs.units[unit]
+			.animation
+			.status
+			.set_required_animation(kind);
 		run_frame(cx);
 		let mut tries = 0;
-		while cx.gs.units[u].animation.status.current_animation != kind {
+		while cx.gs.units[unit].animation.status.current_animation != kind {
 			if tries == 5 {
 				return;
 			}
 			run_frame(cx);
 			tries += 1;
 		}
-		cx.gs.units[u].animation.started = 0;
+		cx.gs.units[unit].animation.started = 0;
 		let mut frames = 0;
 		loop {
-			let a = &cx.gs.units[u].animation;
-			let art = a.info.expect("a played unit's animation has its art");
-			let count = cx.es.unit_type_arts[art].anim_length(a.status.current_animation) as u32;
-			if a.status.current_animation == Animation::IDLE {
+			let animation = &cx.gs.units[unit].animation;
+			let art = animation
+				.info
+				.expect("a played unit's animation has its art");
+			let count =
+				cx.es.unit_type_arts[art].anim_length(animation.status.current_animation) as u32;
+			if animation.status.current_animation == Animation::IDLE {
 				return;
 			}
-			let last = (if a.status.current_animation == Animation::FORTIFY {
+			let last = (if animation.status.current_animation == Animation::FORTIFY {
 				count.wrapping_sub(1)
 			} else {
 				count
@@ -127,14 +133,14 @@ impl ConsoleRender {
 				take_input(cx);
 			}
 			frames += 1;
-			let a = &cx.gs.units[u].animation;
-			if a.info.is_none() {
+			let animation = &cx.gs.units[unit].animation;
+			if animation.info.is_none() {
 				return;
 			}
-			if a.frame >= last as i32 || a.started != 0 || frames >= 400 {
+			if animation.frame >= last as i32 || animation.started != 0 || frames >= 400 {
 				return;
 			}
-			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+			let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 			let map = &cx.gs.scenario.map;
 			if !(0..map.width).contains(&x) || !(0..map.height).contains(&y) {
 				return;

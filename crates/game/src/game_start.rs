@@ -107,8 +107,8 @@ fn leader_by_id(gs: &GameState, id: i32) -> Option<&LeaderInfo> {
 	}
 }
 
-fn scenario_players(s: &Scenario) -> bool {
-	s.leader_count > 0 && s.first_human_player > -1
+fn scenario_players(scenario: &Scenario) -> bool {
+	scenario.leader_count > 0 && scenario.first_human_player > -1
 }
 
 /// The civilization a player of the game was given (`civs`), for the
@@ -241,37 +241,37 @@ fn random_civ(cx: &mut Cx<'_>, i: i32, count: i32, placed: &[u8; 32]) -> i32 {
 
 /// The original copies the custom names, gender, and trailing marker as one block.
 fn copy_leader(gs: &mut GameState, leader: &CustomLeaderInfo, slot: i32) {
-	let p = &mut gs.players[at(slot)];
-	p.custom_leader_name = leader.leader_name;
-	p.custom_leader_title = leader.leader_title;
-	p.custom_formal_name = leader.formal_name;
-	p.custom_noun = leader.noun;
-	p.custom_adjective = leader.adjective;
-	p.custom_gender = leader.gender;
-	p.custom_leader_marker = leader.custom_leader_marker;
+	let player_data = &mut gs.players[at(slot)];
+	player_data.custom_leader_name = leader.leader_name;
+	player_data.custom_leader_title = leader.leader_title;
+	player_data.custom_formal_name = leader.formal_name;
+	player_data.custom_noun = leader.noun;
+	player_data.custom_adjective = leader.adjective;
+	player_data.custom_gender = leader.gender;
+	player_data.custom_leader_marker = leader.custom_leader_marker;
 }
 
 /// A hotseat player's custom leader from its network record: the name, and
 /// the other texts and the gender where they are set.
 fn copy_mp_leader(cx: &mut Cx<'_>, i: i32) {
 	let record = cx.ui.mp_player_record(i as u32).clone();
-	let p = &mut cx.gs.players[at(i)];
-	p.copy_custom_text(CustomText::LeaderName, record.name.view());
+	let leader = &mut cx.gs.players[at(i)];
+	leader.copy_custom_text(CustomText::LeaderName, record.name.view());
 	if record.adjective.data()[0] != 0 {
-		p.copy_custom_text(CustomText::Adjective, record.adjective.view());
+		leader.copy_custom_text(CustomText::Adjective, record.adjective.view());
 	}
 	if record.formal_name.data()[0] != 0 {
-		p.copy_custom_text(CustomText::FormalName, record.formal_name.view());
+		leader.copy_custom_text(CustomText::FormalName, record.formal_name.view());
 	}
 	let gender = record.gender;
 	if gender != 0 {
-		p.custom_gender = gender;
+		leader.custom_gender = gender;
 	}
 	if record.noun.data()[0] != 0 {
-		p.copy_custom_text(CustomText::Noun, record.noun.view());
+		leader.copy_custom_text(CustomText::Noun, record.noun.view());
 	}
 	if record.title.data()[0] != 0 {
-		p.copy_custom_text(CustomText::LeaderTitle, record.title.view());
+		leader.copy_custom_text(CustomText::LeaderTitle, record.title.view());
 	}
 }
 
@@ -406,9 +406,9 @@ fn set_alliances(gs: &mut GameState, count: i32) {
 			let setup = &gs.scenario.game_setup;
 			let b = setup.civ_alliance(gs.players[at(k)].race);
 			if a == b {
-				let p = &mut gs.players[at(o)];
-				p.treaties[at(k)] |= Leader::TREATY_LOCKED_ALLIANCE;
-				p.contact[at(k)] |= CONTACT_ALLIED;
+				let leader = &mut gs.players[at(o)];
+				leader.treaties[at(k)] |= Leader::TREATY_LOCKED_ALLIANCE;
+				leader.contact[at(k)] |= CONTACT_ALLIED;
 				continue;
 			}
 			// An alliance past the table's five, which only an edited
@@ -425,13 +425,13 @@ fn set_alliances(gs: &mut GameState, count: i32) {
 				continue;
 			}
 			// Its first relation with the other, of the 19 a player has.
-			let p = &mut gs.players[at(o)];
-			p.relations[at(k)][Leader::WARS_DECLARED_ON_US as usize] += 1;
-			p.at_war[at(k)] = 1;
-			p.contact[at(k)] |= CONTACT_MET;
-			p.war_peace_cooldown[at(k)] = ALLIANCE_WAR_COOLDOWN;
-			p.active_deals[at(k)].clear();
-			p.war_weariness_by_player[at(k)] += ALLIANCE_WAR_WEARINESS;
+			let leader = &mut gs.players[at(o)];
+			leader.relations[at(k)][Leader::WARS_DECLARED_ON_US as usize] += 1;
+			leader.at_war[at(k)] = 1;
+			leader.contact[at(k)] |= CONTACT_MET;
+			leader.war_peace_cooldown[at(k)] = ALLIANCE_WAR_COOLDOWN;
+			leader.active_deals[at(k)].clear();
+			leader.war_weariness_by_player[at(k)] += ALLIANCE_WAR_WEARINESS;
 		}
 	}
 }
@@ -529,10 +529,10 @@ pub fn setup_game(
 				continue;
 			}
 			let (name, gender) = (r.name.view().to_vec(), r.gender);
-			let p = &mut cx.gs.players[at(i)];
-			p.copy_custom_text(CustomText::LeaderName, &name);
-			if p.custom_leader_name.data()[0] != 0 {
-				p.custom_gender = gender;
+			let player_data = &mut cx.gs.players[at(i)];
+			player_data.copy_custom_text(CustomText::LeaderName, &name);
+			if player_data.custom_leader_name.data()[0] != 0 {
+				player_data.custom_gender = gender;
 			}
 		}
 	}
@@ -571,23 +571,23 @@ pub fn setup_game(
 			copy_mp_leader(cx, i);
 		}
 		for i in 1..=count {
-			let r = record(cx, i);
-			if r.kind != mp_player::AI
+			let player_record = record(cx, i);
+			if player_record.kind != mp_player::AI
 				|| placed[at(i)] != 0
 				|| start_at(cx.gs, i) < 0
-				|| r.civ == civ_count
+				|| player_record.civ == civ_count
 			{
 				continue;
 			}
 			placed[at(i)] = 1;
-			cx.gs.set_civ_in_play(r.civ, true);
+			cx.gs.set_civ_in_play(player_record.civ, true);
 		}
 		for i in 1..=count {
-			let r = record(cx, i);
-			if r.kind != mp_player::AI || placed[at(i)] != 0 || start_at(cx.gs, i) < 0 {
+			let player_record = record(cx, i);
+			if player_record.kind != mp_player::AI || placed[at(i)] != 0 || start_at(cx.gs, i) < 0 {
 				continue;
 			}
-			if r.civ != civ_count {
+			if player_record.civ != civ_count {
 				continue;
 			}
 			let civ = random_civ(cx, i, count, &placed);
@@ -701,11 +701,11 @@ pub fn setup_game(
 			// The people keep a coastal start location of their own; then
 			// everyone's is swapped for one of the first eight slots'.
 			for i in 0..=count {
-				let r = record(cx, i);
-				if !r.human() {
+				let player_record = record(cx, i);
+				if !player_record.human() {
 					continue;
 				}
-				let civ = r.civ;
+				let civ = player_record.civ;
 				if civ == 0 || civ == -1 || !seafaring(cx.gs, civ) {
 					continue;
 				}
@@ -714,12 +714,12 @@ pub fn setup_game(
 				}
 			}
 			for i in 0..=count {
-				let r = record(cx, i);
-				let kind = r.kind;
+				let player_record = record(cx, i);
+				let kind = player_record.kind;
 				if kind != mp_player::REMOTE && kind != mp_player::PERSON && kind != mp_player::AI {
 					continue;
 				}
-				let civ = r.civ;
+				let civ = player_record.civ;
 				if civ == 0 || civ == -1 || !seafaring(cx.gs, civ) {
 					continue;
 				}
@@ -748,11 +748,11 @@ pub fn setup_game(
 			start(cx, i, civ);
 		}
 		for i in 1..=count {
-			let r = record(cx, i);
-			if r.kind != mp_player::AI || placed[at(i)] == 0 || start_at(cx.gs, i) < 0 {
+			let player_record = record(cx, i);
+			if player_record.kind != mp_player::AI || placed[at(i)] == 0 || start_at(cx.gs, i) < 0 {
 				continue;
 			}
-			if r.civ == civ_count {
+			if player_record.civ == civ_count {
 				continue;
 			}
 			log_player(cx, i);
@@ -864,23 +864,23 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 	if cx.gs.game.human_players as i32 <= 0 {
 		return;
 	}
-	let sp = cx.ui.screen_player();
+	let screen_player = cx.ui.screen_player();
 	cx.es.temp_str.data_mut()[0] = 0;
 	append_current_date(cx);
 	let date = temp_text(cx);
 	param(cx, PARAM_DATE, &date);
-	let name = Leader::leader_name(cx, sp);
+	let name = Leader::leader_name(cx, screen_player);
 	param(cx, PARAM_LEADER, &name);
 	{
-		let government = cx.gs.players[at(sp)].government;
-		let gender = Leader::leader_gender(cx.gs, sp);
+		let government = cx.gs.players[at(screen_player)].government;
+		let gender = Leader::leader_gender(cx.gs, screen_player);
 		let title = leader_title(cx, government, gender).to_vec();
 		param(cx, PARAM_TITLE, &title);
 	}
-	let era = cx.gs.players[at(sp)].era;
+	let era = cx.gs.players[at(screen_player)].era;
 	let researcher = Scenario::wise_men_name(cx, era as u32).to_vec();
 	param(cx, PARAM_RESEARCHER, &researcher);
-	let civ_index = cx.gs.players[at(sp)].race;
+	let civ_index = cx.gs.players[at(screen_player)].race;
 	let has_civ_bonus = |gs: &GameState, t: i32| race(gs, civ_index).has_civ_bonus(t);
 	let mut traits = 0;
 	for t in 0..8 {
@@ -914,7 +914,11 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 	// The leader's slot: its index less one, as the scenario's LEAD records
 	// count the barbarians' out. A slot past the records has none of its
 	// own.
-	let slot = if sp >= 0 { sp - 1 } else { sp };
+	let slot = if screen_player >= 0 {
+		screen_player - 1
+	} else {
+		screen_player
+	};
 	let own_slot = |gs: &GameState| -> Option<usize> {
 		if !scenario_players(&gs.scenario) {
 			return None;
@@ -956,7 +960,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 		if tech <= -1 {
 			continue;
 		}
-		let cost = Leader::tech_cost(cx.gs, sp, tech, true);
+		let cost = Leader::tech_cost(cx.gs, screen_player, tech, true);
 		if let Some(e) = kept.iter_mut().find(|e| e.0 == -1) {
 			*e = (tech, cost);
 			continue;
@@ -1019,7 +1023,7 @@ fn dawn_of_man(cx: &mut Cx<'_>, popup: &mut Popup) {
 		let turn = cx.gs.game.turn;
 		date.set_turn(cx.gs, turn);
 		if date.unit != 0 || date.year == 0 || date.year != FIRST_YEAR {
-			let era = cx.gs.players[at(sp)].era;
+			let era = cx.gs.players[at(screen_player)].era;
 			let name = scenario::record(cx.gs.scenario.eras.as_deref(), era)
 				.name
 				.view()

@@ -8,12 +8,12 @@ use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::window::window_helpers::{surface_height, surface_width};
 use crate::state::UiCx;
 
-fn area_width(w: &Window) -> u32 {
-	w.area_right as u32 - w.area_left as u32
+fn area_width(window: &Window) -> u32 {
+	window.area_right as u32 - window.area_left as u32
 }
 
-fn area_height(w: &Window) -> u32 {
-	w.area_bottom as u32 - w.area_top as u32
+fn area_height(window: &Window) -> u32 {
+	window.area_bottom as u32 - window.area_top as u32
 }
 
 /// A scroll bar's or caption button's width and height: its form's
@@ -149,9 +149,9 @@ impl Window {
 				if let Some(hbar) = cx.ui.windows.window(id).scroll_h {
 					bar_h -= bar_height(cx, hbar);
 				}
-				let v = cx.ui.windows.window(id).scroll_v.expect("the vertical bar");
-				let bar_w = bar_width(cx, v);
-				dispatch::resize(cx, v, bar_w as i32, bar_h as i32, 0, 0);
+				let window = cx.ui.windows.window(id).scroll_v.expect("the vertical bar");
+				let bar_w = bar_width(cx, window);
+				dispatch::resize(cx, window, bar_w as i32, bar_h as i32, 0, 0);
 			}
 			if let Some(hbar) = cx.ui.windows.window(id).scroll_h {
 				let y = area_height(cx.ui.windows.window(id));

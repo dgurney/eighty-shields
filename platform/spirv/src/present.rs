@@ -14,16 +14,16 @@ use crate::{FRAGMENT_UNIFORMS, Shader};
 /// viewport to match). The fragment shader works from pixel positions, so
 /// there are no texture coordinates to pass on.
 pub fn vertex() -> Vec<u32> {
-	let mut s = Shader::new();
-	let int = s.int();
-	let float = s.float();
-	let vec2 = s.vector(float, 2);
-	let vec4 = s.vector(float, 4);
-	let index = s.builtin(StorageClass::Input, int, BuiltIn::VertexIndex);
-	let position = s.builtin(StorageClass::Output, vec4, BuiltIn::Position);
-	let [int_1, int_2] = [1, 2].map(|n| s.int_constant(n));
-	let [zero, one, two] = [0.0, 1.0, 2.0].map(|n| s.float_constant(n));
-	s.main(ExecutionModel::Vertex, |b| {
+	let mut shader = Shader::new();
+	let int = shader.int();
+	let float = shader.float();
+	let vec2 = shader.vector(float, 2);
+	let vec4 = shader.vector(float, 4);
+	let index = shader.builtin(StorageClass::Input, int, BuiltIn::VertexIndex);
+	let position = shader.builtin(StorageClass::Output, vec4, BuiltIn::Position);
+	let [int_1, int_2] = [1, 2].map(|n| shader.int_constant(n));
+	let [zero, one, two] = [0.0, 1.0, 2.0].map(|n| shader.float_constant(n));
+	shader.main(ExecutionModel::Vertex, |b| {
 		let index = b.load(int, None, index, None, [])?;
 		let x = b.shift_left_logical(int, None, index, int_1)?;
 		let x = b.bitwise_and(int, None, x, int_2)?;
@@ -56,41 +56,41 @@ pub fn vertex() -> Vec<u32> {
 /// in the target, in pixels (x, y, width, height), and the screen's size
 /// (width, height, 0, 0). The sampler is linear and clamps to the edge.
 pub fn fragment() -> Vec<u32> {
-	let mut s = Shader::new();
-	let int = s.int();
-	let ivec2 = s.vector(int, 2);
-	let ivec4 = s.vector(int, 4);
-	let float = s.float();
-	let vec2 = s.vector(float, 2);
-	let vec3 = s.vector(float, 3);
-	let vec4 = s.vector(float, 4);
-	let frag_coord = s.builtin(StorageClass::Input, vec4, BuiltIn::FragCoord);
-	let color = s.located(StorageClass::Output, vec4, 0);
-	let (screen, screen_type) = s.fragment_sampler();
-	let params_type = s.b.type_struct([ivec4, ivec4]);
-	s.b.decorate(params_type, Decoration::Block, []);
+	let mut shader = Shader::new();
+	let int = shader.int();
+	let ivec2 = shader.vector(int, 2);
+	let ivec4 = shader.vector(int, 4);
+	let float = shader.float();
+	let vec2 = shader.vector(float, 2);
+	let vec3 = shader.vector(float, 3);
+	let vec4 = shader.vector(float, 4);
+	let frag_coord = shader.builtin(StorageClass::Input, vec4, BuiltIn::FragCoord);
+	let color = shader.located(StorageClass::Output, vec4, 0);
+	let (screen, screen_type) = shader.fragment_sampler();
+	let params_type = shader.b.type_struct([ivec4, ivec4]);
+	shader.b.decorate(params_type, Decoration::Block, []);
 	for (member, offset) in [(0, 0), (1, 16)] {
-		s.b.member_decorate(
+		shader.b.member_decorate(
 			params_type,
 			member,
 			Decoration::Offset,
 			[Operand::LiteralBit32(offset)],
 		);
 	}
-	let params = s.resource(StorageClass::Uniform, params_type, FRAGMENT_UNIFORMS, 0);
-	let param_type = s.b.type_pointer(None, StorageClass::Uniform, ivec4);
-	let [dest_member, size_member] = [0, 1].map(|n| s.int_constant(n));
-	let [half, one] = [0.5, 1.0].map(|n| s.float_constant(n));
-	let ones = s.b.constant_composite(vec2, [one, one]);
-	let glsl = s.glsl;
-	s.main(ExecutionModel::Fragment, |b| {
-		let param = |b: &mut Builder, member| -> Result<Word, Error> {
-			let pointer = b.access_chain(param_type, None, params, [member])?;
-			b.load(ivec4, None, pointer, None, [])
+	let params = shader.resource(StorageClass::Uniform, params_type, FRAGMENT_UNIFORMS, 0);
+	let param_type = shader.b.type_pointer(None, StorageClass::Uniform, ivec4);
+	let [dest_member, size_member] = [0, 1].map(|n| shader.int_constant(n));
+	let [half, one] = [0.5, 1.0].map(|n| shader.float_constant(n));
+	let ones = shader.b.constant_composite(vec2, [one, one]);
+	let glsl = shader.glsl;
+	shader.main(ExecutionModel::Fragment, |b| {
+		let param = |builder: &mut Builder, member| -> Result<Word, Error> {
+			let pointer = builder.access_chain(param_type, None, params, [member])?;
+			builder.load(ivec4, None, pointer, None, [])
 		};
-		let ext = |b: &mut Builder, op: GlslStd450Op, operands: &[Word]| {
+		let ext = |builder: &mut Builder, op: GlslStd450Op, operands: &[Word]| {
 			let operands = operands.iter().map(|&id| Operand::IdRef(id));
-			b.ext_inst(vec2, None, glsl, op as u32, operands)
+			builder.ext_inst(vec2, None, glsl, op as u32, operands)
 		};
 
 		let size = param(b, size_member)?;

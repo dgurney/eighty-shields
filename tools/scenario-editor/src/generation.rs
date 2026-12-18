@@ -64,12 +64,12 @@ impl Setup {
 			temperature: 1,
 			age: 1,
 		};
-		if let Some(m) = data.rows(b"WMAP").first() {
+		if let Some(rows) = data.rows(b"WMAP").first() {
 			s.grid = Grid::from(data);
-			let t = after(m, 0, 4);
-			s.distance = number(m, t + 8);
-			s.players = number(m, t + 12);
-			s.seed = number(m, t + 156);
+			let t = after(rows, 0, 4);
+			s.distance = number(rows, t + 8);
+			s.players = number(rows, t + 12);
+			s.seed = number(rows, t + 156);
 		}
 		if let Some(w) = data.rows(b"WCHR").first() {
 			s.climate = number(w, 0);
@@ -159,10 +159,10 @@ fn starts(data: &mut Biq, cx: &Cx<'_>) -> Result<()> {
 		!indices.is_empty(),
 		"No starting locations fit. Add land where settlers can build cities."
 	);
-	let m = data.edit(b"WMAP", 0);
-	let t = after(m, 0, 4);
+	let edit = data.edit(b"WMAP", 0);
+	let t = after(edit, 0, 4);
 	for (i, &at) in map.start_locations.iter().enumerate() {
-		put(m, t + 28 + i * 4, at);
+		put(edit, t + 28 + i * 4, at);
 	}
 	data.set_rows(
 		b"SLOC",
@@ -264,11 +264,11 @@ fn mark_occupied(cx: &mut Cx<'_>, data: &Biq) {
 		for r in data.rows(tag) {
 			let (x, y) = layout::position(tag, r);
 			if let Some(i) = grid.index(x, y) {
-				let t = cx.gs.scenario.map.tile_unchecked(i as i32);
+				let tile = cx.gs.scenario.map.tile_unchecked(i as i32);
 				match tag {
-					b"CITY" => cx.gs.tiles[t].city_index = 0,
-					b"CLNY" => cx.gs.tiles[t].satellite_index = 0,
-					_ => cx.gs.tiles[t].stack_index = 0,
+					b"CITY" => cx.gs.tiles[tile].city_index = 0,
+					b"CLNY" => cx.gs.tiles[tile].satellite_index = 0,
+					_ => cx.gs.tiles[tile].stack_index = 0,
 				}
 			}
 		}
@@ -298,9 +298,9 @@ pub fn recalculate_landmasses(root: &Path, data: &mut Biq) -> Result<()> {
 		save_world(&mut cx, dir)
 	})?;
 	let sea = world.row(b"WMAP", 0);
-	let m = data.edit(b"WMAP", 0);
-	let t = after(m, 0, 4);
-	put(m, t, number(sea, after(sea, 0, 4)));
+	let edit = data.edit(b"WMAP", 0);
+	let t = after(edit, 0, 4);
+	put(edit, t, number(sea, after(sea, 0, 4)));
 	for (tile, other) in data.rows_mut(b"TILE").iter_mut().zip(world.rows(b"TILE")) {
 		if tile[20..22] != other[20..22] {
 			std::rc::Rc::make_mut(tile)[20..22].copy_from_slice(&other[20..22]);

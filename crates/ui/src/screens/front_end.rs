@@ -812,11 +812,11 @@ impl PlayerSetup {
 			font_get(cx, 0x10, 0),
 			font_get(cx, 0xe, 0),
 		];
-		let p = PlayerSetup::player_setup_mut(cx, id);
-		p.title_font = fonts[0];
-		p.heading_font = fonts[1];
-		p.text_font = fonts[2];
-		let hit_map = p.hit_map.0;
+		let player_setup = PlayerSetup::player_setup_mut(cx, id);
+		player_setup.title_font = fonts[0];
+		player_setup.heading_font = fonts[1];
+		player_setup.text_font = fonts[2];
+		let hit_map = player_setup.hit_map.0;
 		make_hit_map(cx, hit_map);
 		// The choices from the new game's settings: the difficulty, the
 		// player's civilization (the last game's actual one for a new game;
@@ -856,13 +856,13 @@ impl PlayerSetup {
 			settings.gold_for_capture,
 		];
 		let (rules, turn_limit) = (settings.rules, settings.turn_limit);
-		let p = PlayerSetup::player_setup_mut(cx, id);
-		p.difficulty = difficulty;
-		p.civilization = civilization;
-		p.aggression = aggression;
-		p.rules = rules;
-		p.turn_limit = turn_limit;
-		p.victory = victory;
+		let player_setup = PlayerSetup::player_setup_mut(cx, id);
+		player_setup.difficulty = difficulty;
+		player_setup.civilization = civilization;
+		player_setup.aggression = aggression;
+		player_setup.rules = rules;
+		player_setup.turn_limit = turn_limit;
+		player_setup.victory = victory;
 		cx.gs.game.flags |= 0x3ffff;
 		let leader_surface = PlayerSetup::player_setup(cx, id).leader_surface.0;
 		cx.with_surface(SurfaceAt::Engine(leader_surface), |calls, s| {
@@ -878,14 +878,22 @@ impl PlayerSetup {
 		              ok: bool,
 		              tip: u32| {
 			cx.es.temp_str.data_mut()[0] = 0;
-			let p = PlayerSetup::player_setup_mut(cx, id);
-			let tooltip = if ok { &mut p.ok_tip } else { &mut p.back_tip };
+			let player_setup = PlayerSetup::player_setup_mut(cx, id);
+			let tooltip = if ok {
+				&mut player_setup.ok_tip
+			} else {
+				&mut player_setup.back_tip
+			};
 			tooltip.data_mut()[0] = 0;
 			let text = label(cx, tip);
 			cx.es.temp_str.assign(cstr::view(&text));
 			let temp = cx.es.temp_str.view().to_vec();
-			let p = PlayerSetup::player_setup_mut(cx, id);
-			let tooltip = if ok { &mut p.ok_tip } else { &mut p.back_tip };
+			let player_setup = PlayerSetup::player_setup_mut(cx, id);
+			let tooltip = if ok {
+				&mut player_setup.ok_tip
+			} else {
+				&mut player_setup.back_tip
+			};
 			tooltip.assign(&temp);
 			let tip = tooltip.view().to_vec();
 			setup_button(cx, id, control, button_id, x, pictures, &tip);
@@ -952,9 +960,9 @@ impl PlayerSetup {
 		text_button(cx, description, 1, 0x181, civ3_game::labels::DESCRIPTION);
 		text_button(cx, limits, 2, 0x1a9, 0x8c);
 		// The scenario's civilizations made anew.
-		let p = PlayerSetup::player_setup_mut(cx, id);
-		p.free_civs = None;
-		p.fixed_players = 0;
+		let player_setup = PlayerSetup::player_setup_mut(cx, id);
+		player_setup.free_civs = None;
+		player_setup.fixed_players = 0;
 		// A scenario's human leader [guess], where it has leaders: its name
 		// and gender where it has its own, its civilization unless any (-2).
 		let leader = cx.gs.scenario.first_human_player;
@@ -1581,9 +1589,10 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 			}
 			2 => {
 				cx.gs.new_game.seed = 0;
-				let s = &cx.gs.scenario;
-				let rules = s.rules_kind;
-				let same = s.loaded != 0 && rules != 0 && s.default_rules_kind == rules;
+				let scenario = &cx.gs.scenario;
+				let rules = scenario.rules_kind;
+				let same =
+					scenario.loaded != 0 && rules != 0 && scenario.default_rules_kind == rules;
 				let gui = cx.ui.game_interface();
 				GameInterface::begin_progress(cx, gui, if same { 0x23 } else { 0x16 }, 1, None);
 				again = load_default(cx, false) || map_menu(cx, 2);
@@ -1716,10 +1725,10 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 						cx.ui.net.mp_setup.game_type = cx.ui.net.mp_join_type;
 					} else {
 						let name = cx.ui.net.mp_join_name;
-						let s = cx.ui.windows.part_mut::<NetSetupWindow>(session);
-						s.session_name.assign(name.view());
-						s.session_name_flag = 0;
-						s.session_joining = 1;
+						let setup = cx.ui.windows.part_mut::<NetSetupWindow>(session);
+						setup.session_name.assign(name.view());
+						setup.session_name_flag = 0;
+						setup.session_joining = 1;
 					}
 					let r = NetSetupWindow::show(cx, session);
 					if r == 0 {

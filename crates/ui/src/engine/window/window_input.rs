@@ -15,8 +15,8 @@ use crate::state::UiCx;
 /// A disabled window (flag 0x200000) or one paused by a modal loop (style
 /// 8) takes no input.
 fn disabled(cx: &UiCx<'_>, id: WindowId) -> bool {
-	let w = cx.ui.windows.window(id);
-	w.flags & 0x200000 != 0 || w.style & 8 != 0
+	let window = cx.ui.windows.window(id);
+	window.flags & 0x200000 != 0 || window.style & 8 != 0
 }
 
 impl Window {
@@ -269,9 +269,9 @@ impl Window {
 			if scroll_key(cx, control, key, bar, &mut handled) {
 				return 1;
 			}
-			let c = cx.ui.windows.window(control);
-			if c.scroll_v.is_none()
-				&& c.scroll_h.is_none()
+			let window = cx.ui.windows.window(control);
+			if window.scroll_v.is_none()
+				&& window.scroll_h.is_none()
 				&& handled == 0
 				&& non_character_key(key)
 				&& Window::key_click_event(cx, control, 0, key) != 0
@@ -290,9 +290,9 @@ impl Window {
 		if scroll_key(cx, id, key, bar, &mut handled) {
 			return 1;
 		}
-		let w = cx.ui.windows.window(id);
-		if w.scroll_v.is_none()
-			&& w.scroll_h.is_none()
+		let window_data = cx.ui.windows.window(id);
+		if window_data.scroll_v.is_none()
+			&& window_data.scroll_h.is_none()
 			&& handled == 0
 			&& non_character_key(key)
 			&& Window::key_click_event(cx, id, 0, key) != 0

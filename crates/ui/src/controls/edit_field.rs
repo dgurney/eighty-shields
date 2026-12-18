@@ -36,25 +36,25 @@ impl EditBox {
 	/// is freed. The original's result is the limit where it does not
 	/// change, else what no caller reads.
 	pub fn set_text_limit(cx: &mut UiCx<'_>, id: WindowId, limit: u32) -> Word {
-		let f = cx.ui.windows.part_mut::<EditBox>(id);
-		let old_limit = f.length;
+		let edit = cx.ui.windows.part_mut::<EditBox>(id);
+		let old_limit = edit.length;
 		if limit == old_limit {
 			return Word::Integer(limit);
 		}
-		let old = f.text.take();
-		f.length = limit;
+		let old = edit.text.take();
+		edit.length = limit;
 		let mut buffer = vec![0u8; limit as usize + 1];
 		let Some(old) = old else {
-			f.text = Some(buffer);
+			edit.text = Some(buffer);
 			return Word::Window(id);
 		};
-		let kept = if (old_limit as i32) < (f.length as i32) {
+		let kept = if (old_limit as i32) < (edit.length as i32) {
 			old_limit
 		} else {
-			f.length
+			edit.length
 		} as usize;
 		buffer[..kept + 1].copy_from_slice(&old[..kept + 1]);
-		f.text = Some(buffer);
+		edit.text = Some(buffer);
 		Word::Integer(0)
 	}
 
@@ -78,8 +78,8 @@ pub fn caret_callback(cx: &mut UiCx<'_>, field: Word) -> u32 {
 	let Word::Window(id) = field else {
 		unreachable!("a field's blink is given its field")
 	};
-	let f = cx.ui.windows.part_mut::<EditBox>(id);
-	f.blink = i32::from(f.blink == 0);
+	let edit = cx.ui.windows.part_mut::<EditBox>(id);
+	edit.blink = i32::from(edit.blink == 0);
 	dispatch::redraw(cx, id)
 }
 
@@ -125,21 +125,21 @@ impl EditGroupState {
 fn defaults(cx: &mut UiCx<'_>, id: WindowId) {
 	let style = cx.ui.ui_colors_a.clone();
 	let colors = cx.ui.ui_colors_b.clone();
-	let f = cx.ui.windows.part_mut::<EditBox>(id);
-	f.frame_light = colors.frame_light;
-	f.frame_dark = colors.frame_dark;
-	f.frame_width = style.frame_width;
-	f.padding = style.padding;
-	f.background = style.background;
-	f.selected_text = style.selected_text;
-	f.selected_background = style.selected_background;
-	f.modifiers = 0;
-	f.selection = 0;
-	f.caret = 0;
-	f.blink = 0;
-	f.first_shown = 0;
-	f.flags = 0;
-	f.changed = 0;
+	let edit = cx.ui.windows.part_mut::<EditBox>(id);
+	edit.frame_light = colors.frame_light;
+	edit.frame_dark = colors.frame_dark;
+	edit.frame_width = style.frame_width;
+	edit.padding = style.padding;
+	edit.background = style.background;
+	edit.selected_text = style.selected_text;
+	edit.selected_background = style.selected_background;
+	edit.modifiers = 0;
+	edit.selection = 0;
+	edit.caret = 0;
+	edit.blink = 0;
+	edit.first_shown = 0;
+	edit.flags = 0;
+	edit.changed = 0;
 }
 
 fn blink_timer(
@@ -175,18 +175,18 @@ impl EditBox {
 			civ3_base::vtable!(EDIT_BOX_VTABLE),
 			civ3_base::vtable!(EDIT_BOX_SURFACE_VTABLE),
 		);
-		let f = cx.ui.windows.part_mut::<EditBox>(id);
-		f.text = None;
-		f.length = 0;
+		let edit = cx.ui.windows.part_mut::<EditBox>(id);
+		edit.text = None;
+		edit.length = 0;
 		defaults(cx, id);
 	}
 
 	/// Its text freed and its state the constructor's again (0x006237f0),
 	/// its timer reset and the form reset.
 	pub fn close(cx: &mut UiCx<'_>, id: WindowId) {
-		let f = cx.ui.windows.part_mut::<EditBox>(id);
-		f.text = None;
-		f.length = 0;
+		let edit = cx.ui.windows.part_mut::<EditBox>(id);
+		edit.text = None;
+		edit.length = 0;
 		defaults(cx, id);
 		reset_timer(cx, TimerAt::Window(id, EditBox::BLINK_TIMER_AT));
 		GraphicWindow::close(cx, id);
@@ -251,9 +251,9 @@ impl EditBox {
 				styles.shadow_dy as u32,
 			);
 		Window::set_cursor(cx, id, IBEAM);
-		let f = cx.ui.windows.part_mut::<EditBox>(id);
-		f.selection = 0;
-		f.caret = f.text_len() as i32;
+		let edit = cx.ui.windows.part_mut::<EditBox>(id);
+		edit.selection = 0;
+		edit.caret = edit.text_len() as i32;
 		dispatch::redraw(cx, id);
 		reset_timer(cx, TimerAt::Window(id, EditBox::BLINK_TIMER_AT));
 		cx.ui
@@ -267,11 +267,11 @@ impl EditBox {
 				BLINK_RESOLUTION,
 			);
 		dispatch::redraw(cx, id);
-		let f = cx.ui.windows.part_mut::<EditBox>(id);
+		let edit = cx.ui.windows.part_mut::<EditBox>(id);
 		if tab_out != 0 {
-			f.flags |= EditBox::TAB_OUT;
+			edit.flags |= EditBox::TAB_OUT;
 		} else {
-			f.flags &= !EditBox::TAB_OUT;
+			edit.flags &= !EditBox::TAB_OUT;
 		}
 		0
 	}

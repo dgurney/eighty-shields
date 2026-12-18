@@ -211,13 +211,13 @@ fn nonce(r: u32) -> i32 {
 /// A player's unit count, which a corrupt save leaves below 0, given to the
 /// game's count and cleared, with the debug string.
 fn fix_unit_count(gs: &mut GameState, player: u32) {
-	let p = &mut gs.players[player as usize];
-	if p.unit_count >= 0 {
+	let leader = &mut gs.players[player as usize];
+	if leader.unit_count >= 0 {
 		return;
 	}
 	civ3_core::process::debug_output(source_literals::STR_FIXING_CORRUPT_SAVE);
-	let n = p.unit_count;
-	p.unit_count = 0;
+	let n = leader.unit_count;
+	leader.unit_count = 0;
 	gs.game.unit_count += if n < 0 {
 		0u32.wrapping_sub(n as u32) as i32
 	} else {
@@ -229,42 +229,42 @@ fn fix_unit_count(gs: &mut GameState, player: u32) {
 /// animation placed on its tile where it has holds_art set, and its state
 /// moved to the current numbering in an older save. Whether it is the
 /// selected unit.
-fn place_unit(cx: &mut Cx<'_>, u: UnitRef) -> bool {
+fn place_unit(cx: &mut Cx<'_>, unit_ref: UnitRef) -> bool {
 	// The tile's index as map_tile_at computes it; the original asks
 	// map_tile for it twice, once for unit and once for the field.
 	let map = &cx.gs.scenario.map;
 	let half_width = (map.width >> 1) as u32;
-	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (x, y) = (cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 	let index = (half_width.wrapping_mul(y as u32) + (((x as u32) & 0xffff) >> 1)) & 0xffff;
 	let tile: TileRef = map.tile(cx.gs, index as i32);
-	Unit::enter(cx.gs, u, tile);
-	let owner = cx.gs.units[u].owner;
+	Unit::enter(cx.gs, unit_ref, tile);
+	let owner = cx.gs.units[unit_ref].owner;
 	let era = cx.gs.players[owner as usize].era;
 	let mut path = *cx.es.temp_str;
-	Scenario::animation_path(cx, u, era, path.data_mut());
+	Scenario::animation_path(cx, unit_ref, era, path.data_mut());
 	*cx.es.temp_str = path;
-	let unit_owner = cx.gs.units[u].owner;
+	let unit_owner = cx.gs.units[unit_ref].owner;
 	UnitArt::load_animation(
 		cx,
 		path.view(),
-		AnimationAt::Unit(u),
+		AnimationAt::Unit(unit_ref),
 		unit_owner,
 		0xffff_ffff,
 		1,
 		true,
 	);
-	let unit = &mut cx.gs.units[u];
+	let unit = &mut cx.gs.units[unit_ref];
 	if unit.animation.holds_art != 0 {
 		let (x, y) = (unit.x, unit.y);
-		let a = &mut unit.animation;
-		a.status.tile_y = y;
-		a.status.tile_x = x;
-		a.set_current_xy(
+		let animation = &mut unit.animation;
+		animation.status.tile_y = y;
+		animation.status.tile_x = x;
+		animation.set_current_xy(
 			((x as u32) << PIXELS_X_SHIFT) as i32 / 2,
 			((y as u32) << PIXELS_Y_SHIFT) as i32 / 2,
 		);
-		a.reset_requested_xy();
-		a.object = Some(civ3_engine::animation::AnimationObject::of(u));
+		animation.reset_requested_xy();
+		animation.object = Some(civ3_engine::animation::AnimationObject::of(unit_ref));
 	}
 	if cx.gs.save_minor < FIRST_MINOR_WITH_NEW_STATES && unit.orders >= FIRST_MOVED_STATE {
 		unit.orders += MOVED_STATES_BY;
@@ -304,7 +304,7 @@ fn made(cx: &mut Cx<'_>, construct: fn(&mut GameState, MapBuildingRef)) -> MapBu
 /// cities and the other objects of the lists by id anew and sets the game up
 /// around them.
 pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
-	let mut r = Records {
+	let mut records = Records {
 		at,
 		write,
 		total: 0,
@@ -312,47 +312,47 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	if !write {
 		deferred_deletions_flush(cx);
 	}
-	if !r.serialize(cx, &mut TheScenario) {
+	if !records.serialize(cx, &mut TheScenario) {
 		return 0;
 	}
 	if write {
 		cx.gs.game.save_id = nonce(cx.es.rand.rand());
 	} else {
-		r.progress(cx);
+		records.progress(cx);
 	}
-	if !r.serialize(cx, &mut TheGame) {
+	if !records.serialize(cx, &mut TheGame) {
 		return 0;
 	}
-	r.progress(cx);
+	records.progress(cx);
 	let mut console = cx.ui.console_record();
-	if !r.serialize(cx, console.as_mut()) {
+	if !records.serialize(cx, console.as_mut()) {
 		return 0;
 	}
-	r.progress(cx);
+	records.progress(cx);
 	if cx.gs.save_minor >= FIRST_MINOR_WITH_EARLY_WORLD {
-		if !r.serialize(cx, &mut TheMap) {
+		if !records.serialize(cx, &mut TheMap) {
 			return 0;
 		}
-		r.progress(cx);
+		records.progress(cx);
 	}
 	for i in 0..Leader::COUNT {
-		if !r.serialize(cx, &mut PlayerAt(i as i32)) {
+		if !records.serialize(cx, &mut PlayerAt(i as i32)) {
 			return 0;
 		}
 		fix_unit_count(cx.gs, i);
 	}
-	r.progress(cx);
+	records.progress(cx);
 	if cx.gs.save_minor < FIRST_MINOR_WITH_EARLY_WORLD {
-		if !r.serialize(cx, &mut TheMap) {
+		if !records.serialize(cx, &mut TheMap) {
 			return 0;
 		}
-		r.progress(cx);
+		records.progress(cx);
 	}
 	let mut selected: Option<UnitRef> = None;
 	if write {
-		if !r.write_list(cx, |gs| &mut gs.unit_list.0)
-			|| !r.write_list(cx, |gs| &mut gs.city_list.0)
-			|| !r.write_list(cx, |gs| &mut gs.colony_list.0)
+		if !records.write_list(cx, |gs| &mut gs.unit_list.0)
+			|| !records.write_list(cx, |gs| &mut gs.city_list.0)
+			|| !records.write_list(cx, |gs| &mut gs.colony_list.0)
 		{
 			return 0;
 		}
@@ -360,7 +360,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		// The units' list is emptied with the animator's and the tiles'
 		// chains.
 		empty_units(cx);
-		if !r.read_list(
+		if !records.read_list(
 			cx,
 			|gs| &mut gs.unit_list.0,
 			|gs| gs.game.unit_count,
@@ -380,7 +380,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 			return 0;
 		}
 		clear(cx, |gs| &mut gs.city_list.0);
-		if !r.read_list(
+		if !records.read_list(
 			cx,
 			|gs| &mut gs.city_list.0,
 			|gs| gs.game.city_count,
@@ -396,7 +396,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 			return 0;
 		}
 		clear(cx, |gs| &mut gs.colony_list.0);
-		if !r.read_list(
+		if !records.read_list(
 			cx,
 			|gs| &mut gs.colony_list.0,
 			|gs| gs.game.colony_count,
@@ -411,20 +411,20 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		// As many of the bytes as the buffer has: a save cut short leaves
 		// the rest of the folder as it was, where the original reads on past
 		// the file's view.
-		let here = r.here();
+		let here = records.here();
 		let n = (SCENARIO_BYTES as usize).min(here.len());
 		if write {
 			here[..n].copy_from_slice(&cx.gs.saved_search_folder.data()[..n]);
 		} else {
 			cx.gs.saved_search_folder.data_mut()[..n].copy_from_slice(&here[..n]);
 		}
-		r.total += SCENARIO_BYTES;
+		records.total += SCENARIO_BYTES;
 		if !write {
-			r.progress(cx);
+			records.progress(cx);
 			if cx.gs.save_minor < FIRST_MINOR_WITHOUT_SLACK {
-				r.total += OLD_SCENARIO_SLACK;
+				records.total += OLD_SCENARIO_SLACK;
 			}
-			r.progress(cx);
+			records.progress(cx);
 		}
 	}
 	for i in 0..Palace::COUNT {
@@ -433,64 +433,64 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		}
 		let mut record = PalaceAt(i as i32);
 		let n = if write {
-			dataio::write(&mut record, cx, r.here())
+			dataio::write(&mut record, cx, records.here())
 		} else {
-			dataio::read(&mut record, cx, r.here())
+			dataio::read(&mut record, cx, records.here())
 		};
-		if !r.add(n) {
+		if !records.add(n) {
 			return 0;
 		}
 	}
 	if write {
-		let n = Histograph::write(cx.gs, r.here()) as i32 as u32;
-		if !r.add(n) {
+		let n = Histograph::write(cx.gs, records.here()) as i32 as u32;
+		if !records.add(n) {
 			return 0;
 		}
-		let n = dataio::write(&mut TheTutorial, cx, r.here());
-		if !r.add(n) {
+		let n = dataio::write(&mut TheTutorial, cx, records.here());
+		if !records.add(n) {
 			return 0;
 		}
 	} else {
 		cx.ui.reset_palace_view();
-		r.progress(cx);
+		records.progress(cx);
 		cx.gs.history.clear();
-		let n = Histograph::read(cx.gs, r.here()) as i32 as u32;
-		if !r.add(n) {
+		let n = Histograph::read(cx.gs, records.here()) as i32 as u32;
+		if !records.add(n) {
 			return 0;
 		}
-		r.progress(cx);
+		records.progress(cx);
 		if !is_multiplayer(cx.gs) && cx.gs.tutorial.active != 0 {
 			cx.gs.tutorial.close();
 		}
-		let n = dataio::read(&mut TheTutorial, cx, r.here());
-		if !r.add(n) {
+		let n = dataio::read(&mut TheTutorial, cx, records.here());
+		if !records.add(n) {
 			return 0;
 		}
 		if !is_multiplayer(cx.gs) && cx.gs.tutorial.active != 0 {
 			Civ3Tutorial::set_active(cx, false);
 			Civ3Tutorial::init(cx);
 		}
-		r.progress(cx);
+		records.progress(cx);
 	}
 	let mut foreign = cx.ui.foreign_advisor_record();
-	if !r.serialize(cx, foreign.as_mut()) {
+	if !records.serialize(cx, foreign.as_mut()) {
 		return 0;
 	}
-	r.progress(cx);
-	if !r.serialize(cx, &mut TheReplay) {
+	records.progress(cx);
+	if !records.serialize(cx, &mut TheReplay) {
 		return 0;
 	}
-	r.progress(cx);
+	records.progress(cx);
 	let network = cx.gs.save_minor >= FIRST_MINOR_WITH_NETWORK;
 	if network {
-		let n = TheNetQueue.serialize_record(cx, write, r.here());
-		if !r.add(n) {
+		let n = TheNetQueue.serialize_record(cx, write, records.here());
+		if !records.add(n) {
 			return 0;
 		}
 	}
-	r.progress(cx);
+	records.progress(cx);
 	if network {
-		let n = TheCiv3Peer.serialize_record(cx, write, r.here());
+		let n = TheCiv3Peer.serialize_record(cx, write, records.here());
 		if n == 0 {
 			return 0;
 		}
@@ -499,23 +499,23 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 			let v = (*rewound as u32).wrapping_sub(MP_LOAD_REWIND) as i32;
 			*rewound = if v < 0 { 0 } else { v };
 		}
-		r.add(n);
+		records.add(n);
 	}
 	if write {
-		return if r.write_list(cx, |gs| &mut gs.airbase_list.0)
-			&& r.write_list(cx, |gs| &mut gs.victory_location_list.0)
-			&& r.write_list(cx, |gs| &mut gs.radar_tower_list.0)
-			&& r.write_list(cx, |gs| &mut gs.outpost_list.0)
+		return if records.write_list(cx, |gs| &mut gs.airbase_list.0)
+			&& records.write_list(cx, |gs| &mut gs.victory_location_list.0)
+			&& records.write_list(cx, |gs| &mut gs.radar_tower_list.0)
+			&& records.write_list(cx, |gs| &mut gs.outpost_list.0)
 		{
-			r.total
+			records.total
 		} else {
 			0
 		};
 	}
-	r.progress(cx);
+	records.progress(cx);
 	let id_of = |gs: &GameState, building: MapBuildingRef| gs.map_buildings[building].id;
 	clear(cx, |gs| &mut gs.airbase_list.0);
-	if !r.read_list(
+	if !records.read_list(
 		cx,
 		|gs| &mut gs.airbase_list.0,
 		|gs| gs.game.airbase_count,
@@ -526,7 +526,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		return 0;
 	}
 	clear(cx, |gs| &mut gs.victory_location_list.0);
-	if !r.read_list(
+	if !records.read_list(
 		cx,
 		|gs| &mut gs.victory_location_list.0,
 		|gs| gs.game.victory_location_count,
@@ -537,7 +537,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		return 0;
 	}
 	clear(cx, |gs| &mut gs.radar_tower_list.0);
-	if !r.read_list(
+	if !records.read_list(
 		cx,
 		|gs| &mut gs.radar_tower_list.0,
 		|gs| gs.game.radar_tower_count,
@@ -548,7 +548,7 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 		return 0;
 	}
 	clear(cx, |gs| &mut gs.outpost_list.0);
-	if !r.read_list(
+	if !records.read_list(
 		cx,
 		|gs| &mut gs.outpost_list.0,
 		|gs| gs.game.outpost_count,
@@ -563,14 +563,14 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 	}
 	setup_trade_network(cx);
 	cx.ui.reset_screens(cx.gs, cx.es);
-	r.progress(cx);
+	records.progress(cx);
 	if cx.gs.game.flags & Game::KEEP_RANDOM_STATE == 0 {
 		cx.gs.game.random.state = civ3_core::timer::milliseconds();
 	}
 	if let Some(selected) = selected {
 		cx.ui.select_unit(cx.gs, cx.es, Some(selected), 0);
 	}
-	r.total
+	records.total
 }
 
 /// After a load's records (0x005d2150, a method of the map that reads none of
@@ -578,8 +578,8 @@ pub fn serialize_game_data(cx: &mut Cx<'_>, at: &mut [u8], write: bool) -> u32 {
 /// again, the barbarians' (player 0) not, then the network's resources.
 pub fn setup_trade_network(cx: &mut Cx<'_>) {
 	civ3_core::process::debug_output(STR_BUILDING_TRADE_NETWORK);
-	let in_game = |gs: &GameState, p: u32| {
-		let id = gs.players[p as usize].id;
+	let in_game = |gs: &GameState, player_slot: u32| {
+		let id = gs.players[player_slot as usize].id;
 		gs.game.active_players & (1u32 << ((id as u32) & 31)) != 0
 	};
 	// Players 1 to 31: the barbarians have no network.

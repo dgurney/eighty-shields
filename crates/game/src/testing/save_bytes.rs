@@ -110,17 +110,17 @@ pub struct Counts {
 impl Counts {
 	/// The loaded game's scenario's.
 	pub fn of(gs: &GameState) -> Self {
-		let s = &gs.scenario;
-		let resources = s.resources.as_deref().unwrap_or_default();
+		let scenario = &gs.scenario;
+		let resources = scenario.resources.as_deref().unwrap_or_default();
 		Counts {
-			buildings: s.building_count as usize,
-			unit_types: s.unit_type_count as usize,
-			resources: s.resource_count as usize,
-			spaceship_parts: s.rules.spaceship_part_count.clamp(0, 100) as usize,
-			default_citizen: s.default_citizen as u32,
+			buildings: scenario.building_count as usize,
+			unit_types: scenario.unit_type_count as usize,
+			resources: scenario.resource_count as usize,
+			spaceship_parts: scenario.rules.spaceship_part_count.clamp(0, 100) as usize,
+			default_citizen: scenario.default_citizen as u32,
 			tradable: resources
 				.iter()
-				.take(s.resource_count.max(0) as usize)
+				.take(scenario.resource_count.max(0) as usize)
 				.map(|r| r.r#type == 1 || r.r#type == 2)
 				.collect(),
 		}

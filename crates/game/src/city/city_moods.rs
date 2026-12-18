@@ -23,19 +23,23 @@ const WHOLE_WEARINESS: i32 = 2;
 // owner's cities.
 const WONDER_REDUCES_WEARINESS: u32 = 1 << 11;
 
-fn weariness(gs: &GameState, p: i32, other: i32) -> i32 {
-	player(gs, p as u32).war_weariness_by_player[other as usize]
+fn weariness(gs: &GameState, player_slot: i32, other: i32) -> i32 {
+	player(gs, player_slot as u32).war_weariness_by_player[other as usize]
 }
 
 /// A citizen that neither resists nor is a specialist: one whose mood
 /// counts.
-fn has_mood(gs: &GameState, z: CitizenRef) -> bool {
-	gs.citizens[z].status == 0 && !Citizen::is_specialist(gs, z)
+fn has_mood(gs: &GameState, citizen: CitizenRef) -> bool {
+	gs.citizens[citizen].status == 0 && !Citizen::is_specialist(gs, citizen)
 }
 
 fn city_landmass(gs: &GameState, city: CityRef) -> i16 {
-	let c = &gs.cities[city];
-	gs.tiles[gs.scenario.map.tile_at(gs, i32::from(c.x), i32::from(c.y))].continent()
+	let city_data = &gs.cities[city];
+	gs.tiles[gs
+		.scenario
+		.map
+		.tile_at(gs, i32::from(city_data.x), i32::from(city_data.y))]
+	.continent()
 }
 
 impl City {
@@ -233,13 +237,13 @@ impl City {
 	/// The other cities of its owner whose tile is on its own tile's
 	/// landmass that have the building.
 	pub fn count_on_continent(gs: &GameState, city: CityRef, b: i32) -> i32 {
-		let c = &gs.cities[city];
+		let city_data = &gs.cities[city];
 		(0..=gs.city_list.last)
 			.filter_map(|i| gs.city_list.object(i))
 			.filter(|&other| {
-				let o = &gs.cities[other];
-				o.owner == c.owner
-					&& o.id != c.id
+				let other_city = &gs.cities[other];
+				other_city.owner == city_data.owner
+					&& other_city.id != city_data.id
 					&& city_landmass(gs, other) == city_landmass(gs, city)
 					&& City::has_improvement(gs, other, b, true)
 			})

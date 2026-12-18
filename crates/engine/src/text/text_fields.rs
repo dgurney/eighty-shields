@@ -418,11 +418,11 @@ mod tests {
 	fn pool_and_keywords_match_expected() {
 		let mut es = EngineState::new();
 		text_buffer_construct(&mut es);
-		let mut o = String::new();
+		let mut output = String::new();
 		let pool = &mut es.text_buffer;
 		pool.reset(0x10);
 		writeln!(
-			o,
+			output,
 			"reset: filled {} size {} free {}",
 			pool.filled, pool.arena.size, pool.arena.free
 		)
@@ -433,14 +433,14 @@ mod tests {
 			shown(Some(pool.text(a))),
 		);
 		writeln!(
-			o,
+			output,
 			"add a: {} size {} free {} text {start}|{added}",
 			a.0, pool.arena.size, pool.arena.free
 		)
 		.unwrap();
 		let past = ArenaAt(pool.arena.size as u32 + 1);
 		writeln!(
-			o,
+			output,
 			"check: {:?} {:?} {:?}",
 			pool.check_ptr(Some(a)),
 			pool.check_ptr(None),
@@ -449,16 +449,16 @@ mod tests {
 		.unwrap();
 		pool.add(b"a longer string that grows the pool");
 		writeln!(
-			o,
+			output,
 			"grown: size {} free {}",
 			pool.arena.size, pool.arena.free
 		)
 		.unwrap();
-		writeln!(o, "filled: {}", text_buffer_filled(&es)).unwrap();
+		writeln!(output, "filled: {}", text_buffer_filled(&es)).unwrap();
 		let pool = &mut es.text_buffer;
 		pool.clear();
 		writeln!(
-			o,
+			output,
 			"cleared: {} {} {}",
 			pool.filled, pool.arena.size, pool.arena.free
 		)
@@ -479,7 +479,7 @@ mod tests {
 			let mut cursor = 0;
 			let k = script_keyword(&es, &mut buffer, &mut cursor);
 			writeln!(
-				o,
+				output,
 				"keyword {}: {k} at {cursor} [{}]",
 				shown(Some(text)),
 				shown(Some(cstr::view(&buffer[cursor..])))
@@ -487,7 +487,7 @@ mod tests {
 			.unwrap();
 		}
 		assert_eq!(
-			o,
+			output,
 			"reset: filled 1 size 16 free 10\nadd a: 6 size 16 free 4 text -Nil-|hello\n\
 			check: Some(ArenaAt(6)) Some(ArenaAt(0)) None\ngrown: size 1040 free 992\nfilled: true\n\
 			cleared: 0 0 0\nkeyword xs 320: 0 at 2 [320]\nkeyword caption  WARNING  : 5 at 7 [WARNING]\n\

@@ -26,13 +26,13 @@ struct Weighed {
 	pollution: i32,
 }
 
-fn weighed(gs: &GameState, b: i32) -> Weighed {
-	let r = scenario::building(gs, b);
+fn weighed(gs: &GameState, building_id: i32) -> Weighed {
+	let building = scenario::building(gs, building_id);
 	Weighed {
-		flags: r.flags,
-		production: r.production,
-		maintenance: r.maintenance,
-		pollution: r.pollution,
+		flags: building.flags,
+		production: building.production,
+		maintenance: building.maintenance,
+		pollution: building.pollution,
 	}
 }
 
@@ -61,8 +61,8 @@ impl City {
 	/// for.
 	pub fn ai_base_manage(cx: &mut Cx<'_>, city: CityRef) {
 		let (cx_, cy_) = {
-			let c = &cx.gs.cities[city];
-			(i32::from(c.x), i32::from(c.y))
+			let city_data = &cx.gs.cities[city];
+			(i32::from(city_data.x), i32::from(city_data.y))
 		};
 		let own = i32::from(cx.gs.cities[city].owner);
 		let land = {
@@ -100,10 +100,10 @@ impl City {
 			let tile = cx.gs.scenario.map.tile_at(cx.gs, cx_, cy_);
 			let mut id = walk.first(cx.gs, tile);
 			while id != -1 {
-				if let Some(u) = find_unit(cx.gs, id) {
-					let unit = &cx.gs.units[u];
+				if let Some(unit_ref) = find_unit(cx.gs, id) {
+					let unit = &cx.gs.units[unit_ref];
 					if unit.x == cx_ && unit.y == cy_ && strategy(cx.gs, unit.r#type, s) {
-						Unit::ai_upgrade(cx, u);
+						Unit::ai_upgrade(cx, unit_ref);
 					}
 				}
 				id = walk.after(cx.gs);
@@ -198,13 +198,13 @@ impl City {
 			if !scenario::unit_type(cx.gs, id).has_ability(0xf)
 				|| player(cx.gs, own as u32).golden_age_end != -1
 			{
-				let mut u = scenario::unit_type(cx.gs, id).upgrade_to;
-				while u != -1 {
-					if City::can_build_unit(cx.gs, city, u, true, false) {
-						City::set_production(cx, city, City::UNIT, u, 0);
+				let mut prototype = scenario::unit_type(cx.gs, id).upgrade_to;
+				while prototype != -1 {
+					if City::can_build_unit(cx.gs, city, prototype, true, false) {
+						City::set_production(cx, city, City::UNIT, prototype, 0);
 						break;
 					}
-					u = scenario::unit_type(cx.gs, u).upgrade_to;
+					prototype = scenario::unit_type(cx.gs, prototype).upgrade_to;
 				}
 			}
 		}
@@ -255,12 +255,12 @@ impl City {
 			{
 				return City::hurry_production(cx, city, 6);
 			}
-			let b = scenario::building(cx.gs, id);
-			if b.flags & 0x16 == 0
-				&& b.flags & 0x3800500 == 0
-				&& b.culture <= 0
-				&& b.production <= 0
-				&& b.happy <= 0
+			let building = scenario::building(cx.gs, id);
+			if building.flags & 0x16 == 0
+				&& building.flags & 0x3800500 == 0
+				&& building.culture <= 0
+				&& building.production <= 0
+				&& building.happy <= 0
 			{
 				return;
 			}
@@ -273,8 +273,8 @@ impl City {
 				if wonders > 0 {
 					reserve += 1000 / wonders;
 				}
-				let p = player(cx.gs, own as u32);
-				if p.gold_rest + p.gold_key <= reserve {
+				let leader = player(cx.gs, own as u32);
+				if leader.gold_rest + leader.gold_key <= reserve {
 					return;
 				}
 			}

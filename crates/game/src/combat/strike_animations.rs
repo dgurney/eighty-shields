@@ -25,8 +25,11 @@ mod source_literals {
 
 use source_literals::*;
 
-fn preferences(gs: &GameState, u: UnitRef) -> u32 {
-	Game::preferences_for(gs, scenario::unit_type(gs, gs.units[u].r#type).unit_class)
+fn preferences(gs: &GameState, unit: UnitRef) -> u32 {
+	Game::preferences_for(
+		gs,
+		scenario::unit_type(gs, gs.units[unit].r#type).unit_class,
+	)
 }
 fn running(cx: &mut Cx<'_>, value: bool) {
 	cx.ui.set_animating(value);
@@ -41,8 +44,8 @@ fn wait(cx: &mut Cx<'_>, ms: i32) {
 		cx.ui.wait(cx.gs, cx.es, ms, false);
 	}
 }
-fn play(cx: &mut Cx<'_>, u: UnitRef, kind: i32) {
-	cx.ui.play_unit(cx.gs, cx.es, u, kind, false);
+fn play(cx: &mut Cx<'_>, unit: UnitRef, kind: i32) {
+	cx.ui.play_unit(cx.gs, cx.es, unit, kind, false);
 }
 fn run_animations(cx: &mut Cx<'_>) {
 	cx.ui.run_animations(cx.gs, cx.es);
@@ -53,20 +56,20 @@ fn run_animations(cx: &mut Cx<'_>) {
 fn pixel(coordinate: i32, shift: u32) -> i32 {
 	(((coordinate as u32) << shift) as i32) / 2
 }
-fn position(a: &mut Animation, x: i32, y: i32) {
-	a.status.current_x = pixel(x, 7) + 64;
-	a.status.current_y = pixel(y, 6) + 32;
+fn position(animation: &mut Animation, x: i32, y: i32) {
+	animation.status.current_x = pixel(x, 7) + 64;
+	animation.status.current_y = pixel(y, 6) + 32;
 }
-fn destination(a: &mut Animation, x: i32, y: i32) {
-	a.status.requested_x = pixel(x, 7) + 64;
-	a.status.requested_y = pixel(y, 6) + 32;
+fn destination(animation: &mut Animation, x: i32, y: i32) {
+	animation.status.requested_x = pixel(x, 7) + 64;
+	animation.status.requested_y = pixel(y, 6) + 32;
 }
 /// The unit's animation run until its move ends, or the unit has no hit
 /// points left.
-fn finish_motion(cx: &mut Cx<'_>, u: UnitRef) {
-	while !cx.gs.units[u].animation.status.is_done() {
-		let hp = (Unit::max_hit_points(cx.gs, u) as u32).wrapping_sub(cx.gs.units[u].damage as u32)
-			as i32;
+fn finish_motion(cx: &mut Cx<'_>, unit: UnitRef) {
+	while !cx.gs.units[unit].animation.status.is_done() {
+		let hp = (Unit::max_hit_points(cx.gs, unit) as u32)
+			.wrapping_sub(cx.gs.units[unit].damage as u32) as i32;
 		if hp <= 0 {
 			break;
 		}
@@ -74,14 +77,14 @@ fn finish_motion(cx: &mut Cx<'_>, u: UnitRef) {
 	}
 }
 /// The tiles around (x, y) seen by the unit's owner's units.
-fn reveal(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) {
+fn reveal(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
 	for i in 0..9 {
 		let (dx, dy) = neighbor_offset(i);
 		let map = &cx.gs.scenario.map;
 		let nx = map.wrap_x(x + dx);
 		let ny = map.wrap_y(y + dy);
 		if map.in_bounds(nx, ny) {
-			let owner = cx.gs.units[u].owner;
+			let owner = cx.gs.units[unit].owner;
 			Leader::see_by_units(cx, owner, nx, ny);
 		}
 	}
@@ -107,28 +110,28 @@ fn approach_y(gs: &GameState, from: i32, to: i32) -> i32 {
 
 /// The animation's place and target of the map's pixels (px, py), as the
 /// original calls them, and the tile's pixels that it passes them.
-fn place(a: &mut Animation, px: i32, py: i32) {
-	a.set_current_xy(px, py);
+fn place(animation: &mut Animation, px: i32, py: i32) {
+	animation.set_current_xy(px, py);
 }
-fn aim(a: &mut Animation, px: i32, py: i32) {
-	a.set_requested_xy(px, py);
+fn aim(animation: &mut Animation, px: i32, py: i32) {
+	animation.set_requested_xy(px, py);
 }
 const HIT: i32 = 9;
-fn distance(a: &Animation) -> i32 {
-	(a.status.requested_y - a.status.current_y).abs()
-		+ (a.status.requested_x - a.status.current_x).abs()
+fn distance(animation: &Animation) -> i32 {
+	(animation.status.requested_y - animation.status.current_y).abs()
+		+ (animation.status.requested_x - animation.status.current_x).abs()
 }
 
-fn end_drop(gs: &mut GameState, u: UnitRef) {
-	let a = &mut gs.units[u].animation;
-	a.status.current_animation = 0;
-	a.status.set_required_animation(Animation::IDLE);
+fn end_drop(gs: &mut GameState, unit: UnitRef) {
+	let animation = &mut gs.units[unit].animation;
+	animation.status.current_animation = 0;
+	animation.status.set_required_animation(Animation::IDLE);
 }
-fn forget_drop(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) {
-	cx.gs.units[u].in_battle_animation = 0;
+fn forget_drop(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
+	cx.gs.units[unit].in_battle_animation = 0;
 	cx.ui.clear_battle_units();
 	cx.ui.show_battle(false);
-	Unit::fog_air_mission(cx, u, x, y);
+	Unit::fog_air_mission(cx, unit, x, y);
 }
 
 /// The middle of the screen's tiles, moved onto a tile of the map's
@@ -169,10 +172,10 @@ fn release_effect(cx: &mut Cx<'_>, effect: AnimationRef) {
 
 /// The strike without its animations, which the preferences turn off: the
 /// tile shown and seen, and the sight taken back.
-fn strike_unseen(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) {
+fn strike_unseen(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
 	show(cx, x, y);
-	reveal(cx, u, x, y);
-	Unit::fog_air_mission(cx, u, x, y);
+	reveal(cx, unit, x, y);
+	Unit::fog_air_mission(cx, unit, x, y);
 	running(cx, true);
 	wait(cx, 200);
 	running(cx, false);
@@ -189,12 +192,12 @@ fn tile_index(gs: &GameState, x: i32, y: i32) -> i32 {
 	(((map.width >> 1) as u32 * y as u32 + ((x as u32 & 0xFFFF) >> 1)) & 0xFFFF) as i32
 }
 
-/// Whether a unit of u's owner other than u near (x, y) sees the tile, the
+/// Whether another unit of `unit`'s owner near (x, y) sees the tile, the
 /// tile units' list walked as the original inlines it.
-fn seen_by_another(gs: &GameState, u: UnitRef, x: i32, y: i32) -> bool {
+fn seen_by_another(gs: &GameState, unit: UnitRef, x: i32, y: i32) -> bool {
 	let map = &gs.scenario.map;
 	let list = &gs.tile_units;
-	let owner = gs.units[u].owner;
+	let owner = gs.units[unit].owner;
 	let mut next = 0;
 	for k in 0..0x31 {
 		let (dx, dy) = neighbor_offset(k);
@@ -208,7 +211,7 @@ fn seen_by_another(gs: &GameState, u: UnitRef, x: i32, y: i32) -> bool {
 		while id != -1 {
 			if let Some(other) = gs.unit_list.object(id)
 				&& gs.units[other].owner == owner
-				&& other != u
+				&& other != unit
 				&& Unit::can_see_tile(gs, other, x, y)
 			{
 				return true;
@@ -242,7 +245,6 @@ impl Unit {
 	/// The strike's unit's sight taken back from around (x, y), where no unit
 	/// of its owner's sees the tiles any more (0x005c7e90).
 	pub fn fog_air_mission(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		for i in 0..9 {
 			let (dx, dy) = neighbor_offset(i);
 			let gs = &*cx.gs;
@@ -252,7 +254,7 @@ impl Unit {
 			if !on_map(gs, nx, ny) {
 				continue;
 			}
-			let owner = gs.units[u].owner;
+			let owner = gs.units[unit].owner;
 			let mut seen = gs.tiles[map.tile(gs, tile_index(gs, nx, ny))].visible[0];
 			seen |= gs.tiles[tile_at(gs, nx, ny)].visible[1];
 			seen |= gs.tiles[tile_at(gs, nx, ny)].visible[2];
@@ -260,52 +262,50 @@ impl Unit {
 			if seen & 1 << (player(gs, owner as u32).id as u32 & 31) == 0 {
 				continue;
 			}
-			if Unit::can_see_tile(gs, u, nx, ny) || seen_by_another(gs, u, nx, ny) {
+			if Unit::can_see_tile(gs, unit, nx, ny) || seen_by_another(gs, unit, nx, ny) {
 				continue;
 			}
-			let owner = cx.gs.units[u].owner;
+			let owner = cx.gs.units[unit].owner;
 			Leader::unsee_by_units(cx, owner, nx, ny);
 		}
 		cx.ui.redraw_sight();
 	}
 
 	pub fn animate_nuke_launch(cx: &mut Cx<'_>, unit: UnitRef) {
-		let u = unit;
-		if preferences(cx.gs, u) & Game::ANIMATE_BATTLES == 0
-			|| !cx.gs.units[u].animation.show_launch_animation(cx.es)
+		if preferences(cx.gs, unit) & Game::ANIMATE_BATTLES == 0
+			|| !cx.gs.units[unit].animation.show_launch_animation(cx.es)
 		{
 			return;
 		}
-		if cx.gs.units[u].animation.holds_art != 0 {
-			cx.gs.units[u].animation.status.required_direction = 5;
-			play(cx, u, 10);
+		if cx.gs.units[unit].animation.holds_art != 0 {
+			cx.gs.units[unit].animation.status.required_direction = 5;
+			play(cx, unit, 10);
 		}
 		running(cx, false);
 		cx.ui.show_battle(true);
-		cx.gs.units[u].in_battle_animation = 1;
-		cx.ui.add_battle_unit(u);
+		cx.gs.units[unit].in_battle_animation = 1;
+		cx.ui.add_battle_unit(unit);
 		running(cx, true);
-		let y = cx.gs.units[u].y - 2;
+		let y = cx.gs.units[unit].y - 2;
 		let mut top = cx.ui.screen_tiles().top;
 		let height = cx.gs.scenario.map.height;
 		if top >= height / 2 && y < height / 2 && top - y > 2 {
 			top -= height;
 		}
-		let ux = cx.gs.units[u].x;
-		let a = &mut cx.gs.units[u].animation;
-		position(a, ux, y);
-		destination(a, ux, top);
-		a.status.required_direction = 5;
-		finish_motion(cx, u);
+		let ux = cx.gs.units[unit].x;
+		let animation = &mut cx.gs.units[unit].animation;
+		position(animation, ux, y);
+		destination(animation, ux, top);
+		animation.status.required_direction = 5;
+		finish_motion(cx, unit);
 	}
 
 	pub fn animate_cruise_missile(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
-		if preferences(cx.gs, u) & Game::ANIMATE_BATTLES == 0 {
-			strike_unseen(cx, u, x, y);
+		if preferences(cx.gs, unit) & Game::ANIMATE_BATTLES == 0 {
+			strike_unseen(cx, unit, x, y);
 			return;
 		}
-		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		let dir = direction(cx.gs, x - ux, y - uy);
 		let (dx, dy) = neighbor_offset(dir);
 		let (step_x, step_y) = (dx, dy);
@@ -321,56 +321,55 @@ impl Unit {
 		running(cx, true);
 		show(cx, x, y);
 		run_animations(cx);
-		reveal(cx, u, x, y);
-		let (old_x, old_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		cx.gs.units[u].x = from_x;
-		cx.gs.units[u].y = from_y;
-		if cx.gs.units[u].animation.holds_art != 0 {
-			position(&mut cx.gs.units[u].animation, from_x, from_y);
+		reveal(cx, unit, x, y);
+		let (old_x, old_y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+		cx.gs.units[unit].x = from_x;
+		cx.gs.units[unit].y = from_y;
+		if cx.gs.units[unit].animation.holds_art != 0 {
+			position(&mut cx.gs.units[unit].animation, from_x, from_y);
 		}
 		cx.ui.show_battle(true);
-		cx.gs.units[u].in_battle_animation = 1;
-		cx.ui.add_battle_unit(u);
+		cx.gs.units[unit].in_battle_animation = 1;
+		cx.ui.add_battle_unit(unit);
 		let mut step = |cx: &mut Cx<'_>| {
 			let map = &cx.gs.scenario.map;
 			let nx = map.wrap_x(from_x + step_x);
 			let ny = map.wrap_y(from_y + step_y);
-			let follow = u8::from(cx.gs.units[u].animation.holds_art != 0);
-			Unit::draw_move(cx, u, from_x, from_y, dir, follow, 0);
+			let follow = u8::from(cx.gs.units[unit].animation.holds_art != 0);
+			Unit::draw_move(cx, unit, from_x, from_y, dir, follow, 0);
 			from_x = nx;
 			from_y = ny;
-			cx.gs.units[u].x = nx;
-			cx.gs.units[u].y = ny;
+			cx.gs.units[unit].x = nx;
+			cx.gs.units[unit].y = ny;
 		};
 		if !near {
 			step(cx);
 		}
 		step(cx);
-		if cx.gs.units[u].animation.holds_art != 0 {
-			play(cx, u, 3);
-			cx.gs.units[u].animation.status.required_direction = 5;
-			if !cx.gs.units[u].animation.show_attack_once(cx.es) {
-				play(cx, u, 6);
+		if cx.gs.units[unit].animation.holds_art != 0 {
+			play(cx, unit, 3);
+			cx.gs.units[unit].animation.status.required_direction = 5;
+			if !cx.gs.units[unit].animation.show_attack_once(cx.es) {
+				play(cx, unit, 6);
 			}
 		}
-		cx.gs.units[u].in_battle_animation = 0;
+		cx.gs.units[unit].in_battle_animation = 0;
 		// int_copy(end, end, first) copies nothing; the ints' destroy is empty.
 		cx.ui.clear_battle_units();
 		cx.ui.show_battle(false);
-		if cx.gs.units[u].animation.show_attack_once(cx.es) {
-			cx.gs.units[u].spent = 1;
-			cx.ui.forget_unit(cx.gs, u);
+		if cx.gs.units[unit].animation.show_attack_once(cx.es) {
+			cx.gs.units[unit].spent = 1;
+			cx.ui.forget_unit(cx.gs, unit);
 		} else {
 			wait(cx, 250);
 		}
-		cx.gs.units[u].x = old_x;
-		cx.gs.units[u].y = old_y;
-		Unit::fog_air_mission(cx, u, x, y);
+		cx.gs.units[unit].x = old_x;
+		cx.gs.units[unit].y = old_y;
+		Unit::fog_air_mission(cx, unit, x, y);
 		running(cx, false);
 	}
 
 	pub fn animate_sdi(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		let tiles = cx.ui.screen_tiles();
 		let mut center_x = (tiles.left + tiles.right) / 2;
 		let center_y = (tiles.top + tiles.bottom) / 2;
@@ -379,8 +378,8 @@ impl Unit {
 		}
 		// The effect's animation, a local of the frame made here.
 		let effect = frame_effect(cx);
-		if preferences(cx.gs, u) & Game::ANIMATE_BATTLES == 0 {
-			strike_unseen(cx, u, x, y);
+		if preferences(cx.gs, unit) & Game::ANIMATE_BATTLES == 0 {
+			strike_unseen(cx, unit, x, y);
 		} else {
 			UnitArt::load_animation(
 				cx,
@@ -404,9 +403,9 @@ impl Unit {
 			running(cx, true);
 			run_animations(cx);
 			running(cx, false);
-			reveal(cx, u, x, y);
-			cx.gs.units[u].in_battle_animation = 1;
-			cx.ui.add_battle_unit(u);
+			reveal(cx, unit, x, y);
+			cx.gs.units[unit].in_battle_animation = 1;
+			cx.ui.add_battle_unit(unit);
 			cx.ui.show_battle(true);
 			running(cx, true);
 			let mut from_y = if y < 0 { 0 } else { cx.ui.screen_tiles().top };
@@ -415,47 +414,47 @@ impl Unit {
 			}
 			let to_y = approach_y(cx.gs, from_y, y - 3);
 			{
-				let a = &mut cx.gs.units[u].animation;
-				position(a, x, from_y);
-				destination(a, x, to_y);
+				let animation = &mut cx.gs.units[unit].animation;
+				position(animation, x, from_y);
+				destination(animation, x, to_y);
 			}
-			let (old_x, old_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-			cx.gs.units[u].x = x;
-			cx.gs.units[u].y = from_y;
-			cx.gs.units[u].animation.status.required_direction = 4;
-			finish_motion(cx, u);
+			let (old_x, old_y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+			cx.gs.units[unit].x = x;
+			cx.gs.units[unit].y = from_y;
+			cx.gs.units[unit].animation.status.required_direction = 4;
+			finish_motion(cx, unit);
 			cx.es.animations[effect].status.set_required_animation(6);
 			let to_y = approach_y(cx.gs, from_y, y - 2);
-			destination(&mut cx.gs.units[u].animation, x, to_y);
-			finish_motion(cx, u);
-			let art = cx.gs.units[u]
+			destination(&mut cx.gs.units[unit].animation, x, to_y);
+			finish_motion(cx, unit);
+			let art = cx.gs.units[unit]
 				.animation
 				.info
 				.expect("a unit on the map holds its art");
 			UnitTypeArt::stop_sound(cx.es, art, 2);
 			let to_y = approach_y(cx.gs, from_y, y);
 			{
-				let a = &mut cx.gs.units[u].animation;
-				a.status.set_required_animation(Animation::VICTORY);
-				destination(a, x, to_y);
-				a.status.required_direction = 5;
-				a.defer_required_animation = 1;
+				let animation = &mut cx.gs.units[unit].animation;
+				animation.status.set_required_animation(Animation::VICTORY);
+				destination(animation, x, to_y);
+				animation.status.required_direction = 5;
+				animation.defer_required_animation = 1;
 			}
-			play(cx, u, 9);
+			play(cx, unit, 9);
 			{
-				let a = &mut cx.gs.units[u].animation;
-				a.defer_required_animation = 0;
-				a.visible = 0;
+				let animation = &mut cx.gs.units[unit].animation;
+				animation.defer_required_animation = 0;
+				animation.visible = 0;
 			}
-			cx.gs.units[u].x = old_x;
-			cx.gs.units[u].y = old_y;
+			cx.gs.units[unit].x = old_x;
+			cx.gs.units[unit].y = old_y;
 			cx.ui.clear_battle_units();
-			cx.gs.units[u].in_battle_animation = 0;
+			cx.gs.units[unit].in_battle_animation = 0;
 			cx.ui.show_battle(false);
 			show(cx, center_x, center_y);
 			run_animations(cx);
 			running(cx, false);
-			Unit::fog_air_mission(cx, u, x, y);
+			Unit::fog_air_mission(cx, unit, x, y);
 			cx.ui.clear_battle_effects();
 			release_effect(cx, effect);
 		}
@@ -465,9 +464,8 @@ impl Unit {
 	/// An air drop's flight onto (x, y), and the screen and the unit put
 	/// back.
 	pub fn draw_helicopter_drop(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		let (centre_x, centre_y) = screen_centre(cx);
-		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		let dir = direction(cx.gs, x - ux, y - uy);
 		let offset = |n: i32| {
 			let (dx, dy) = neighbor_offset(n);
@@ -489,78 +487,77 @@ impl Unit {
 		running(cx, true);
 		show(cx, x, y);
 		run_animations(cx);
-		reveal(cx, u, x, y);
-		let (home_x, home_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		cx.gs.units[u].x = from_x;
-		cx.gs.units[u].y = from_y;
-		if cx.gs.units[u].animation.holds_art != 0 {
-			cx.gs.units[u]
+		reveal(cx, unit, x, y);
+		let (home_x, home_y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+		cx.gs.units[unit].x = from_x;
+		cx.gs.units[unit].y = from_y;
+		if cx.gs.units[unit].animation.holds_art != 0 {
+			cx.gs.units[unit]
 				.animation
 				.set_current_xy(pixel(from_x, 7), pixel(from_y, 6));
 		}
 		cx.ui.show_battle(true);
-		cx.gs.units[u].in_battle_animation = 1;
-		cx.ui.add_battle_unit(u);
+		cx.gs.units[unit].in_battle_animation = 1;
+		cx.ui.add_battle_unit(unit);
 		// A step's animation from the unit's place, and its next place. The
 		// original reads the visibility of the unit's tile and, where the
 		// screen's player sees it, the next tile three times, and keeps none
 		// of it.
 		let step = |cx: &mut Cx<'_>| {
 			let (sx, sy) = offset(dir);
-			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+			let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 			let map = &cx.gs.scenario.map;
 			let to_x = map.wrap_x(ux + sx);
 			let to_y = map.wrap_y(uy + sy);
-			let follow = u8::from(cx.gs.units[u].animation.holds_art != 0);
-			Unit::draw_move(cx, u, ux, uy, dir, follow, 0);
-			cx.gs.units[u].x = to_x;
-			cx.gs.units[u].y = to_y;
+			let follow = u8::from(cx.gs.units[unit].animation.holds_art != 0);
+			Unit::draw_move(cx, unit, ux, uy, dir, follow, 0);
+			cx.gs.units[unit].x = to_x;
+			cx.gs.units[unit].y = to_y;
 		};
 		if !near {
 			step(cx);
 		}
 		step(cx);
-		if cx.gs.units[u].animation.holds_art != 0 {
-			play(cx, u, 0xc);
+		if cx.gs.units[unit].animation.holds_art != 0 {
+			play(cx, unit, 0xc);
 		}
-		cx.gs.units[u].x = home_x;
-		cx.gs.units[u].y = home_y;
-		if cx.gs.units[u].animation.holds_art != 0 {
-			let a = &mut cx.gs.units[u].animation;
-			a.set_current_xy(pixel(home_x, 7), pixel(home_y, 6));
-			destination(a, home_x, home_y);
-			end_drop(cx.gs, u);
+		cx.gs.units[unit].x = home_x;
+		cx.gs.units[unit].y = home_y;
+		if cx.gs.units[unit].animation.holds_art != 0 {
+			let animation = &mut cx.gs.units[unit].animation;
+			animation.set_current_xy(pixel(home_x, 7), pixel(home_y, 6));
+			destination(animation, home_x, home_y);
+			end_drop(cx.gs, unit);
 		}
-		forget_drop(cx, u, x, y);
+		forget_drop(cx, unit, x, y);
 		show(cx, centre_x, centre_y);
 		running(cx, false);
 	}
 
 	/// A paradrop's animation onto (x, y).
 	pub fn draw_paratrooper_drop(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		running(cx, true);
 		show(cx, x, y);
 		run_animations(cx);
-		reveal(cx, u, x, y);
-		let (home_x, home_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		if cx.gs.units[u].animation.holds_art != 0 {
-			let a = &mut cx.gs.units[u].animation;
-			a.set_current_xy(pixel(x, 7), pixel(y, 6));
-			destination(a, x, y);
+		reveal(cx, unit, x, y);
+		let (home_x, home_y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+		if cx.gs.units[unit].animation.holds_art != 0 {
+			let animation = &mut cx.gs.units[unit].animation;
+			animation.set_current_xy(pixel(x, 7), pixel(y, 6));
+			destination(animation, x, y);
 		}
 		cx.ui.show_battle(true);
-		cx.gs.units[u].in_battle_animation = 1;
-		cx.ui.add_battle_unit(u);
-		if cx.gs.units[u].animation.holds_art != 0 {
-			cx.gs.units[u].animation.status.required_direction = 5;
-			play(cx, u, 0xc);
+		cx.gs.units[unit].in_battle_animation = 1;
+		cx.ui.add_battle_unit(unit);
+		if cx.gs.units[unit].animation.holds_art != 0 {
+			cx.gs.units[unit].animation.status.required_direction = 5;
+			play(cx, unit, 0xc);
 		}
-		end_drop(cx.gs, u);
+		end_drop(cx.gs, unit);
 		wait(cx, 0xc8);
-		cx.gs.units[u].x = home_x;
-		cx.gs.units[u].y = home_y;
-		forget_drop(cx, u, x, y);
+		cx.gs.units[unit].x = home_x;
+		cx.gs.units[unit].y = home_y;
+		forget_drop(cx, unit, x, y);
 		running(cx, false);
 	}
 
@@ -576,7 +573,6 @@ impl Unit {
 		effect: AnimationRef,
 		follow: bool,
 	) {
-		let u = unit;
 		let (dx, dy) = neighbor_offset(direction_);
 		let map = &cx.gs.scenario.map;
 		let mut to_x = map.wrap_x(dx + x);
@@ -585,10 +581,10 @@ impl Unit {
 			return;
 		}
 		let (real_x, real_y) = (to_x, to_y);
-		if cx.gs.units[u].moving == 0 {
-			cx.ui.add_moving(u);
+		if cx.gs.units[unit].moving == 0 {
+			cx.ui.add_moving(unit);
 		}
-		cx.gs.units[u].moving = 1;
+		cx.gs.units[unit].moving = 1;
 		let mut wrapped = false;
 		let map = &cx.gs.scenario.map;
 		let width = map.width;
@@ -623,11 +619,11 @@ impl Unit {
 		}
 		let facing = direction(cx.gs, to_x - x, to_y - y);
 		let start = {
-			let a = &mut cx.gs.units[u].animation;
-			aim(a, pixel(to_x, 7), pixel(to_y, 6));
-			a.status.set_required_animation(Animation::IDLE);
-			a.status.required_direction = facing;
-			distance(a)
+			let animation = &mut cx.gs.units[unit].animation;
+			aim(animation, pixel(to_x, 7), pixel(to_y, 6));
+			animation.status.set_required_animation(Animation::IDLE);
+			animation.status.required_direction = facing;
+			distance(animation)
 		};
 		let mut hit_queued = false;
 		let mut turns = 0;
@@ -636,7 +632,7 @@ impl Unit {
 				break;
 			}
 			turns += 1;
-			if distance(&cx.gs.units[u].animation) <= start * 3 / 4 && !hit_queued {
+			if distance(&cx.gs.units[unit].animation) <= start * 3 / 4 && !hit_queued {
 				let e = &mut cx.es.animations[effect];
 				e.visible = 1;
 				e.status.tile_x = real_x;
@@ -654,14 +650,13 @@ impl Unit {
 		if !wrapped {
 			return;
 		}
-		let a = &mut cx.gs.units[u].animation;
-		aim(a, pixel(real_x, 7), pixel(real_y, 6));
-		place(a, pixel(real_x, 7), pixel(real_y, 6));
+		let animation = &mut cx.gs.units[unit].animation;
+		aim(animation, pixel(real_x, 7), pixel(real_y, 6));
+		place(animation, pixel(real_x, 7), pixel(real_y, 6));
 	}
 
 	/// An air strike's flight over (x, y) and its hit's effect (0x005ca860).
 	pub fn draw_bombing_run(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		// The original's path is MAX_PATH bytes. The INI's path names the
 		// unit icons' folder line twice, and a line is up to
 		// TextReader::line_max - 1 bytes, so this one holds Art\Units\,
@@ -671,20 +666,20 @@ impl Unit {
 		let (centre_x, centre_y) = screen_centre(cx);
 		// The effect's animation, a local of the frame made here.
 		let effect = frame_effect(cx);
-		if preferences(cx.gs, u) & Game::ANIMATE_BATTLES == 0 {
-			strike_unseen(cx, u, x, y);
+		if preferences(cx.gs, unit) & Game::ANIMATE_BATTLES == 0 {
+			strike_unseen(cx, unit, x, y);
 			end_frame_effect(cx, effect);
 			return;
 		}
-		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		let dir = direction(cx.gs, x - ux, y - uy);
 		let (offset_b, offset_a) = neighbor_offset(dir);
 		let map = &cx.gs.scenario.map;
 		let from_x = map.wrap_x(x - 2 * offset_b);
 		let from_y = map.wrap_y(y - 2 * offset_a);
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		let era = player(cx.gs, owner as u32).era;
-		Scenario::animation_path(cx, u, era, &mut path);
+		Scenario::animation_path(cx, unit, era, &mut path);
 		let path = civ3_base::text::cstr::view(&path).to_vec();
 		UnitArt::load_animation(cx, &path, AnimationAt::Engine(effect), 0, !0, 1, true);
 		{
@@ -699,55 +694,55 @@ impl Unit {
 		running(cx, true);
 		run_animations(cx);
 		running(cx, false);
-		reveal(cx, u, x, y);
-		cx.gs.units[u].in_battle_animation = 1;
-		cx.ui.add_battle_unit(u);
+		reveal(cx, unit, x, y);
+		cx.gs.units[unit].in_battle_animation = 1;
+		cx.ui.add_battle_unit(unit);
 		cx.ui.show_battle(true);
 		place(
-			&mut cx.gs.units[u].animation,
+			&mut cx.gs.units[unit].animation,
 			pixel(from_x, 7),
 			pixel(from_y, 6),
 		);
-		let (old_x, old_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		cx.gs.units[u].x = from_x;
-		cx.gs.units[u].y = from_y;
-		let follow = |gs: &GameState| u8::from(gs.units[u].animation.holds_art != 0);
-		let (x1, y1) = step_from(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y, dir);
+		let (old_x, old_y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+		cx.gs.units[unit].x = from_x;
+		cx.gs.units[unit].y = from_y;
+		let follow = |gs: &GameState| u8::from(gs.units[unit].animation.holds_art != 0);
+		let (x1, y1) = step_from(cx.gs, cx.gs.units[unit].x, cx.gs.units[unit].y, dir);
 		let f = follow(cx.gs);
-		Unit::draw_move(cx, u, from_x, from_y, dir, f, 0);
-		cx.gs.units[u].x = x1;
-		cx.gs.units[u].y = y1;
+		Unit::draw_move(cx, unit, from_x, from_y, dir, f, 0);
+		cx.gs.units[unit].x = x1;
+		cx.gs.units[unit].y = y1;
 		let f = follow(cx.gs) != 0;
-		Unit::bombing_scoot(cx, u, x1, y1, dir, effect, f);
-		let (x2, y2) = step_from(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y, dir);
-		cx.gs.units[u].x = x2;
-		cx.gs.units[u].y = y2;
+		Unit::bombing_scoot(cx, unit, x1, y1, dir, effect, f);
+		let (x2, y2) = step_from(cx.gs, cx.gs.units[unit].x, cx.gs.units[unit].y, dir);
+		cx.gs.units[unit].x = x2;
+		cx.gs.units[unit].y = y2;
 		let f = follow(cx.gs);
-		Unit::draw_move(cx, u, x2, y2, dir, f, 0);
-		let (x3, y3) = step_from(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y, dir);
-		cx.gs.units[u].x = x3;
-		cx.gs.units[u].y = y3;
+		Unit::draw_move(cx, unit, x2, y2, dir, f, 0);
+		let (x3, y3) = step_from(cx.gs, cx.gs.units[unit].x, cx.gs.units[unit].y, dir);
+		cx.gs.units[unit].x = x3;
+		cx.gs.units[unit].y = y3;
 		let f = follow(cx.gs);
-		Unit::draw_move(cx, u, x3, y3, dir, f, 0);
-		cx.gs.units[u].in_battle_animation = 0;
+		Unit::draw_move(cx, unit, x3, y3, dir, f, 0);
+		cx.gs.units[unit].in_battle_animation = 0;
 		// int_copy(end, end, first) copies nothing; the ints' destroy is empty.
 		cx.ui.clear_battle_units();
 		cx.ui.show_battle(false);
-		cx.gs.units[u].y = old_y;
-		cx.gs.units[u].x = old_x;
+		cx.gs.units[unit].y = old_y;
+		cx.gs.units[unit].x = old_x;
 		{
-			let a = &mut cx.gs.units[u].animation;
-			place(a, pixel(old_x, 7), pixel(old_y, 6));
-			aim(a, pixel(old_x, 7), pixel(old_y, 6));
+			let animation = &mut cx.gs.units[unit].animation;
+			place(animation, pixel(old_x, 7), pixel(old_y, 6));
+			aim(animation, pixel(old_x, 7), pixel(old_y, 6));
 		}
 		running(cx, true);
 		wait(cx, 250);
-		if cx.gs.units[u].owner == cx.ui.screen_player() {
+		if cx.gs.units[unit].owner == cx.ui.screen_player() {
 			show(cx, centre_x, centre_y);
 			run_animations(cx);
 		}
 		running(cx, false);
-		Unit::fog_air_mission(cx, u, x, y);
+		Unit::fog_air_mission(cx, unit, x, y);
 		cx.ui.clear_battle_effects();
 		release_effect(cx, effect);
 		end_frame_effect(cx, effect);
@@ -755,14 +750,13 @@ impl Unit {
 
 	/// A bombardment's effect on (x, y), a hit's or a miss's (0x005caf80).
 	pub fn draw_artillery_impact(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, hit_: bool) {
-		let u = unit;
-		if preferences(cx.gs, u) & Game::ANIMATE_BATTLES == 0 {
+		if preferences(cx.gs, unit) & Game::ANIMATE_BATTLES == 0 {
 			return;
 		}
-		if cx.gs.units[u].animation.show_attack_once(cx.es) {
+		if cx.gs.units[unit].animation.show_attack_once(cx.es) {
 			return;
 		}
-		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_effects == 0 {
+		if scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).bombard_effects == 0 {
 			return;
 		}
 		let screen = cx.ui.screen_player();
@@ -840,24 +834,23 @@ impl Unit {
 	/// A nuke's blast on (x, y): its drop and death, or a strike's animation
 	/// (0x005c9460).
 	pub fn draw_nuke(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		let (centre_x, centre_y) = screen_centre(cx);
-		if !cx.gs.units[u].animation.show_drop_animation(cx.es) {
-			Unit::draw_bombing_run(cx, u, x, y);
+		if !cx.gs.units[unit].animation.show_drop_animation(cx.es) {
+			Unit::draw_bombing_run(cx, unit, x, y);
 			return;
 		}
-		if preferences(cx.gs, u) & Game::ANIMATE_BATTLES == 0 {
-			strike_unseen(cx, u, x, y);
+		if preferences(cx.gs, unit) & Game::ANIMATE_BATTLES == 0 {
+			strike_unseen(cx, unit, x, y);
 			return;
 		}
 		show(cx, x, y);
 		running(cx, true);
 		run_animations(cx);
 		running(cx, false);
-		reveal(cx, u, x, y);
+		reveal(cx, unit, x, y);
 		cx.ui.show_battle(true);
-		cx.gs.units[u].in_battle_animation = 1;
-		cx.ui.add_battle_unit(u);
+		cx.gs.units[unit].in_battle_animation = 1;
+		cx.ui.add_battle_unit(unit);
 		running(cx, true);
 		let top = cx.ui.screen_tiles().top;
 		let mut from_y = if top < 0 { 0 } else { top };
@@ -867,50 +860,49 @@ impl Unit {
 		if (x as u32).wrapping_add(y as u32) & 1 != 0 {
 			from_y = y + 1;
 		}
-		let (old_x, old_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		cx.gs.units[u].x = x;
-		cx.gs.units[u].y = from_y;
+		let (old_x, old_y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+		cx.gs.units[unit].x = x;
+		cx.gs.units[unit].y = from_y;
 		let to_y = approach_y(cx.gs, from_y, y);
 		{
-			let a = &mut cx.gs.units[u].animation;
-			place(a, pixel(x, 7), pixel(from_y, 6));
-			aim(a, pixel(x, 7), pixel(to_y, 6));
-			a.status.required_direction = 4;
+			let animation = &mut cx.gs.units[unit].animation;
+			place(animation, pixel(x, 7), pixel(from_y, 6));
+			aim(animation, pixel(x, 7), pixel(to_y, 6));
+			animation.status.required_direction = 4;
 		}
-		finish_motion(cx, u);
-		if cx.gs.units[u].animation.holds_art != 0 {
+		finish_motion(cx, unit);
+		if cx.gs.units[unit].animation.holds_art != 0 {
 			cx.ui.toggle_shaking();
-			cx.gs.units[u].animation.status.required_direction = 5;
-			play(cx, u, Animation::DEATH);
+			cx.gs.units[unit].animation.status.required_direction = 5;
+			play(cx, unit, Animation::DEATH);
 			cx.ui.toggle_shaking();
 			cx.ui.redraw_map();
 			cx.ui.keep_cursor();
 		}
 		wait(cx, 250);
-		cx.gs.units[u].x = old_x;
-		cx.gs.units[u].y = old_y;
+		cx.gs.units[unit].x = old_x;
+		cx.gs.units[unit].y = old_y;
 		cx.ui.clear_battle_units();
-		cx.gs.units[u].in_battle_animation = 0;
+		cx.gs.units[unit].in_battle_animation = 0;
 		cx.ui.show_battle(false);
 		show(cx, centre_x, centre_y);
 		run_animations(cx);
 		running(cx, false);
-		Unit::fog_air_mission(cx, u, x, y);
+		Unit::fog_air_mission(cx, unit, x, y);
 	}
 
 	/// An interception's animation on (x, y): the SAM's effect and the unit's
 	/// flight in to its death (0x005cb2a0).
 	pub fn draw_sam_interception(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		let (centre_x, centre_y) = screen_centre(cx);
 		// The effect's animation, a local of the frame made here.
 		let effect = frame_effect(cx);
-		if preferences(cx.gs, u) & Game::ANIMATE_BATTLES == 0 {
-			strike_unseen(cx, u, x, y);
+		if preferences(cx.gs, unit) & Game::ANIMATE_BATTLES == 0 {
+			strike_unseen(cx, unit, x, y);
 			end_frame_effect(cx, effect);
 			return;
 		}
-		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		let dir = direction(cx.gs, x - ux, y - uy);
 		let (offset_a, offset_b) = neighbor_offset(dir);
 		let map = &cx.gs.scenario.map;
@@ -939,58 +931,58 @@ impl Unit {
 		running(cx, true);
 		run_animations(cx);
 		running(cx, false);
-		reveal(cx, u, x, y);
+		reveal(cx, unit, x, y);
 		place(
-			&mut cx.gs.units[u].animation,
+			&mut cx.gs.units[unit].animation,
 			pixel(from_x, 7),
 			pixel(from_y, 6),
 		);
-		cx.gs.units[u].in_battle_animation = 1;
-		cx.ui.add_battle_unit(u);
+		cx.gs.units[unit].in_battle_animation = 1;
+		cx.ui.add_battle_unit(unit);
 		cx.ui.show_battle(true);
 		cx.es.animations[effect]
 			.status
 			.set_required_animation(Animation::DEATH);
-		let (old_x, old_y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		cx.gs.units[u].x = from_x;
-		cx.gs.units[u].y = from_y;
-		let follow = |gs: &GameState| u8::from(gs.units[u].animation.holds_art != 0);
-		let (x1, y1) = step_from(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y, dir);
+		let (old_x, old_y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+		cx.gs.units[unit].x = from_x;
+		cx.gs.units[unit].y = from_y;
+		let follow = |gs: &GameState| u8::from(gs.units[unit].animation.holds_art != 0);
+		let (x1, y1) = step_from(cx.gs, cx.gs.units[unit].x, cx.gs.units[unit].y, dir);
 		let f = follow(cx.gs);
-		Unit::draw_move(cx, u, from_x, from_y, dir, f, 0);
-		cx.gs.units[u].x = x1;
-		cx.gs.units[u].y = y1;
-		let (x2, y2) = step_from(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y, dir);
+		Unit::draw_move(cx, unit, from_x, from_y, dir, f, 0);
+		cx.gs.units[unit].x = x1;
+		cx.gs.units[unit].y = y1;
+		let (x2, y2) = step_from(cx.gs, cx.gs.units[unit].x, cx.gs.units[unit].y, dir);
 		let f = follow(cx.gs);
-		Unit::draw_move(cx, u, x1, y1, dir, f, 0);
-		cx.gs.units[u].x = x2;
-		cx.gs.units[u].y = y2;
-		cx.gs.units[u]
+		Unit::draw_move(cx, unit, x1, y1, dir, f, 0);
+		cx.gs.units[unit].x = x2;
+		cx.gs.units[unit].y = y2;
+		cx.gs.units[unit]
 			.animation
 			.status
 			.set_required_animation(Animation::DEATH);
 		let f = follow(cx.gs);
-		Unit::draw_move(cx, u, x2, y2, dir, f, 0);
-		let (x3, y3) = step_from(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y, dir);
-		cx.gs.units[u].x = x3;
-		cx.gs.units[u].y = y3;
-		cx.gs.units[u].in_battle_animation = 0;
+		Unit::draw_move(cx, unit, x2, y2, dir, f, 0);
+		let (x3, y3) = step_from(cx.gs, cx.gs.units[unit].x, cx.gs.units[unit].y, dir);
+		cx.gs.units[unit].x = x3;
+		cx.gs.units[unit].y = y3;
+		cx.gs.units[unit].in_battle_animation = 0;
 		// int_copy(end, end, first) copies nothing; the ints' destroy is empty.
 		cx.ui.clear_battle_units();
 		cx.ui.show_battle(false);
-		cx.gs.units[u].y = old_y;
-		cx.gs.units[u].x = old_x;
+		cx.gs.units[unit].y = old_y;
+		cx.gs.units[unit].x = old_x;
 		{
-			let a = &mut cx.gs.units[u].animation;
-			place(a, pixel(old_x, 7), pixel(old_y, 6));
-			aim(a, pixel(old_x, 7), pixel(old_y, 6));
+			let animation = &mut cx.gs.units[unit].animation;
+			place(animation, pixel(old_x, 7), pixel(old_y, 6));
+			aim(animation, pixel(old_x, 7), pixel(old_y, 6));
 		}
 		running(cx, true);
 		wait(cx, 250);
 		show(cx, centre_x, centre_y);
 		run_animations(cx);
 		running(cx, false);
-		Unit::fog_air_mission(cx, u, x, y);
+		Unit::fog_air_mission(cx, unit, x, y);
 		cx.ui.clear_battle_effects();
 		release_effect(cx, effect);
 		end_frame_effect(cx, effect);
@@ -1006,12 +998,11 @@ impl Unit {
 		interceptor: UnitRef,
 		won: bool,
 	) {
-		let u = unit;
 		let (centre_x, centre_y) = screen_centre(cx);
-		if preferences(cx.gs, u) & Game::ANIMATE_BATTLES == 0 {
+		if preferences(cx.gs, unit) & Game::ANIMATE_BATTLES == 0 {
 			show(cx, x, y);
-			reveal(cx, u, x, y);
-			Unit::fog_air_mission(cx, u, x, y);
+			reveal(cx, unit, x, y);
+			Unit::fog_air_mission(cx, unit, x, y);
 			running(cx, true);
 			if is_multiplayer(cx.gs) {
 				cx.ui.wait(cx.gs, cx.es, 200, false);
@@ -1027,7 +1018,7 @@ impl Unit {
 		}
 		let mut mine = Flight::default();
 		let mut theirs = Flight::default();
-		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		mine.direction = direction(cx.gs, x - ux, y - uy);
 		let (start_dx, start_dy) = neighbor_offset(mine.direction);
 		let map = &cx.gs.scenario.map;
@@ -1045,7 +1036,7 @@ impl Unit {
 		running(cx, true);
 		run_animations(cx);
 		running(cx, false);
-		reveal(cx, u, x, y);
+		reveal(cx, unit, x, y);
 		// The first flier along a north-south line is quicker by 10.
 		let north_south = |d: i32| d == 8 || d == 4;
 		let (mine_direction, theirs_direction) = (mine.direction, theirs.direction);
@@ -1053,7 +1044,7 @@ impl Unit {
 			let flier = if north_south(theirs_direction) {
 				Some(interceptor)
 			} else if north_south(mine_direction) {
-				Some(u)
+				Some(unit)
 			} else {
 				None
 			};
@@ -1069,17 +1060,17 @@ impl Unit {
 		};
 		quicken(cx, 10);
 		{
-			let a = &mut cx.gs.units[u].animation;
-			place(a, pixel(mine.x, 7), pixel(mine.y, 6));
-			aim(a, pixel(mine.x, 7), pixel(mine.y, 6));
+			let animation = &mut cx.gs.units[unit].animation;
+			place(animation, pixel(mine.x, 7), pixel(mine.y, 6));
+			aim(animation, pixel(mine.x, 7), pixel(mine.y, 6));
 		}
 		{
-			let a = &mut cx.gs.units[interceptor].animation;
-			place(a, pixel(theirs.x, 7), pixel(theirs.y, 6));
-			aim(a, pixel(theirs.x, 7), pixel(theirs.y, 6));
+			let animation = &mut cx.gs.units[interceptor].animation;
+			place(animation, pixel(theirs.x, 7), pixel(theirs.y, 6));
+			aim(animation, pixel(theirs.x, 7), pixel(theirs.y, 6));
 		}
-		let winner = if won { interceptor } else { u };
-		let loser = if won { u } else { interceptor };
+		let winner = if won { interceptor } else { unit };
+		let loser = if won { unit } else { interceptor };
 		let (mut ahead, mut behind) = if won { (theirs, mine) } else { (mine, theirs) };
 		cx.gs.units[winner].in_battle_animation = 1;
 		cx.gs.units[loser].in_battle_animation = 1;
@@ -1171,9 +1162,9 @@ impl Unit {
 		cx.gs.units[loser].y = loser_y;
 		for flier in [winner, loser] {
 			let (fx, fy) = (cx.gs.units[flier].x, cx.gs.units[flier].y);
-			let a = &mut cx.gs.units[flier].animation;
-			place(a, pixel(fx, 7), pixel(fy, 6));
-			aim(a, pixel(fx, 7), pixel(fy, 6));
+			let animation = &mut cx.gs.units[flier].animation;
+			place(animation, pixel(fx, 7), pixel(fy, 6));
+			aim(animation, pixel(fx, 7), pixel(fy, 6));
 		}
 		cx.gs.units[winner].in_battle_animation = 0;
 		cx.gs.units[loser].in_battle_animation = 0;
@@ -1187,6 +1178,6 @@ impl Unit {
 		show(cx, centre_x, centre_y);
 		run_animations(cx);
 		running(cx, false);
-		Unit::fog_air_mission(cx, u, x, y);
+		Unit::fog_air_mission(cx, unit, x, y);
 	}
 }

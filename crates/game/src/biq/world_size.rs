@@ -63,32 +63,32 @@ impl WorldSize {
 	/// The cities and the tech rate as one group, the reserved bytes and the
 	/// name alone, then the map's numbers as one group.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		let _ = r.field_of(&mut self.optimal_cities) && r.field_of(&mut self.tech_rate);
-		r.field_of(&mut self.reserved);
-		r.field_of(&mut self.name);
-		let _ = r.field_of(&mut self.height)
-			&& r.field_of(&mut self.civ_distance)
-			&& r.field_of(&mut self.civ_count)
-			&& r.field_of(&mut self.width);
-		self.unread = r.left();
-		r.finish();
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		let _ = reader.field_of(&mut self.optimal_cities) && reader.field_of(&mut self.tech_rate);
+		reader.field_of(&mut self.reserved);
+		reader.field_of(&mut self.name);
+		let _ = reader.field_of(&mut self.height)
+			&& reader.field_of(&mut self.civ_distance)
+			&& reader.field_of(&mut self.civ_count)
+			&& reader.field_of(&mut self.width);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.optimal_cities);
-		w.one_field(&self.tech_rate);
-		w.one_field(&self.reserved);
-		w.one_field(&self.name);
-		w.one_field(&self.height);
-		w.one_field(&self.civ_distance);
-		w.one_field(&self.civ_count);
-		w.one_field(&self.width);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.optimal_cities);
+		writer.one_field(&self.tech_rate);
+		writer.one_field(&self.reserved);
+		writer.one_field(&self.name);
+		writer.one_field(&self.height);
+		writer.one_field(&self.civ_distance);
+		writer.one_field(&self.civ_count);
+		writer.one_field(&self.width);
+		writer.finish();
 	}
 }
 

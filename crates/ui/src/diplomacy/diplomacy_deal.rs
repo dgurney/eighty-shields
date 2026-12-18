@@ -48,10 +48,10 @@ const MP_DEAL_ITEMS: usize = 0x264;
 /// same.
 fn say(cx: &mut UiCx<'_>, id: WindowId, message: i32, arg: i32) {
 	let lines = DiplomacyWindow::num_lines(cx, id, message, arg, WORDS_WIDTH);
-	let f = form_mut(cx, id);
-	f.their_message = message;
-	f.their_message_arg = arg;
-	f.their_message_lines = lines;
+	let form = form_mut(cx, id);
+	form.their_message = message;
+	form.their_message_arg = arg;
+	form.their_message_lines = lines;
 }
 
 /// A count of a player's relations toward another raised by `add`: sent in
@@ -121,12 +121,12 @@ impl DiplomacyWindow {
 			Leader::ai_create_peace_treaty_offer(cx.gs, other, ours, theirs, screen, true)
 		});
 		if offers_peace {
-			let f = form_mut(cx, id);
-			if f.mode != 2 {
-				f.mode = 3;
+			let form_data = form_mut(cx, id);
+			if form_data.mode != 2 {
+				form_data.mode = 3;
 			}
-			f.their_proposal = 1;
-			f.messages_said += 1;
+			form_data.their_proposal = 1;
+			form_data.messages_said += 1;
 			proposed(cx, MESSAGE_PEACE);
 			return;
 		}
@@ -135,16 +135,16 @@ impl DiplomacyWindow {
 			Leader::ai_give_peace_treaty_offer(cx.gs, other, ours, theirs, screen)
 		});
 		if terms {
-			let f = form_mut(cx, id);
-			f.their_proposal = 1;
-			f.mode = 3;
-			f.outcome = 2;
-			f.messages_said += 1;
+			let form_data = form_mut(cx, id);
+			form_data.their_proposal = 1;
+			form_data.mode = 3;
+			form_data.outcome = 2;
+			form_data.messages_said += 1;
 			proposed(cx, MESSAGE_PEACE_TERMS);
 		} else {
-			let f = form_mut(cx, id);
-			f.can_say[(0x44 - DiplomacyWindow::FIRST_REFUSABLE) as usize] = 0;
-			f.messages_said += 1;
+			let form_data = form_mut(cx, id);
+			form_data.can_say[(0x44 - DiplomacyWindow::FIRST_REFUSABLE) as usize] = 0;
+			form_data.messages_said += 1;
 			say(cx, id, MESSAGE_NO_PEACE, 0);
 			DiplomacyWindow::reset_our_message_choices(cx, id);
 			form_mut(cx, id).leader.quick_frown();
@@ -198,11 +198,12 @@ impl DiplomacyWindow {
 		}
 		// Peace offered ends the meeting without ending the deals. The
 		// treaties' list holds peace where the start-up read its names.
-		let f = form_mut(cx, id);
-		if f.item(DiplomacyWindow::TREATIES, 0)
+		let form_data = form_mut(cx, id);
+		if form_data
+			.item(DiplomacyWindow::TREATIES, 0)
 			.is_some_and(|peace| peace.offered != 0)
 		{
-			f.meeting = 0;
+			form_data.meeting = 0;
 		}
 		DiplomacyWindow::clear_table(cx, id);
 		DiplomacyWindow::rebuild_table(cx, id);
@@ -317,21 +318,21 @@ impl DiplomacyWindow {
 	}
 }
 
-/// Whether player `p`'s capital and q's are on one landmass (0x00501390);
+/// Whether `player`'s capital and `other`'s are on one landmass (0x00501390);
 /// not without both.
-pub fn player_capitals_share_landmass(cx: &UiCx<'_>, p: i32, q: i32) -> bool {
+pub fn player_capitals_share_landmass(cx: &UiCx<'_>, player: i32, other: i32) -> bool {
 	let cities = &cx.gs.city_list;
-	let mine = cities.object(cx.gs.players[p as usize].capital);
-	let theirs = cities.object(cx.gs.players[q as usize].capital);
+	let mine = cities.object(cx.gs.players[player as usize].capital);
+	let theirs = cities.object(cx.gs.players[other as usize].capital);
 	let (Some(mine), Some(theirs)) = (mine, theirs) else {
 		return false;
 	};
 	let map = &cx.gs.scenario.map;
 	let tile = |city: civ3_game::city::CityRef| {
-		let c = &cx.gs.cities[city];
+		let city_data = &cx.gs.cities[city];
 		let index = ((map.width >> 1) as u32)
-			.wrapping_mul(i32::from(c.y) as u32)
-			.wrapping_add((i32::from(c.x) as u32 & 0xffff) >> 1)
+			.wrapping_mul(i32::from(city_data.y) as u32)
+			.wrapping_add((i32::from(city_data.x) as u32 & 0xffff) >> 1)
 			& 0xffff;
 		map.tile(cx.gs, index as i32)
 	};

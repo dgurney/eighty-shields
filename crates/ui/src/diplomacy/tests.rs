@@ -87,17 +87,20 @@ fn setup(cx: &mut UiCx<'_>, id: WindowId) {
 	DiplomacyWindow::reset_form(cx, id);
 }
 
-fn dump(cx: &UiCx<'_>, id: WindowId, out: &mut Vec<u8>, phase: &str, p: i32) {
-	let f = form(cx, id);
-	let mut text = format!("phase={phase} player={p}\n");
+fn dump(cx: &UiCx<'_>, id: WindowId, out: &mut Vec<u8>, phase: &str, player_slot: i32) {
+	let form_data = form(cx, id);
+	let mut text = format!("phase={phase} player={player_slot}\n");
 	for k in 0..11usize {
 		write!(
 			text,
 			"  category={k} our_open={} their_open={} our_count={} their_count={} item_flags=[",
-			f.our_open[k], f.their_open[k], f.our_counts[k], f.their_counts[k]
+			form_data.our_open[k],
+			form_data.their_open[k],
+			form_data.our_counts[k],
+			form_data.their_counts[k]
 		)
 		.unwrap();
-		if let Some(items) = &f.items[k] {
+		if let Some(items) = &form_data.items[k] {
 			let mut flags = items
 				.iter()
 				.take(list_count(cx, k as i32))
@@ -136,11 +139,11 @@ fn dump(cx: &UiCx<'_>, id: WindowId, out: &mut Vec<u8>, phase: &str, p: i32) {
 		text.push_str("]\n");
 	}
 	for ours in [false, true] {
-		let other = f.other as usize;
+		let other = form_data.other as usize;
 		let (side, list) = if ours {
-			("our_offers", &f.our_offers[other])
+			("our_offers", &form_data.our_offers[other])
 		} else {
-			("their_offers", &f.their_offers[other])
+			("their_offers", &form_data.their_offers[other])
 		};
 		write!(text, "  {side} count={} items=[", list.count).unwrap();
 		for (index, [kind, sub, amount]) in items_of(list).into_iter().enumerate() {
@@ -169,10 +172,10 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 	let id = cx.ui.diplomacy_window.id;
 	setup(cx, id);
 	let mut me = 0;
-	for p in 1..32 {
-		let player_id = cx.gs.players[p as usize].id;
+	for player in 1..32 {
+		let player_id = cx.gs.players[player as usize].id;
 		if cx.gs.game.human_players & (1u32 << (player_id as u32 & 31)) != 0 {
-			me = p;
+			me = player;
 			break;
 		}
 	}
@@ -184,20 +187,20 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 		 save={save} human_player={me}\n"
 	)
 	.into_bytes();
-	for p in 1..32 {
-		let player_id = cx.gs.players[p as usize].id;
-		if p == me || cx.gs.game.active_players & (1u32 << (player_id as u32 & 31)) == 0 {
+	for player in 1..32 {
+		let player_id = cx.gs.players[player as usize].id;
+		if player == me || cx.gs.game.active_players & (1u32 << (player_id as u32 & 31)) == 0 {
 			continue;
 		}
-		let f = form_mut(cx, id);
-		f.other = p;
-		f.meeting = 0;
-		f.mode = 2;
-		f.trade_state = 1;
+		let form_data = form_mut(cx, id);
+		form_data.other = player;
+		form_data.meeting = 0;
+		form_data.mode = 2;
+		form_data.trade_state = 1;
 		cx.gs.game.random.state = 1;
 		cx.es.rand.srand(1);
 		DiplomacyWindow::rebuild_table(cx, id);
-		dump(cx, id, &mut out, "assembled", p);
+		dump(cx, id, &mut out, "assembled", player);
 		for ours in [false, true] {
 			for k in 0..11 {
 				let count = list_count(cx, k);
@@ -223,7 +226,7 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 		offers_mut(cx, id, true).insert_at_end(7, 1, treasury + 1);
 		offers_mut(cx, id, false).insert_at_end(9, 0x1ff, 0);
 		DiplomacyWindow::rebuild_table(cx, id);
-		dump(cx, id, &mut out, "offers_added", p);
+		dump(cx, id, &mut out, "offers_added", player);
 		for ours in [false, true] {
 			let list: OfferList = crate::diplomacy_text::offers(cx, id, ours).clone();
 			for [kind, sub, amount] in items_of(&list) {
@@ -242,14 +245,14 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 		// The network game's table: a mutual offer and one of each side, the
 		// mutual one taken back by us, then the table cleared.
 		let mut q = 1;
-		while q == me || q == p {
+		while q == me || q == player {
 			q += 1;
 		}
 		DiplomacyWindow::insert_dual_deal(cx, id, 2, q, 0);
 		DiplomacyWindow::insert_deal(cx, id, 7, 0, 5, me);
-		DiplomacyWindow::insert_deal(cx, id, 7, 0, 6, p);
-		DiplomacyWindow::insert_deal(cx, id, 7, 0, 6, p);
-		dump(cx, id, &mut out, "network_offers", p);
+		DiplomacyWindow::insert_deal(cx, id, 7, 0, 6, player);
+		DiplomacyWindow::insert_deal(cx, id, 7, 0, 6, player);
+		dump(cx, id, &mut out, "network_offers", player);
 		let list = crate::diplomacy_text::offers(cx, id, true);
 		let mut offer = None;
 		let mut node = list.head;
@@ -263,9 +266,9 @@ fn run_save(cx: &mut UiCx<'_>, save: &str) -> Vec<u8> {
 		if let Some(offer) = offer {
 			DiplomacyWindow::remove_dual_deal(cx, id, 2, q, offer, me);
 		}
-		dump(cx, id, &mut out, "mutual_withdrawn", p);
+		dump(cx, id, &mut out, "mutual_withdrawn", player);
 		DiplomacyWindow::clear_deal(cx, id);
-		dump(cx, id, &mut out, "cleared", p);
+		dump(cx, id, &mut out, "cleared", player);
 		out.extend_from_slice(format!("drawn={}\n", form(cx, id).drawn).as_bytes());
 		form_mut(cx, id).drawn = 0;
 		offers_mut(cx, id, false).clear();
@@ -386,29 +389,29 @@ fn draw_save(cx: &mut UiCx<'_>, conquests: &std::path::Path) -> Vec<[u64; 7]> {
 	assert_eq!(ahem.create(cx.es, Some(b"ahem.ttf"), b"Ahem", 14, 14, 1), 0);
 	std::mem::swap(&mut cx.ui.font_table, &mut ahem);
 	let mut me = 0;
-	for p in 1..32 {
-		let player_id = cx.gs.players[p as usize].id;
+	for player in 1..32 {
+		let player_id = cx.gs.players[player as usize].id;
 		if cx.gs.game.human_players & (1u32 << (player_id as u32 & 31)) != 0 {
-			me = p;
+			me = player;
 			break;
 		}
 	}
 	let screen = cx.ui.console.id;
 	cx.ui.windows.part_mut::<Console>(screen).screen_player = me;
 	let mut shots = Vec::new();
-	for p in 1..32 {
+	for player in 1..32 {
 		if shots.len() == 2 {
 			break;
 		}
-		let player_id = cx.gs.players[p as usize].id;
-		if p == me || cx.gs.game.active_players & (1u32 << (player_id as u32 & 31)) == 0 {
+		let player_id = cx.gs.players[player as usize].id;
+		if player == me || cx.gs.game.active_players & (1u32 << (player_id as u32 & 31)) == 0 {
 			continue;
 		}
-		let f = form_mut(cx, id);
-		f.other = p;
-		f.meeting = 0;
-		f.mode = 2;
-		f.trade_state = 1;
+		let form_data = form_mut(cx, id);
+		form_data.other = player;
+		form_data.meeting = 0;
+		form_data.mode = 2;
+		form_data.trade_state = 1;
 		cx.gs.game.random.state = 1;
 		cx.es.rand.srand(1);
 		DiplomacyWindow::rebuild_table(cx, id);
@@ -432,16 +435,16 @@ fn draw_save(cx: &mut UiCx<'_>, conquests: &std::path::Path) -> Vec<[u64; 7]> {
 			}
 		}
 		DiplomacyWindow::rebuild_table(cx, id);
-		let f = form_mut(cx, id);
-		f.expanded = [1; 11];
-		f.first_ours = 0;
-		f.first_theirs = 0;
-		f.hovered_ours = 2;
-		f.hovered_theirs = 3;
-		f.hovered_their_offer = 1;
-		f.hovered_our_offer = 0;
-		f.first_their_offer = 0;
-		f.first_our_offer = 0;
+		let form_data = form_mut(cx, id);
+		form_data.expanded = [1; 11];
+		form_data.first_ours = 0;
+		form_data.first_theirs = 0;
+		form_data.hovered_ours = 2;
+		form_data.hovered_theirs = 3;
+		form_data.hovered_their_offer = 1;
+		form_data.hovered_our_offer = 0;
+		form_data.first_their_offer = 0;
+		form_data.first_our_offer = 0;
 		let mut shot = [0u64; 7];
 		clear(cx, id);
 		DiplomacyWindow::draw_table(cx, id);
@@ -452,32 +455,32 @@ fn draw_save(cx: &mut UiCx<'_>, conquests: &std::path::Path) -> Vec<[u64; 7]> {
 		clear(cx, id);
 		DiplomacyWindow::draw_trade_boxes(cx, id, true);
 		shot[2] = surface_digest(cx, id);
-		let f = form_mut(cx, id);
-		f.first_ours = 3;
-		f.first_their_offer = 1;
+		let form_data = form_mut(cx, id);
+		form_data.first_ours = 3;
+		form_data.first_their_offer = 1;
 		clear(cx, id);
 		DiplomacyWindow::draw_trade_boxes(cx, id, true);
 		DiplomacyWindow::draw_table(cx, id);
 		shot[3] = surface_digest(cx, id);
 		clear(cx, id);
-		let f = form_mut(cx, id);
-		f.expression = 2;
-		f.hovered_expression = 0;
+		let form_data = form_mut(cx, id);
+		form_data.expression = 2;
+		form_data.hovered_expression = 0;
 		DiplomacyWindow::draw_civ_head_controls(cx, id, true);
 		shot[4] = surface_digest(cx, id);
-		let f = form_mut(cx, id);
-		f.trade_state = 2;
-		f.hovered_their_offer = 0;
-		f.hovered_our_offer = 0;
+		let form_data = form_mut(cx, id);
+		form_data.trade_state = 2;
+		form_data.hovered_their_offer = 0;
+		form_data.hovered_our_offer = 0;
 		clear(cx, id);
 		DiplomacyWindow::draw_table(cx, id);
 		shot[5] = surface_digest(cx, id);
 		cx.ui.advisor_ai.diplo_message.assign(
 			b"Some words of advice here, long enough to wrap around the box twice or more.",
 		);
-		let f = form_mut(cx, id);
-		f.advice_fades = 1;
-		f.advice_shade = 0x180;
+		let form_data = form_mut(cx, id);
+		form_data.advice_fades = 1;
+		form_data.advice_shade = 0x180;
 		clear(cx, id);
 		DiplomacyWindow::draw_advisor_dialog(cx, id);
 		shot[6] = surface_digest(cx, id);

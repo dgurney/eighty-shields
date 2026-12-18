@@ -622,14 +622,14 @@ mod tests {
 	#[test]
 	fn stores_passes_by_key_and_prunes_the_oldest() {
 		let d = scratch("store");
-		let s = Store::new(d.join("results"));
+		let store = Store::new(d.join("results"));
 		let k = key(&[("kind", "session"), ("session", "sp/a")]);
 		assert_ne!(k, key(&[("kind", "session"), ("session", "sp/b")]));
-		assert!(!s.has(&k));
-		s.put(&k, &[("kind".into(), "session".into())]).unwrap();
-		assert!(s.has(&k));
+		assert!(!store.has(&k));
+		store.put(&k, &[("kind".into(), "session".into())]).unwrap();
+		assert!(store.has(&k));
 		for n in 0..5 {
-			s.put(&key(&[("n", &n.to_string())]), &[]).unwrap();
+			store.put(&key(&[("n", &n.to_string())]), &[]).unwrap();
 		}
 		let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
 		for e in std::fs::read_dir(d.join("results")).unwrap().flatten() {
@@ -642,9 +642,9 @@ mod tests {
 					.unwrap();
 			}
 		}
-		s.prune(2);
+		store.prune(2);
 		assert_eq!(std::fs::read_dir(d.join("results")).unwrap().count(), 2);
-		assert!(s.has(&k), "the most recently used stays");
+		assert!(store.has(&k), "the most recently used stays");
 		std::fs::remove_dir_all(&d).unwrap();
 	}
 

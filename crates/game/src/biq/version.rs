@@ -12,9 +12,9 @@ pub struct ScenarioVersionInfo {
 
 impl ScenarioVersionInfo {
 	/// Minor (as an unsigned dword) * 0.01f + major (signed).
-	pub fn of(s: &Scenario) -> Self {
-		let unrounded = i64::from(s.version.minor) as f64 * f64::from(0.01f32)
-			+ f64::from(s.version.major as i32);
+	pub fn of(scenario: &Scenario) -> Self {
+		let unrounded = i64::from(scenario.version.minor) as f64 * f64::from(0.01f32)
+			+ f64::from(scenario.version.major as i32);
 		Self {
 			unrounded,
 			rounded: unrounded as f32,

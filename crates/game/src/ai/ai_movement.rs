@@ -15,12 +15,12 @@ pub fn strategy(gs: &GameState, r#type: i32, s: i32) -> bool {
 /// The turns a path of `length` move points takes the unit, as the AI's
 /// searches count them: none for none, else by its moves left this turn.
 /// `function` names the search for a zero divisor's fault.
-pub(crate) fn path_turns(gs: &GameState, u: UnitRef, length: i32, function: &str) -> i32 {
+pub(crate) fn path_turns(gs: &GameState, unit: UnitRef, length: i32, function: &str) -> i32 {
 	if length < 1 {
 		return 0;
 	}
-	let moves = Unit::max_move_points(gs, u);
-	let left = clamp_int(moves.wrapping_sub(gs.units[u].moves_used), 0, 9999);
+	let moves = Unit::max_move_points(gs, unit);
+	let left = clamp_int(moves.wrapping_sub(gs.units[unit].moves_used), 0, 9999);
 	let spent = moves - left;
 	checked_div(spent - 1 + length, moves, function) + 1
 }

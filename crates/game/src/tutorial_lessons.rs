@@ -83,8 +83,8 @@ fn show(cx: &mut Cx<'_>, lesson: i32, flag: bool) {
 }
 
 /// The unit's tile.
-fn tile_of(gs: &GameState, u: UnitRef) -> TileRef {
-	let unit = &gs.units[u];
+fn tile_of(gs: &GameState, unit_ref: UnitRef) -> TileRef {
+	let unit = &gs.units[unit_ref];
 	gs.scenario.map.tile_at(gs, unit.x, unit.y)
 }
 
@@ -93,16 +93,20 @@ fn tile_of(gs: &GameState, u: UnitRef) -> TileRef {
 /// the last three are the landmass's, which the tile's slot 0xb8 leaves
 /// pushed. Here all seven are passed, which puts the same values in the same
 /// slots.
-fn nearest_city(gs: &mut GameState, u: UnitRef) -> Option<CityRef> {
-	let tile = tile_of(gs, u);
+fn nearest_city(gs: &mut GameState, unit: UnitRef) -> Option<CityRef> {
+	let tile = tile_of(gs, unit);
 	let landmass = gs.tiles[tile].continent();
-	let (x, y, owner) = (gs.units[u].x, gs.units[u].y, gs.units[u].owner);
+	let (x, y, owner) = (gs.units[unit].x, gs.units[unit].y, gs.units[unit].owner);
 	map_nearest_city(gs, x, y, owner, i32::from(landmass), -1, -1, None)
 }
 
 /// Whether the unit's owner can do the job on its tile.
-fn can_do(cx: &mut Cx<'_>, u: UnitRef, job: i32) -> bool {
-	let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
+fn can_do(cx: &mut Cx<'_>, unit: UnitRef, job: i32) -> bool {
+	let (x, y, owner) = (
+		cx.gs.units[unit].x,
+		cx.gs.units[unit].y,
+		cx.gs.units[unit].owner,
+	);
 	Leader::can_terraform(cx, owner, job, x, y, false)
 }
 
@@ -116,8 +120,8 @@ fn param(cx: &mut Cx<'_>, index: u32, text: Option<&[u8]>) {
 
 /// Of the tutorial's texts, the one of a lake within the unit's reach or
 /// not (its 2788 and 2784).
-fn lake_text(gs: &GameState, u: UnitRef) -> Option<Vec<u8>> {
-	let unit = &gs.units[u];
+fn lake_text(gs: &GameState, unit_ref: UnitRef) -> Option<Vec<u8>> {
+	let unit = &gs.units[unit_ref];
 	let lake = Civ3World::is_lake_in_radius(gs, unit.x, unit.y, 9);
 	gs.tutorial.texts[usize::from(lake)].clone()
 }
@@ -130,7 +134,7 @@ fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
 /// neighbour order, that is a luxury or not (by `luxury`), tradable and of
 /// a tech its owner knows. A resource past the GOOD records (an edited
 /// save's tile) is none of them, where the original reads past the records.
-fn resource_near(gs: &GameState, u: UnitRef, luxury: bool) -> Option<i32> {
+fn resource_near(gs: &GameState, unit_ref: UnitRef, luxury: bool) -> Option<i32> {
 	let map = &gs.scenario.map;
 	let wrap = |v: i32, size: i32, flag: u32| {
 		if map.wrap_flags & flag == 0 {
@@ -144,7 +148,7 @@ fn resource_near(gs: &GameState, u: UnitRef, luxury: bool) -> Option<i32> {
 			v
 		}
 	};
-	let unit = &gs.units[u];
+	let unit = &gs.units[unit_ref];
 	for k in 0..9 {
 		let (dx, dy) = neighbor_offset(k);
 		let x = wrap(unit.x + dx, map.width, Civ3World::WRAPS_X);
@@ -207,7 +211,7 @@ impl Civ3Tutorial {
 		own_popup.release(cx);
 	}
 
-	fn selected_unit_lessons(cx: &mut Cx<'_>, own_popup: &mut Popup, u: UnitRef) {
+	fn selected_unit_lessons(cx: &mut Cx<'_>, own_popup: &mut Popup, unit: UnitRef) {
 		// The first lessons' own showing: their text by Popup::set_text_key
 		// (or for the first military unit Popup::form_set_text, the same
 		// slot), the lesson's flag and the popup shown.
@@ -221,12 +225,12 @@ impl Civ3Tutorial {
 			cx.gs.tutorial.given[lesson as usize] += 1;
 		};
 		let given = |cx: &Cx<'_>, lesson: i32| cx.gs.tutorial.given[lesson as usize];
-		let r#type = cx.gs.units[u].r#type;
+		let r#type = cx.gs.units[unit].r#type;
 		if r#type == 0 {
 			if given(cx, Civ3Tutorial::FIRST_MESSAGE) == 0 {
 				return first(cx, own_popup, Civ3Tutorial::FIRST_MESSAGE);
 			}
-			Civ3Tutorial::teach_build_city(cx, u);
+			Civ3Tutorial::teach_build_city(cx, unit);
 			return;
 		}
 		if r#type != 1 {
@@ -234,23 +238,23 @@ impl Civ3Tutorial {
 			if attack != 0 && given(cx, Civ3Tutorial::FIRST_MILITARY_UNIT) == 0 {
 				return first(cx, own_popup, Civ3Tutorial::FIRST_MILITARY_UNIT);
 			}
-			Civ3Tutorial::teach_one_city(cx, u);
+			Civ3Tutorial::teach_one_city(cx, unit);
 			return;
 		}
 		if given(cx, Civ3Tutorial::FIRST_MOVE) == 0 {
 			return first(cx, own_popup, Civ3Tutorial::FIRST_MOVE);
 		}
-		if Civ3Tutorial::teach_irrigate(cx, u) {
+		if Civ3Tutorial::teach_irrigate(cx, unit) {
 			return;
 		}
-		if Civ3Tutorial::teach_mine(cx, u) {
+		if Civ3Tutorial::teach_mine(cx, unit) {
 			return;
 		}
-		if Civ3Tutorial::teach_road(cx, u) {
+		if Civ3Tutorial::teach_road(cx, unit) {
 			return;
 		}
 		if given(cx, Civ3Tutorial::STRATEGIC_RESOURCE) == 0
-			&& let Some(r) = Civ3Tutorial::nearest_available_strategic_resource(cx.gs, u)
+			&& let Some(r) = Civ3Tutorial::nearest_available_strategic_resource(cx.gs, unit)
 		{
 			let name = scenario::resource(cx.gs, r).name.view().to_vec();
 			param(cx, 0, Some(&name));
@@ -262,13 +266,13 @@ impl Civ3Tutorial {
 				return;
 			}
 		}
-		if Civ3Tutorial::teach_luxuries(cx, u) {
+		if Civ3Tutorial::teach_luxuries(cx, unit) {
 			return;
 		}
 		if given(cx, Civ3Tutorial::CONNECT_CITIES) != 0 {
 			return;
 		}
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		if cx.gs.players[owner as usize].city_count < 2 {
 			return;
 		}
@@ -280,21 +284,25 @@ impl Civ3Tutorial {
 	/// site's lessons were given: the one its tile's site value
 	/// (game_city_site_value) calls for (best_build_conditions), the fresh water's
 	/// with whether a lake is near; whether one was.
-	pub fn teach_build_city(cx: &mut Cx<'_>, u: UnitRef) -> bool {
+	pub fn teach_build_city(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 		let first = Civ3Tutorial::GOOD_CITY_SITE as usize;
 		let given: i32 = cx.gs.tutorial.given[first..first + 5].iter().sum();
 		if given >= 2 {
 			return false;
 		}
 		let mut site = [0i32; 11];
-		let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
+		let (x, y, owner) = (
+			cx.gs.units[unit].x,
+			cx.gs.units[unit].y,
+			cx.gs.units[unit].owner,
+		);
 		Game::ai_site_value(cx.gs, x, y, owner, false, Some(&mut site));
 		let (lesson, _) = cx.gs.tutorial.best_build_conditions(&site);
 		if lesson >= NO_LESSON {
 			return false;
 		}
 		if lesson == Civ3Tutorial::GOOD_CITY_SITE + 3 {
-			let text = lake_text(cx.gs, u);
+			let text = lake_text(cx.gs, unit);
 			param(cx, 0, text.as_deref());
 		}
 		show(cx, lesson, true);
@@ -305,19 +313,19 @@ impl Civ3Tutorial {
 	/// time: with the nearest city's name and whether a lake is near. The
 	/// unit's x is written over its argument slot, as the original keeps it
 	/// there.
-	pub fn teach_irrigate(cx: &mut Cx<'_>, u: UnitRef) -> bool {
+	pub fn teach_irrigate(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 		if cx.gs.tutorial.given[Civ3Tutorial::IRRIGATE as usize] != 0 {
 			return false;
 		}
-		if !can_do(cx, u, JOB_IRRIGATE) {
+		if !can_do(cx, unit, JOB_IRRIGATE) {
 			return false;
 		}
-		let Some(city) = nearest_city(cx.gs, u) else {
+		let Some(city) = nearest_city(cx.gs, unit) else {
 			return false;
 		};
 		let name = city_name(cx.gs, city);
 		param(cx, 0, Some(&name));
-		let text = lake_text(cx.gs, u);
+		let text = lake_text(cx.gs, unit);
 		param(cx, 1, text.as_deref());
 		show(cx, Civ3Tutorial::IRRIGATE, true);
 		cx.gs.tutorial.given[Civ3Tutorial::IRRIGATE as usize] += 1;
@@ -327,14 +335,14 @@ impl Civ3Tutorial {
 	/// (0x005b12d0) Of a worker whose owner can mine its tile of mountains or
 	/// hills, the first time: with the terrain's text (its 2790 and 278c) and
 	/// the nearest city's name.
-	pub fn teach_mine(cx: &mut Cx<'_>, u: UnitRef) -> bool {
+	pub fn teach_mine(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 		if cx.gs.tutorial.given[Civ3Tutorial::MINE as usize] != 0 {
 			return false;
 		}
-		if !can_do(cx, u, JOB_MINE) {
+		if !can_do(cx, unit, JOB_MINE) {
 			return false;
 		}
-		let terrain = cx.gs.tiles[tile_of(cx.gs, u)].terrain_type();
+		let terrain = cx.gs.tiles[tile_of(cx.gs, unit)].terrain_type();
 		let text = if terrain == Tile::MOUNTAINS {
 			cx.gs.tutorial.texts[3].clone()
 		} else if terrain == Tile::HILLS {
@@ -343,7 +351,7 @@ impl Civ3Tutorial {
 			return false;
 		};
 		param(cx, 0, text.as_deref());
-		let Some(city) = nearest_city(cx.gs, u) else {
+		let Some(city) = nearest_city(cx.gs, unit) else {
 			return false;
 		};
 		let name = city_name(cx.gs, city);
@@ -355,21 +363,21 @@ impl Civ3Tutorial {
 
 	/// (0x005b1480) Of a worker off a city whose owner can build a road on
 	/// its tile, the first time: with the nearest city's name.
-	pub fn teach_road(cx: &mut Cx<'_>, u: UnitRef) -> bool {
-		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	pub fn teach_road(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
+		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		if city_at(cx.gs, x, y).is_some() {
 			return false;
 		}
 		if cx.gs.tutorial.given[Civ3Tutorial::ROAD as usize] != 0 {
 			return false;
 		}
-		if !can_do(cx, u, JOB_ROAD) {
+		if !can_do(cx, unit, JOB_ROAD) {
 			return false;
 		}
-		if cx.gs.tiles[tile_of(cx.gs, u)].has_city() {
+		if cx.gs.tiles[tile_of(cx.gs, unit)].has_city() {
 			return false;
 		}
-		let Some(city) = nearest_city(cx.gs, u) else {
+		let Some(city) = nearest_city(cx.gs, unit) else {
 			return false;
 		};
 		let name = city_name(cx.gs, city);
@@ -381,16 +389,16 @@ impl Civ3Tutorial {
 
 	/// (0x005b15f0) Of a worker near a strategic luxury (nearest_available_luxury), the
 	/// first time: with its name and the nearest city's.
-	pub fn teach_luxuries(cx: &mut Cx<'_>, u: UnitRef) -> bool {
+	pub fn teach_luxuries(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 		if cx.gs.tutorial.given[Civ3Tutorial::STRATEGIC_LUXURY as usize] != 0 {
 			return false;
 		}
-		let Some(r) = Civ3Tutorial::nearest_available_luxury(cx.gs, u) else {
+		let Some(r) = Civ3Tutorial::nearest_available_luxury(cx.gs, unit) else {
 			return false;
 		};
 		let name = scenario::resource(cx.gs, r).name.view().to_vec();
 		param(cx, 0, Some(&name));
-		let Some(city) = nearest_city(cx.gs, u) else {
+		let Some(city) = nearest_city(cx.gs, unit) else {
 			return false;
 		};
 		let name = city_name(cx.gs, city);
@@ -403,15 +411,15 @@ impl Civ3Tutorial {
 	/// (0x005b1710) Of a unit whose owner has one city, of more than three
 	/// citizens, the first time: with the city's name; the only lesson that
 	/// leaves the popup's flags.
-	pub fn teach_one_city(cx: &mut Cx<'_>, u: UnitRef) -> bool {
+	pub fn teach_one_city(cx: &mut Cx<'_>, unit: UnitRef) -> bool {
 		if cx.gs.tutorial.given[Civ3Tutorial::ONE_CITY as usize] != 0 {
 			return false;
 		}
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		if cx.gs.players[owner as usize].city_count != 1 {
 			return false;
 		}
-		let Some(city) = nearest_city(cx.gs, u) else {
+		let Some(city) = nearest_city(cx.gs, unit) else {
 			return false;
 		};
 		let citizens = &cx.gs.cities[city].citizens;
@@ -487,12 +495,12 @@ impl Civ3Tutorial {
 	}
 
 	/// (0x005b1e90) A strategic resource near the unit.
-	pub fn nearest_available_strategic_resource(gs: &GameState, u: UnitRef) -> Option<i32> {
-		resource_near(gs, u, false)
+	pub fn nearest_available_strategic_resource(gs: &GameState, unit: UnitRef) -> Option<i32> {
+		resource_near(gs, unit, false)
 	}
 
 	/// (0x005b1fd0) A strategic luxury near the unit.
-	pub fn nearest_available_luxury(gs: &GameState, u: UnitRef) -> Option<i32> {
-		resource_near(gs, u, true)
+	pub fn nearest_available_luxury(gs: &GameState, unit: UnitRef) -> Option<i32> {
+		resource_near(gs, unit, true)
 	}
 }

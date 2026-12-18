@@ -20,29 +20,29 @@ fn names(text: [&str; 4]) -> Choices {
 	choices
 }
 
-pub(super) fn fields(f: &mut Builder<'_>, v: usize) {
+pub(super) fn fields(builder: &mut Builder<'_>, v: usize) {
 	let start = v + 53;
 	let wars = start + 1280;
-	f.group("Alliance names");
+	builder.group("Alliance names");
 	for id in 1..=4 {
-		f.text(format!("Alliance {id}"), start + id * 256, 256);
+		builder.text(format!("Alliance {id}"), start + id * 256, 256);
 	}
-	let choices = names(std::array::from_fn(|i| f.fields[i].value.text()));
-	f.pick(
+	let choices = names(std::array::from_fn(|i| builder.fields[i].value.text()));
+	builder.pick(
 		"Victory type",
 		wars + 100,
 		options(0, &["Individual", "Coalition"]),
 	);
-	f.hint("Coalition combines the scores and victory points of alliance members.");
-	f.group("Permanent wars");
+	builder.hint("Coalition combines the scores and victory points of alliance members.");
+	builder.group("Permanent wars");
 	for (a, b) in PAIRS {
 		let ab = wars + 4 * (a * 5 + b);
 		let ba = wars + 4 * (b * 5 + a);
-		f.field(
+		builder.field(
 			format!("{} vs. {}", choices[a].1, choices[b].1),
 			ab,
 			Control::Check,
-			Value::Int(number(f.data(), ab)),
+			Value::Int(number(builder.data(), ab)),
 			move |data, v| {
 				let game = data.edit(b"GAME", 0);
 				put(game, ab, v.int());
@@ -51,8 +51,8 @@ pub(super) fn fields(f: &mut Builder<'_>, v: usize) {
 			},
 		);
 	}
-	let civs = f.catalog.civilizations();
-	let mut pairs = playables(f.data());
+	let civs = builder.catalog.civilizations();
+	let mut pairs = playables(builder.data());
 	if pairs.is_empty() {
 		pairs.extend(civs.iter().map(|p| (p.0, 0)));
 	}
@@ -60,12 +60,12 @@ pub(super) fn fields(f: &mut Builder<'_>, v: usize) {
 		.iter()
 		.filter_map(|(id, _)| civs.iter().find(|p| p.0 == *id).cloned())
 		.collect();
-	f.group("Alliance members");
+	builder.group("Alliance members");
 	for (id, name) in choices.iter().skip(1) {
 		let value = Value::List(pairs.iter().filter(|p| p.1 == *id).map(|p| p.0).collect());
-		f.fields.push(Setting {
+		builder.fields.push(Setting {
 			binding: Binding::Members(*id),
-			group: f.group.clone(),
+			group: builder.group.clone(),
 			label: format!("Members of {name}"),
 			hint: String::new(),
 			keywords: "civilizations",
@@ -75,18 +75,18 @@ pub(super) fn fields(f: &mut Builder<'_>, v: usize) {
 			value,
 		});
 		if *id == 1 {
-			f.hint(
+			builder.hint(
 				"Adding a civilization moves it from its previous alliance. Removing it leaves it unaligned.",
 			);
 		}
 	}
-	f.group(BY_CIV);
-	let at = alliances_offset(f.data());
+	builder.group(BY_CIV);
+	let at = alliances_offset(builder.data());
 	let all = std::rc::Rc::new(pairs);
 	for (i, &(id, team)) in all.iter().enumerate() {
 		if let Some((_, name)) = civs.iter().find(|p| p.0 == id) {
 			let initial = all.clone();
-			f.field(
+			builder.field(
 				name,
 				at + i * 4,
 				Control::Pick(choices.clone()),

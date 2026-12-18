@@ -50,8 +50,8 @@ fn clear_params(cx: &mut UiCx<'_>) {
 	}
 }
 
-fn in_game(cx: &UiCx<'_>, p: usize) -> bool {
-	cx.gs.game.active_players & civ3_base::x86::bit(cx.gs.players[p].id) != 0
+fn in_game(cx: &UiCx<'_>, player_index: usize) -> bool {
+	cx.gs.game.active_players & civ3_base::x86::bit(cx.gs.players[player_index].id) != 0
 }
 
 fn set_mood(cx: &mut UiCx<'_>, mood: i32) {
@@ -158,11 +158,11 @@ fn dump(cx: &mut UiCx<'_>, save: &str, out: &mut String) {
 		}
 	}
 
-	for p in 0..32 {
-		if !in_game(cx, p) {
+	for player in 0..32 {
+		if !in_game(cx, player) {
 			continue;
 		}
-		let p = p as i32;
+		let p = player as i32;
 		let mut knows = 0u32;
 		for bit in 0..16 {
 			if player_knows_building_with_flags(cx.gs, p, 1 << bit) {

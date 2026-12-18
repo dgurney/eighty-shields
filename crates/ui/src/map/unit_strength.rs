@@ -29,9 +29,9 @@ const SHIFTED_TYPE: &[u8] = b"PRTO_Mech_Infantry";
 /// player only, drawn at (x, y): the third of movement_led_sprites for none
 /// left where its move is not being animated, the second for some, and the
 /// first for all of them.
-pub fn unit_draw_moves_led(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, x: i32, y: i32) {
+pub fn unit_draw_moves_led(cx: &mut UiCx<'_>, unit: UnitRef, surface: SurfaceAt, x: i32, y: i32) {
 	let mine = |cx: &UiCx<'_>| {
-		cx.gs.units[u].owner
+		cx.gs.units[unit].owner
 			== cx
 				.ui
 				.windows
@@ -48,12 +48,12 @@ pub fn unit_draw_moves_led(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, x:
 		return;
 	}
 	let left = |cx: &UiCx<'_>| {
-		let used = cx.gs.units[u].moves_used;
-		(Unit::max_move_points(cx.gs, u) as u32 - used as u32) as i32
+		let used = cx.gs.units[unit].moves_used;
+		(Unit::max_move_points(cx.gs, unit) as u32 - used as u32) as i32
 	};
-	if left(cx) <= 0 && cx.gs.units[u].moving == 0 {
+	if left(cx) <= 0 && cx.gs.units[unit].moving == 0 {
 		led(cx, 2);
-	} else if clamp_int(left(cx), 0, 9999) != Unit::max_move_points(cx.gs, u) {
+	} else if clamp_int(left(cx), 0, 9999) != Unit::max_move_points(cx.gs, unit) {
 		led(cx, 1);
 	} else {
 		led(cx, 0);
@@ -71,28 +71,28 @@ pub fn unit_draw_moves_led(cx: &mut UiCx<'_>, u: UnitRef, surface: SurfaceAt, x:
 /// or more.
 pub fn unit_draw_health_bar(
 	cx: &mut UiCx<'_>,
-	u: UnitRef,
+	unit_ref: UnitRef,
 	surface: SurfaceAt,
 	mut x: i32,
 	y: i32,
 	stack: bool,
 ) {
 	let army = |cx: &UiCx<'_>| {
-		let container = cx.gs.units[u].container;
+		let container = cx.gs.units[unit_ref].container;
 		find_unit(cx.gs, container)
 			.filter(|&a| Unit::has_ability(cx.gs, a, UnitPrototype::ARMY as i32))
 	};
 	if army(cx).is_some() {
 		return;
 	}
-	let r#type = cx.gs.units[u].r#type;
+	let r#type = cx.gs.units[unit_ref].r#type;
 	let entry = civ3_game::state::scenario::unit_type(cx.gs, r#type).civilopedia_entry;
 	if !Game::is_mod(cx.gs, 2) && entry.view() == SHIFTED_TYPE {
 		x -= 4;
 	}
-	let most = Unit::max_hit_points(cx.gs, u);
+	let most = Unit::max_hit_points(cx.gs, unit_ref);
 	let hp_left = clamp_int(
-		(Unit::max_hit_points(cx.gs, u) as u32 - cx.gs.units[u].damage as u32) as i32,
+		(Unit::max_hit_points(cx.gs, unit_ref) as u32 - cx.gs.units[unit_ref].damage as u32) as i32,
 		0,
 		9999,
 	);
@@ -114,10 +114,10 @@ pub fn unit_draw_health_bar(
 			s.fill_rect(calls.es(), Some(rect), colour);
 		});
 	};
-	if Unit::attack_strength(cx.gs, u) > 0 || Unit::defence_strength(cx.gs, u) > 0 {
+	if Unit::attack_strength(cx.gs, unit_ref) > 0 || Unit::defence_strength(cx.gs, unit_ref) > 0 {
 		fill_rect(cx, &bar, BLACK);
 		let mut step = bar;
-		let damage = cx.gs.units[u].damage;
+		let damage = cx.gs.units[unit_ref].damage;
 		let fill = if most - damage <= 1 {
 			RED
 		} else if 3 * damage < most || damage == 0 {
@@ -135,11 +135,11 @@ pub fn unit_draw_health_bar(
 		// Fortified: in an army whose bonus is above 0, or a land unit off the
 		// water with moves left where the scenario's bonus is.
 		let fortified_land = |cx: &UiCx<'_>| {
-			let unit = &cx.gs.units[u];
+			let unit = &cx.gs.units[unit_ref];
 			let t = civ3_game::state::map::tile_at(cx.gs, unit.x, unit.y);
 			!cx.gs.tiles[t].is_water()
 				&& unit.orders == Unit::FORTIFIED
-				&& Unit::moves_left(cx.gs, u) > 0
+				&& Unit::moves_left(cx.gs, unit_ref) > 0
 		};
 		let bonus = if let Some(a) = army(cx) {
 			Unit::fortification_bonus(cx.gs, a)
@@ -170,7 +170,7 @@ pub fn unit_draw_health_bar(
 	let (led_width, led_height) = (cx.es.sprites[led].trimmed_width, cx.es.sprites[led].height);
 	unit_draw_moves_led(
 		cx,
-		u,
+		unit_ref,
 		surface,
 		(bar.left - led_width + bar.right) / 2,
 		bar.top - led_height,
@@ -178,7 +178,7 @@ pub fn unit_draw_health_bar(
 	if !stack {
 		return;
 	}
-	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (ux, uy) = (cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 	// The tile's next unit, which the chain's walk reads on from.
 	let mut next = 0;
 	let map = &cx.gs.scenario.map;
@@ -197,7 +197,7 @@ pub fn unit_draw_health_bar(
 	let screen = cx.ui.console.id;
 	while id != -1 {
 		if let Some(other) = find_unit(cx.gs, id)
-			&& other != u
+			&& other != unit_ref
 			&& Console::hides_unit(cx, screen, other) == 0
 		{
 			count += 1;

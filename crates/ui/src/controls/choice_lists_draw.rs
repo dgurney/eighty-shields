@@ -60,47 +60,47 @@ impl Choices {
 
 /// The rows' cursor at row `at` (from the end for a negative one): false
 /// where there is no such row.
-fn seek(cx: &mut UiCx<'_>, l: Choices, at: i32) -> bool {
-	let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(l.id()).rows;
+fn seek(cx: &mut UiCx<'_>, choices: Choices, at: i32) -> bool {
+	let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(choices.id()).rows;
 	rows.seek(cx.es, at) != 0
 }
 
 /// The rows' cursor on to the next row.
-fn advance(cx: &mut UiCx<'_>, l: Choices) {
-	let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(l.id()).rows;
+fn advance(cx: &mut UiCx<'_>, choices: Choices) {
+	let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(choices.id()).rows;
 	rows.list.advance(&cx.es.name_nodes);
 }
 
 /// The cursor's row's item, where the rows have one.
 fn cursor_item(
 	cx: &UiCx<'_>,
-	l: Choices,
+	choices: Choices,
 ) -> Option<civ3_base::Handle<civ3_engine::ui::name_list::NameItem>> {
-	let rows = &l.part(cx).rows;
+	let rows = &choices.part(cx).rows;
 	rows.list.first?;
 	rows.list.current(&cx.es.name_nodes)
 }
 
 /// The cursor's row's lines, which the radio list's measure keeps in its
 /// item (`metadata`): 0 without rows.
-fn cursor_lines(cx: &UiCx<'_>, l: Choices) -> i32 {
-	cursor_item(cx, l).map_or(0, |item| cx.es.name_items[item].metadata as i32)
+fn cursor_lines(cx: &UiCx<'_>, choices: Choices) -> i32 {
+	cursor_item(cx, choices).map_or(0, |item| cx.es.name_items[item].metadata as i32)
 }
 
-fn line_height(cx: &mut UiCx<'_>, l: Choices) -> i32 {
-	<Buffer as SurfaceTextAlignment>::line_height(cx, l.surface()) as i32
+fn line_height(cx: &mut UiCx<'_>, choices: Choices) -> i32 {
+	<Buffer as SurfaceTextAlignment>::line_height(cx, choices.surface()) as i32
 }
 
 /// The cursor's row's height: the rows', or its lines' where taller.
-fn row_height(cx: &mut UiCx<'_>, l: Choices) -> i32 {
-	let row = l.part(cx).row_height;
-	let lines = cursor_lines(cx, l);
-	row.max(line_height(cx, l) * lines)
+fn row_height(cx: &mut UiCx<'_>, choices: Choices) -> i32 {
+	let row = choices.part(cx).row_height;
+	let lines = cursor_lines(cx, choices);
+	row.max(line_height(cx, choices) * lines)
 }
 
 /// The surface's three text styles and fonts from the list part's.
-fn set_styles(cx: &mut UiCx<'_>, l: Choices) {
-	let part = l.part(cx);
+fn set_styles(cx: &mut UiCx<'_>, choices: Choices) {
+	let part = choices.part(cx);
 	let (colors, shadows, dx, dy, fonts) = (
 		part.text_colors,
 		part.shadow_colors,
@@ -108,7 +108,11 @@ fn set_styles(cx: &mut UiCx<'_>, l: Choices) {
 		part.shadow_dy,
 		part.fonts,
 	);
-	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(l.id()).surface;
+	let surface = &mut cx
+		.ui
+		.windows
+		.part_mut::<GraphicWindow>(choices.id())
+		.surface;
 	surface.set_text_color(
 		colors[0] as u32,
 		shadows[0] as u32,
@@ -131,50 +135,55 @@ fn set_styles(cx: &mut UiCx<'_>, l: Choices) {
 }
 
 /// The most of the three pictures' widths (or heights).
-fn most_of_images(cx: &UiCx<'_>, l: Choices, height: bool) -> i32 {
+fn most_of_images(cx: &UiCx<'_>, choices: Choices, height: bool) -> i32 {
 	let of = |k: usize| {
-		let sprite = &cx.es.sprites[l.images(cx)[k].expect("the control's picture")];
+		let sprite = &cx.es.sprites[choices.images(cx)[k].expect("the control's picture")];
 		if height { sprite.height } else { sprite.width }
 	};
 	of(0).max(of(1)).max(of(2))
 }
 
-fn has_images(cx: &UiCx<'_>, l: Choices) -> bool {
-	l.images(cx).iter().all(Option::is_some)
+fn has_images(cx: &UiCx<'_>, choices: Choices) -> bool {
+	choices.images(cx).iter().all(Option::is_some)
 }
 
 /// The text's indent (the widest picture, where unset) and the rows'
 /// height (the tallest picture, or the part's own).
-fn measure_images(cx: &mut UiCx<'_>, l: Choices) {
-	if l.part(cx).text_indent == 0 && has_images(cx, l) {
-		let indent = most_of_images(cx, l, false);
-		l.part_mut(cx).text_indent = indent;
+fn measure_images(cx: &mut UiCx<'_>, choices: Choices) {
+	if choices.part(cx).text_indent == 0 && has_images(cx, choices) {
+		let indent = most_of_images(cx, choices, false);
+		choices.part_mut(cx).text_indent = indent;
 	}
-	let row_height = if l.part(cx).fixed_row_height == -1 {
-		if has_images(cx, l) {
-			most_of_images(cx, l, true)
+	let row_height = if choices.part(cx).fixed_row_height == -1 {
+		if has_images(cx, choices) {
+			most_of_images(cx, choices, true)
 		} else {
 			0
 		}
 	} else {
-		l.part(cx).fixed_row_height
+		choices.part(cx).fixed_row_height
 	};
-	l.part_mut(cx).row_height = row_height;
+	choices.part_mut(cx).row_height = row_height;
 }
 
 /// The widest row's text, `each` given each row's width.
-fn widest_row(cx: &mut UiCx<'_>, l: Choices, mut each: impl FnMut(&mut UiCx<'_>, i32)) -> i32 {
+fn widest_row(
+	cx: &mut UiCx<'_>,
+	choices: Choices,
+	mut each: impl FnMut(&mut UiCx<'_>, i32),
+) -> i32 {
 	let mut widest = 0;
-	let count = l.part(cx).rows.list.count;
+	let count = choices.part(cx).rows.list.count;
 	for _ in 0..count {
-		advance(cx, l);
-		let text = if l.part(cx).rows.list.cursor.is_some() {
-			cursor_item(cx, l).and_then(|item| cx.es.name_items[item].name.clone())
+		advance(cx, choices);
+		let text = if choices.part(cx).rows.list.cursor.is_some() {
+			cursor_item(cx, choices).and_then(|item| cx.es.name_items[item].name.clone())
 		} else {
 			None
 		};
 		let width =
-			<Buffer as SurfaceTextMarkup>::text_width(cx, l.surface(), text.as_deref()) as i32;
+			<Buffer as SurfaceTextMarkup>::text_width(cx, choices.surface(), text.as_deref())
+				as i32;
 		widest = widest.max(width);
 		each(cx, width);
 	}
@@ -183,13 +192,13 @@ fn widest_row(cx: &mut UiCx<'_>, l: Choices, mut each: impl FnMut(&mut UiCx<'_>,
 
 /// The part's columns and rows from the widest row: its window's size,
 /// kept where its look fixes it.
-fn measure_size(cx: &mut UiCx<'_>, l: Choices, widest: i32) {
+fn measure_size(cx: &mut UiCx<'_>, choices: Choices, widest: i32) {
 	const FUNCTION: &str = "measure_size";
-	let p = l.part_mut(cx);
+	let p = choices.part_mut(cx);
 	p.column_width = p.gap + p.text_indent + widest;
 	let row = p.row_height;
-	let baseline = <Buffer as SurfaceTextAlignment>::baseline_height(cx, l.surface()) as i32;
-	let p = l.part_mut(cx);
+	let baseline = <Buffer as SurfaceTextAlignment>::baseline_height(cx, choices.surface()) as i32;
+	let p = choices.part_mut(cx);
 	p.row_height = row.max(baseline);
 	let margins = p.margin + p.margin;
 	if p.flags & ListBoxBase::FIXED_WIDTH != 0 && p.width != 0 {
@@ -221,24 +230,24 @@ struct RowPlace {
 /// Row `row`'s place, the rows' cursor on it: none where there is no such
 /// row. The rows before it of more than one line push it down, those of
 /// the columns before it among them, as the original's.
-fn place_row(cx: &mut UiCx<'_>, l: Choices, row: i32) -> Option<RowPlace> {
+fn place_row(cx: &mut UiCx<'_>, choices: Choices, row: i32) -> Option<RowPlace> {
 	let mut below = 0;
-	seek(cx, l, -1);
+	seek(cx, choices, -1);
 	for _ in 0..row {
-		advance(cx, l);
-		if l.part(cx).rows.list.cursor.is_some() && cursor_lines(cx, l) > 1 {
-			below += row_height(cx, l) - l.part(cx).row_height;
+		advance(cx, choices);
+		if choices.part(cx).rows.list.cursor.is_some() && cursor_lines(cx, choices) > 1 {
+			below += row_height(cx, choices) - choices.part(cx).row_height;
 		}
 	}
-	let p = l.part(cx);
+	let p = choices.part(cx);
 	let (column_rows, gap) = (p.column_rows, p.gap);
 	let column = row / column_rows;
 	let x = (p.column_width + gap) * column + p.margin;
 	let y = below + (row - column * column_rows) * (p.row_height + gap) + (gap >> 1);
-	if row > p.rows.list.count - 1 || !seek(cx, l, row) {
+	if row > p.rows.list.count - 1 || !seek(cx, choices, row) {
 		return None;
 	}
-	let height = row_height(cx, l);
+	let height = row_height(cx, choices);
 	Some(RowPlace { x, y, height })
 }
 
@@ -246,8 +255,8 @@ fn place_row(cx: &mut UiCx<'_>, l: Choices, row: i32) -> Option<RowPlace> {
 /// hovered, 0 neither); where it declines, its background copied from the
 /// parent's surface under it: whether it declined, and the rectangle as
 /// the parent leaves it.
-fn parent_declines(cx: &mut UiCx<'_>, l: Choices, row: i32, at: RowPlace) -> (bool, UiRect) {
-	let p = l.part(cx);
+fn parent_declines(cx: &mut UiCx<'_>, choices: Choices, row: i32, at: RowPlace) -> (bool, UiRect) {
+	let p = choices.part(cx);
 	let rect = UiRect {
 		left: at.x,
 		top: at.y,
@@ -255,48 +264,64 @@ fn parent_declines(cx: &mut UiCx<'_>, l: Choices, row: i32, at: RowPlace) -> (bo
 		bottom: at.height + at.y,
 	};
 	let (px, py, column_width) = (p.x, p.y, p.column_width);
-	let parent = l.parent(cx).expect("a drawn control is in its parent");
-	list_box_id_at(cx, l.id(), row);
+	let parent = choices
+		.parent(cx)
+		.expect("a drawn control is in its parent");
+	list_box_id_at(cx, choices.id(), row);
 	if dispatch::on_dialog_item_back_draw(cx, parent) != 0 {
 		return (false, rect);
 	}
-	cx.with_surfaces(SurfaceAt::Form(parent), l.surface(), |calls, from, onto| {
-		from.copy_area(
-			civ3_engine::pcx::BufferOwner::es(calls),
-			Some(onto),
-			(px + at.x) as u32,
-			(py + at.y) as u32,
-			at.x as u32,
-			at.y as u32,
-			column_width as u32,
-			at.height as u32,
-		);
-	});
+	cx.with_surfaces(
+		SurfaceAt::Form(parent),
+		choices.surface(),
+		|calls, from, onto| {
+			from.copy_area(
+				civ3_engine::pcx::BufferOwner::es(calls),
+				Some(onto),
+				(px + at.x) as u32,
+				(py + at.y) as u32,
+				at.x as u32,
+				at.y as u32,
+				column_width as u32,
+				at.height as u32,
+			);
+		},
+	);
 	(true, rect)
 }
 
 /// The row's picture, centred in its height.
-fn draw_picture(cx: &mut UiCx<'_>, l: Choices, sprite: SpriteRef, at: RowPlace, rect: &UiRect) {
+fn draw_picture(
+	cx: &mut UiCx<'_>,
+	choices: Choices,
+	sprite: SpriteRef,
+	at: RowPlace,
+	rect: &UiRect,
+) {
 	let height = cx.es.sprites[sprite].height;
 	let middle = (rect.bottom - height - rect.top) >> 1;
-	draw_sprite(cx, sprite, l.surface(), at.x, at.y + middle);
+	draw_sprite(cx, sprite, choices.surface(), at.x, at.y + middle);
 }
 
-fn set_style0(cx: &mut UiCx<'_>, l: Choices, color: i32) {
-	let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(l.id()).surface;
+fn set_style0(cx: &mut UiCx<'_>, choices: Choices, color: i32) {
+	let surface = &mut cx
+		.ui
+		.windows
+		.part_mut::<GraphicWindow>(choices.id())
+		.surface;
 	surface.set_text_color(color as u32, -1i32 as u32, 2, 2);
 }
 
 /// The cursor's row's text: left in the rectangle (wrapped where it has
 /// more than one line), and its part after '|' right-aligned.
-fn draw_text(cx: &mut UiCx<'_>, l: Choices, rect: &mut UiRect) {
-	let item = cursor_item(cx, l);
+fn draw_text(cx: &mut UiCx<'_>, choices: Choices, rect: &mut UiRect) {
+	let item = cursor_item(cx, choices);
 	let name = item.and_then(|item| cx.es.name_items[item].name.clone());
 	let one_line = item.is_some_and(|item| cx.es.name_items[item].metadata == 1);
 	let original = name.as_deref().map(civ3_base::text::cstr::view);
 	let bar = original.and_then(|text| text.iter().position(|&b| b == b'|'));
 	let text = original.map(|text| &text[..bar.unwrap_or(text.len())]);
-	let surface = l.surface();
+	let surface = choices.surface();
 	if one_line {
 		if let Some(text) = text {
 			<Buffer as SurfaceTextAlignment>::draw_text_left_in_rect(
@@ -324,24 +349,24 @@ fn draw_text(cx: &mut UiCx<'_>, l: Choices, rect: &mut UiRect) {
 }
 
 /// Whether a row is under `y`, the rows' cursor left on it.
-fn radio_row_at(cx: &mut UiCx<'_>, l: Choices, y: i32) -> bool {
+fn radio_row_at(cx: &mut UiCx<'_>, choices: Choices, y: i32) -> bool {
 	let mut first = true;
-	seek(cx, l, -1);
+	seek(cx, choices, -1);
 	let mut left = y;
 	while left > 0 {
-		let rows = &l.part(cx).rows.list;
+		let rows = &choices.part(cx).rows.list;
 		if !first && rows.index == rows.count - 1 {
 			return false;
 		}
 		first = false;
-		advance(cx, l);
-		let lines = if l.part(cx).rows.list.cursor.is_some() {
-			cursor_lines(cx, l)
+		advance(cx, choices);
+		let lines = if choices.part(cx).rows.list.cursor.is_some() {
+			cursor_lines(cx, choices)
 		} else {
 			0
 		};
-		let height = line_height(cx, l) * lines;
-		let p = l.part(cx);
+		let height = line_height(cx, choices) * lines;
+		let p = choices.part(cx);
 		left -= height.max(p.gap + p.row_height);
 	}
 	true
@@ -349,23 +374,23 @@ fn radio_row_at(cx: &mut UiCx<'_>, l: Choices, y: i32) -> bool {
 
 /// The row under `x` in the cursor's row's line: its column's rows before
 /// it.
-fn radio_row_under(cx: &UiCx<'_>, l: Choices, x: i32) -> i32 {
-	let p = l.part(cx);
+fn radio_row_under(cx: &UiCx<'_>, choices: Choices, x: i32) -> i32 {
+	let p = choices.part(cx);
 	x / (p.column_width + p.gap) * p.column_rows + p.rows.list.index
 }
 
 /// The parent's slot 0xd4 called with -1, where the list's look asks.
-fn radio_tell_parent(cx: &mut UiCx<'_>, l: Choices) {
-	if l.part(cx).flags & ListBoxBase::TELLS_PARENT == 0 {
+fn radio_tell_parent(cx: &mut UiCx<'_>, choices: Choices) {
+	if choices.part(cx).flags & ListBoxBase::TELLS_PARENT == 0 {
 		return;
 	}
-	if let Some(parent) = l.parent(cx) {
+	if let Some(parent) = choices.parent(cx) {
 		dispatch::on_button_clicked(cx, parent, -1);
 	}
 }
 
-fn dispatch_to_parent(cx: &mut UiCx<'_>, l: Choices) {
-	cx.ui.window_system.event_window = l.parent(cx);
+fn dispatch_to_parent(cx: &mut UiCx<'_>, choices: Choices) {
+	cx.ui.window_system.event_window = choices.parent(cx);
 }
 
 fn set_sprite_scale(cx: &mut UiCx<'_>) {

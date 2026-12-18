@@ -108,9 +108,9 @@ impl Civ3World {
 	/// The base's destructor: from here the map is its base, whose methods its
 	/// calls reach: its resource counts and its tiles freed.
 	pub fn destroy_base(cx: &mut Cx<'_>) {
-		let m = &mut cx.gs.scenario.map;
-		m.vtable = vtable!(WORLD_MAP_VTABLE);
-		m.resource_counts = None;
+		let map = &mut cx.gs.scenario.map;
+		map.vtable = vtable!(WORLD_MAP_VTABLE);
+		map.resource_counts = None;
 		Civ3World::delete_tiles(cx);
 	}
 

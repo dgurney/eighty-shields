@@ -376,7 +376,7 @@ pub fn verify(
 		!sp_only && only.is_none(),
 	)?;
 
-	let o = Options {
+	let options = Options {
 		unset: true,
 		..base.clone()
 	};
@@ -385,7 +385,7 @@ pub fn verify(
 		.map(|s| Job {
 			exe,
 			session: s,
-			options: &o,
+			options: &options,
 			tag: String::new(),
 		})
 		.collect();
@@ -417,7 +417,7 @@ pub fn verify(
 		let sp = if jobs.is_empty() {
 			Vec::new()
 		} else {
-			play::all_until(&jobs, o.jobs, |i, r| {
+			play::all_until(&jobs, options.jobs, |i, r| {
 				first_failure
 					&& r.error.is_none()
 					&& portable_lines(&r.lines) != recorded.sp[&sp_chosen[i].name].lines

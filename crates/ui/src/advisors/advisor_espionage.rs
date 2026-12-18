@@ -97,10 +97,10 @@ fn civ_selected(cx: &UiCx<'_>, id: WindowId) -> i32 {
 fn city_known(gs: &GameState, mine: i32, city: CityRef) -> bool {
 	let map = &gs.scenario.map;
 	let half = map.width >> 1;
-	let c = &gs.cities[city];
+	let city_data = &gs.cities[city];
 	let index = ((half as u32)
-		.wrapping_mul(u32::from(c.y as u16))
-		.wrapping_add(u32::from(c.x as u16) >> 1))
+		.wrapping_mul(u32::from(city_data.y as u16))
+		.wrapping_add(u32::from(city_data.x as u16) >> 1))
 		& 0xffff;
 	let tile = map.tile(gs, index as i32);
 	gs.tiles[tile].explored & civ3_base::x86::bit(gs.players[mine as usize].id) != 0
@@ -243,11 +243,15 @@ impl EspionageWindow {
 			civ3_base::vtable!(ESPIONAGE_WINDOW_VTABLE),
 			civ3_base::vtable!(ESPIONAGE_WINDOW_PART_VTABLE),
 		);
-		let s = screen(cx, id);
-		let (background, ok, close, bars) =
-			(s.background, s.ok_button.id, s.close_button.id, s.bars);
-		let sprites: Vec<Held<Sprite>> = s.sprites().skip(1).collect();
-		let hit = s.hit_surface;
+		let screen_data = screen(cx, id);
+		let (background, ok, close, bars) = (
+			screen_data.background,
+			screen_data.ok_button.id,
+			screen_data.close_button.id,
+			screen_data.bars,
+		);
+		let sprites: Vec<Held<Sprite>> = screen_data.sprites().skip(1).collect();
+		let hit = screen_data.hit_surface;
 		cx.es.sprites[background.0] = Sprite::new();
 		FlatButton::construct(cx, ok);
 		FlatButton::construct(cx, close);
@@ -270,11 +274,15 @@ impl EspionageWindow {
 			civ3_base::vtable!(ESPIONAGE_WINDOW_VTABLE),
 			civ3_base::vtable!(ESPIONAGE_WINDOW_PART_VTABLE),
 		);
-		let s = screen(cx, id);
-		let (background, ok, close, bars) =
-			(s.background, s.ok_button.id, s.close_button.id, s.bars);
-		let sprites: Vec<Held<Sprite>> = s.sprites().skip(1).collect();
-		let hit = s.hit_surface;
+		let screen_data = screen(cx, id);
+		let (background, ok, close, bars) = (
+			screen_data.background,
+			screen_data.ok_button.id,
+			screen_data.close_button.id,
+			screen_data.bars,
+		);
+		let sprites: Vec<Held<Sprite>> = screen_data.sprites().skip(1).collect();
+		let hit = screen_data.hit_surface;
 		let mut surface = std::mem::take(&mut cx.es.surfaces[hit.0]);
 		surface.destruct(cx);
 		cx.es.surfaces[hit.0] = surface;
@@ -305,18 +313,18 @@ impl EspionageWindow {
 	}
 
 	fn setup_with(cx: &mut UiCx<'_>, id: WindowId, row: i32, surface: &mut Buffer) {
-		let s = screen_mut(cx, id);
-		s.open = 1;
-		s.cursor_set = 0;
+		let screen_data = screen_mut(cx, id);
+		screen_data.open = 1;
+		screen_data.cursor_set = 0;
 		let (w, h) = (screen_w(cx) as u32, screen_h(cx) as u32);
 		surface.init(cx, w, h, 0, 1, 0);
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		let (background, rows, cities, buttons, icons) = (
-			s.background,
-			s.row_sprites,
-			s.city_sprites,
-			s.button_sprites,
-			s.intelligence_icons,
+			screen_data.background,
+			screen_data.row_sprites,
+			screen_data.city_sprites,
+			screen_data.button_sprites,
+			screen_data.intelligence_icons,
 		);
 		read_art(cx, surface, STR_ART_ESPIONAGE_BACKGROUND);
 		let (w, h) = surface.jgl_buffer.map_or((0, 0), |jgl| {
@@ -403,20 +411,23 @@ impl EspionageWindow {
 		// game.
 		screen_mut(cx, id).civ_count = 0;
 		let mine = screen_player(cx);
-		for p in 0..32 {
-			screen_mut(cx, id).civs[p as usize] = -1;
-			if !player_in_game(cx.gs, cx.gs.players[p as usize].id) || p == 0 || p == mine {
+		for player in 0..32 {
+			screen_mut(cx, id).civs[player as usize] = -1;
+			if !player_in_game(cx.gs, cx.gs.players[player as usize].id)
+				|| player == 0
+				|| player == mine
+			{
 				continue;
 			}
-			if cx.gs.players[mine as usize].contact[p as usize] & 1 == 0
+			if cx.gs.players[mine as usize].contact[player as usize] & 1 == 0
 				&& (civ3_game::net::multiplayer::is_multiplayer(cx.gs)
 					|| cx.gs.game.debug_bits & 4 != 4)
 			{
 				continue;
 			}
-			let s = screen_mut(cx, id);
-			s.civs[s.civ_count as usize] = p;
-			s.civ_count += 1;
+			let screen_data = screen_mut(cx, id);
+			screen_data.civs[screen_data.civ_count as usize] = player;
+			screen_data.civ_count += 1;
 		}
 		let count = screen(cx, id).civ_count;
 		let selected = if row == -1 {
@@ -425,19 +436,19 @@ impl EspionageWindow {
 			row
 		};
 		let agent = if selected == -1 { -1 } else { first_agent(cx) };
-		let s = screen_mut(cx, id);
-		s.selected = selected;
-		s.chosen = if selected == -1 {
+		let screen_data = screen_mut(cx, id);
+		screen_data.selected = selected;
+		screen_data.chosen = if selected == -1 {
 			-1
 		} else {
-			civ_at(s, selected)
+			civ_at(screen_data, selected)
 		};
-		s.target = -1;
-		s.mission = -1;
-		s.level = -1;
-		s.agent = agent;
-		s.city_count = 0;
-		let bars = s.bars;
+		screen_data.target = -1;
+		screen_data.mission = -1;
+		screen_data.level = -1;
+		screen_data.agent = agent;
+		screen_data.city_count = 0;
+		let bars = screen_data.bars;
 		scroll_bar_defaults_large(cx);
 		screen_mut(cx, id).first_shown[1] = 0;
 		ScrollBar::create(
@@ -469,8 +480,8 @@ impl EspionageWindow {
 	/// A city row's state: 1 hovered, 2 the target, 0 available, or 3 not
 	/// one the mission can aim at.
 	pub fn city_state(cx: &UiCx<'_>, id: WindowId, city: CityRef, row: i32) -> i32 {
-		let s = screen(cx, id);
-		let mission = s.mission;
+		let screen_data = screen(cx, id);
+		let mission = screen_data.mission;
 		if mission == -1 {
 			return 3;
 		}
@@ -483,10 +494,10 @@ impl EspionageWindow {
 		if mission != 1 && mission != 6 && mission != 7 {
 			return if city_id == civ.capital { 2 } else { 3 };
 		}
-		if s.hover - 0x29 == row {
+		if screen_data.hover - 0x29 == row {
 			return 1;
 		}
-		if city_id == s.target { 2 } else { 0 }
+		if city_id == screen_data.target { 2 } else { 0 }
 	}
 
 	/// `void on_redraw()`, slot 0x58. The colours are RGB555's: the original asks
@@ -505,16 +516,16 @@ impl EspionageWindow {
 			return;
 		}
 		let surface = SurfaceAt::Form(id);
-		let s = screen(cx, id);
-		let hit = s.hit_surface.0;
+		let screen_data = screen(cx, id);
+		let hit = screen_data.hit_surface.0;
 		let (background, rows, cities, buttons) = (
-			s.background,
-			s.row_sprites,
-			s.city_sprites,
-			s.button_sprites,
+			screen_data.background,
+			screen_data.row_sprites,
+			screen_data.city_sprites,
+			screen_data.button_sprites,
 		);
-		let plain = s.plain_button().0;
-		let (embassy_icon, spy_icon) = (s.embassy_icon().0, s.spy_icon().0);
+		let plain = screen_data.plain_button().0;
+		let (embassy_icon, spy_icon) = (screen_data.embassy_icon().0, screen_data.spy_icon().0);
 		let (x0, y0) = (left_of(cx, id), top_of(cx, id));
 		let style = |cx: &mut UiCx<'_>, color: u32| {
 			cx.ui
@@ -642,13 +653,13 @@ impl EspionageWindow {
 		let pedia = cx.ui.civilopedia.id;
 		let first = screen(cx, id).first_shown[0];
 		for k in first..others(cx) {
-			let s = screen(cx, id);
-			let row = k - s.first_shown[0];
+			let screen_data = screen(cx, id);
+			let row = k - screen_data.first_shown[0];
 			if row >= 10 {
 				break;
 			}
 			let (y, x) = (y0 + 0x5c + row * 0x3a, x0 + 0x34);
-			let state = state_of(s.hover == k, s.selected == k);
+			let state = state_of(screen_data.hover == k, screen_data.selected == k);
 			draw_sprite(cx, rows[state].0, x, y);
 			if k >= screen(cx, id).civ_count {
 				let name = label_or_none(cx, 0xbc8);
@@ -682,8 +693,9 @@ impl EspionageWindow {
 		let plain_width = |cx: &UiCx<'_>| cx.es.sprites[plain].width;
 		let agent_button = |cx: &mut UiCx<'_>, k: i32, name: u32, text_x: i32| {
 			let x = agent_x + if k != 0 { 0x7d } else { 0 };
-			let s = screen(cx, id);
-			let (selected, hover, agent) = (s.selected, s.hover, s.agent);
+			let screen_data = screen(cx, id);
+			let (selected, hover, agent) =
+				(screen_data.selected, screen_data.hover, screen_data.agent);
 			if selected != -1 && Espionage::is_available(cx.gs, mine, k) != 0 {
 				yellow(cx);
 				draw_sprite(
@@ -746,8 +758,8 @@ impl EspionageWindow {
 				|| (agent == 1 && can_run(cx, 1, m));
 			if lit {
 				yellow(cx);
-				let s = screen(cx, id);
-				let state = state_of(s.hover - 0x20 == m, s.mission == m);
+				let screen_data = screen(cx, id);
+				let state = state_of(screen_data.hover - 0x20 == m, screen_data.mission == m);
 				draw_sprite(cx, buttons[state].0, agent_x, y);
 				draw_keyed(cx, plain, hit, agent_x, y, m + 0x20);
 			} else {
@@ -825,8 +837,8 @@ impl EspionageWindow {
 		const PERCENTS: [i32; 3] = [100, 150, 200];
 		for k in 0..3 {
 			let y = y0 + 0x20e + 0x20 * k;
-			let s = screen(cx, id);
-			let (target, agent) = (s.target, s.agent);
+			let screen_data = screen(cx, id);
+			let (target, agent) = (screen_data.target, screen_data.agent);
 			let cost = if target == -1 {
 				-1
 			} else {
@@ -838,8 +850,8 @@ impl EspionageWindow {
 			if target != -1 && cost > 0 && cost <= gold(cx) && (k == 2 || leveled) {
 				yellow(cx);
 				draw_keyed(cx, plain, hit, levels_x, y, k + 0x38);
-				let s = screen(cx, id);
-				let state = state_of(s.hover - 0x38 == k, s.level == k);
+				let screen_data = screen(cx, id);
+				let state = state_of(screen_data.hover - 0x38 == k, screen_data.level == k);
 				draw_sprite(cx, buttons[state].0, levels_x, y);
 			} else {
 				grey(cx);
@@ -897,17 +909,21 @@ impl EspionageWindow {
 			return;
 		}
 		sound(cx, 0);
-		let s = screen(cx, id);
-		let hit = s.hit_surface.0;
-		let released: Vec<Held<Sprite>> = s
+		let screen_data = screen(cx, id);
+		let hit = screen_data.hit_surface.0;
+		let released: Vec<Held<Sprite>> = screen_data
 			.row_sprites
 			.iter()
-			.chain(&s.city_sprites)
-			.chain(&s.button_sprites)
+			.chain(&screen_data.city_sprites)
+			.chain(&screen_data.button_sprites)
 			.copied()
-			.chain([s.embassy_icon(), s.spy_icon()])
+			.chain([screen_data.embassy_icon(), screen_data.spy_icon()])
 			.collect();
-		let (ok, close, background) = (s.ok_button.id, s.close_button.id, s.background);
+		let (ok, close, background) = (
+			screen_data.ok_button.id,
+			screen_data.close_button.id,
+			screen_data.background,
+		);
 		let mut surface = std::mem::take(&mut cx.es.surfaces[hit]);
 		surface.close(cx.es);
 		cx.es.surfaces[hit] = surface;
@@ -959,8 +975,8 @@ impl EspionageWindow {
 			return;
 		}
 		tooltip_hide(cx);
-		let s = screen(cx, id);
-		let mut position = s.first_shown[bar];
+		let screen_data = screen(cx, id);
+		let mut position = screen_data.first_shown[bar];
 		if delta > 0 {
 			if position <= 0 {
 				return;
@@ -971,9 +987,9 @@ impl EspionageWindow {
 				return;
 			}
 			let last = if bar == 1 {
-				s.city_count - 0xd
+				screen_data.city_count - 0xd
 			} else {
-				s.civ_count - 0xa
+				screen_data.civ_count - 0xa
 			};
 			if position >= last {
 				return;
@@ -1044,41 +1060,41 @@ impl EspionageWindow {
 		}
 		if hit < 0x20 && hit != screen(cx, id).selected {
 			let agent = first_agent(cx);
-			let s = screen_mut(cx, id);
-			s.selected = hit;
-			s.chosen = s.civs[hit as usize];
-			s.target = -1;
-			s.mission = -1;
-			s.level = -1;
-			s.agent = agent;
+			let screen_data = screen_mut(cx, id);
+			screen_data.selected = hit;
+			screen_data.chosen = screen_data.civs[hit as usize];
+			screen_data.target = -1;
+			screen_data.mission = -1;
+			screen_data.level = -1;
+			screen_data.agent = agent;
 			count_cities(cx, id);
 			show_cities_bar(cx, id);
 		}
 		if (0x36..0x38).contains(&hit) && hit - 0x36 != screen(cx, id).agent {
-			let s = screen_mut(cx, id);
-			s.agent = hit - 0x36;
-			s.target = -1;
-			s.mission = -1;
-			s.level = -1;
+			let screen_data = screen_mut(cx, id);
+			screen_data.agent = hit - 0x36;
+			screen_data.target = -1;
+			screen_data.mission = -1;
+			screen_data.level = -1;
 		}
 		if (0x20..0x29).contains(&hit) && hit - 0x20 != screen(cx, id).mission {
 			let m = hit - 0x20;
 			let capital = cx.gs.players[civ_selected(cx, id) as usize].capital;
-			let s = screen_mut(cx, id);
-			s.mission = m;
-			s.level = -1;
-			s.target = if m == 1 || m == 6 || m == 7 {
+			let screen_data = screen_mut(cx, id);
+			screen_data.mission = m;
+			screen_data.level = -1;
+			screen_data.target = if m == 1 || m == 6 || m == 7 {
 				-1
 			} else {
 				capital
 			};
 		}
 		if (0x29..0x36).contains(&hit) {
-			let s = screen_mut(cx, id);
-			let city = s.row_cities[(hit - 0x29) as usize];
-			if city != s.target {
-				s.target = city;
-				s.level = -1;
+			let screen_data = screen_mut(cx, id);
+			let city = screen_data.row_cities[(hit - 0x29) as usize];
+			if city != screen_data.target {
+				screen_data.target = city;
+				screen_data.level = -1;
 			}
 		}
 		if (0x38..0x3b).contains(&hit) {
@@ -1090,9 +1106,14 @@ impl EspionageWindow {
 		}
 		dispatch::hide(cx, id);
 		if hit == 0x3b {
-			let s = screen(cx, id);
-			let (target, chosen, level, mission, agent) =
-				(s.target, s.chosen, s.level, s.mission, s.agent);
+			let screen_data = screen(cx, id);
+			let (target, chosen, level, mission, agent) = (
+				screen_data.target,
+				screen_data.chosen,
+				screen_data.level,
+				screen_data.mission,
+				screen_data.agent,
+			);
 			let city = cx.gs.city_list.object(target);
 			if civ_selected(cx, id) == chosen
 				&& player_in_game(cx.gs, cx.gs.players[chosen as usize].id)

@@ -291,10 +291,10 @@ impl TerrainInfo {
 	/// that lacks them made from its impassability, and the default disease
 	/// strength.
 	pub fn read(&mut self, stream: &mut CrtFile) {
-		let mut r = RecordReader::new(stream, self.unread);
-		r.read_length();
-		if r.left() >= 4 {
-			r.field_of(&mut self.resource_count);
+		let mut reader = RecordReader::new(stream, self.unread);
+		reader.read_length();
+		if reader.left() >= 4 {
+			reader.field_of(&mut self.resource_count);
 			self.resource_bits = None;
 			if self.resource_count != 0 {
 				new_bits(self, self.resource_count);
@@ -303,45 +303,46 @@ impl TerrainInfo {
 		if self.resource_count != 0
 			&& let Some(bits) = self.resource_bits.as_mut()
 		{
-			r.field(&mut bits[..]);
+			reader.field(&mut bits[..]);
 		}
-		if r.field_of(&mut self.name) {
-			r.field_of(&mut self.civilopedia_entry);
+		if reader.field_of(&mut self.name) {
+			reader.field_of(&mut self.civilopedia_entry);
 		}
-		let _ = r.field_of(&mut self.irrigation_bonus)
-			&& r.field_of(&mut self.mining_bonus)
-			&& r.field_of(&mut self.road_bonus)
-			&& r.field_of(&mut self.defence_bonus)
-			&& r.field_of(&mut self.movement_cost);
+		let _ = reader.field_of(&mut self.irrigation_bonus)
+			&& reader.field_of(&mut self.mining_bonus)
+			&& reader.field_of(&mut self.road_bonus)
+			&& reader.field_of(&mut self.defence_bonus)
+			&& reader.field_of(&mut self.movement_cost);
 		// The yields as one read.
-		r.span(&mut *self, original_offset!(TerrainInfo, "food"), 0xc);
-		let _ = r.field_of(&mut self.worker_job) && r.field_of(&mut self.pollution_effect);
-		let _ = r.field_of(&mut self.allow_cities)
-			&& r.field_of(&mut self.allow_colonies)
-			&& r.field_of(&mut self.impassable)
-			&& r.field_of(&mut self.impassable_by_wheeled)
-			&& r.field_of(&mut self.allow_airfields)
-			&& r.field_of(&mut self.allow_forts)
-			&& r.field_of(&mut self.allow_outposts)
-			&& r.field_of(&mut self.allow_radar_towers);
-		if !r.field_of(&mut self.record_version) {
+		reader.span(&mut *self, original_offset!(TerrainInfo, "food"), 0xc);
+		let _ =
+			reader.field_of(&mut self.worker_job) && reader.field_of(&mut self.pollution_effect);
+		let _ = reader.field_of(&mut self.allow_cities)
+			&& reader.field_of(&mut self.allow_colonies)
+			&& reader.field_of(&mut self.impassable)
+			&& reader.field_of(&mut self.impassable_by_wheeled)
+			&& reader.field_of(&mut self.allow_airfields)
+			&& reader.field_of(&mut self.allow_forts)
+			&& reader.field_of(&mut self.allow_outposts)
+			&& reader.field_of(&mut self.allow_radar_towers);
+		if !reader.field_of(&mut self.record_version) {
 			self.record_version = 0;
 		}
-		r.field_of(&mut self.landmark_enabled);
-		let _ = r.field_of(&mut self.landmark_food)
-			&& r.field_of(&mut self.landmark_shields)
-			&& r.field_of(&mut self.landmark_commerce)
-			&& r.field_of(&mut self.landmark_irrigation_bonus)
-			&& r.field_of(&mut self.landmark_mining_bonus)
-			&& r.field_of(&mut self.landmark_road_bonus)
-			&& r.field_of(&mut self.landmark_movement_cost)
-			&& r.field_of(&mut self.landmark_defence_bonus);
-		if r.field_of(&mut self.landmark_name) {
-			r.field_of(&mut self.landmark_civilopedia_entry);
+		reader.field_of(&mut self.landmark_enabled);
+		let _ = reader.field_of(&mut self.landmark_food)
+			&& reader.field_of(&mut self.landmark_shields)
+			&& reader.field_of(&mut self.landmark_commerce)
+			&& reader.field_of(&mut self.landmark_irrigation_bonus)
+			&& reader.field_of(&mut self.landmark_mining_bonus)
+			&& reader.field_of(&mut self.landmark_road_bonus)
+			&& reader.field_of(&mut self.landmark_movement_cost)
+			&& reader.field_of(&mut self.landmark_defence_bonus);
+		if reader.field_of(&mut self.landmark_name) {
+			reader.field_of(&mut self.landmark_civilopedia_entry);
 		}
 		// A dword that nothing keeps, then the flags.
 		let mut dropped = 0u32;
-		if !(r.field_of(&mut dropped) && r.field_of(&mut self.flags)) {
+		if !(reader.field_of(&mut dropped) && reader.field_of(&mut self.flags)) {
 			self.flags &= !(Self::IMPASSABLE_FLAG
 				| Self::IMPASSABLE_BY_WHEELED_FLAG
 				| Self::CAUSES_DISEASE
@@ -353,13 +354,13 @@ impl TerrainInfo {
 				self.flags |= Self::IMPASSABLE_BY_WHEELED_FLAG;
 			}
 		}
-		if r.left() >= 4 {
-			r.field_of(&mut self.disease_strength);
+		if reader.left() >= 4 {
+			reader.field_of(&mut self.disease_strength);
 		} else {
 			self.disease_strength = Self::DEFAULT_DISEASE_STRENGTH;
 		}
-		self.unread = r.left();
-		r.finish();
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
@@ -369,50 +370,50 @@ impl TerrainInfo {
 	/// landmark_mining_bonus again, copied to a local and written from
 	/// there.
 	pub fn write(&mut self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.resource_count);
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.resource_count);
 		if self.resource_count != 0
 			&& let Some(bits) = &self.resource_bits
 		{
 			let size = (bit_bytes(self.resource_count) as usize).min(bits.len());
-			w.field(&bits[..size]);
+			writer.field(&bits[..size]);
 		}
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia_entry);
-		w.one_field(&self.irrigation_bonus);
-		w.one_field(&self.mining_bonus);
-		w.one_field(&self.road_bonus);
-		w.one_field(&self.defence_bonus);
-		w.one_field(&self.movement_cost);
-		w.span(self, original_offset!(TerrainInfo, "food"), 0xc);
-		w.one_field(&self.worker_job);
-		w.one_field(&self.pollution_effect);
-		w.one_field(&self.allow_cities);
-		w.one_field(&self.allow_colonies);
-		w.one_field(&self.impassable);
-		w.one_field(&self.impassable_by_wheeled);
-		w.one_field(&self.allow_airfields);
-		w.one_field(&self.allow_forts);
-		w.one_field(&self.allow_outposts);
-		w.one_field(&self.allow_radar_towers);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia_entry);
+		writer.one_field(&self.irrigation_bonus);
+		writer.one_field(&self.mining_bonus);
+		writer.one_field(&self.road_bonus);
+		writer.one_field(&self.defence_bonus);
+		writer.one_field(&self.movement_cost);
+		writer.span(self, original_offset!(TerrainInfo, "food"), 0xc);
+		writer.one_field(&self.worker_job);
+		writer.one_field(&self.pollution_effect);
+		writer.one_field(&self.allow_cities);
+		writer.one_field(&self.allow_colonies);
+		writer.one_field(&self.impassable);
+		writer.one_field(&self.impassable_by_wheeled);
+		writer.one_field(&self.allow_airfields);
+		writer.one_field(&self.allow_forts);
+		writer.one_field(&self.allow_outposts);
+		writer.one_field(&self.allow_radar_towers);
 		self.record_version = 3;
-		w.one_field(&self.record_version);
-		w.one_field(&self.landmark_enabled);
-		w.one_field(&self.landmark_food);
-		w.one_field(&self.landmark_shields);
-		w.one_field(&self.landmark_commerce);
-		w.one_field(&self.landmark_irrigation_bonus);
-		w.one_field(&self.landmark_mining_bonus);
-		w.one_field(&self.landmark_road_bonus);
-		w.one_field(&self.landmark_movement_cost);
-		w.one_field(&self.landmark_defence_bonus);
-		w.one_field(&self.landmark_name);
-		w.one_field(&self.landmark_civilopedia_entry);
+		writer.one_field(&self.record_version);
+		writer.one_field(&self.landmark_enabled);
+		writer.one_field(&self.landmark_food);
+		writer.one_field(&self.landmark_shields);
+		writer.one_field(&self.landmark_commerce);
+		writer.one_field(&self.landmark_irrigation_bonus);
+		writer.one_field(&self.landmark_mining_bonus);
+		writer.one_field(&self.landmark_road_bonus);
+		writer.one_field(&self.landmark_movement_cost);
+		writer.one_field(&self.landmark_defence_bonus);
+		writer.one_field(&self.landmark_name);
+		writer.one_field(&self.landmark_civilopedia_entry);
 		let again = self.landmark_mining_bonus;
-		w.one_field(&again);
-		w.one_field(&self.flags);
-		w.one_field(&self.disease_strength);
-		w.finish();
+		writer.one_field(&again);
+		writer.one_field(&self.flags);
+		writer.one_field(&self.disease_strength);
+		writer.finish();
 	}
 
 	/// Whether it has its bits of the resources that can appear on it.
@@ -489,10 +490,10 @@ impl Scenario {
 				read_terrain(&mut cx.gs.scenario, i as u32, file);
 			}
 		}
-		let s = &mut *cx.gs.scenario;
-		let version = ScenarioVersionInfo::of(s);
+		let scenario = &mut *cx.gs.scenario;
+		let version = ScenarioVersionInfo::of(scenario);
 		// The resize always makes the 14.
-		let Some(terrains) = s.terrains.as_mut() else {
+		let Some(terrains) = scenario.terrains.as_mut() else {
 			return;
 		};
 		let marsh = TerrainInfo::MARSH as usize;
@@ -583,8 +584,8 @@ impl Scenario {
 /// The record at `index` read, or where the array has none there (a count
 /// above 14), a record of its own, so that the file moves on as the
 /// original's does.
-fn read_terrain(s: &mut Scenario, index: u32, file: &mut CrtFile) {
-	read_record(&mut s.terrains, index as usize, |t| {
+fn read_terrain(scenario: &mut Scenario, index: u32, file: &mut CrtFile) {
+	read_record(&mut scenario.terrains, index as usize, |t| {
 		t.read(file);
 	});
 }

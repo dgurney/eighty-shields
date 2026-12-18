@@ -83,8 +83,8 @@ fn label(cx: &UiCx<'_>, id: WindowId, label: TradeLabel) -> FixedString<0x104> {
 	trade(cx, id).labels[label as usize]
 }
 
-fn inside(b: &UiRect, x: i32, y: i32) -> bool {
-	x >= b.left && x <= b.right && y <= b.bottom && y >= b.top
+fn inside(rect: &UiRect, x: i32, y: i32) -> bool {
+	x >= rect.left && x <= rect.right && y <= rect.bottom && y >= rect.top
 }
 
 fn me(cx: &UiCx<'_>) -> i32 {
@@ -226,8 +226,8 @@ fn count_cities(cx: &UiCx<'_>, connected: bool) -> i32 {
 	count
 }
 
-fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
-	cx.gs.game.active_players & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0
+fn in_game(cx: &UiCx<'_>, player_slot: i32) -> bool {
+	cx.gs.game.active_players & (1u32 << (player(cx.gs, player_slot as u32).id & 31)) != 0
 }
 
 /// The players, from 1, in the game and not the screen's.
@@ -235,18 +235,18 @@ fn others(cx: &UiCx<'_>) -> Vec<i32> {
 	(1..32).filter(|&p| p != me(cx) && in_game(cx, p)).collect()
 }
 
-fn trades(cx: &mut UiCx<'_>, p: i32) -> bool {
-	Leader::trades_resource_with(cx.gs, me(cx), p)
+fn trades(cx: &mut UiCx<'_>, player: i32) -> bool {
+	Leader::trades_resource_with(cx.gs, me(cx), player)
 }
 
-fn routed(cx: &mut UiCx<'_>, p: i32) -> bool {
-	Leader::can_trade_with(cx.gs, me(cx), p, true)
+fn routed(cx: &mut UiCx<'_>, player: i32) -> bool {
+	Leader::can_trade_with(cx.gs, me(cx), player, true)
 }
 
 /// A civilization the screen may list: one the player has met, or any
 /// where the debug bits' 4 is set outside a network game.
-fn listed(cx: &UiCx<'_>, p: i32) -> bool {
-	if player(cx.gs, me(cx) as u32).contact[p as usize] & 1 != 0 {
+fn listed(cx: &UiCx<'_>, player_slot: i32) -> bool {
+	if player(cx.gs, me(cx) as u32).contact[player_slot as usize] & 1 != 0 {
 		return true;
 	}
 	!is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 4 == 4
@@ -465,11 +465,11 @@ impl TradeAdvisor {
 		t.export_box = place(0x54, 0xec, 0x315, 300);
 		let mut y = 0x16b;
 		for k in 0..7 {
-			let t = cx.ui.windows.part_mut::<TradeAdvisor>(id);
-			t.city_boxes[k] = place(0x10e, y, 0x214, y + 0x2c);
+			let advisor = cx.ui.windows.part_mut::<TradeAdvisor>(id);
+			advisor.city_boxes[k] = place(0x10e, y, 0x214, y + 0x2c);
 			spot_add(
 				cx.es,
-				&mut t.regions,
+				&mut advisor.regions,
 				k as i32,
 				0,
 				0x10e,
@@ -482,11 +482,11 @@ impl TradeAdvisor {
 		}
 		let mut y = 0x13f;
 		for k in 0..8 {
-			let t = cx.ui.windows.part_mut::<TradeAdvisor>(id);
-			t.civ_boxes[k] = place(0x243, y, 0x3b7, y + 0x2c);
+			let advisor = cx.ui.windows.part_mut::<TradeAdvisor>(id);
+			advisor.civ_boxes[k] = place(0x243, y, 0x3b7, y + 0x2c);
 			spot_add(
 				cx.es,
-				&mut t.regions,
+				&mut advisor.regions,
 				k as i32 + 7,
 				0,
 				0x243,
@@ -808,23 +808,23 @@ impl TradeAdvisor {
 		let b = trade(cx, id).local_box;
 		let left = b.left;
 		let (mut row, mut total) = (left + 0x46, 0);
-		for g in 0..goods(cx) {
-			if !player_mut(cx.gs, me as u32).has_local_resource(g) {
+		for good_id in 0..goods(cx) {
+			if !player_mut(cx.gs, me as u32).has_local_resource(good_id) {
 				continue;
 			}
-			used[g as usize] = 1;
-			let spare = spare_count(cx, me, g);
+			used[good_id as usize] = 1;
+			let spare = spare_count(cx, me, good_id);
 			total += 1 + spare;
 		}
 		let step = icon_step(total, b.right - left, 0x46);
 		// The distance of the city nearest the tile, kept from one tile to the
 		// next until a row passes.
 		let mut nearest = 0x5f5e0ff;
-		for g in 0..goods(cx) {
-			if used[g as usize] == 0 {
+		for good_id in 0..goods(cx) {
+			if used[good_id as usize] == 0 {
 				continue;
 			}
-			let mut offers = Leader::count_resource_exports(cx.gs, me, g);
+			let mut offers = Leader::count_resource_exports(cx.gs, me, good_id);
 			// The player's tiles of the good on the trade network: each past
 			// those it offers away is a row of the city nearest it.
 			let tile_count = u32::from(cx.gs.scenario.map.tile_count);
@@ -843,7 +843,7 @@ impl TradeAdvisor {
 				if good == -1
 					|| good >= goods(cx)
 					|| !scenario::resource(cx.gs, good).is_tradable()
-					|| good != g
+					|| good != good_id
 				{
 					continue;
 				}
@@ -868,9 +868,9 @@ impl TradeAdvisor {
 					if !mine(cx, at) {
 						continue;
 					}
-					let c = &cx.gs.cities[at];
-					let dx = tx as i32 - i32::from(c.x);
-					let dy = ty as i32 - i32::from(c.y);
+					let city_data = &cx.gs.cities[at];
+					let dx = tx as i32 - i32::from(city_data.x);
+					let dy = ty as i32 - i32::from(city_data.y);
 					if dy * dy + dx * dx < nearest {
 						city = Some(at);
 						nearest = dy * dy + dx * dx;
@@ -881,7 +881,7 @@ impl TradeAdvisor {
 					&& x < row + step - 5
 				{
 					if pressed {
-						open_resource(cx, g);
+						open_resource(cx, good_id);
 						return true;
 					}
 					if trade(cx, id).hover[1] != row {
@@ -918,43 +918,43 @@ impl TradeAdvisor {
 		let b = trade(cx, id).import_box;
 		let left = b.left;
 		let (mut row, mut total) = (left + 0x46, 0);
-		for g in 0..goods(cx) {
-			if count(cx, g) == 0 {
+		for good_id in 0..goods(cx) {
+			if count(cx, good_id) == 0 {
 				continue;
 			}
-			imported[g as usize] = 1;
-			total += count(cx, g);
+			imported[good_id as usize] = 1;
+			total += count(cx, good_id);
 		}
 		let step = icon_step(total, b.right - left, 0x46);
-		for g in 0..goods(cx) {
-			if imported[g as usize] == 0 {
+		for good_id in 0..goods(cx) {
+			if imported[good_id as usize] == 0 {
 				continue;
 			}
 			// Match successive icons of the same good to different suppliers.
 			let mut passed = [false; 32];
 			let mut k = 0;
-			while k < count(cx, g) {
-				for q in 1..32 {
-					if !in_game(cx, q) || q == me {
+			while k < count(cx, good_id) {
+				for other in 1..32 {
+					if !in_game(cx, other) || other == me {
 						continue;
 					}
-					if !Leader::trades_resource_with(cx.gs, q, me) {
+					if !Leader::trades_resource_with(cx.gs, other, me) {
 						continue;
 					}
-					for item in deal_items(cx, q, me) {
+					for item in deal_items(cx, other, me) {
 						let kind = item[0];
-						if (kind != 5 && kind != 6) || item[1] != g {
+						if (kind != 5 && kind != 6) || item[1] != good_id {
 							continue;
 						}
-						if !passed[q as usize] && x > row && x < row + step - 5 {
+						if !passed[other as usize] && x > row && x < row + step - 5 {
 							if pressed {
-								open_resource(cx, g);
+								open_resource(cx, good_id);
 							}
 							if trade(cx, id).hover[2] != row {
 								show_tip(cx, id, 2, row, x, y, |cx| {
 									let tip = label(cx, id, TradeLabel::ResourceAndCivTip);
-									let good = scenario::resource(cx.gs, g).name;
-									let name = Leader::civ_formal_name(&mut cx.rules(), q);
+									let good = scenario::resource(cx.gs, good_id).name;
+									let name = Leader::civ_formal_name(&mut cx.rules(), other);
 									sprintf(
 										STR_GOOD_AND_CIV,
 										&[
@@ -968,7 +968,7 @@ impl TradeAdvisor {
 							city_cursor(cx, id);
 							return true;
 						}
-						passed[q as usize] = true;
+						passed[other as usize] = true;
 					}
 				}
 				row += step;
@@ -992,45 +992,45 @@ impl TradeAdvisor {
 		let b = trade(cx, id).export_box;
 		let left = b.left;
 		let (mut row, mut total) = (left + 0x46, 0);
-		for g in 0..goods(cx) {
-			if count(cx, g) == 0 {
+		for good_id in 0..goods(cx) {
+			if count(cx, good_id) == 0 {
 				continue;
 			}
-			exported[g as usize] = 1;
-			total += count(cx, g);
+			exported[good_id as usize] = 1;
+			total += count(cx, good_id);
 		}
 		let step = icon_step(total, b.right - left, 0x46);
-		for g in 0..goods(cx) {
-			if exported[g as usize] == 0 {
+		for good_id in 0..goods(cx) {
+			if exported[good_id as usize] == 0 {
 				continue;
 			}
 			// The original skips one more matching deal for each successive icon.
 			let mut passed = [false; 32];
 			let mut k = 0;
-			while k < count(cx, g) {
+			while k < count(cx, good_id) {
 				k += 1;
 				let mut left_to_pass = k;
-				for q in 1..32 {
-					if !in_game(cx, q) || q == me {
+				for other in 1..32 {
+					if !in_game(cx, other) || other == me {
 						continue;
 					}
-					if !Leader::trades_resource_with(cx.gs, me, q) {
+					if !Leader::trades_resource_with(cx.gs, me, other) {
 						continue;
 					}
-					for item in deal_items(cx, me, q) {
+					for item in deal_items(cx, me, other) {
 						let kind = item[0];
-						if (kind != 5 && kind != 6) || item[1] != g {
+						if (kind != 5 && kind != 6) || item[1] != good_id {
 							continue;
 						}
-						if !passed[q as usize] && x > row && x < row + step - 5 {
+						if !passed[other as usize] && x > row && x < row + step - 5 {
 							if pressed {
-								open_resource(cx, g);
+								open_resource(cx, good_id);
 							}
 							if trade(cx, id).hover[3] != row {
 								show_tip(cx, id, 3, row, x, y, |cx| {
-									let good = scenario::resource(cx.gs, g).name;
+									let good = scenario::resource(cx.gs, good_id).name;
 									let separator = label(cx, id, TradeLabel::LocationSeparator);
-									let name = Leader::civ_formal_name(&mut cx.rules(), q);
+									let name = Leader::civ_formal_name(&mut cx.rules(), other);
 									sprintf(
 										STR_THREE_TEXTS,
 										&[
@@ -1046,7 +1046,7 @@ impl TradeAdvisor {
 						}
 						if left_to_pass != 0 {
 							left_to_pass -= 1;
-							passed[q as usize] = true;
+							passed[other as usize] = true;
 						}
 					}
 				}
@@ -1237,22 +1237,22 @@ impl TradeAdvisor {
 		let first = trade(cx, id).civ_boxes[0];
 		let left = first.left;
 		let mut total = 0;
-		for g in 0..goods(cx) {
-			total += i32::from(sells(cx, g));
+		for good_id in 0..goods(cx) {
+			total += i32::from(sells(cx, good_id));
 		}
 		let step = icon_step(total, first.right - left, 0x5a);
 		let mut row = left + 0x5a;
-		for g in 0..goods(cx) {
-			if !sells(cx, g) {
+		for good_id in 0..goods(cx) {
+			if !sells(cx, good_id) {
 				continue;
 			}
 			if x > row && x < row + step && trade(cx, id).hover[5] != row {
 				if pressed {
-					open_resource(cx, g);
+					open_resource(cx, good_id);
 					return true;
 				}
 				let tip = label(cx, id, TradeLabel::ResourceAndCivTip);
-				let good = scenario::resource(cx.gs, g).name;
+				let good = scenario::resource(cx.gs, good_id).name;
 				let name = Leader::civ_formal_name(&mut cx.rules(), other);
 				let text = sprintf(
 					STR_GOOD_AND_CIV,
@@ -1349,14 +1349,19 @@ impl TradeAdvisor {
 
 	/// A city's goods in its box: each that it has, shadowed and then over
 	/// the shadows.
-	pub fn draw_icons_in_rect(cx: &mut UiCx<'_>, id: WindowId, b: &UiRect, city: Option<CityRef>) {
+	pub fn draw_icons_in_rect(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		rect: &UiRect,
+		city: Option<CityRef>,
+	) {
 		let Some(city) = city else {
 			return;
 		};
 		let has = |cx: &mut UiCx<'_>, g: i32| City::has_resource(cx.gs, city, g);
-		let (left, top) = (b.left, b.top - 4);
+		let (left, top) = (rect.left, rect.top - 4);
 		let total = sum_goods(cx, |cx, g| i32::from(has(cx, g)));
-		let step = icon_step(total, b.right - left, 0x5a);
+		let step = icon_step(total, rect.right - left, 0x5a);
 		let mut x = left + 0x5a;
 		sum_goods(cx, |cx, g| {
 			if has(cx, g) {
@@ -1376,7 +1381,7 @@ impl TradeAdvisor {
 	}
 
 	/// A civilization's box: its name and the goods it can sell the player.
-	pub fn draw_trading_partner(cx: &mut UiCx<'_>, id: WindowId, b: &UiRect, other: i32) {
+	pub fn draw_trading_partner(cx: &mut UiCx<'_>, id: WindowId, rect: &UiRect, other: i32) {
 		let me = me(cx);
 		let font = font_get(cx, 0xc, 0);
 		set_style(cx, id, 0x80000000);
@@ -1384,7 +1389,7 @@ impl TradeAdvisor {
 		let name = Leader::civ_formal_name(&mut cx.rules(), other);
 		append(cx, &name);
 		fit(cx, id, 0x50);
-		let (left, up) = (b.left, b.top);
+		let (left, up) = (rect.left, rect.top);
 		let text = temp(cx);
 		Buffer::draw_text_at(
 			cx,
@@ -1400,7 +1405,7 @@ impl TradeAdvisor {
 			Leader::can_export_resource_to(cx.gs, other, me, g, true, true, true)
 		};
 		let total = sum_goods(cx, |cx, g| i32::from(sells(cx, g)));
-		let step = icon_step(total, b.right - left, 0x5a);
+		let step = icon_step(total, rect.right - left, 0x5a);
 		let mut x = left + 0x5a;
 		sum_goods(cx, |cx, g| {
 			if sells(cx, g) {
@@ -1443,11 +1448,11 @@ impl TradeAdvisor {
 
 	/// A scroll bar moved: its list's place.
 	pub fn scrolled(cx: &mut UiCx<'_>, id: WindowId, which: i32, position: i32) {
-		let t = trade_mut(cx, id);
+		let trade = trade_mut(cx, id);
 		match which {
-			0 => t.offset_civs = position,
-			1 => t.offset_unconnected = position,
-			2 => t.offset_connected = position,
+			0 => trade.offset_civs = position,
+			1 => trade.offset_unconnected = position,
+			2 => trade.offset_connected = position,
 			_ => {}
 		}
 		dispatch::redraw(cx, id);
@@ -1631,8 +1636,8 @@ impl TradeAdvisor {
 			Leader::has_resource(cx.gs, me, g) && spare_count(cx, me, g) == 0
 		};
 		let mut count = 0u32;
-		for g in 0..goods {
-			if wanted(cx, g) {
+		for good in 0..goods {
+			if wanted(cx, good) {
 				count += 1;
 			}
 		}
@@ -1640,12 +1645,12 @@ impl TradeAdvisor {
 			return false;
 		}
 		let mut k = pick(cx, count);
-		for g in 0..goods {
-			if !wanted(cx, g) {
+		for good in 0..goods {
+			if !wanted(cx, good) {
 				continue;
 			}
 			if k == 0 {
-				let name = scenario::resource(cx.gs, g).name;
+				let name = scenario::resource(cx.gs, good).name;
 				text_param_string(cx.es, 0, name.view(), -1, -1);
 				return true;
 			}
@@ -1750,9 +1755,9 @@ impl TradeAdvisor {
 	/// has none of the goods.
 	pub fn has_nothing(cx: &mut UiCx<'_>) -> bool {
 		let mut none = true;
-		for g in 0..goods(cx) {
+		for good in 0..goods(cx) {
 			let me = me(cx);
-			if Leader::has_resource(cx.gs, me, g) {
+			if Leader::has_resource(cx.gs, me, good) {
 				none = false;
 			}
 		}
@@ -1776,13 +1781,13 @@ impl TradeAdvisor {
 fn draw_counted(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	b: UiRect,
+	rect: UiRect,
 	text: TradeLabel,
 	label_y: i32,
 	counter: fn(&civ3_game::state::GameState, i32, i32) -> i32,
 ) {
 	let me = me(cx);
-	let (left, up) = (b.left, b.top);
+	let (left, up) = (rect.left, rect.top);
 	let heading = label(cx, id, text);
 	append(cx, heading.view());
 	draw_temp(cx, id, left + 0xf, up + label_y);
@@ -1790,7 +1795,7 @@ fn draw_counted(
 	let top = up + 5;
 	let count = |cx: &mut UiCx<'_>, g: i32| counter(cx.gs, me, g);
 	let total = sum_goods(cx, count);
-	let step = icon_step(total, b.right - left, 0x46);
+	let step = icon_step(total, rect.right - left, 0x46);
 	let mut x = left + 0x37;
 	sum_goods(cx, |cx, g| {
 		let mut k = count(cx, g);
@@ -1814,8 +1819,8 @@ fn draw_counted(
 }
 
 /// A player's spare copies of a good.
-fn spare_count(cx: &UiCx<'_>, p: i32, good: i32) -> i32 {
-	let spare = player(cx.gs, p as u32)
+fn spare_count(cx: &UiCx<'_>, player_slot: i32, good: i32) -> i32 {
+	let spare = player(cx.gs, player_slot as u32)
 		.spare_resources
 		.as_deref()
 		.expect("a player's spare goods are made with the scenario's goods");
@@ -1833,8 +1838,8 @@ fn pick(cx: &mut UiCx<'_>, count: u32) -> u32 {
 }
 
 /// Whether a player is in the game and played by a person.
-fn human_in_game(cx: &UiCx<'_>, p: i32) -> bool {
+fn human_in_game(cx: &UiCx<'_>, player_slot: i32) -> bool {
 	let game = &cx.gs.game;
-	let bit = 1u32 << (player(cx.gs, p as u32).id as u32 & 31);
+	let bit = 1u32 << (player(cx.gs, player_slot as u32).id as u32 & 31);
 	game.active_players & bit != 0 && game.human_players & bit != 0
 }

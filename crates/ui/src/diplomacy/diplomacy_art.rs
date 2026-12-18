@@ -109,17 +109,17 @@ impl DiplomacyWindow {
 			cut(cx, surface, sprite, 0, 0, 0x1a, 0x18);
 			surface.close(cx.es);
 		};
-		let f = form_mut(cx, id);
+		let form = form_mut(cx, id);
 		let (talk, proposal, trade, up, down, person, box_) = (
-			f.talk_art.0,
-			f.proposal_art.0,
-			f.trade_art.0,
-			f.up_arrow.0,
-			f.down_arrow.0,
-			f.person_art.0,
-			f.advice_box.0,
+			form.talk_art.0,
+			form.proposal_art.0,
+			form.trade_art.0,
+			form.up_arrow.0,
+			form.down_arrow.0,
+			form.person_art.0,
+			form.advice_box.0,
 		);
-		let (expanded, icons) = (f.expanded_icons.map(|s| s.0), f.icons.map(|s| s.0));
+		let (expanded, icons) = (form.expanded_icons.map(|s| s.0), form.icons.map(|s| s.0));
 		whole(
 			cx,
 			&mut surface,

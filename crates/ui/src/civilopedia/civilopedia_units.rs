@@ -46,7 +46,7 @@ impl Entry {
 			page.more_paragraphs(cx, place, 0x36);
 			return;
 		}
-		let t: UnitPrototype = scenario::unit_type(cx.gs, record).clone();
+		let prototype: UnitPrototype = scenario::unit_type(cx.gs, record).clone();
 		let heading = page.font(cx, page::HEADING_FONT);
 		let plain = page.font(cx, page::TEXT_FONT);
 		let requires = label(cx, labels::REQUIRES_HEADING);
@@ -55,7 +55,7 @@ impl Entry {
 		let advances = label(cx, labels::ADVANCES);
 		page.text(cx, advances.as_deref(), 0x35, y - 1);
 		let link = |cx: &UiCx<'_>, kind: i32, index: i32| the_civilopedia(cx).link(kind, index);
-		let tech = link(cx, PediaItem::TECH, t.required_tech);
+		let tech = link(cx, PediaItem::TECH, prototype.required_tech);
 		if let Some(at) = tech {
 			page.draw_link(cx, at, 0xf2, y, 0);
 			page.add_link(cx, at, 0xf2, y);
@@ -65,7 +65,7 @@ impl Entry {
 		let resources = label(cx, labels::RESOURCES);
 		page.text_in(cx, plain, resources.as_deref(), 0x35, y - 1);
 		// Its resources, up to the first that is none.
-		for (k, &needed) in (0..).zip(&t.required_resources) {
+		for (k, &needed) in (0..).zip(&prototype.required_resources) {
 			if needed == -1 {
 				break;
 			}
@@ -86,38 +86,38 @@ impl Entry {
 			let text = temp(cx);
 			page.wrapped(cx, &text, x, y, 0x96)
 		};
-		page.format_number(cx, labels::ATTACK, t.attack);
+		page.format_number(cx, labels::ATTACK, prototype.attack);
 		y = wrapped(cx, 0x33, y);
-		page.format_number(cx, labels::DEFENSE, t.defence);
+		page.format_number(cx, labels::DEFENSE, prototype.defence);
 		y = wrapped(cx, 0x33, y);
-		if t.unit_class == UnitPrototype::AIR {
-			page.format_number(cx, labels::OPERATIONAL_RANGE, t.operational_range);
+		if prototype.unit_class == UnitPrototype::AIR {
+			page.format_number(cx, labels::OPERATIONAL_RANGE, prototype.operational_range);
 		} else {
-			page.format_number(cx, labels::MOVEMENT, t.movement);
+			page.format_number(cx, labels::MOVEMENT, prototype.movement);
 		}
 		wrapped(cx, 0x33, y);
-		let lines = i32::from(t.population_cost != 0)
-			+ i32::from(t.bombard_strength != 0) * 3
-			+ i32::from(t.air_defence > 0)
-			+ i32::from(t.capacity != 0);
+		let lines = i32::from(prototype.population_cost != 0)
+			+ i32::from(prototype.bombard_strength != 0) * 3
+			+ i32::from(prototype.air_defence > 0)
+			+ i32::from(prototype.capacity != 0);
 		y = 0x1c1 - if lines > 3 { (lines * 3 - 9) * 4 } else { 0 };
 		let mut figure = |cx: &mut UiCx<'_>, label_offset: u32, v: i32| {
 			page.format_number(cx, label_offset, v);
 			y = wrapped(cx, 0xd5, y);
 		};
-		if t.population_cost != 0 {
-			figure(cx, labels::POPULATION_COST, t.population_cost);
+		if prototype.population_cost != 0 {
+			figure(cx, labels::POPULATION_COST, prototype.population_cost);
 		}
-		if t.bombard_strength != 0 {
-			figure(cx, labels::BOMBARD, t.bombard_strength);
-			figure(cx, labels::BOMBARD_RANGE, t.bombard_range);
-			figure(cx, labels::RATE_OF_FIRE, t.rate_of_fire);
+		if prototype.bombard_strength != 0 {
+			figure(cx, labels::BOMBARD, prototype.bombard_strength);
+			figure(cx, labels::BOMBARD_RANGE, prototype.bombard_range);
+			figure(cx, labels::RATE_OF_FIRE, prototype.rate_of_fire);
 		}
-		if t.air_defence > 0 {
-			figure(cx, labels::ANTI_AIR_DEFENSE, t.air_defence);
+		if prototype.air_defence > 0 {
+			figure(cx, labels::ANTI_AIR_DEFENSE, prototype.air_defence);
 		}
-		if t.capacity != 0 {
-			figure(cx, labels::TRANSPORT_CAPACITY, t.capacity);
+		if prototype.capacity != 0 {
+			figure(cx, labels::TRANSPORT_CAPACITY, prototype.capacity);
 		}
 		// What it upgrades to: the first up its chain that the screen's
 		// player's civilization may build, or the barbarians', where it may
@@ -130,7 +130,7 @@ impl Entry {
 			.windows
 			.part::<Console>(cx.ui.console.id)
 			.screen_player;
-		let mut upgrade = t.upgrade_to;
+		let mut upgrade = prototype.upgrade_to;
 		while upgrade != -1 {
 			let builder = if may_build(cx, screen_player, record) {
 				screen_player
@@ -153,7 +153,11 @@ impl Entry {
 		};
 		// Its cost and its upgrade side by side in the middle, the shield
 		// after the cost.
-		page.format_number(cx, labels::COST, t.shield_cost.wrapping_mul(10) / 10);
+		page.format_number(
+			cx,
+			labels::COST,
+			prototype.shield_cost.wrapping_mul(10) / 10,
+		);
 		let shield = page::shield_icon(cx);
 		let text = temp(cx);
 		let cost_width = page.text_width(cx, &text) + cx.es.sprites[shield].width;
@@ -173,10 +177,10 @@ impl Entry {
 	}
 
 	pub fn unit_process_prerequisites(cx: &mut UiCx<'_>, place: i32) {
-		let t = scenario::unit_type(cx.gs, record_at(cx, place)).clone();
-		allow_by(cx, place, PediaItem::TECH, t.required_tech);
+		let prototype = scenario::unit_type(cx.gs, record_at(cx, place)).clone();
+		allow_by(cx, place, PediaItem::TECH, prototype.required_tech);
 		// Its resources, up to the first that is none.
-		for needed in t.required_resources {
+		for needed in prototype.required_resources {
 			if needed == -1 {
 				break;
 			}

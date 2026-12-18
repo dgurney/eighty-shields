@@ -40,9 +40,11 @@ fn on_screen(cx: &Cx<'_>, city: CityRef) -> bool {
 fn has_with(gs: &GameState, city: CityRef, flag: u32) -> bool {
 	let owner = i32::from(gs.cities[city].owner);
 	let mut found = false;
-	for b in 0..gs.scenario.building_count {
-		if City::has_improvement(gs, city, b, true) && scenario::building(gs, b).flags & flag != 0 {
-			let tech = scenario::building(gs, b).obsolete_by;
+	for building_id in 0..gs.scenario.building_count {
+		if City::has_improvement(gs, city, building_id, true)
+			&& scenario::building(gs, building_id).flags & flag != 0
+		{
+			let tech = scenario::building(gs, building_id).obsolete_by;
 			if tech < 0 || !Leader::has_tech(gs, owner, tech) {
 				found = true;
 			}
@@ -80,10 +82,10 @@ impl City {
 	pub fn quell_resistance_check(cx: &mut Cx<'_>, city: CityRef) {
 		let gs = &mut *cx.gs;
 		let mut resisting = City::num_resisters(gs, city, -1);
-		let c = &gs.cities[city];
-		let per_unit =
-			scenario::difficulty(gs, player(gs, u32::from(c.owner)).difficulty).quelled_citizens;
-		let (x, y) = (i32::from(c.x), i32::from(c.y));
+		let city_data = &gs.cities[city];
+		let per_unit = scenario::difficulty(gs, player(gs, u32::from(city_data.owner)).difficulty)
+			.quelled_citizens;
+		let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 		let units = count_units_at(gs, x, y, QUELLING_UNITS, -1, 0, -1);
 		let tries = (units as u32).wrapping_mul(per_unit as u32) as i32;
 		let mut ended = 0;
@@ -112,8 +114,8 @@ impl City {
 			return;
 		}
 		text_param_int(cx.es, 0, ended);
-		let c = &cx.gs.cities[city];
-		let (x, y) = (i32::from(c.x), i32::from(c.y));
+		let city_data = &cx.gs.cities[city];
+		let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 		cx.ui.map_message(
 			cx.gs,
 			cx.es,
@@ -132,18 +134,17 @@ impl City {
 	/// A building past the city's timers makes none, where the original
 	/// counts through their null.
 	pub fn check_for_wonder_unit_production(cx: &mut Cx<'_>, city: CityRef) {
-		for b in 0..cx.gs.scenario.building_count {
-			let at = b;
+		for building_id in 0..cx.gs.scenario.building_count {
 			let gs = &mut *cx.gs;
-			if !City::has_improvement(gs, city, at, true) {
+			if !City::has_improvement(gs, city, building_id, true) {
 				continue;
 			}
 			let owner = i32::from(gs.cities[city].owner);
-			let tech = scenario::building(gs, at).obsolete_by;
+			let tech = scenario::building(gs, building_id).obsolete_by;
 			if tech >= 0 && Leader::has_tech(gs, owner, tech) {
 				continue;
 			}
-			let bldg = scenario::building(gs, at);
+			let bldg = scenario::building(gs, building_id);
 			if bldg.flags & Building::PRODUCES_UNIT == 0 {
 				continue;
 			}
@@ -155,7 +156,7 @@ impl City {
 			let Some(timer) = gs.cities[city]
 				.timer_vector
 				.items_mut()
-				.get_mut(at as usize)
+				.get_mut(building_id as usize)
 			else {
 				continue;
 			};
@@ -178,10 +179,10 @@ impl City {
 			if !has {
 				continue;
 			}
-			gs.cities[city].timer_vector.items_mut()[at as usize] = 0;
-			let c = &gs.cities[city];
-			let (x, y) = (i32::from(c.x), i32::from(c.y));
-			let Some(u) = Leader::spawn_unit(
+			gs.cities[city].timer_vector.items_mut()[building_id as usize] = 0;
+			let city_data = &gs.cities[city];
+			let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
+			let Some(unit) = Leader::spawn_unit(
 				cx,
 				owner,
 				r#type,
@@ -196,11 +197,11 @@ impl City {
 				continue;
 			};
 			let level = City::unit_experience(cx.gs, city, r#type);
-			cx.gs.units[u].experience = level.clamp(0, MOST_EXPERIENCED);
+			cx.gs.units[unit].experience = level.clamp(0, MOST_EXPERIENCED);
 			if !on_screen(cx, city) {
 				continue;
 			}
-			let building = scenario::building(cx.gs, at).name.view().to_vec();
+			let building = scenario::building(cx.gs, building_id).name.view().to_vec();
 			text(cx, 0, &building);
 			let name = cx.gs.cities[city].name.view().to_vec();
 			text(cx, 1, &name);
@@ -229,37 +230,37 @@ impl City {
 	/// reads the frames through the null art.
 	pub fn attach_animation(cx: &mut Cx<'_>, city: CityRef, kind: i32, random_start: bool) {
 		const FACING: i32 = 5;
-		let c = &mut cx.gs.cities[city];
-		if c.animation.holds_art != 0 && c.animation_id != 0 {
-			UnitArt::release_animation(cx.es, &mut c.animation);
-			c.animation_id = 0;
+		let city_data = &mut cx.gs.cities[city];
+		if city_data.animation.holds_art != 0 && city_data.animation_id != 0 {
+			UnitArt::release_animation(cx.es, &mut city_data.animation);
+			city_data.animation_id = 0;
 		}
 		cx.gs.cities[city].animation_id = kind;
 		UnitArt::load_effect(cx, AnimationAt::City(city), kind);
-		let c = &mut cx.gs.cities[city];
-		let (x, y) = (i32::from(c.x), i32::from(c.y));
-		let a = &mut c.animation;
-		a.status.tile_x = x;
-		a.status.tile_y = y;
+		let city_data = &mut cx.gs.cities[city];
+		let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
+		let animation = &mut city_data.animation;
+		animation.status.tile_x = x;
+		animation.status.tile_y = y;
 		// The map's pixels of the tile, halved as the original divides them.
 		let px = |v: i32, shift: u32| ((v as u32) << shift) as i32 / 2;
-		a.set_current_xy(px(x, 7), px(y, 6));
-		a.set_requested_xy(px(x, 7), px(y, 6));
-		a.status.required_direction = FACING;
+		animation.set_current_xy(px(x, 7), px(y, 6));
+		animation.set_requested_xy(px(x, 7), px(y, 6));
+		animation.status.required_direction = FACING;
 		if !random_start {
 			return;
 		}
-		a.status.current_animation = Animation::ATTACK;
-		let frames = a.info.map_or(0, |info| {
+		animation.status.current_animation = Animation::ATTACK;
+		let frames = animation.info.map_or(0, |info| {
 			cx.es.unit_type_arts[info].anim_length(Animation::ATTACK)
 		});
 		let drawn = cx.es.rand.rand() as i32;
 		if frames == 0 {
 			divide_error("City::attach_animation");
 		}
-		let a = &mut cx.gs.cities[city].animation;
-		a.frame = drawn % frames;
-		a.status.set_required_animation(Animation::BLANK);
+		let animation = &mut cx.gs.cities[city].animation;
+		animation.frame = drawn % frames;
+		animation.status.set_required_animation(Animation::BLANK);
 	}
 
 	/// Its turn's upkeep (0x004be970, C3X's City_do_upkeep): its citizens
@@ -282,42 +283,41 @@ impl City {
 		if City::conversion_check(cx, city) {
 			return;
 		}
-		let c = &mut cx.gs.cities[city];
-		c.status &= !City::AIRLIFTED;
-		c.teleports = 0;
-		c.draft_count = 0;
+		let city_data = &mut cx.gs.cities[city];
+		city_data.status &= !City::AIRLIFTED;
+		city_data.teleports = 0;
+		city_data.draft_count = 0;
 		for f in [
-			&mut c.draft_unhappy_turns,
-			&mut c.rush_unhappy_turns,
-			&mut c.propaganda_unhappy,
+			&mut city_data.draft_unhappy_turns,
+			&mut city_data.rush_unhappy_turns,
+			&mut city_data.propaganda_unhappy,
 		] {
 			if *f > 0 {
 				*f -= 1;
 			}
 		}
 		City::check_for_wonder_unit_production(cx, city);
-		for b in 0..cx.gs.scenario.building_count {
-			let at = b;
+		for building_id in 0..cx.gs.scenario.building_count {
 			let gs = &mut *cx.gs;
-			if scenario::building(gs, at).characteristics & Building::SMALL_WONDER == 0 {
+			if scenario::building(gs, building_id).characteristics & Building::SMALL_WONDER == 0 {
 				continue;
 			}
 			let owner = usize::from(gs.cities[city].owner);
 			let announced =
-				entry_at(&mut gs.players[owner].small_wonders_announced, at).map(|a| *a);
+				entry_at(&mut gs.players[owner].small_wonders_announced, building_id).map(|a| *a);
 			if announced != Some(0) {
 				continue;
 			}
-			if !City::can_build_improvement(gs, city, at, true) {
+			if !City::can_build_improvement(gs, city, building_id, true) {
 				continue;
 			}
-			if let Some(a) = entry_at(&mut gs.players[owner].small_wonders_announced, at) {
+			if let Some(a) = entry_at(&mut gs.players[owner].small_wonders_announced, building_id) {
 				*a = 1;
 			}
 			if !on_screen(cx, city) || is_multiplayer(cx.gs) {
 				continue;
 			}
-			let name = scenario::building(cx.gs, at).name.view().to_vec();
+			let name = scenario::building(cx.gs, building_id).name.view().to_vec();
 			text(cx, 0, &name);
 			cx.ui.notice(
 				cx.gs,
@@ -347,10 +347,10 @@ impl City {
 			((gs.cities[city].population.size - resisting) as u32)
 				.wrapping_mul(gs.scenario.rules.food_per_citizen as u32) as i32
 		};
-		let c = &mut gs.cities[city];
-		c.yields[City::FOOD_EATEN as usize] = eaten;
-		c.yields[City::FOOD_SURPLUS as usize] =
-			(c.tile_yields[0] as u32).wrapping_sub(eaten as u32) as i32;
+		let city_data = &mut gs.cities[city];
+		city_data.yields[City::FOOD_EATEN as usize] = eaten;
+		city_data.yields[City::FOOD_SURPLUS as usize] =
+			(city_data.tile_yields[0] as u32).wrapping_sub(eaten as u32) as i32;
 		City::recompute_production(gs, city);
 		City::recompute_commerce(gs, city);
 		City::recompute_happiness(gs, city);
@@ -368,10 +368,10 @@ impl City {
 			return;
 		}
 		City::culture_upkeep(cx, city);
-		let c = &mut cx.gs.cities[city];
-		if c.plague.infected == 0 && c.animation_id == PLAGUE_ANIMATION {
-			UnitArt::release_animation(cx.es, &mut c.animation);
-			c.animation_id = 0;
+		let city_data = &mut cx.gs.cities[city];
+		if city_data.plague.infected == 0 && city_data.animation_id == PLAGUE_ANIMATION {
+			UnitArt::release_animation(cx.es, &mut city_data.animation);
+			city_data.animation_id = 0;
 		}
 		if cx.ui.aerial_city() == Some(city) && cx.gs.scenario.game_setup.is_scenario == 0 {
 			cx.ui.refresh(cx.gs, cx.es, Screen::CityView);

@@ -100,8 +100,8 @@ impl NetLobbyWindow {
 		if lobby(cx, id).location == 1 {
 			set_font(cx, id, 0xe);
 			let (hovered, password) = {
-				let l = lobby(cx, id);
-				(l.hovered, l.password)
+				let lobby_data = lobby(cx, id);
+				(lobby_data.hovered, lobby_data.password)
 			};
 			let check = cx.ui.check_box_sprites;
 			let sprite = if hovered == NetLobbyWindow::PASSWORD_SPOT {
@@ -138,12 +138,12 @@ impl NetLobbyWindow {
 			};
 			temp_in_rect(cx, id, heading);
 			let (sort_column, ascending, up, down) = {
-				let l = lobby(cx, id);
+				let lobby_data = lobby(cx, id);
 				(
-					l.sort_column,
-					l.ascending,
-					l.arrow_ascending,
-					l.arrow_descending,
+					lobby_data.sort_column,
+					lobby_data.ascending,
+					lobby_data.arrow_ascending,
+					lobby_data.arrow_descending,
 				)
 			};
 			if sort_column == column {
@@ -171,8 +171,8 @@ impl NetLobbyWindow {
 		// Host, Join, Refresh/Cancel Refresh, Location, LAN/Internet,
 		// Filters.
 		let (refreshing, location) = {
-			let l = lobby(cx, id);
-			(l.refreshing, l.location)
+			let lobby_data = lobby(cx, id);
+			(lobby_data.refreshing, lobby_data.location)
 		};
 		let buttons = [
 			0x134,
@@ -220,12 +220,12 @@ impl NetLobbyWindow {
 			first = false;
 		};
 		let (players, states, types, rules) = {
-			let l = lobby(cx, id);
+			let lobby_data = lobby(cx, id);
 			(
-				l.player_filters,
-				l.state_filters,
-				l.type_filters,
-				l.rules_filters,
+				lobby_data.player_filters,
+				lobby_data.state_filters,
+				lobby_data.type_filters,
+				lobby_data.rules_filters,
 			)
 		};
 		let comma_space = STR_COMMA_SPACE;
@@ -267,8 +267,12 @@ impl NetLobbyWindow {
 		set_style(cx, id, CHAT_COLOUR);
 		let ring = |v: i32| v % 0x100;
 		let (first, last, scrolled) = {
-			let l = lobby(cx, id);
-			(l.chat_first, l.chat_last, l.chat_scrolled)
+			let lobby_data = lobby(cx, id);
+			(
+				lobby_data.chat_first,
+				lobby_data.chat_last,
+				lobby_data.chat_scrolled,
+			)
 		};
 		let count = ring(last - first + 0x100);
 		let mut line = ring(scrolled - count + 0xff + last);
@@ -294,9 +298,9 @@ impl NetLobbyWindow {
 			if bottom > 0x2c0 {
 				let lh = line_height(cx, id);
 				let n = (lh - 0x2c0 + bottom) / line_height(cx, id);
-				let l = lobby(cx, id);
-				l.chat_lines[line as usize] = n;
-				l.chat_overflowed = 1;
+				let lobby_data = lobby(cx, id);
+				lobby_data.chat_lines[line as usize] = n;
+				lobby_data.chat_overflowed = 1;
 				set_clip(cx, id, &kept);
 				return;
 			}
@@ -334,8 +338,11 @@ impl NetLobbyWindow {
 		let (mut shown, mut row) = (0, 0);
 		for k in 0..NetLobbyWindow::GAMES_MAX as i32 {
 			let (empty, scrolled) = {
-				let l = lobby(cx, id);
-				(l.games[k as usize].name.is_empty(), l.games_scrolled)
+				let lobby_data = lobby(cx, id);
+				(
+					lobby_data.games[k as usize].name.is_empty(),
+					lobby_data.games_scrolled,
+				)
 			};
 			if empty {
 				continue;
@@ -348,8 +355,8 @@ impl NetLobbyWindow {
 		}
 		lobby(cx, id).games_count = shown;
 		let (bar, scrolled) = {
-			let l = lobby(cx, id);
-			(l.games_scroll.id, l.games_scrolled)
+			let lobby_data = lobby(cx, id);
+			(lobby_data.games_scroll.id, lobby_data.games_scrolled)
 		};
 		if shown > NetLobbyWindow::ROWS {
 			ScrollBar::set_range(cx, bar, 0, shown - NetLobbyWindow::ROWS);
@@ -475,20 +482,20 @@ impl NetLobbyWindow {
 		// The tooltip of a game's name at the pointer, where it is not the
 		// one up.
 		let tip = |cx: &mut UiCx<'_>, game: usize| {
-			let l = lobby(cx, id);
-			if l.tip_shown == l.hovered {
+			let lobby_data = lobby(cx, id);
+			if lobby_data.tip_shown == lobby_data.hovered {
 				return;
 			}
-			let name = l.games[game].name;
-			l.tip.data_mut()[0] = 0;
-			l.tip.append(name.view());
-			l.tip_rect = UiRect {
+			let name = lobby_data.games[game].name;
+			lobby_data.tip.data_mut()[0] = 0;
+			lobby_data.tip.append(name.view());
+			lobby_data.tip_rect = UiRect {
 				left: x,
 				top: y,
 				right: x + 0x14,
 				bottom: y + 0xa,
 			};
-			let mut rect = l.tip_rect;
+			let mut rect = lobby_data.tip_rect;
 			Window::invalidate(cx, id, &mut rect);
 			lobby(cx, id).tip_rect = rect;
 			let text = lobby(cx, id).tip.view().to_vec();
@@ -500,21 +507,24 @@ impl NetLobbyWindow {
 			let k = crate::mp::mp_lobby::game_at(lobby(cx, id), y);
 			let spot = k + NetLobbyWindow::GAME_SPOT;
 			let (selected, empty) = {
-				let l = lobby(cx, id);
-				(l.selected, l.games[k as usize].name.is_empty())
+				let lobby_data = lobby(cx, id);
+				(
+					lobby_data.selected,
+					lobby_data.games[k as usize].name.is_empty(),
+				)
 			};
 			if k == selected {
 				if lobby(cx, id).hovered != spot {
 					lobby(cx, id).hovered = spot;
 					tip(cx, k as usize);
-					let l = lobby(cx, id);
-					l.tip_shown = l.hovered;
+					let lobby_data = lobby(cx, id);
+					lobby_data.tip_shown = lobby_data.hovered;
 				}
 			} else if !empty {
 				lobby(cx, id).hovered = spot;
 				tip(cx, k as usize);
-				let l = lobby(cx, id);
-				l.tip_shown = l.hovered;
+				let lobby_data = lobby(cx, id);
+				lobby_data.tip_shown = lobby_data.hovered;
 			} else {
 				lobby(cx, id).hovered = -1;
 			}

@@ -65,8 +65,8 @@ fn owner_of(gs: &GameState, city: CityRef) -> i32 {
 	i32::from(gs.cities[city].owner)
 }
 
-fn building_name(gs: &GameState, b: i32) -> Vec<u8> {
-	scenario::building(gs, b).name.view().to_vec()
+fn building_name(gs: &GameState, building_id: i32) -> Vec<u8> {
+	scenario::building(gs, building_id).name.view().to_vec()
 }
 
 fn city_name(gs: &GameState, city: CityRef) -> Vec<u8> {
@@ -117,11 +117,11 @@ fn shields_left(gs: &mut GameState, city: CityRef) -> i32 {
 /// Whether a building turns shields into gold. A building past the
 /// scenario's, an order's from an edited save, does not, where the original
 /// reads past the records.
-fn capitalization(gs: &GameState, b: i32) -> bool {
+fn capitalization(gs: &GameState, building_id: i32) -> bool {
 	gs.scenario
 		.buildings
 		.as_deref()
-		.and_then(|r| r.get(b as u32 as usize))
+		.and_then(|r| r.get(building_id as u32 as usize))
 		.is_some_and(|r| r.flags & Building::CAPITALIZATION != 0)
 }
 
@@ -133,9 +133,9 @@ fn screen_player_sees(cx: &Cx<'_>, bits: u32) -> bool {
 }
 
 fn tile_on_screen(cx: &Cx<'_>, city: CityRef) -> bool {
-	let c = &cx.gs.cities[city];
+	let city_data = &cx.gs.cities[city];
 	cx.ui
-		.tile_on_screen(cx.gs, i32::from(c.x), i32::from(c.y), 0, 0)
+		.tile_on_screen(cx.gs, i32::from(city_data.x), i32::from(city_data.y), 0, 0)
 }
 
 fn text_param(cx: &mut Cx<'_>, index: u32, text: &[u8]) {
@@ -146,27 +146,27 @@ fn city_produce_message(cx: &mut Cx<'_>, city: CityRef, name: &[u8]) {
 	let own = city_name(cx.gs, city);
 	text_param(cx, 0, &own);
 	text_param(cx, 1, name);
-	let c = &cx.gs.cities[city];
-	let (x, y) = (i32::from(c.x), i32::from(c.y));
+	let city_data = &cx.gs.cities[city];
+	let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 	cx.ui.map_message(cx.gs, cx.es, x, y, STR_CITYPRODUCE, 1);
 }
 
 /// A building's text with its Civilopedia link.
-fn link_param(cx: &mut Cx<'_>, index: u32, b: i32) {
-	let name = building_name(cx.gs, b);
-	let kind = civilopedia_kind(cx.gs, b as u32);
-	let link = cx.ui.civilopedia_link(b, kind as i32) as u32;
+fn link_param(cx: &mut Cx<'_>, index: u32, building_id: i32) {
+	let name = building_name(cx.gs, building_id);
+	let kind = civilopedia_kind(cx.gs, building_id as u32);
+	let link = cx.ui.civilopedia_link(building_id, kind as i32) as u32;
 	text_param_link(cx.es, index, &name, link as i32);
 }
 
 /// Whether the city's tile is seen by the screen's player by any of its
 /// sights.
 fn tile_seen(cx: &Cx<'_>, city: CityRef) -> bool {
-	let c = &cx.gs.cities[city];
-	let t = &cx.gs.tiles[map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y))];
+	let city_data = &cx.gs.cities[city];
+	let tile = &cx.gs.tiles[map::tile_at(cx.gs, i32::from(city_data.x), i32::from(city_data.y))];
 	screen_player_sees(
 		cx,
-		t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon,
+		tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon,
 	)
 }
 
@@ -175,15 +175,15 @@ fn tile_seen(cx: &Cx<'_>, city: CityRef) -> bool {
 /// (resisting) through the citizens' query, or inlined.
 fn recompute_food(gs: &mut GameState, city: CityRef, inline_count: bool) {
 	let food = gs.scenario.rules.food_per_citizen;
-	let c = &gs.cities[city];
-	let eaten = if c.status & 1 == 1 {
-		c.tile_yields[0]
+	let city_data = &gs.cities[city];
+	let eaten = if city_data.status & 1 == 1 {
+		city_data.tile_yields[0]
 	} else {
-		let size = c.population.size;
+		let size = city_data.population.size;
 		let resisting = if inline_count {
 			let mut n = 0;
-			for i in 0..=c.citizens.last {
-				if let Some(z) = c.citizens.object(i)
+			for i in 0..=city_data.citizens.last {
+				if let Some(z) = city_data.citizens.object(i)
 					&& gs.citizens[z].status != 0
 				{
 					n += 1;
@@ -195,9 +195,9 @@ fn recompute_food(gs: &mut GameState, city: CityRef, inline_count: bool) {
 		};
 		(size - resisting) * food
 	};
-	let c = &mut gs.cities[city];
-	c.yields[City::FOOD_EATEN as usize] = eaten;
-	c.yields[City::FOOD_SURPLUS as usize] = c.tile_yields[0] - eaten;
+	let city_data = &mut gs.cities[city];
+	city_data.yields[City::FOOD_EATEN as usize] = eaten;
+	city_data.yields[City::FOOD_SURPLUS as usize] = city_data.tile_yields[0] - eaten;
 	City::recompute_production(gs, city);
 	City::recompute_commerce(gs, city);
 	City::recompute_happiness(gs, city);
@@ -210,9 +210,12 @@ fn sum_tiles(gs: &mut GameState, city: CityRef, own_by_call: bool) {
 	gs.cities[city].tile_yields = [0; 3];
 	let place = |gs: &GameState, n: i32| {
 		let (dx, dy) = neighbor_offset(n);
-		let m = &gs.scenario.map;
-		let c = &gs.cities[city];
-		(m.wrap_x(i32::from(c.x) + dx), m.wrap_y(i32::from(c.y) + dy))
+		let map = &gs.scenario.map;
+		let city_data = &gs.cities[city];
+		(
+			map.wrap_x(i32::from(city_data.x) + dx),
+			map.wrap_y(i32::from(city_data.y) + dy),
+		)
 	};
 	let add = |gs: &mut GameState, x: i32, y: i32| {
 		for k in 0..3 {
@@ -221,11 +224,11 @@ fn sum_tiles(gs: &mut GameState, city: CityRef, own_by_call: bool) {
 		}
 	};
 	let (x, y) = place(gs, 0);
-	let m = &gs.scenario.map;
+	let map = &gs.scenario.map;
 	let on = if own_by_call {
-		m.in_bounds(x, y)
+		map.in_bounds(x, y)
 	} else {
-		x >= 0 && x < m.width && y >= 0 && y < m.height
+		x >= 0 && x < map.width && y >= 0 && y < map.height
 	};
 	if on {
 		add(gs, x, y);
@@ -248,9 +251,9 @@ fn sum_tiles(gs: &mut GameState, city: CityRef, own_by_call: bool) {
 /// that do not resist.
 fn construction(gs: &GameState, city: CityRef) -> i32 {
 	let mut sum = 0;
-	let c = &gs.cities[city];
-	for i in 0..=c.citizens.last {
-		if let Some(z) = c.citizens.object(i)
+	let city_data = &gs.cities[city];
+	for i in 0..=city_data.citizens.last {
+		if let Some(z) = city_data.citizens.object(i)
 			&& gs.citizens[z].status == 0
 		{
 			sum += citizen_kind(gs, z).map_or(0, |kind| kind.construction);
@@ -290,13 +293,13 @@ impl City {
 			cost = cost_of(gs, city, r#type, id, id);
 		}
 		if use_stored {
-			let c = &gs.cities[city];
-			let extra = if c.order.r#type == IMPROVEMENT {
-				c.extra_shields
+			let city_data = &gs.cities[city];
+			let extra = if city_data.order.r#type == IMPROVEMENT {
+				city_data.extra_shields
 			} else {
 				0
 			};
-			cost -= (extra + c.shields).max(0);
+			cost -= (extra + city_data.shields).max(0);
 		}
 		let turns = civ3_base::x86::checked_div(cost, production, "City::turns_to_build");
 		let rounded = turns + i32::from(cost > turns * production);
@@ -368,29 +371,36 @@ impl City {
 				City::recompute_happiness(gs, city);
 			}
 			let weighs = asked && human(gs, city);
-			let p = owner as u32 as usize;
+			let owner_index = owner as u32 as usize;
 			if old_type == IMPROVEMENT {
-				if let Some(n) = entry_at(&mut gs.players[p].improvements_ordered, old_id) {
+				if let Some(n) = entry_at(&mut gs.players[owner_index].improvements_ordered, old_id)
+				{
 					*n -= 1;
 				}
-				if weighs && let Some(w) = entry_at(&mut gs.players[p].improvement_weights, old_id)
+				if weighs
+					&& let Some(w) =
+						entry_at(&mut gs.players[owner_index].improvement_weights, old_id)
 				{
 					*w -= UNORDER_WEIGHT;
 				}
 			} else if old_type == UNIT {
-				if let Some(n) = entry_at(&mut gs.players[p].units_ordered, old_id) {
+				if let Some(n) = entry_at(&mut gs.players[owner_index].units_ordered, old_id) {
 					*n -= 1;
 				}
 				Leader::remove_unit_strategies(gs, owner, old_id, 1);
-				if weighs && let Some(w) = entry_at(&mut gs.players[p].unit_weights, old_id) {
+				if weighs
+					&& let Some(w) = entry_at(&mut gs.players[owner_index].unit_weights, old_id)
+				{
 					*w -= UNORDER_WEIGHT;
 				}
 			}
 			if r#type == IMPROVEMENT {
-				if let Some(n) = entry_at(&mut gs.players[p].improvements_ordered, id) {
+				if let Some(n) = entry_at(&mut gs.players[owner_index].improvements_ordered, id) {
 					*n += 1;
 				}
-				if weighs && let Some(w) = entry_at(&mut gs.players[p].improvement_weights, id) {
+				if weighs
+					&& let Some(w) = entry_at(&mut gs.players[owner_index].improvement_weights, id)
+				{
 					*w += ORDER_WEIGHT;
 				}
 				gs.cities[city].rally_x = -1;
@@ -399,11 +409,11 @@ impl City {
 					cx.ui.show_traveler_report(cx.gs, cx.es, owner, id);
 				}
 			} else if r#type == UNIT {
-				if let Some(n) = entry_at(&mut gs.players[p].units_ordered, id) {
+				if let Some(n) = entry_at(&mut gs.players[owner_index].units_ordered, id) {
 					*n += 1;
 				}
 				Leader::add_unit_strategies(gs, owner, id, 1);
-				if weighs && let Some(w) = entry_at(&mut gs.players[p].unit_weights, id) {
+				if weighs && let Some(w) = entry_at(&mut gs.players[owner_index].unit_weights, id) {
 					*w += ORDER_WEIGHT;
 				}
 			}
@@ -458,9 +468,9 @@ impl City {
 		{
 			*w += DONE_WEIGHT;
 		}
-		let c = &cx.gs.cities[city];
-		let (x, y) = (i32::from(c.x), i32::from(c.y));
-		if let Some(u) = Leader::spawn_unit(
+		let city_data = &cx.gs.cities[city];
+		let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
+		if let Some(unit) = Leader::spawn_unit(
 			cx,
 			owner,
 			id,
@@ -473,7 +483,7 @@ impl City {
 			NONE as i32,
 		) {
 			let experience = City::unit_experience(cx.gs, city, id).clamp(0, MAX_EXPERIENCE);
-			cx.gs.units[u].experience = experience;
+			cx.gs.units[unit].experience = experience;
 			if scenario::unit_type(cx.gs, id).population_cost > 0 {
 				if cx.gs.cities[city].food < 0 {
 					cx.gs.cities[city].food = 0;
@@ -484,21 +494,21 @@ impl City {
 				let race = player(cx.gs, owner as u32).race;
 				let mut removed = City::decrease_population(cx, city, n, race, false);
 				if removed < n {
-					for p in 1..Leader::COUNT {
+					for player_slot in 1..Leader::COUNT {
 						let owner_now = u32::from(cx.gs.cities[city].owner);
-						if p as i32 > cx.gs.game.last_player || p == owner_now {
+						if player_slot as i32 > cx.gs.game.last_player || player_slot == owner_now {
 							continue;
 						}
-						let race = player(cx.gs, p).race;
+						let race = player(cx.gs, player_slot).race;
 						let r = City::decrease_population(cx, city, n - removed, race, false);
 						if r <= 0 {
 							continue;
 						}
 						removed += r;
-						cx.gs.units[u].race = race;
+						cx.gs.units[unit].race = race;
 						if cx.gs.cities[city].population.size == 0 {
 							let own = usize::from(cx.gs.cities[city].owner);
-							cx.gs.players[p as usize].relations[own]
+							cx.gs.players[player_slot as usize].relations[own]
 								[Leader::ABANDONED_CITIES as usize] += 1;
 						}
 						if removed == n {
@@ -513,35 +523,38 @@ impl City {
 					{
 						cx.ui.redraw_map();
 					}
-					let c = &cx.gs.cities[city];
-					let t = map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y));
+					let city_data = &cx.gs.cities[city];
+					let t = map::tile_at(cx.gs, i32::from(city_data.x), i32::from(city_data.y));
 					let landmass = cx.gs.tiles[t].continent();
 					Leader::check_elimination(cx, was, i32::from(landmass), 0, false);
 					return;
 				}
 			}
-			let c = &cx.gs.cities[city];
-			let (rx, ry) = (c.rally_x as i16, c.rally_y as i16);
+			let city_data = &cx.gs.cities[city];
+			let (rx, ry) = (city_data.rally_x as i16, city_data.rally_y as i16);
 			if rx != -1 && ry != -1 {
 				let mut send = false;
-				if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class == AIR {
-					if Unit::valid_rebase_target(cx.gs, u, i32::from(rx), i32::from(ry)) {
+				if scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class == AIR {
+					if Unit::valid_rebase_target(cx.gs, unit, i32::from(rx), i32::from(ry)) {
 						// The original traces "CityProd" here, through a function
 						// that returns at once (debug_trace).
-						let c = &cx.gs.cities[city];
-						let (rx, ry) = (i32::from(c.rally_x as i16), i32::from(c.rally_y as i16));
-						Unit::rebase(cx, u, rx, ry);
+						let city_data = &cx.gs.cities[city];
+						let (rx, ry) = (
+							i32::from(city_data.rally_x as i16),
+							i32::from(city_data.rally_y as i16),
+						);
+						Unit::rebase(cx, unit, rx, ry);
 						send = is_multiplayer(cx.gs);
 					}
 				} else {
-					Unit::set_orders(cx, u, STATE_GO_TO);
-					cx.gs.units[u].goto_x = i32::from(rx);
-					cx.gs.units[u].goto_y = i32::from(ry);
+					Unit::set_orders(cx, unit, STATE_GO_TO);
+					cx.gs.units[unit].goto_x = i32::from(rx);
+					cx.gs.units[unit].goto_y = i32::from(ry);
 					send = is_multiplayer(cx.gs);
 				}
 				if send {
-					Unit::ai_take_turn(cx, u);
-					cx.ui.send_ai_action(cx.gs, cx.es, u, 0);
+					Unit::ai_take_turn(cx, unit);
+					cx.ui.send_ai_action(cx.gs, cx.es, unit, 0);
 				}
 			}
 		}
@@ -572,14 +585,14 @@ impl City {
 	/// AI's choose again unless it already has; an improvement it has or
 	/// cannot build waits for the queue or a choice.
 	pub fn add_building_if_done(cx: &mut Cx<'_>, city: CityRef) {
-		let b = read_order(cx.gs, city).1;
-		if scenario::building(cx.gs, b).characteristics & Building::WONDER != 0
-			&& cx.gs.game.has_wonder_been_built(b) != 0
+		let building_id = read_order(cx.gs, city).1;
+		if scenario::building(cx.gs, building_id).characteristics & Building::WONDER != 0
+			&& cx.gs.game.has_wonder_been_built(building_id) != 0
 		{
 			if !human(cx.gs, city) {
 				City::ai_base_switch_longest(cx, city);
 				let (order_type, order_id) = read_order(cx.gs, city);
-				if order_type != IMPROVEMENT || order_id != b {
+				if order_type != IMPROVEMENT || order_id != building_id {
 					City::base_production(cx, city);
 				}
 				return;
@@ -595,13 +608,13 @@ impl City {
 				mp.deferred_popup = MP_PENDING_LOST_WONDER;
 				mp.deferred_args[0] = order_id;
 				mp.deferred_args[1] = order_type;
-				mp.deferred_args[2] = b;
+				mp.deferred_args[2] = building_id;
 				mp.deferred_args[3] = id;
 				return;
 			}
 			let name = city_name(cx.gs, city);
 			text_param(cx, 0, &name);
-			link_param(cx, 0, b);
+			link_param(cx, 0, building_id);
 			let (order_type, order_id) = read_order(cx.gs, city);
 			let (r#type, id) = (order_type, order_id);
 			if r#type == IMPROVEMENT {
@@ -621,8 +634,9 @@ impl City {
 			return;
 		}
 		let owner = owner_of(cx.gs, city);
-		let can_build = |gs: &GameState| Leader::can_build_improvement(gs, owner, b, false);
-		if !((!City::has_improvement(cx.gs, city, b, true) && can_build(cx.gs))
+		let can_build =
+			|gs: &GameState| Leader::can_build_improvement(gs, owner, building_id, false);
+		if !((!City::has_improvement(cx.gs, city, building_id, true) && can_build(cx.gs))
 			|| (human(cx.gs, city)
 				&& cx.gs.cities[city].governor & City::MANAGE_PRODUCTION
 					!= City::MANAGE_PRODUCTION
@@ -638,7 +652,7 @@ impl City {
 		} else {
 			0
 		};
-		let cost = cost_of(cx.gs, city, IMPROVEMENT, b, b);
+		let cost = cost_of(cx.gs, city, IMPROVEMENT, building_id, building_id);
 		if (shields + extra).max(0) < cost {
 			return;
 		}
@@ -647,11 +661,13 @@ impl City {
 		cx.gs.cities[city].shields = kept;
 		cx.gs.cities[city].extra_shields = 0;
 		if human(cx.gs, city)
-			&& let Some(w) = entry_at(&mut cx.gs.players[owner as usize].improvement_weights, b)
-		{
+			&& let Some(w) = entry_at(
+				&mut cx.gs.players[owner as usize].improvement_weights,
+				building_id,
+			) {
 			*w += DONE_WEIGHT;
 		}
-		City::add_or_remove_improvement(cx, city, b, 1, 0);
+		City::add_or_remove_improvement(cx, city, building_id, 1, 0);
 		if !City::next_in_queue(cx, city) {
 			City::ai_base_reset(cx, city, true);
 		}
@@ -661,24 +677,25 @@ impl City {
 			if cx.gs.cities[city].governor & City::MANAGE_PRODUCTION == City::MANAGE_PRODUCTION
 				|| is_multiplayer(cx.gs)
 			{
-				let name = building_name(cx.gs, b);
+				let name = building_name(cx.gs, building_id);
 				city_produce_message(cx, city, &name);
 			} else {
-				City::show_production_popup(cx, city, IMPROVEMENT, b);
+				City::show_production_popup(cx, city, IMPROVEMENT, building_id);
 			}
-			let c = &cx.gs.cities[city];
-			let explored =
-				cx.gs.tiles[map::tile_at(cx.gs, i32::from(c.x), i32::from(c.y))].explored;
+			let city_data = &cx.gs.cities[city];
+			let explored = cx.gs.tiles
+				[map::tile_at(cx.gs, i32::from(city_data.x), i32::from(city_data.y))]
+			.explored;
 			if tile_on_screen(cx, city) && screen_player_sees(cx, explored) {
 				cx.ui.redraw_map();
 			}
-		} else if scenario::building(cx.gs, b).characteristics & Building::WONDER != 0 {
+		} else if scenario::building(cx.gs, building_id).characteristics & Building::WONDER != 0 {
 			let mut popup = Popup::new(cx, PopupKind::Shared);
 			let name = city_name(cx.gs, city);
 			text_param(cx, 0, &name);
 			let adjective = Leader::civ_adjective(cx.gs, own);
 			text_param(cx, 1, &adjective);
-			link_param(cx, 0, b);
+			link_param(cx, 0, building_id);
 			let network = if is_multiplayer(cx.gs) {
 				Popup::NONBLOCKING
 			} else {
@@ -687,12 +704,12 @@ impl City {
 			popup.text(cx, STR_WONDERPRODUCE, -1, None, network);
 			popup.show(cx);
 			popup.release(cx);
-		} else if scenario::building(cx.gs, b).spaceship_part != -1
+		} else if scenario::building(cx.gs, building_id).spaceship_part != -1
 			&& player(cx.gs, cx.ui.screen_player() as u32).spy[own as usize] != 0
 		{
 			let noun = Leader::civ_noun(cx, own);
 			text_param(cx, 0, &noun);
-			let name = building_name(cx.gs, b);
+			let name = building_name(cx.gs, building_id);
 			text_param(cx, 1, &name);
 			cx.ui
 				.notice(cx.gs, cx.es, STR_THEIR_SPACESHIP_PART, NoticeAction::None);
@@ -713,22 +730,28 @@ impl City {
 	/// A city without its buildings' entries records the building in none,
 	/// where the original writes through their null; a building or part
 	/// past the owner's counts is counted in none.
-	pub fn add_or_remove_improvement(cx: &mut Cx<'_>, city: CityRef, b: i32, add: u32, quiet: u32) {
+	pub fn add_or_remove_improvement(
+		cx: &mut Cx<'_>,
+		city: CityRef,
+		building_id: i32,
+		add: u32,
+		quiet: u32,
+	) {
 		// A text reader and a surface the original makes in its frame and
 		// never uses; the surface's constructor and destructor still run
 		// around the rest (the reader's touch nothing).
 		let unused_surface = cx.ui.frame_surface(cx.gs, cx.es);
-		City::add_or_remove(cx, city, b, add, quiet);
+		City::add_or_remove(cx, city, building_id, add, quiet);
 		cx.ui.end_frame_surface(cx.gs, cx.es, unused_surface);
 	}
 
-	fn add_or_remove(cx: &mut Cx<'_>, city: CityRef, b: i32, add: u32, quiet: u32) {
+	fn add_or_remove(cx: &mut Cx<'_>, city: CityRef, building_id: i32, add: u32, quiet: u32) {
 		let owner = owner_of(cx.gs, city);
-		let p = owner as u32 as usize;
+		let owner_index = owner as u32 as usize;
 		if add != 0 {
-			let part = scenario::building(cx.gs, b).spaceship_part;
+			let part = scenario::building(cx.gs, building_id).spaceship_part;
 			if part != -1 {
-				if let Some(n) = entry_at(&mut cx.gs.players[p].spaceship_parts, part) {
+				if let Some(n) = entry_at(&mut cx.gs.players[owner_index].spaceship_parts, part) {
 					*n += 1;
 				}
 				if quiet as u8 == 0 && on_screen_player(cx, city) && !is_multiplayer(cx.gs) {
@@ -736,69 +759,74 @@ impl City {
 				}
 				return;
 			}
-			if scenario::building(cx.gs, b).flags & Building::CENTER_OF_EMPIRE != 0 {
+			if scenario::building(cx.gs, building_id).flags & Building::CENTER_OF_EMPIRE != 0 {
 				let capital = find_city(cx.gs, player(cx.gs, owner as u32).capital);
 				if let Some(capital) = capital
-					&& City::has_improvement(cx.gs, capital, b, false)
+					&& City::has_improvement(cx.gs, capital, building_id, false)
 				{
-					City::add_or_remove_improvement(cx, capital, b, 0, 0);
+					City::add_or_remove_improvement(cx, capital, building_id, 0, 0);
 				}
 				Leader::move_capital_city(cx, owner, Some(city));
 			}
 			let gs = &mut *cx.gs;
-			gs.cities[city].improvements.set(b, true);
-			gs.cities[city].improvements_too.set(b, true);
+			gs.cities[city].improvements.set(building_id, true);
+			gs.cities[city].improvements_too.set(building_id, true);
 			{
 				// The turn's date, a local of the frame that ends here.
 				let date = GameDate::new_at_turn(gs, frame_place(), gs.game.turn);
 				let year = if date.year != 0 { date.year } else { 1 };
-				let c = &mut gs.cities[city];
-				let civ = i32::from(c.owner);
-				if let Some(e) = c
+				let city_data = &mut gs.cities[city];
+				let civ = i32::from(city_data.owner);
+				if let Some(e) = city_data
 					.buildings
 					.entries
 					.as_mut()
-					.and_then(|e| e.get_mut(b as u32 as usize))
+					.and_then(|e| e.get_mut(building_id as u32 as usize))
 				{
 					e.year = year;
 					e.civ = civ;
 					e.culture = 0;
 				}
 			}
-			if let Some(n) = entry_at(&mut gs.players[p].building_counts, b) {
+			if let Some(n) = entry_at(&mut gs.players[owner_index].building_counts, building_id) {
 				*n += 1;
 			}
 			let upkeep = gs.cities[city].upkeep;
-			let maintenance = City::improvement_maintenance(gs, city, b);
+			let maintenance = City::improvement_maintenance(gs, city, building_id);
 			gs.cities[city].upkeep = maintenance + upkeep;
-			let pollution = scenario::building(gs, b).pollution;
+			let pollution = scenario::building(gs, building_id).pollution;
 			gs.cities[city].pollution += pollution;
 			let id = gs.cities[city].id;
-			if scenario::building(gs, b).characteristics & Building::WONDER != 0 {
-				gs.game.set_wonder_location(b, id);
-				gs.game.set_wonder_built(b, 1);
-				let c = &gs.cities[city];
-				let (x, y) = (i32::from(c.x), i32::from(c.y));
-				let name = building_name(gs, b);
+			if scenario::building(gs, building_id).characteristics & Building::WONDER != 0 {
+				gs.game.set_wonder_location(building_id, id);
+				gs.game.set_wonder_built(building_id, 1);
+				let city_data = &gs.cities[city];
+				let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
+				let name = building_name(gs, building_id);
 				ReplaySystem::log_replay_event(gs, REPLAY_WONDER, owner, x, y, Some(&name), 0);
-				if scenario::building(gs, b).wonder_flags & Building::PAYS_TRADE_MAINTENANCE != 0 {
+				if scenario::building(gs, building_id).wonder_flags
+					& Building::PAYS_TRADE_MAINTENANCE
+					!= 0
+				{
 					Leader::recompute_all_maintenance(gs, owner);
 				}
 			}
-			if scenario::building(gs, b).characteristics & Building::SMALL_WONDER != 0
-				&& let Some(at) = entry_at(&mut gs.players[p].small_wonder_cities, b)
-			{
+			if scenario::building(gs, building_id).characteristics & Building::SMALL_WONDER != 0
+				&& let Some(at) = entry_at(
+					&mut gs.players[owner_index].small_wonder_cities,
+					building_id,
+				) {
 				*at = id;
 			}
-			if scenario::building(gs, b).flags & Building::REPLACES_OTHER_BUILDINGS != 0 {
+			if scenario::building(gs, building_id).flags & Building::REPLACES_OTHER_BUILDINGS != 0 {
 				for other in 0..cx.gs.scenario.building_count {
 					let gs = &*cx.gs;
-					let o = scenario::building(gs, other);
-					let replaced = o.flags & Building::REPLACES_OTHER_BUILDINGS != 0
-						&& other != b
+					let other_building = scenario::building(gs, other);
+					let replaced = other_building.flags & Building::REPLACES_OTHER_BUILDINGS != 0
+						&& other != building_id
 						&& City::has_improvement(gs, city, other, false)
-						&& o.is_regular_improvement()
-						&& o.flags
+						&& other_building.is_regular_improvement()
+						&& other_building.flags
 							& (Building::CENTER_OF_EMPIRE
 								| Building::ALLOWS_CITY_LEVEL_2
 								| Building::ALLOWS_CITY_LEVEL_3)
@@ -806,7 +834,7 @@ impl City {
 					if replaced {
 						let gs = &mut *cx.gs;
 						let gold = City::improvement_gold(gs, city, other);
-						let pl = &mut gs.players[p];
+						let pl = &mut gs.players[owner_index];
 						let total = gold + pl.gold_rest + pl.gold_key;
 						pl.set_treasury(total);
 						if City::can_add_shields(gs, city) {
@@ -824,13 +852,13 @@ impl City {
 					}
 				}
 			}
-			if !scenario::building(cx.gs, b).is_regular_improvement()
+			if !scenario::building(cx.gs, building_id).is_regular_improvement()
 				&& quiet as u8 == 0
 				&& on_screen_player(cx, city)
 			{
 				if is_multiplayer(cx.gs) {
 					let mut popup = Popup::new(cx, PopupKind::Shared);
-					let name = building_name(cx.gs, b);
+					let name = building_name(cx.gs, building_id);
 					text_param(cx, 0, &name);
 					let own = city_name(cx.gs, city);
 					text_param(cx, 1, &own);
@@ -844,21 +872,23 @@ impl City {
 					popup.show(cx);
 					popup.release(cx);
 				} else {
-					cx.ui.wonder_movie(cx.gs, cx.es, b, city);
+					cx.ui.wonder_movie(cx.gs, cx.es, building_id, city);
 				}
 			}
-			if scenario::building(cx.gs, b).characteristics & Building::WONDER != 0 {
+			if scenario::building(cx.gs, building_id).characteristics & Building::WONDER != 0 {
 				let gs = &mut *cx.gs;
 				if gs.game.flags & RULES_WONDER_SCORE != 0 {
 					let multiplier = gs.game.victory_conditions[5];
-					let cost = scenario::building(gs, b).cost;
-					let pl = &mut gs.players[p];
+					let cost = scenario::building(gs, building_id).cost;
+					let pl = &mut gs.players[owner_index];
 					pl.victory_points[0] += cost * multiplier;
 					pl.victory_points_by_source[0] += cost * multiplier;
 				}
 				Leader::wonder_golden_age(cx, owner);
 			}
-			if scenario::building(cx.gs, b).wonder_flags & Building::TWO_FREE_ADVANCES != 0 {
+			if scenario::building(cx.gs, building_id).wonder_flags & Building::TWO_FREE_ADVANCES
+				!= 0
+			{
 				let mut last = -1;
 				for _ in 0..2 {
 					let start = player(cx.gs, owner as u32).research;
@@ -877,7 +907,7 @@ impl City {
 						last = t;
 						// This wonder gives the advance without a civilization
 						// source.
-						let pl = &mut cx.gs.players[p];
+						let pl = &mut cx.gs.players[owner_index];
 						pl.tech_acquired_pending = 0;
 						pl.tech_acquired_first_source.data_mut()[0] = 0;
 						pl.tech_acquired_second_source.data_mut()[0] = 0;
@@ -894,50 +924,54 @@ impl City {
 			}
 		} else {
 			let gs = &mut *cx.gs;
-			gs.cities[city].improvements.set(b, false);
-			if let Some(count) = entry_at(&mut gs.players[p].building_counts, b)
+			gs.cities[city].improvements.set(building_id, false);
+			if let Some(count) = entry_at(&mut gs.players[owner_index].building_counts, building_id)
 				&& *count > 0
 			{
 				*count -= 1;
 			}
 			let upkeep = gs.cities[city].upkeep;
-			let maintenance = City::improvement_maintenance(gs, city, b);
+			let maintenance = City::improvement_maintenance(gs, city, building_id);
 			gs.cities[city].upkeep = upkeep - maintenance;
-			let pollution = scenario::building(gs, b).pollution;
+			let pollution = scenario::building(gs, building_id).pollution;
 			gs.cities[city].pollution -= pollution;
-			if scenario::building(gs, b).characteristics & Building::WONDER != 0 {
-				gs.game.set_wonder_location(b, NONE as i32);
+			if scenario::building(gs, building_id).characteristics & Building::WONDER != 0 {
+				gs.game.set_wonder_location(building_id, NONE as i32);
 			}
-			if scenario::building(gs, b).characteristics & Building::SMALL_WONDER != 0
-				&& let Some(at) = entry_at(&mut gs.players[p].small_wonder_cities, b)
-			{
+			if scenario::building(gs, building_id).characteristics & Building::SMALL_WONDER != 0
+				&& let Some(at) = entry_at(
+					&mut gs.players[owner_index].small_wonder_cities,
+					building_id,
+				) {
 				*at = -1;
 			}
-			if scenario::building(gs, b).wonder_flags & Building::PAYS_TRADE_MAINTENANCE != 0 {
+			if scenario::building(gs, building_id).wonder_flags & Building::PAYS_TRADE_MAINTENANCE
+				!= 0
+			{
 				Leader::recompute_all_maintenance(gs, owner);
 			}
 		}
 
-		let bldg = scenario::building(cx.gs, b);
+		let bldg = scenario::building(cx.gs, building_id);
 		if bldg.flags & (Building::ALLOWS_WATER_TRADE | Building::ALLOWS_AIR_TRADE) != 0
 			|| bldg.wonder_flags & Building::SAFE_SEA_TRAVEL != 0
 		{
 			PathManager::modify_sea_air_net(cx, 0);
 		}
 		let gs = &mut *cx.gs;
-		let bldg = scenario::building(gs, b);
+		let bldg = scenario::building(gs, building_id);
 		if bldg.gain_in_every_city != -1 || bldg.gain_on_continent != -1 {
 			Leader::update_free_buildings(gs, owner);
 			Leader::recompute_all_maintenance(gs, owner);
 			Leader::all_city_yield(gs, owner);
 		}
-		let bldg = scenario::building(gs, b);
+		let bldg = scenario::building(gs, building_id);
 		if bldg.flags & Building::CENTER_OF_EMPIRE != 0
 			|| bldg.small_wonder_flags & Building::REDUCES_CORRUPTION != 0
 		{
 			Leader::all_base_compute(gs, owner);
 		}
-		let bldg = scenario::building(gs, b);
+		let bldg = scenario::building(gs, building_id);
 		if bldg.flags & Building::WATER_YIELDS != 0
 			|| bldg.wonder_flags & Building::TRADE_IN_TILES != 0
 		{
@@ -945,7 +979,7 @@ impl City {
 			recompute_food(gs, city, false);
 		}
 		recompute_food(gs, city, true);
-		if scenario::building(gs, b).culture > 0 {
+		if scenario::building(gs, building_id).culture > 0 {
 			gs.cities[city].culture_income = 0;
 			for other in 0..gs.scenario.building_count {
 				if City::has_improvement(gs, city, other, true) {
@@ -970,16 +1004,16 @@ impl City {
 	pub fn add_population(gs: &mut GameState, city: CityRef, count: i32, race: i32) {
 		let count = count.min(LARGEST_SIZE - gs.cities[city].population.size);
 		let owner = owner_of(gs, city);
-		let p = player(gs, owner as u32);
+		let leader = player(gs, owner as u32);
 		// On unclaimed land an AI city has no tiles to give its workers.
 		// Each assignment starts over from scratch. Only the science
 		// preference can depend on the previous specialists' output.
 		let assign_together = gs.scenario_trade.is_some()
 			&& owner != 0
 			&& !human(gs, city)
-			&& (p.tax_rate <= p.science_rate
-				|| p.research == -1
-				|| p.research == gs.scenario.tech_count);
+			&& (leader.tax_rate <= leader.science_rate
+				|| leader.research == -1
+				|| leader.research == gs.scenario.tech_count);
 		for i in 0..count {
 			let (z, z_id) = gs.cities[city].citizens.add(&mut gs.citizens);
 			let nationality = if race == -1 {

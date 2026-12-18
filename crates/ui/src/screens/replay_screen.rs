@@ -99,8 +99,11 @@ fn restart(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 fn inside(cx: &UiCx<'_>, id: WindowId, rect: u32, x: i32, y: i32) -> bool {
-	let r = &screen(cx, id).rects[rect as usize];
-	x >= r.left && x <= r.right && y <= r.bottom && y >= r.top
+	let screen_data = &screen(cx, id).rects[rect as usize];
+	x >= screen_data.left
+		&& x <= screen_data.right
+		&& y <= screen_data.bottom
+		&& y >= screen_data.top
 }
 
 fn refresh(cx: &mut UiCx<'_>, id: WindowId) {
@@ -176,13 +179,13 @@ impl ReplayScreen {
 		let mut surface = Buffer::new(cx);
 		let left = (cx.gs.scenario.screen_width - 0x400) / 2;
 		let top = (cx.gs.scenario.screen_height - 0x300) / 2;
-		let s = screen_mut(cx, id);
-		s.left = left;
-		s.top = top;
-		s.hovered = ReplayScreen::NONE;
-		s.tipped = ReplayScreen::NONE;
-		s.drawn = 0;
-		s.closing = 0;
+		let screen_data = screen_mut(cx, id);
+		screen_data.left = left;
+		screen_data.top = top;
+		screen_data.hovered = ReplayScreen::NONE;
+		screen_data.tipped = ReplayScreen::NONE;
+		screen_data.drawn = 0;
+		screen_data.closing = 0;
 		let main = cx.ui.console.id;
 		GraphicWindow::init(
 			cx,
@@ -277,8 +280,8 @@ impl ReplayScreen {
 		surface.close(cx.es);
 		// The buttons' rectangles (rect_set's right and bottom, the left
 		// and top plus the size) and the map view's.
-		let s = screen_mut(cx, id);
-		s.rects[ReplayScreen::BACK_RECT as usize] = UiRect {
+		let screen_data = screen_mut(cx, id);
+		screen_data.rects[ReplayScreen::BACK_RECT as usize] = UiRect {
 			left: 0x180,
 			top: 0x188,
 			right: 0x1b4,
@@ -291,12 +294,12 @@ impl ReplayScreen {
 			(ReplayScreen::REWIND_RECT, 0x127, 0x188, 0x3d, 0x1d),
 			(ReplayScreen::MAP_RECT, 0x127, 0x8e, 0x1aa, 0xca),
 		] {
-			rect_set(&mut s.rects[k as usize], x, y, w, h);
+			rect_set(&mut screen_data.rects[k as usize], x, y, w, h);
 		}
 		MiniMap::init(cx, id, 0x1aa, 0xca, 0);
-		let s = screen_mut(cx, id);
-		s.playing = 0;
-		s.stepped_at = 0;
+		let screen_data = screen_mut(cx, id);
+		screen_data.playing = 0;
+		screen_data.stepped_at = 0;
 		let turn = ReplaySystem::first_turn_caught_up(cx.gs);
 		screen_mut(cx, id).turn = turn;
 		let status = cx.ui.histograph_view.id;
@@ -521,9 +524,9 @@ impl ReplayScreen {
 			return sound(cx, SOUND_STOP);
 		}
 		if inside(cx, id, ReplayScreen::PLAY_RECT, x, y) {
-			let s = screen_mut(cx, id);
-			s.playing = 1;
-			s.stepped_at = civ3_core::timer::milliseconds();
+			let screen_data = screen_mut(cx, id);
+			screen_data.playing = 1;
+			screen_data.stepped_at = civ3_core::timer::milliseconds();
 			return sound(cx, SOUND_PLAY);
 		}
 		if inside(cx, id, ReplayScreen::FORWARD_RECT, x, y) {
@@ -542,9 +545,9 @@ impl ReplayScreen {
 				let now_last = last_turn(cx);
 				if turn_number(cx, id) < now_last {
 					let turn = ReplaySystem::advance_turn(cx.gs);
-					let s = screen_mut(cx, id);
-					s.turn = turn;
-					s.drawn = 0;
+					let screen_data = screen_mut(cx, id);
+					screen_data.turn = turn;
+					screen_data.drawn = 0;
 				}
 				refresh(cx, id);
 			}
@@ -618,9 +621,9 @@ impl ReplayScreen {
 						let now_last = last_turn(cx);
 						if turn_number(cx, id) < now_last {
 							let turn = ReplaySystem::advance_turn(cx.gs);
-							let s = screen_mut(cx, id);
-							s.turn = turn;
-							s.drawn = 0;
+							let screen_data = screen_mut(cx, id);
+							screen_data.turn = turn;
+							screen_data.drawn = 0;
 						}
 						screen_mut(cx, id).stepped_at = civ3_core::timer::milliseconds();
 						refresh(cx, id);

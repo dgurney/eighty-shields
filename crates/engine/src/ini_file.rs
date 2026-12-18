@@ -341,7 +341,7 @@ mod tests {
 		let tree = Tree::new(&[("test.ini", ini)]);
 		let _install = install(tree.root());
 		let mut es = EngineState::new();
-		let mut o = String::new();
+		let mut output = String::new();
 		let mut file = IniReader::new(b"test.ini");
 		let number = |v: Option<i32>| v.map_or("none".to_string(), |v| v.to_string());
 		file.select_section(b"Speed");
@@ -354,14 +354,14 @@ mod tests {
 			b"Speedy",
 		] {
 			let read = file.read_integer(&mut es, key);
-			writeln!(o, "int {}: {}", shown(Some(key)), number(read)).unwrap();
+			writeln!(output, "int {}: {}", shown(Some(key)), number(read)).unwrap();
 		}
-		writeln!(o, "path: {}", shown(Some(file.path.view()))).unwrap();
+		writeln!(output, "path: {}", shown(Some(file.path.view()))).unwrap();
 		file.select_section(b"Timing");
 		for key in [&b"DEFAULT"[..], b"WALK", b"RUN", b"Missing"] {
 			let read = file.read_float(&mut es, key);
 			let read = read.map_or("none".to_string(), |v| format!("{:08x}", v.stored()));
-			writeln!(o, "float {}: {read}", shown(Some(key))).unwrap();
+			writeln!(output, "float {}: {read}", shown(Some(key))).unwrap();
 		}
 		file.select_section(b"Animations");
 		for key in [
@@ -377,7 +377,7 @@ mod tests {
 			out[..4].copy_from_slice(b"junk");
 			let read = file.read_string(&mut es, key, &mut out, b"none");
 			writeln!(
-				o,
+				output,
 				"string {}: {read} [{}]",
 				shown(Some(key)),
 				shown(Some(cstr::view(&out)))
@@ -386,10 +386,10 @@ mod tests {
 		}
 		file.select_section(b"Nope");
 		let read = file.read_integer(&mut es, b"Normal Speed");
-		writeln!(o, "int Nope: {}", number(read)).unwrap();
+		writeln!(output, "int Nope: {}", number(read)).unwrap();
 		let path = file.path;
 		let read = file.read_int_from_key(&mut es, b"Speed", b"Fast Speed", 4, path.view());
-		writeln!(o, "profile_int: {read}").unwrap();
+		writeln!(output, "profile_int: {read}").unwrap();
 		let mut buffer = [0u8; 0x200];
 		let read = file.read_string_from_key(
 			&mut es,
@@ -400,14 +400,14 @@ mod tests {
 			path.view(),
 		);
 		writeln!(
-			o,
+			output,
 			"profile_string: {read} [{}]",
 			shown(Some(cstr::view(&buffer)))
 		)
 		.unwrap();
 		file.destruct();
 		assert_eq!(
-			o,
+			output,
 			"int Normal Speed: 225\nint Fast Speed: 150\nint Neg: none\nint Bad: none\n\
 			int Missing: none\nint Speedy: 9\npath: C:\\Civ3\\Conquests\\test.ini\n\
 			float DEFAULT: 3f000000\nfloat WALK: 447a0000\nfloat RUN: c0100000\n\

@@ -106,14 +106,14 @@ fn show_civilization(cx: &mut UiCx<'_>, civ: i32) {
 
 /// Restore the same marker as the custom leader defaults when clearing the names.
 fn clear_custom_leader(cx: &mut UiCx<'_>, id: WindowId) {
-	let l = &mut setup_mut(cx, id).custom_leader;
-	l.adjective.data_mut()[0] = 0;
-	l.formal_name.data_mut()[0] = 0;
-	l.leader_name.data_mut()[0] = 0;
-	l.noun.data_mut()[0] = 0;
-	l.leader_title.data_mut()[0] = 0;
-	l.gender = 0;
-	l.custom_leader_marker = 1;
+	let setup = &mut setup_mut(cx, id).custom_leader;
+	setup.adjective.data_mut()[0] = 0;
+	setup.formal_name.data_mut()[0] = 0;
+	setup.leader_name.data_mut()[0] = 0;
+	setup.noun.data_mut()[0] = 0;
+	setup.leader_title.data_mut()[0] = 0;
+	setup.gender = 0;
+	setup.custom_leader_marker = 1;
 }
 
 fn select(cx: &mut UiCx<'_>, id: WindowId, k: i32, civ: i32) {
@@ -152,7 +152,7 @@ impl PlayerSetup {
 		close_open_picker(cx, id);
 		let spot = setup(cx, id).hovered;
 		let count = civilization_count(cx);
-		let d = difficulty_count(cx);
+		let num_difficulties = difficulty_count(cx);
 		if spot == CHANGE_PAGE {
 			sound(cx, SOUND_CHOICE);
 			setup_mut(cx, id).civilization_page ^= 1;
@@ -211,11 +211,11 @@ impl PlayerSetup {
 		} else if spot == count + 1 {
 			PlayerSetup::set_custom_leader(cx, id);
 			sound(cx, SOUND_CHOICE);
-		} else if spot < d + count + 2 {
+		} else if spot < num_difficulties + count + 2 {
 			sound(cx, SOUND_CHOICE);
 			let hovered = setup(cx, id).hovered;
 			setup_mut(cx, id).difficulty = hovered - civilization_count(cx) - 2;
-		} else if spot < d + count + 0x14 {
+		} else if spot < num_difficulties + count + 0x14 {
 			// A rule's check box, its bit toggled.
 			sound(cx, SOUND_RULE);
 			let k = setup(cx, id).hovered - difficulty_count(cx) - civilization_count(cx) - 2;
@@ -227,10 +227,10 @@ impl PlayerSetup {
 				s.rules | rule
 			};
 			s.hovered = -1;
-		} else if spot == d + count + 0x14 {
+		} else if spot == num_difficulties + count + 0x14 {
 			sound(cx, SOUND_CHOICE);
 			setup_mut(cx, id).rules = player_setup_all_rules();
-		} else if spot == d + count + 0x15 {
+		} else if spot == num_difficulties + count + 0x15 {
 			// All random: every other player but those the scenario fixes.
 			for k in 0..players(cx) {
 				if fixed(cx, id, k) {
@@ -240,7 +240,7 @@ impl PlayerSetup {
 				set_civ_of(cx, id, k, random);
 				select(cx, id, k, random);
 			}
-		} else if spot < d + count + 0x1b {
+		} else if spot < num_difficulties + count + 0x1b {
 			sound(cx, SOUND_CHOICE);
 			let hovered = setup(cx, id).hovered;
 			setup_mut(cx, id).aggression =
@@ -465,11 +465,11 @@ fn value(cx: &UiCx<'_>, id: WindowId, k: i32) -> i32 {
 }
 
 fn set_value(cx: &mut UiCx<'_>, id: WindowId, k: i32, v: i32) {
-	let s = setup_mut(cx, id);
+	let setup = setup_mut(cx, id);
 	if k == 0 {
-		s.turn_limit = v;
+		setup.turn_limit = v;
 	} else {
-		s.victory[(k - 1) as usize] = v;
+		setup.victory[(k - 1) as usize] = v;
 	}
 }
 

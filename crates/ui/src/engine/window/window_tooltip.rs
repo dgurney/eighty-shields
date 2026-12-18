@@ -54,11 +54,11 @@ fn line_end(text: &[u8]) -> Option<usize> {
 	None
 }
 
-fn grow(r: &mut UiRect, by: i32) {
-	r.left -= by;
-	r.top -= by;
-	r.right += by;
-	r.bottom += by;
+fn grow(rect: &mut UiRect, by: i32) {
+	rect.left -= by;
+	rect.top -= by;
+	rect.right += by;
+	rect.bottom += by;
 }
 
 /// The rectangle of the screen (none: all of it) presented: the tooltip

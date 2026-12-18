@@ -38,9 +38,9 @@ impl Unit {
 		if !Unit::site_unclaimed(gs, unit, x, y) {
 			return;
 		}
-		let u = &mut gs.units[unit];
-		u.ai_target_x = x;
-		u.ai_target_y = y;
+		let unit_data = &mut gs.units[unit];
+		unit_data.ai_target_x = x;
+		unit_data.ai_target_y = y;
 	}
 
 	pub fn ai_water_continent(gs: &mut GameState, unit: UnitRef) -> i32 {
@@ -48,11 +48,11 @@ impl Unit {
 		if let Some(city) = city_at(gs, x, y) {
 			return City::largest_adjacent_sea(gs, city);
 		}
-		let t = &gs.tiles[map::tile_at(gs, x, y)];
-		if !t.is_water() {
+		let tile = &gs.tiles[map::tile_at(gs, x, y)];
+		if !tile.is_water() {
 			return -1;
 		}
-		i32::from(t.continent())
+		i32::from(tile.continent())
 	}
 
 	/// A telepad's site for its AI where its type is a telepad (the closer, the
@@ -104,25 +104,25 @@ impl Unit {
 	/// target's attack and 1.1 times its defence added for some of its special
 	/// actions, rounded down each step by _ftol, and three more for a telepad.
 	pub fn ai_assassin_target_value(gs: &mut GameState, unit: UnitRef, target: UnitRef) -> i32 {
-		let t = scenario::unit_type(gs, gs.units[target].r#type);
-		let defence = t.defence;
-		let value = t.shield_cost / 50 + i32::from(t.capacity > 0) + 1;
+		let prototype = scenario::unit_type(gs, gs.units[target].r#type);
+		let defence = prototype.defence;
+		let value = prototype.shield_cost / 50 + i32::from(prototype.capacity > 0) + 1;
 		if scenario::unit_type(gs, gs.units[unit].r#type).attack < defence {
 			return 1;
 		}
-		let actions = t.actions[UnitPrototype::SPECIAL_ACTIONS as usize];
+		let actions = prototype.actions[UnitPrototype::SPECIAL_ACTIONS as usize];
 		let mut v = value;
 		let mut add = |base: i32, factor: f64| {
 			v = ftol(f64::from(base) * factor + f64::from(v));
 		};
 		if actions & UnitPrototype::CHARM_ACTION != 0 {
-			add(t.attack, source_literals::DOUBLE_1_2);
+			add(prototype.attack, source_literals::DOUBLE_1_2);
 		}
 		if actions & UnitPrototype::ENSLAVE_ACTION != 0 {
-			add(t.attack, source_literals::DOUBLE_1_5);
+			add(prototype.attack, source_literals::DOUBLE_1_5);
 		}
 		if actions & UnitPrototype::STEALTH_ATTACK_ACTION != 0 {
-			add(t.attack, source_literals::DOUBLE_1_25);
+			add(prototype.attack, source_literals::DOUBLE_1_25);
 		}
 		if actions & UnitPrototype::TELEPORT_ACTION != 0 {
 			add(defence, source_literals::DOUBLE_1_1);
@@ -150,13 +150,15 @@ impl Unit {
 			let mut s = Stack { next: &mut next };
 			let mut slot = s.first(gs, map::tile_at(gs, x, y));
 			while slot != -1 {
-				if let Some(v) = find_unit(gs, slot)
-					&& v != unit
+				if let Some(other_unit) = find_unit(gs, slot)
+					&& other_unit != unit
 				{
-					if gs.units[v].owner != owner {
+					if gs.units[other_unit].owner != owner {
 						return 0;
 					}
-					if special_actions(gs, gs.units[v].r#type) & UnitPrototype::TELEPAD_ACTION != 0
+					if special_actions(gs, gs.units[other_unit].r#type)
+						& UnitPrototype::TELEPAD_ACTION
+						!= 0
 					{
 						value /= 2;
 					}
@@ -189,10 +191,10 @@ impl Unit {
 			return;
 		}
 		let gs = &*cx.gs;
-		let u = &gs.units[unit];
+		let unit_data = &gs.units[unit];
 		if Unit::has_ability(gs, unit, UnitPrototype::STARTS_GOLDEN_AGE as i32)
-			&& scenario::unit_type(gs, u.r#type).ai_strategies & DEFENCE_STRATEGY == 0
-			&& player(gs, u.owner as u32).golden_age_end == -1
+			&& scenario::unit_type(gs, unit_data.r#type).ai_strategies & DEFENCE_STRATEGY == 0
+			&& player(gs, unit_data.owner as u32).golden_age_end == -1
 		{
 			return;
 		}
@@ -201,17 +203,17 @@ impl Unit {
 
 	pub fn ai_wake(cx: &mut Cx<'_>, unit: UnitRef) {
 		Unit::set_orders(cx, unit, Unit::NO_ORDERS);
-		let u = &mut cx.gs.units[unit];
-		let grouped = u.stack_move != 0;
-		u.automated = 0;
-		u.status &= !Unit::SENTRY_FLAGS;
+		let unit_data = &mut cx.gs.units[unit];
+		let grouped = unit_data.stack_move != 0;
+		unit_data.automated = 0;
+		unit_data.status &= !Unit::SENTRY_FLAGS;
 		if grouped {
 			Unit::remove_from_stack(cx, unit);
 		}
-		let u = &mut cx.gs.units[unit];
-		u.ai_target_x = -1;
-		u.ai_target_y = -1;
-		u.worker_city_id = -1;
+		let unit_data = &mut cx.gs.units[unit];
+		unit_data.ai_target_x = -1;
+		unit_data.ai_target_y = -1;
+		unit_data.worker_city_id = -1;
 		Unit::set_protected_unit(cx, unit, -1);
 	}
 
@@ -235,12 +237,14 @@ impl Unit {
 	/// its owner's mood is not 0 toward.
 	pub fn ai_attack_whom(gs: &GameState, unit: UnitRef, player: i32, by_contact: bool) -> bool {
 		let owner = gs.units[unit].owner;
-		let o = crate::state::player(gs, owner as u32);
+		let owner_data = crate::state::player(gs, owner as u32);
 		if by_contact {
-			if o.at_war[player as usize] != 0 || o.contact[player as usize] & 0x20 != 0 {
+			if owner_data.at_war[player as usize] != 0
+				|| owner_data.contact[player as usize] & 0x20 != 0
+			{
 				return true;
 			}
-		} else if o.is_at_war_with(player as u32) {
+		} else if owner_data.is_at_war_with(player as u32) {
 			return true;
 		}
 		if !Unit::has_ability(gs, unit, UnitPrototype::HIDDEN_NATIONALITY as i32) || owner == player

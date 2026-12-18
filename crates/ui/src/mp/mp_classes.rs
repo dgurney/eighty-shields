@@ -38,13 +38,13 @@ impl GameSpyWindow {
 		GameSpyWindow::poll(cx, id) as u32
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		GameSpyWindow::on_button(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		GameSpyWindow::on_button(cx, id, button);
 		0
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
-		GameSpyWindow::on_key(cx, id, a1) as u32
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+		GameSpyWindow::on_key(cx, id, key) as u32
 	}
 }
 
@@ -73,8 +73,8 @@ impl NetStagingWindow {
 		vtable_dropped_trap("net_staging_window_vtable", 0x74, "gamespy_staging")
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
-	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		window_scroll_tracked(cx, id, a0 as u32, a1 as u32)
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		window_scroll_tracked(cx, id, bar as u32, position as u32)
 	}
 	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
 	pub fn on_scrolling() -> u32 {
@@ -98,22 +98,22 @@ impl FiltersWindow {
 		FiltersWindow::poll(cx) as u32
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		FiltersWindow::on_button(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		FiltersWindow::on_button(cx, id, button);
 		0
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		FiltersWindow::handle_mouse_move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		FiltersWindow::handle_mouse_move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		FiltersWindow::handle_left_click(cx, id, a0, a1);
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		FiltersWindow::handle_left_click(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
-		FiltersWindow::on_key(cx, id, a1) as u32
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+		FiltersWindow::on_key(cx, id, key) as u32
 	}
 }
 
@@ -125,13 +125,13 @@ impl ConnectionWindow {
 		ConnectionWindow::poll(cx, id) as u32
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		ConnectionWindow::on_button(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		ConnectionWindow::on_button(cx, id, button);
 		0
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
-		ConnectionWindow::on_key(cx, id, a1) as u32
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+		ConnectionWindow::on_key(cx, id, key) as u32
 	}
 }
 
@@ -142,41 +142,41 @@ impl NetLobbyWindow {
 		NetLobbyWindow::poll(cx, id) as u32
 	}
 	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
-		NetLobbyWindow::on_wheel(cx, id, a0, a1, a2);
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		NetLobbyWindow::on_wheel(cx, id, delta, x, y);
 		0
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		NetLobbyWindow::on_button(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		NetLobbyWindow::on_button(cx, id, button);
 		0
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		NetLobbyWindow::handle_mouse_move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		NetLobbyWindow::handle_mouse_move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		NetLobbyWindow::handle_left_click(cx, id, a0, a1);
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		NetLobbyWindow::handle_left_click(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		NetLobbyWindow::on_double_click(cx, id, a0, a1);
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		NetLobbyWindow::on_double_click(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
-	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		window_scroll_tracked(cx, id, a0 as u32, a1 as u32)
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		window_scroll_tracked(cx, id, bar as u32, position as u32)
 	}
 	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
-	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		NetLobbyWindow::on_scroll(cx, id, a0, a1);
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		NetLobbyWindow::on_scroll(cx, id, bar, position);
 		0
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
-		NetLobbyWindow::on_key(cx, id, a1) as u32
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+		NetLobbyWindow::on_key(cx, id, key) as u32
 	}
 }
 
@@ -188,8 +188,8 @@ impl NetSetupWindow {
 		NetSetupWindow::poll(cx, id) as u32
 	}
 	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
-		NetSetupWindow::wheel(cx, id, a0, a1, a2);
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		NetSetupWindow::wheel(cx, id, delta, x, y);
 		0
 	}
 	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70.
@@ -197,35 +197,35 @@ impl NetSetupWindow {
 		NetSetupWindow::mouse_leave(cx, id);
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		NetSetupWindow::command(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		NetSetupWindow::command(cx, id, button);
 		0
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		NetSetupWindow::r#move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		NetSetupWindow::r#move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		NetSetupWindow::left_up(cx, id, a0, a1);
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		NetSetupWindow::left_up(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
-	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		window_scroll_tracked(cx, id, a0 as u32, a1 as u32)
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		window_scroll_tracked(cx, id, bar as u32, position as u32)
 	}
 	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
-	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		NetSetupWindow::scrolled(cx, id, a0, a1);
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		NetSetupWindow::scrolled(cx, id, bar, position);
 		0
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
-		NetSetupWindow::on_key(cx, id, a1)
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+		NetSetupWindow::on_key(cx, id, key)
 	}
 	/// `void on_right_click(uint32_t, uint32_t)`.
-	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		NetSetupWindow::handle_right_click(cx, id, a0 as i32, a1 as i32);
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		NetSetupWindow::handle_right_click(cx, id, x as i32, y as i32);
 	}
 }
 
@@ -237,8 +237,8 @@ impl LinkLossWindow {
 		LinkLossWindow::poll(cx, id) as u32
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		LinkLossWindow::on_button(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		LinkLossWindow::on_button(cx, id, button);
 		0
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.

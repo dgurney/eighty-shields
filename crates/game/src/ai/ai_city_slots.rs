@@ -55,8 +55,8 @@ fn min_defenders(gs: &mut GameState, city: CityRef) -> i32 {
 }
 
 fn place(gs: &GameState, city: CityRef) -> (i32, i32) {
-	let c = &gs.cities[city];
-	(i32::from(c.x), i32::from(c.y))
+	let city_data = &gs.cities[city];
+	(i32::from(city_data.x), i32::from(city_data.y))
 }
 
 fn defenders_here(gs: &mut GameState, city: CityRef) -> i32 {
@@ -77,14 +77,14 @@ fn around(gs: &GameState, city: CityRef, k: i32) -> (i32, i32) {
 /// The room a ship or aircraft has left: its type's capacity, one more for
 /// an army of a player with a larger armies' small wonder, less what it
 /// carries.
-fn room(gs: &GameState, u: UnitRef) -> i32 {
-	let mut capacity = scenario::unit_type(gs, gs.units[u].r#type).capacity;
-	if Unit::has_ability(gs, u, UnitPrototype::ARMY as i32)
-		&& Leader::count_wonders_with_small_flag(gs, gs.units[u].owner, LARGER_ARMIES, None) > 0
+fn room(gs: &GameState, unit: UnitRef) -> i32 {
+	let mut capacity = scenario::unit_type(gs, gs.units[unit].r#type).capacity;
+	if Unit::has_ability(gs, unit, UnitPrototype::ARMY as i32)
+		&& Leader::count_wonders_with_small_flag(gs, gs.units[unit].owner, LARGER_ARMIES, None) > 0
 	{
 		capacity += 1;
 	}
-	capacity - Unit::current_cargo(gs, u)
+	capacity - Unit::current_cargo(gs, unit)
 }
 
 /// Moving workers during one assignment changes the food balance,
@@ -247,10 +247,10 @@ impl City {
 			let tile = gs.scenario.map.tile_at(gs, x, y);
 			let mut id = walk.first(gs, tile);
 			while id != -1 {
-				if let Some(u) = find_unit(gs, id)
-					&& strategy(gs, gs.units[u].r#type, DEFENCE_STRATEGY)
-					&& gs.units[u].protected_unit() == -1
-					&& Unit::defence_strength(gs, u) >= scenario::unit_type(gs, best).defence
+				if let Some(unit) = find_unit(gs, id)
+					&& strategy(gs, gs.units[unit].r#type, DEFENCE_STRATEGY)
+					&& gs.units[unit].protected_unit() == -1
+					&& Unit::defence_strength(gs, unit) >= scenario::unit_type(gs, best).defence
 				{
 					strong += 1;
 				}
@@ -294,10 +294,10 @@ impl City {
 		let managed =
 			!human || keep || gs.cities[city].governor & MANAGES_CITIZENS == MANAGES_CITIZENS;
 		// Whether its specialists should bring science before tax.
-		let p = player(gs, own as u32);
-		let research = p.research;
+		let leader = player(gs, own as u32);
+		let research = leader.research;
 		let mut science = research != gs.scenario.tech_count
-			&& p.tax_rate > p.science_rate
+			&& leader.tax_rate > leader.science_rate
 			&& Leader::tech_turns_left(gs, own, research, false)
 				> gs.scenario.rules.min_research_turns;
 		if human {
@@ -402,32 +402,37 @@ impl City {
 	/// it: a land unit that captures no one, can rescue none and can defend,
 	/// of offence or defence (for a type, one of defence above 0); a ship or
 	/// an aircraft with room left (for a type, of a capacity above 0).
-	pub fn ai_good_for_treasure_watch(gs: &mut GameState, u: Option<UnitRef>, r#type: i32) -> bool {
-		let t = scenario::unit_type(gs, u.map_or(r#type, |u| gs.units[u].r#type));
-		let (class, capacity, defence) = (t.unit_class, t.capacity, t.defence);
+	pub fn ai_good_for_treasure_watch(
+		gs: &mut GameState,
+		unit: Option<UnitRef>,
+		r#type: i32,
+	) -> bool {
+		let prototype = scenario::unit_type(gs, unit.map_or(r#type, |u| gs.units[u].r#type));
+		let (class, capacity, defence) =
+			(prototype.unit_class, prototype.capacity, prototype.defence);
 		if class == UnitPrototype::SEA || class == UnitPrototype::AIR {
-			let Some(u) = u else {
+			let Some(unit) = unit else {
 				return capacity > 0;
 			};
-			if room(gs, u) < 0 {
+			if room(gs, unit) < 0 {
 				return false;
 			}
-			return Unit::cargo_capacity(gs, u) - Unit::current_cargo(gs, u) > 0;
+			return Unit::cargo_capacity(gs, unit) - Unit::current_cargo(gs, unit) > 0;
 		}
 		if class != UnitPrototype::LAND {
 			return false;
 		}
-		if let Some(u) = u {
-			if gs.units[u].princess_race != -1 {
+		if let Some(unit) = unit {
+			if gs.units[unit].princess_race != -1 {
 				return false;
 			}
-			if Unit::can_capture_flag(gs, u) {
+			if Unit::can_capture_flag(gs, unit) {
 				return false;
 			}
-			if Unit::defence_strength(gs, u) <= 0 {
+			if Unit::defence_strength(gs, unit) <= 0 {
 				return false;
 			}
-			let own_type = gs.units[u].r#type;
+			let own_type = gs.units[unit].r#type;
 			return strategy(gs, own_type, OFFENCE_STRATEGY)
 				|| strategy(gs, own_type, DEFENCE_STRATEGY);
 		}
@@ -481,27 +486,28 @@ impl City {
 		let (mut carried, mut captors, mut counted) = (0, 0, 0);
 		let land = gs.tiles[gs.scenario.map.tile_at(gs, cx_, cy_)].continent();
 		let away = Leader::capital_landmass(gs, owner) != i32::from(land);
-		let counts =
-			|gs: &mut GameState, u: UnitRef| City::ai_good_for_treasure_watch(gs, Some(u), -1);
+		let counts = |gs: &mut GameState, unit: UnitRef| {
+			City::ai_good_for_treasure_watch(gs, Some(unit), -1)
+		};
 		let mut next = 0;
 		if gs.scenario.map.in_bounds(cx_, cy_) {
 			let mut walk = Stack { next: &mut next };
 			let tile = gs.scenario.map.tile_at(gs, cx_, cy_);
 			let mut id = walk.first(gs, tile);
 			while id != -1 {
-				if let Some(u) = find_unit(gs, id) {
-					let class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-					if Unit::has_ability(gs, u, UnitPrototype::FLAG_UNIT as i32) {
+				if let Some(unit) = find_unit(gs, id) {
+					let class = scenario::unit_type(gs, gs.units[unit].r#type).unit_class;
+					if Unit::has_ability(gs, unit, UnitPrototype::FLAG_UNIT as i32) {
 						*flags += 1;
 					} else if class == UnitPrototype::SEA || class == UnitPrototype::AIR {
-						if away && counts(gs, u) {
+						if away && counts(gs, unit) {
 							carried += 1;
 						}
 					} else {
-						if gs.units[u].princess_race != -1 {
+						if gs.units[unit].princess_race != -1 {
 							captors += 1;
 						}
-						if counts(gs, u) {
+						if counts(gs, unit) {
 							counted += 1;
 						}
 					}
@@ -529,11 +535,11 @@ impl City {
 				let tile = map.tile_at(gs, x, y);
 				let mut id = walk.first(gs, tile);
 				while id != -1 {
-					if let Some(u) = find_unit(gs, id)
-						&& scenario::unit_type(gs, gs.units[u].r#type).unit_class
+					if let Some(unit) = find_unit(gs, id)
+						&& scenario::unit_type(gs, gs.units[unit].r#type).unit_class
 							!= UnitPrototype::LAND
-						&& gs.units[u].owner == owner
-						&& room(gs, u) > 0
+						&& gs.units[unit].owner == owner
+						&& room(gs, unit) > 0
 					{
 						carried += 1;
 						if carried >= captors {
@@ -563,11 +569,11 @@ impl City {
 		let order = cx.gs.cities[city].order;
 		// An improvement of no wonder, small wonder or spaceship part.
 		let plain = |gs: &GameState, b: i32| {
-			let b = scenario::building(gs, b);
-			let kinds = b.characteristics;
+			let building = scenario::building(gs, b);
+			let kinds = building.characteristics;
 			kinds & Building::WONDER != Building::WONDER
 				&& kinds & Building::SMALL_WONDER != Building::SMALL_WONDER
-				&& b.spaceship_part == -1
+				&& building.spaceship_part == -1
 		};
 		if order.r#type != City::IMPROVEMENT || plain(cx.gs, order.id) {
 			City::ai_base_reset(cx, city, false);
@@ -600,8 +606,8 @@ impl City {
 			if wonders > 0 {
 				reserve += 1000 / wonders;
 			}
-			let p = player(cx.gs, owner as u32);
-			if p.gold_rest + p.gold_key <= reserve {
+			let leader = player(cx.gs, owner as u32);
+			if leader.gold_rest + leader.gold_key <= reserve {
 				return;
 			}
 		}

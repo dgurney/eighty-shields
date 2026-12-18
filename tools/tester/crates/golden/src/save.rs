@@ -225,22 +225,22 @@ pub struct Record {
 /// The records found in both files. Not one that starts in the unset bytes of a
 /// record before it: those can hold a stale record header (a date's, "DATE" and
 /// 0x54), whose "record" would take in the real ones after it.
-pub fn records(a: &[u8], b: &[u8]) -> Vec<Record> {
+pub fn records(left: &[u8], right: &[u8]) -> Vec<Record> {
 	let mut out = Vec::new();
 	// The unset ranges so far, sorted, which do not overlap.
 	let mut unset: Vec<(usize, usize)> = Vec::new();
-	for p in 0..a.len().saturating_sub(7) {
-		if !a[p].is_ascii_uppercase() {
+	for p in 0..left.len().saturating_sub(7) {
+		if !left[p].is_ascii_uppercase() {
 			continue;
 		}
-		let tag: [u8; 4] = a[p..p + 4].try_into().unwrap();
-		if !FOURCCS.contains(&&tag) || a[p..p + 8] != b[p..p + 8] {
+		let tag: [u8; 4] = left[p..p + 4].try_into().unwrap();
+		if !FOURCCS.contains(&&tag) || left[p..p + 8] != right[p..p + 8] {
 			continue;
 		}
-		let size = u32::from_le_bytes(a[p + 4..p + 8].try_into().unwrap()) as usize;
+		let size = u32::from_le_bytes(left[p + 4..p + 8].try_into().unwrap()) as usize;
 		let k = unset.partition_point(|r| *r <= (p, usize::MAX));
 		let in_unset = k > 0 && unset[k - 1].1 >= p;
-		if size > 0 && size < MAX_SIZE && p + 8 + size <= a.len() && !in_unset {
+		if size > 0 && size < MAX_SIZE && p + 8 + size <= left.len() && !in_unset {
 			out.push(Record { at: p, tag, size });
 			for (lo, hi) in unset_of(&tag, size) {
 				let range = (p + 8 + lo, p + 8 + hi);
@@ -309,8 +309,8 @@ fn ranges(offsets: &[usize]) -> Vec<(usize, usize)> {
 }
 
 /// Formats where two equal-length saves differ, by record. Empty when equal.
-pub(crate) fn format_diff(a: &[u8], b: &[u8], recs: &[Record], verbose: bool) -> String {
-	let differing: Vec<usize> = (0..a.len()).filter(|k| a[*k] != b[*k]).collect();
+pub(crate) fn format_diff(left: &[u8], right: &[u8], recs: &[Record], verbose: bool) -> String {
+	let differing: Vec<usize> = (0..left.len()).filter(|k| left[*k] != right[*k]).collect();
 	if differing.is_empty() {
 		return String::new();
 	}
@@ -401,8 +401,8 @@ pub(crate) fn format_diff(a: &[u8], b: &[u8], recs: &[Record], verbose: bool) ->
 				let rel = k.map_or(String::new(), |k| format!(" (+{:#x})", lo - recs[k].at - 8));
 				out.push_str(&format!(
 					"{lo:#09x}{rel} {place}: {} / {}\n",
-					hex(&a[*lo..=*hi]),
-					hex(&b[*lo..=*hi])
+					hex(&left[*lo..=*hi]),
+					hex(&right[*lo..=*hi])
 				));
 			}
 		}

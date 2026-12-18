@@ -57,11 +57,11 @@ fn input_off(cx: &UiCx<'_>) -> bool {
 
 /// An invalid target blocks the underlying command until the cursor moves.
 fn mode(cx: &UiCx<'_>, id: WindowId) -> i32 {
-	let s = screen(cx, id);
-	if s.invalid_target_cursor != 0 {
+	let screen_data = screen(cx, id);
+	if screen_data.invalid_target_cursor != 0 {
 		Console::INVALID_TARGET
 	} else {
-		s.mode
+		screen_data.mode
 	}
 }
 
@@ -116,11 +116,11 @@ fn set_window_timer(
 	let at = timer_at(id, hold);
 	let tick_object = at.tick_object(cx);
 	event_sink::reset_timer(cx, at);
-	let s = cx.ui.windows.part_mut::<Console>(id);
+	let console = cx.ui.windows.part_mut::<Console>(id);
 	let timer = if hold {
-		&mut s.hold_timer
+		&mut console.hold_timer
 	} else {
-		&mut s.click_timer
+		&mut console.click_timer
 	};
 	timer.configure_method_fields(
 		Some(method),
@@ -136,9 +136,9 @@ fn set_window_timer(
 /// the screen player's and not the selected one's tile.
 fn select_tile(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	reset_timer(cx, id, false);
-	let s = screen_mut(cx, id);
-	s.clicked_box_part = NO_BOX;
-	s.clicked_city = None;
+	let screen_data = screen_mut(cx, id);
+	screen_data.clicked_box_part = NO_BOX;
+	screen_data.clicked_city = None;
 	Console::center_on(cx, id, x, y, 0, 0);
 	let mut unit_id = -1;
 	if cx.gs.scenario.map.in_bounds(x, y) {
@@ -172,11 +172,11 @@ fn clear_drag(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// A drag ended, the cursor kept as it is.
 fn end_drag(cx: &mut UiCx<'_>, id: WindowId) {
-	let s = screen_mut(cx, id);
-	if s.dragging == 0 {
+	let screen = screen_mut(cx, id);
+	if screen.dragging == 0 {
 		return;
 	}
-	s.dragging = 0;
+	screen.dragging = 0;
 	let main = cx.ui.console.id;
 	screen_mut(cx, main).render.keep_cursor = 1;
 }
@@ -188,15 +188,18 @@ fn drag_to(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	if screen(cx, id).mode == 0 {
 		Console::issue_command(cx, id, COMMAND_GO_TO, None);
 	}
-	let s = screen_mut(cx, id);
-	s.drag[2] = x;
-	s.drag[3] = y;
+	let screen_data = screen_mut(cx, id);
+	screen_data.drag[2] = x;
+	screen_data.drag[3] = y;
 }
 
 fn drag_from_on_map(cx: &UiCx<'_>, id: WindowId) -> bool {
-	let s = screen(cx, id);
+	let screen_data = screen(cx, id);
 	let map = &cx.gs.scenario.map;
-	s.drag[0] >= 0 && s.drag[0] < map.width && s.drag[1] >= 0 && s.drag[1] < map.height
+	screen_data.drag[0] >= 0
+		&& screen_data.drag[0] < map.width
+		&& screen_data.drag[1] >= 0
+		&& screen_data.drag[1] < map.height
 }
 
 /// The mode's command ended, with the range it showed, the screen
@@ -260,8 +263,8 @@ pub fn player_has_explored_tile(gs: &GameState, player: u32, x: u32, y: i32) -> 
 /// What the screen player sees of the tile by the index of (x, y): its
 /// units', cities' and other means, and air reconnaissance.
 fn seen_at(gs: &GameState, x: i32, y: i32) -> u32 {
-	let t = &gs.tiles[tile_at_index(gs, x, y)];
-	t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon
+	let tile = &gs.tiles[tile_at_index(gs, x, y)];
+	tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon
 }
 
 impl Console {
@@ -326,7 +329,7 @@ impl Console {
 		if !on_map {
 			return;
 		}
-		let Some(u) = screen(cx, id).current_unit_holder.current_unit else {
+		let Some(screen_data) = screen(cx, id).current_unit_holder.current_unit else {
 			return;
 		};
 		screen_mut(cx, id).left_held = 1;
@@ -340,7 +343,7 @@ impl Console {
 			packed,
 			HOLD_WAIT,
 		);
-		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (ux, uy) = (cx.gs.units[screen_data].x, cx.gs.units[screen_data].y);
 		let s = screen_mut(cx, id);
 		s.drag[0] = ux;
 		s.drag[1] = uy;
@@ -391,17 +394,17 @@ impl Console {
 		}
 		let hit = Console::city_box_at(cx, id, sx, sy);
 		let part = hit.map_or(NO_BOX, |(part, _)| part);
-		let s = screen_mut(cx, id);
-		s.clicked_city = hit.map(|(_, city)| city);
-		s.clicked_box_part = part;
+		let screen_data = screen_mut(cx, id);
+		screen_data.clicked_city = hit.map(|(_, city)| city);
+		screen_data.clicked_box_part = part;
 		let (x, y) = (tx, ty);
 		if part == NO_BOX {
 			screen_mut(cx, id).clicked_city = city_at(cx.gs, x, y);
 		}
 		let clicked_unit = Console::unit_at(cx, id, x, y, None);
 		screen_mut(cx, id).clicked_unit = clicked_unit;
-		let s = screen(cx, id);
-		if s.clicked_city.is_none() && s.clicked_box_part == NO_BOX {
+		let screen_data = screen(cx, id);
+		if screen_data.clicked_city.is_none() && screen_data.clicked_box_part == NO_BOX {
 			select_tile(cx, id, x, y);
 			return;
 		}
@@ -470,9 +473,9 @@ impl Console {
 	/// out for the mouse's tile where it is off the map. Then the
 	/// interface's move.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, sx: i32, sy: i32) {
-		let s = screen_mut(cx, id);
-		s.mouse_x = sx;
-		s.mouse_y = sy;
+		let screen_data = screen_mut(cx, id);
+		screen_data.mouse_x = sx;
+		screen_data.mouse_y = sy;
 		if input_off(cx) {
 			return;
 		}
@@ -482,17 +485,17 @@ impl Console {
 		}
 		if drag_from_on_map(cx, id) {
 			let (x, y) = (tx, ty);
-			let s = screen(cx, id);
-			if x != s.drag[2] || y != s.drag[3] {
+			let screen_data = screen(cx, id);
+			if x != screen_data.drag[2] || y != screen_data.drag[3] {
 				drag_to(cx, id, x, y);
 			}
 			return;
 		}
 		if !Console::mode_target(cx, id, tx, ty) {
 			if screen(cx, id).mode != 0 {
-				let s = screen_mut(cx, id);
-				s.mode = 0;
-				s.invalid_target_cursor = 0;
+				let screen_data = screen_mut(cx, id);
+				screen_data.mode = 0;
+				screen_data.invalid_target_cursor = 0;
 				Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 				cursor_update(cx);
 			}
@@ -567,16 +570,16 @@ impl Console {
 					City::zoom_to(&mut cx.rules(), city, 0);
 				}
 			}
-			if let Some(u) = screen(cx, id)
+			if let Some(screen_data) = screen(cx, id)
 				.clicked_unit
 				.filter(|&u| cx.gs.units.contains(u))
-				&& cx.gs.units[u].owner != player
+				&& cx.gs.units[screen_data].owner != player
 			{
-				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+				let (x, y) = (cx.gs.units[screen_data].x, cx.gs.units[screen_data].y);
 				let seen = seen_at(cx.gs, x, y);
 				let race = cx.gs.players[player as usize].id as u32;
 				if seen & (1u32 << (race & 31)) != 0 || Game::has_debug_bit(cx.gs, REVEAL_ALL) {
-					Console::other_unit(cx, id, u, false);
+					Console::other_unit(cx, id, screen_data, false);
 				}
 			}
 		}

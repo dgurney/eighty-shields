@@ -211,15 +211,17 @@ impl DeferredDeletions {
 
 /// The plague's fields as its reset leaves them: its dates at the start and
 /// no plague yet.
-fn plague_reset(p: &mut PlagueInfo, gs: &GameState) {
+fn plague_reset(plague: &mut PlagueInfo, gs: &GameState) {
 	// The game's only plague, at the game's place.
 	let game = global_place(civ3_base::symbols::globals::GAME);
 	let checked = member_place(game, civ3_base::original_offset!(Game, "plague.checked"));
 	let start = member_place(game, civ3_base::original_offset!(Game, "plague.start"));
-	p.checked.reset_to_start(gs, checked.owner, checked.offset);
-	p.start.reset_to_start(gs, start.owner, start.offset);
-	p.occurrences = 0;
-	p.record_version = 0;
+	plague
+		.checked
+		.reset_to_start(gs, checked.owner, checked.offset);
+	plague.start.reset_to_start(gs, start.owner, start.offset);
+	plague.occurrences = 0;
+	plague.record_version = 0;
 }
 
 impl PlagueInfo {

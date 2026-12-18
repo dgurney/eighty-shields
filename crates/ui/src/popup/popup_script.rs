@@ -72,13 +72,13 @@ impl BasePopup {
 		let key = key.filter(|k| !cstr::view(k).is_empty());
 		let choices = popup(cx, id).choices_id();
 		{
-			let p = popup(cx, id);
-			p.script_path = path.map(<[u8]>::to_vec);
-			p.script_key = key.map(<[u8]>::to_vec);
-			p.script_choice = choice;
-			p.script_text = text.map(<[u8]>::to_vec);
-			p.script_flags = flags;
-			p.script_frame = owner_frame;
+			let popup_data = popup(cx, id);
+			popup_data.script_path = path.map(<[u8]>::to_vec);
+			popup_data.script_key = key.map(<[u8]>::to_vec);
+			popup_data.script_choice = choice;
+			popup_data.script_text = text.map(<[u8]>::to_vec);
+			popup_data.script_flags = flags;
+			popup_data.script_frame = owner_frame;
 		}
 		let mut in_text = true;
 		let mut numbered = false;
@@ -188,11 +188,11 @@ impl BasePopup {
 				id: WindowId,
 				hidden: bool,
 			) -> &'a mut crate::popup::PopupSound {
-				let p = popup(cx, id);
+				let popup_data = popup(cx, id);
 				if hidden {
-					&mut p.choices_hidden
+					&mut popup_data.choices_hidden
 				} else {
-					&mut p.choices_shown
+					&mut popup_data.choices_shown
 				}
 			}
 			match word {

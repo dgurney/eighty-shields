@@ -31,26 +31,27 @@ impl Era {
 
 	/// Read the names individually, then the count and optional marker together.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		r.field_of(&mut self.name);
-		r.field_of(&mut self.civilopedia_entry);
-		r.field_of(&mut self.wise_men_names);
-		let _ = r.field_of(&mut self.wise_men_name_count) && r.field_of(&mut self.conquests_marker);
-		self.unread = r.left();
-		r.finish();
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.name);
+		reader.field_of(&mut self.civilopedia_entry);
+		reader.field_of(&mut self.wise_men_names);
+		let _ = reader.field_of(&mut self.wise_men_name_count)
+			&& reader.field_of(&mut self.conquests_marker);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia_entry);
-		w.one_field(&self.wise_men_names);
-		w.one_field(&self.wise_men_name_count);
-		w.one_field(&self.conquests_marker);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia_entry);
+		writer.one_field(&self.wise_men_names);
+		writer.one_field(&self.wise_men_name_count);
+		writer.one_field(&self.conquests_marker);
+		writer.finish();
 	}
 }
 

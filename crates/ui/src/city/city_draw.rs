@@ -324,8 +324,8 @@ pub fn city_draw_garrisoned_units(
 	let limit =
 		scenario::record(cx.gs.scenario.governments.as_deref(), government).military_police_limit;
 	let (x, y) = {
-		let c = &cx.gs.cities[city];
-		(i32::from(c.x), i32::from(c.y))
+		let city_data = &cx.gs.cities[city];
+		(i32::from(city_data.x), i32::from(city_data.y))
 	};
 	if cx.gs.scenario.map.in_bounds(x, y) {
 		let tile = civ3_game::state::map::tile_at(cx.gs, x, y);
@@ -338,8 +338,8 @@ pub fn city_draw_garrisoned_units(
 				.filter(|&unit| compact != 1 || !Unit::is_leader(cx.gs, unit));
 			if let Some(unit) = unit {
 				let (r#type, unit_owner, leader_kind) = {
-					let u = &cx.gs.units[unit];
-					(u.r#type, u.owner, u.leader_kind)
+					let unit_data = &cx.gs.units[unit];
+					(unit_data.r#type, unit_data.owner, unit_data.leader_kind)
 				};
 				let index = icon_index(&mut cx.rules(), r#type, unit_owner, leader_kind as u32);
 				let icon = cx
@@ -414,9 +414,9 @@ pub fn draw_espionage_icons(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt
 	const CAPITAL_ICON: i32 = 1;
 	const EMBASSY_ICON: i32 = 2;
 	{
-		let c = &mut cx.gs.cities[city];
-		c.hud_icons = [-1; 9];
-		c.hud_drawn = 0;
+		let city_data = &mut cx.gs.cities[city];
+		city_data.hud_icons = [-1; 9];
+		city_data.hud_drawn = 0;
 	}
 	let mut icons = Vec::with_capacity(3);
 	let owner = i32::from(cx.gs.cities[city].owner);
@@ -461,11 +461,11 @@ pub fn draw_espionage_icons(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt
 	for (i, icon) in icons.into_iter().enumerate() {
 		let sprite = cx.ui.espionage_icons[icon as usize];
 		draw(cx, sprite, Some(surface), x, y);
-		let c = &mut cx.gs.cities[city];
-		c.hud_icons[3 * i] = icon;
-		c.hud_icons[3 * i + 1] = x;
-		c.hud_icons[3 * i + 2] = y;
-		c.hud_drawn = 1;
+		let city_data = &mut cx.gs.cities[city];
+		city_data.hud_icons[3 * i] = icon;
+		city_data.hud_icons[3 * i + 1] = x;
+		city_data.hud_icons[3 * i + 2] = y;
+		city_data.hud_drawn = 1;
 	}
 }
 
@@ -520,8 +520,8 @@ pub fn draw_framed(
 		level = 3;
 	}
 	let (race, era) = {
-		let p = player(cx.gs, owner);
-		(p.race, p.era)
+		let leader = player(cx.gs, owner);
+		(leader.race, leader.era)
 	};
 	let group = scenario::civilization(cx.gs, race).culture_group;
 	let sprite = cx.ui.city_sprites[((era + level * 4) * 5 + group) as usize];

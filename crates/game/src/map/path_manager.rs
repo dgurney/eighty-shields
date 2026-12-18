@@ -24,9 +24,12 @@ const STR_HAVE_RESOURCE_NO_UNIT: &[u8] = b"HAVE_RESOURCE_NO_UNIT";
 
 /// The game's map's tile at a city's place, by map_tile.
 fn tile_of(gs: &GameState, city: CityRef) -> TileRef {
-	let c = &gs.cities[city];
+	let city_data = &gs.cities[city];
 	let map = &gs.scenario.map;
-	map.tile(gs, map.tile_index(i32::from(c.x), i32::from(c.y)))
+	map.tile(
+		gs,
+		map.tile_index(i32::from(city_data.x), i32::from(city_data.y)),
+	)
 }
 
 /// Before borders are assigned, founding a city on an existing road
@@ -58,11 +61,11 @@ impl ScenarioTrade {
 		}
 		let mut explored = u32::MAX;
 		for i in 0..i32::from(map.tile_count) {
-			let t = &gs.tiles[map.tile_unchecked(i)];
-			if t.territory() != 0 || t.has_colony() || t.connected_city != [-1; 32] {
+			let tile = &gs.tiles[map.tile_unchecked(i)];
+			if tile.territory() != 0 || tile.has_colony() || tile.connected_city != [-1; 32] {
 				return None;
 			}
-			explored &= t.explored;
+			explored &= tile.explored;
 		}
 		// With no borders or blockades, a known water or city tile
 		// is passable to every player with both navigation abilities.
@@ -310,27 +313,39 @@ fn connection_mut(net: &mut PathManager, i: i32, j: i32) -> &mut i32 {
 /// A sea search has no unit. Which steps it can take depends only on the
 /// player, the flags and the map, all fixed for this pass. If an exhausted
 /// search reached a but missed b, no route from a can lead to b either.
-fn sea_route_ruled_out(gs: &GameState, player: i32, flags: u32, a: CityRef, b: CityRef) -> bool {
+fn sea_route_ruled_out(
+	gs: &GameState,
+	player: i32,
+	flags: u32,
+	origin: CityRef,
+	destination: CityRef,
+) -> bool {
 	let net = &gs.path_manager;
 	if net.key_player != player || net.key_flags != flags {
 		return false;
 	}
 	let reached = |city: CityRef| {
-		let c = &gs.cities[city];
-		net.next_direction(i32::from(c.x), i32::from(c.y), 1) != 0
+		let city_data = &gs.cities[city];
+		net.next_direction(i32::from(city_data.x), i32::from(city_data.y), 1) != 0
 	};
 	let frontier = net.kept_frontier.as_ref().expect("a kept sea search");
-	frontier[0].next == 0 && reached(a) && !reached(b)
+	frontier[0].next == 0 && reached(origin) && !reached(destination)
 }
 
-fn sea_route(cx: &mut Cx<'_>, player: i32, flags: u32, a: CityRef, b: CityRef) -> bool {
-	let (a, b) = (&cx.gs.cities[a], &cx.gs.cities[b]);
+fn sea_route(
+	cx: &mut Cx<'_>,
+	player: i32,
+	flags: u32,
+	origin: CityRef,
+	destination: CityRef,
+) -> bool {
+	let (origin, destination) = (&cx.gs.cities[origin], &cx.gs.cities[destination]);
 	PathManager::compute_path(
 		cx,
-		i32::from(a.x),
-		i32::from(a.y),
-		i32::from(b.x),
-		i32::from(b.y),
+		i32::from(origin.x),
+		i32::from(origin.y),
+		i32::from(destination.x),
+		i32::from(destination.y),
 		None,
 		player,
 		flags,
@@ -479,8 +494,8 @@ impl PathManager {
 					}
 					continue;
 				}
-				let c = &cx.gs.cities[a];
-				Self::connect_roads(cx, i32::from(c.x), i32::from(c.y), player);
+				let city_data = &cx.gs.cities[a];
+				Self::connect_roads(cx, i32::from(city_data.x), i32::from(city_data.y), player);
 			}
 		}
 	}
@@ -513,9 +528,9 @@ impl PathManager {
 
 	pub(super) fn rebuild_trade(cx: &mut Cx<'_>, avoid_enemy_units: bool, quiet: bool) {
 		let mut players = 0;
-		for p in 1..Leader::COUNT {
-			if in_game(cx.gs, p) {
-				players |= 1 << p;
+		for player in 1..Leader::COUNT {
+			if in_game(cx.gs, player) {
+				players |= 1 << player;
 			}
 		}
 		rebuild_connections(cx, players, avoid_enemy_units);
@@ -575,13 +590,13 @@ impl PathManager {
 	/// player's roads to that city searched again where its neighbours on
 	/// them may be split without it. Then the resources.
 	pub fn modify_road_net(cx: &mut Cx<'_>, x: i32, y: i32) {
-		for p in 1u32..32 {
+		for player in 1u32..32 {
 			let gs = &*cx.gs;
-			if gs.game.active_players & 1u32 << (gs.players[p as usize].id as u32 & 31) == 0 {
+			if gs.game.active_players & 1u32 << (gs.players[player as usize].id as u32 & 31) == 0 {
 				continue;
 			}
-			let pi = p as usize;
-			let reached = |gs: &GameState, t: TileRef| gs.tiles[t].connected_city[pi];
+			let pi = player as usize;
+			let reached = |gs: &GameState, tile: TileRef| gs.tiles[tile].connected_city[pi];
 			let here = gs.scenario.map.tile_at(gs, x, y);
 			if !gs.tiles[here].has_road(gs, 0) {
 				let city = i32::from(reached(gs, here));
@@ -591,10 +606,10 @@ impl PathManager {
 				let mut same = [false; 9];
 				let mut count = 1;
 				for d in 1..9 {
-					let o = offset_of(d);
+					let offset = offset_of(d);
 					let map = &gs.scenario.map;
-					let nx = map.wrap_x(x + o.dx);
-					let ny = map.wrap_y(y + o.dy);
+					let nx = map.wrap_x(x + offset.dx);
+					let ny = map.wrap_y(y + offset.dy);
 					if nx >= 0
 						&& nx < map.width
 						&& ny >= 0
@@ -606,7 +621,7 @@ impl PathManager {
 					}
 				}
 				if count > 2 && !ring_joined(&same) {
-					PathManager::compute_city_net(cx, p as i32, true, false, city);
+					PathManager::compute_city_net(cx, player as i32, true, false, city);
 					continue;
 				}
 				cx.gs.tiles[here].connected_city[pi] = -1;
@@ -621,11 +636,11 @@ impl PathManager {
 			let mut searched = false;
 			let mut d = 1;
 			while d < 9 && !searched {
-				let o = offset_of(d);
+				let offset = offset_of(d);
 				d += 1;
 				let map = &cx.gs.scenario.map;
-				let mut nx = x + o.dx;
-				let mut ny = y + o.dy;
+				let mut nx = x + offset.dx;
+				let mut ny = y + offset.dy;
 				if map.wrap_flags & Civ3World::WRAPS_X != 0 {
 					if nx < 0 {
 						nx += map.width;
@@ -644,11 +659,11 @@ impl PathManager {
 					continue;
 				}
 				let gs = &*cx.gs;
-				let t = gs.scenario.map.tile_at(gs, nx, ny);
-				if !gs.tiles[t].is_trade_road(gs, p as u8) {
+				let tile = gs.scenario.map.tile_at(gs, nx, ny);
+				if !gs.tiles[tile].is_trade_road(gs, player as u8) {
 					continue;
 				}
-				let there = i32::from(reached(gs, t));
+				let there = i32::from(reached(gs, tile));
 				if first == -1 {
 					first = there;
 				}
@@ -668,17 +683,17 @@ impl PathManager {
 					continue;
 				}
 				for i in 0..u32::from(cx.gs.scenario.map.tile_count) {
-					let t = cx.gs.scenario.map.tile(cx.gs, i as i32);
-					if i32::from(cx.gs.tiles[t].connected_city[pi]) == there {
-						cx.gs.tiles[t].connected_city[pi] = first as i16;
+					let tile = cx.gs.scenario.map.tile(cx.gs, i as i32);
+					if i32::from(cx.gs.tiles[tile].connected_city[pi]) == there {
+						cx.gs.tiles[tile].connected_city[pi] = first as i16;
 					}
 				}
-				if *connection(&cx.gs.path_manager, first, there) as u32 & 1u32 << p == 0 {
-					PathManager::connect_cities(cx.gs, p as i32, first, there);
+				if *connection(&cx.gs.path_manager, first, there) as u32 & 1u32 << player == 0 {
+					PathManager::connect_cities(cx.gs, player as i32, first, there);
 				}
 			}
 			if searched {
-				PathManager::compute_city_net(cx, p as i32, true, false, -1);
+				PathManager::compute_city_net(cx, player as i32, true, false, -1);
 				continue;
 			}
 			cx.gs.tiles[here].connected_city[pi] = first as i16;
@@ -744,20 +759,20 @@ impl PathManager {
 		for i in 0..tiles {
 			let gs = &*cx.gs;
 			let tile = gs.scenario.map.tile(gs, i);
-			let t = &gs.tiles[tile];
-			let owner: u8 = if t.has_colony() {
-				t.satellite_owner(gs) as u32 as u8
+			let tile_data = &gs.tiles[tile];
+			let owner: u8 = if tile_data.has_colony() {
+				tile_data.satellite_owner(gs) as u32 as u8
 			} else {
-				t.territory()
+				tile_data.territory()
 			};
 			if owner == 0 {
 				continue;
 			}
-			let city = i32::from(t.connected_city[usize::from(owner)]);
+			let city = i32::from(tile_data.connected_city[usize::from(owner)]);
 			if city == -1 {
 				continue;
 			}
-			let good = i32::from(t.resource_visible_to(gs, i32::from(owner)) as u8);
+			let good = i32::from(tile_data.resource_visible_to(gs, i32::from(owner)) as u8);
 			if good >= gs.scenario.resource_count || !tradable(gs, good) {
 				continue;
 			}
@@ -859,17 +874,17 @@ impl PathManager {
 		text_param(cx, 0, &name);
 		let name = city_name(cx.gs, strategic_city);
 		text_param(cx, 1, &name);
-		for t in 0..cx.gs.scenario.unit_type_count {
+		for unit_type in 0..cx.gs.scenario.unit_type_count {
 			for r in 0..3 {
-				if scenario::unit_type(cx.gs, t).required_resources[r] != strategic {
+				if scenario::unit_type(cx.gs, unit_type).required_resources[r] != strategic {
 					continue;
 				}
 				let city = find_city(&cx.gs.city_list, strategic_city)
 					.expect("the city told of the resource");
-				if !City::can_build_unit(cx.gs, city, t, true, false) {
+				if !City::can_build_unit(cx.gs, city, unit_type, true, false) {
 					continue;
 				}
-				let name = scenario::unit_type(cx.gs, t).name.view().to_vec();
+				let name = scenario::unit_type(cx.gs, unit_type).name.view().to_vec();
 				text_param(cx, 2, &name);
 				show(cx, &mut popup, STR_HAVE_RESOURCE);
 				popup.release(cx);
@@ -1061,8 +1076,8 @@ const ITEM_LUXURY: i32 = 6;
 const TOLD_LUXURY: u32 = 0x40;
 const TOLD_STRATEGIC: u32 = 0x20;
 
-fn in_game(gs: &GameState, p: u32) -> bool {
-	gs.game.active_players & 1u32 << (gs.players[p as usize].id as u32 & 31) != 0
+fn in_game(gs: &GameState, player_slot: u32) -> bool {
+	gs.game.active_players & 1u32 << (gs.players[player_slot as usize].id as u32 & 31) != 0
 }
 
 fn tradable(gs: &GameState, good: i32) -> bool {

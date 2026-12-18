@@ -335,26 +335,30 @@ fn a_city_and_its_citizens() {
 	let me = cities.insert(City::default());
 	let a = citizens.insert(Citizen::default());
 	let b = citizens.insert(Citizen::default());
-	let c = &mut cities[me];
-	c.io.vtable = vtable!(CITY_VTABLE);
-	c.item_vtable = vtable!(CITY_ITEM_VTABLE);
-	c.buildings.io.vtable = vtable!(BUILDING_INFO_VTABLE);
-	c.citizens.vtable = vtable!(CITIZEN_TRASH_ARRAY_VTABLE);
-	c.plague.io.vtable = vtable!(CITY_PLAGUE_VTABLE);
-	c.founded.io.vtable = vtable!(GAME_DATE_VTABLE);
-	c.improvements.io.vtable = vtable!(BITMAP_VTABLE);
-	c.improvements_too.io.vtable = vtable!(BITMAP_VTABLE);
-	c.population.io.vtable = vtable!(POPULATION_DATA_VTABLE);
-	c.animation.vtable = vtable!(ANIMATION_VTABLE);
-	c.animation.status.vtable = vtable!(ANIMATION_STATUS_VTABLE);
-	c.animation.flags.vtable = vtable!(ANIMATION_FLAGS_VTABLE);
-	(c.id, c.x, c.y, c.owner, c.food, c.status) = (4, 3, -5, 1, -2, 0x10);
-	c.name = text(b"Ur\x01");
-	(c.owner_padding[0], c.teleports, c.old_founding_year) = (7, 3, 9);
-	c.io.block_begin = within(me, original_offset!(City, "id"));
-	c.io.block_end = within(me, original_offset!(City, "extra_shields"));
-	c.buildings.count = 2;
-	c.buildings.entries = Some(vec![
+	let city = &mut cities[me];
+	city.io.vtable = vtable!(CITY_VTABLE);
+	city.item_vtable = vtable!(CITY_ITEM_VTABLE);
+	city.buildings.io.vtable = vtable!(BUILDING_INFO_VTABLE);
+	city.citizens.vtable = vtable!(CITIZEN_TRASH_ARRAY_VTABLE);
+	city.plague.io.vtable = vtable!(CITY_PLAGUE_VTABLE);
+	city.founded.io.vtable = vtable!(GAME_DATE_VTABLE);
+	city.improvements.io.vtable = vtable!(BITMAP_VTABLE);
+	city.improvements_too.io.vtable = vtable!(BITMAP_VTABLE);
+	city.population.io.vtable = vtable!(POPULATION_DATA_VTABLE);
+	city.animation.vtable = vtable!(ANIMATION_VTABLE);
+	city.animation.status.vtable = vtable!(ANIMATION_STATUS_VTABLE);
+	city.animation.flags.vtable = vtable!(ANIMATION_FLAGS_VTABLE);
+	(city.id, city.x, city.y, city.owner, city.food, city.status) = (4, 3, -5, 1, -2, 0x10);
+	city.name = text(b"Ur\x01");
+	(
+		city.owner_padding[0],
+		city.teleports,
+		city.old_founding_year,
+	) = (7, 3, 9);
+	city.io.block_begin = within(me, original_offset!(City, "id"));
+	city.io.block_end = within(me, original_offset!(City, "extra_shields"));
+	city.buildings.count = 2;
+	city.buildings.entries = Some(vec![
 		BuildingEntry {
 			year: -4000,
 			civ: 1,
@@ -366,10 +370,10 @@ fn a_city_and_its_citizens() {
 			culture: 0,
 		},
 	]);
-	c.timer_count = 1;
-	c.timer_vector = intvector(&[12, 0], 1);
-	(c.founded.year, c.founded.unit) = (-3000, 1);
-	c.citizens.slots = Some(vec![
+	city.timer_count = 1;
+	city.timer_vector = intvector(&[12, 0], 1);
+	(city.founded.year, city.founded.unit) = (-3000, 1);
+	city.citizens.slots = Some(vec![
 		TrashSlot {
 			next_free: -1,
 			item: Some(a),
@@ -384,10 +388,10 @@ fn a_city_and_its_citizens() {
 		},
 	]);
 	(
-		c.citizens.capacity,
-		c.citizens.last,
-		c.citizens.free_head,
-		c.citizens.free_count,
+		city.citizens.capacity,
+		city.citizens.last,
+		city.citizens.free_head,
+		city.citizens.free_count,
 	) = (3, 2, 1, 1);
 	for (z, index) in [(a, 0), (b, 2)] {
 		let z = &mut citizens[z];
@@ -508,19 +512,19 @@ fn a_map_and_its_tiles() {
 		tiles[t].vtable = vtable!(TILE_VTABLE);
 		tiles[t].io.vtable = vtable!(TILE_DATAIO_VTABLE);
 	}
-	let t = &mut tiles[t0];
-	t.effect = Some(loose(1));
+	let tile = &mut tiles[t0];
+	tile.effect = Some(loose(1));
 	(
-		t.territory_padding,
-		t.resource,
-		t.city_index,
-		t.connected_city[31],
+		tile.territory_padding,
+		tile.resource,
+		tile.city_index,
+		tile.connected_city[31],
 	) = (5, -1, 4, -1);
-	t.io.block_begin = within(t0, original_offset!(Tile, "rivers"));
-	t.io.block_end = within(t0, original_offset!(Tile, "volcano_state"));
-	let t = &mut tiles[t2];
-	(t.flags[1], t.explored, t.seen_overlays[0]) = (0x2200, 0x8000_0000, 0xff);
-	t.io.block_begin = within(t0, original_offset!(Tile, "flags"));
+	tile.io.block_begin = within(t0, original_offset!(Tile, "rivers"));
+	tile.io.block_end = within(t0, original_offset!(Tile, "volcano_state"));
+	let tile = &mut tiles[t2];
+	(tile.flags[1], tile.explored, tile.seen_overlays[0]) = (0x2200, 0x8000_0000, 0xff);
+	tile.io.block_begin = within(t0, original_offset!(Tile, "flags"));
 	let mut m = Box::new(Civ3World::default());
 	m.vtable = vtable!(CIV3_WORLD_VTABLE);
 	m.world_record.vtable = vtable!(MAP_IO_VTABLE);
@@ -554,30 +558,35 @@ fn game_state_game() -> (Box<EngineState>, Box<GameState>) {
 	use civ3_base::symbols::globals::GAME;
 	use civ3_game::game::Game;
 	let (es, mut gs) = state();
-	let g = &mut gs.game;
-	g.io.vtable = vtable!(GAME_VTABLE);
-	g.date.io.vtable = vtable!(GAME_DATE_VTABLE);
-	g.plague.io.vtable = vtable!(PLAGUE_INFO_VTABLE);
-	g.plague.start.io.vtable = vtable!(GAME_DATE_VTABLE);
-	g.plague.checked.io.vtable = vtable!(GAME_DATE_VTABLE);
-	(g.turn, g.difficulty, g.human_players, g.random.state) = (12, -1, 2, 0xdead_beef);
-	g.password = text(b"pw");
-	g.io.block_begin = global(GAME, original_offset!(Game, "save_id"));
-	g.io.block_end = global(GAME, original_offset!(Game, "gold_for_capture"));
-	g.date.io.block_begin = global(GAME, original_offset!(Game, "date.text"));
-	g.date.io.block_end = global(GAME, original_offset!(Game, "date.date_marker"));
-	(g.date.year, g.date.date_marker) = (-4000, 77);
-	g.plague.start.io.block_begin = global(GAME, original_offset!(Game, "plague.start.text"));
-	g.plague.io.block_begin = global(GAME, original_offset!(Game, "plague.record_version"));
-	g.continent_count = 2;
-	g.cities_per_continent = Some(vec![1, -1]);
-	g.players_with_tech = Some(vec![3]);
-	g.wonder_cities = Some(vec![-1, 9]);
-	g.wonders_built = Some(vec![0, 1]);
-	g.building_governor_flags = Some(vec![4, 5]);
-	g.unit_governor_flags = Some(vec![6]);
-	g.unit_governor_flags_often = Some(vec![0]);
-	g.tech_governor_flags = Some(vec![-8]);
+	let game = &mut gs.game;
+	game.io.vtable = vtable!(GAME_VTABLE);
+	game.date.io.vtable = vtable!(GAME_DATE_VTABLE);
+	game.plague.io.vtable = vtable!(PLAGUE_INFO_VTABLE);
+	game.plague.start.io.vtable = vtable!(GAME_DATE_VTABLE);
+	game.plague.checked.io.vtable = vtable!(GAME_DATE_VTABLE);
+	(
+		game.turn,
+		game.difficulty,
+		game.human_players,
+		game.random.state,
+	) = (12, -1, 2, 0xdead_beef);
+	game.password = text(b"pw");
+	game.io.block_begin = global(GAME, original_offset!(Game, "save_id"));
+	game.io.block_end = global(GAME, original_offset!(Game, "gold_for_capture"));
+	game.date.io.block_begin = global(GAME, original_offset!(Game, "date.text"));
+	game.date.io.block_end = global(GAME, original_offset!(Game, "date.date_marker"));
+	(game.date.year, game.date.date_marker) = (-4000, 77);
+	game.plague.start.io.block_begin = global(GAME, original_offset!(Game, "plague.start.text"));
+	game.plague.io.block_begin = global(GAME, original_offset!(Game, "plague.record_version"));
+	game.continent_count = 2;
+	game.cities_per_continent = Some(vec![1, -1]);
+	game.players_with_tech = Some(vec![3]);
+	game.wonder_cities = Some(vec![-1, 9]);
+	game.wonders_built = Some(vec![0, 1]);
+	game.building_governor_flags = Some(vec![4, 5]);
+	game.unit_governor_flags = Some(vec![6]);
+	game.unit_governor_flags_often = Some(vec![0]);
+	game.tech_governor_flags = Some(vec![-8]);
 	(es, gs)
 }
 
@@ -619,20 +628,20 @@ fn the_scenario() {
 	use civ3_base::symbols::globals::SCENARIO;
 	use civ3_game::scenario::Scenario;
 	let (_es, mut gs) = state();
-	let s = &mut *gs.scenario;
-	s.io.vtable = vtable!(SCENARIO_VTABLE);
-	s.map.vtable = vtable!(CIV3_WORLD_VTABLE);
-	s.map.world_record.vtable = vtable!(MAP_IO_VTABLE);
-	s.map.landmasses.vtable = vtable!(CONTINENT_TRASH_ARRAY_VTABLE);
-	s.map.renderer.surface.buffer_vtable.vtable = vtable!(CIV3_PAINTER_VTABLE);
-	s.rules.vtable = vtable!(RULES_VTABLE);
-	s.rules_kind = 1;
-	s.path = text(b"Conquests\\Scenarios\\x");
-	s.building_count = 2;
+	let scenario = &mut *gs.scenario;
+	scenario.io.vtable = vtable!(SCENARIO_VTABLE);
+	scenario.map.vtable = vtable!(CIV3_WORLD_VTABLE);
+	scenario.map.world_record.vtable = vtable!(MAP_IO_VTABLE);
+	scenario.map.landmasses.vtable = vtable!(CONTINENT_TRASH_ARRAY_VTABLE);
+	scenario.map.renderer.surface.buffer_vtable.vtable = vtable!(CIV3_PAINTER_VTABLE);
+	scenario.rules.vtable = vtable!(RULES_VTABLE);
+	scenario.rules_kind = 1;
+	scenario.path = text(b"Conquests\\Scenarios\\x");
+	scenario.building_count = 2;
 	let mut buildings = vec![biq::building::Building::default(); 2];
 	buildings[1].cost = 30;
-	s.buildings = Some(buildings);
-	s.government_count = 1;
+	scenario.buildings = Some(buildings);
+	scenario.government_count = 1;
 	let mut government = biq::government::GovernmentType {
 		vtable: vtable!(GOVERNMENT_TYPE_VTABLE),
 		relation_count: 2,
@@ -650,8 +659,8 @@ fn the_scenario() {
 			resistance_modifier: -3,
 		},
 	]);
-	s.governments = Some(vec![government]);
-	s.civilization_count = 1;
+	scenario.governments = Some(vec![government]);
+	scenario.civilization_count = 1;
 	let mut civ = biq::civilization::GameRace {
 		vtable: vtable!(GAME_RACE_VTABLE),
 		city_name_count: 2,
@@ -663,8 +672,8 @@ fn the_scenario() {
 		Default::default(),
 	]);
 	civ.scientific_leaders = Some(vec![Default::default()]);
-	s.civilizations = Some(vec![civ]);
-	s.leader_count = 1;
+	scenario.civilizations = Some(vec![civ]);
+	scenario.leader_count = 1;
 	let mut leader = biq::leader::LeaderInfo {
 		start_unit_count: 1,
 		start_tech_count: 0,
@@ -675,32 +684,32 @@ fn the_scenario() {
 		unit_type: 7,
 	}]);
 	leader.start_techs = Some(vec![0]);
-	s.leaders = Some(vec![leader]);
-	s.terrain_count = 1;
+	scenario.leaders = Some(vec![leader]);
+	scenario.terrain_count = 1;
 	let mut terrain = biq::terrain::TerrainInfo {
 		resource_count: 9,
 		..Default::default()
 	};
 	terrain.resource_bits = Some(vec![0x81, 0x01]);
-	s.terrains = Some(vec![terrain]);
+	scenario.terrains = Some(vec![terrain]);
 	// A count below 0 reads none of what the array holds.
-	s.rules.spaceship_part_count = -1;
-	s.rules.spaceship_parts = Some(Vec::new());
-	s.rules.culture_level_count = 1;
-	s.rules.culture_level_names = Some(vec![Default::default()]);
-	s.game_setup.playable_civ_count = 2;
-	s.game_setup.playable_civs = Some(vec![1, 2]);
+	scenario.rules.spaceship_part_count = -1;
+	scenario.rules.spaceship_parts = Some(Vec::new());
+	scenario.rules.culture_level_count = 1;
+	scenario.rules.culture_level_names = Some(vec![Default::default()]);
+	scenario.game_setup.playable_civ_count = 2;
+	scenario.game_setup.playable_civs = Some(vec![1, 2]);
 	// More records counted than the table holds.
-	s.tech_count = 3;
-	s.techs = Some(vec![Default::default()]);
-	s.unit_type_count = 1;
-	s.unit_types = Some(vec![Default::default()]);
-	s.era_count = -1;
-	s.flavors = Some(Box::default());
-	s.battle_manager.attacker = Some(loose(1));
-	s.battle_manager.attacker_x = -1;
-	s.io.block_begin = global(SCENARIO, original_offset!(Scenario, "biq_size"));
-	s.io.block_end = global(SCENARIO, original_offset!(Scenario, "file"));
+	scenario.tech_count = 3;
+	scenario.techs = Some(vec![Default::default()]);
+	scenario.unit_type_count = 1;
+	scenario.unit_types = Some(vec![Default::default()]);
+	scenario.era_count = -1;
+	scenario.flavors = Some(Box::default());
+	scenario.battle_manager.attacker = Some(loose(1));
+	scenario.battle_manager.attacker_x = -1;
+	scenario.io.block_begin = global(SCENARIO, original_offset!(Scenario, "biq_size"));
+	scenario.io.block_end = global(SCENARIO, original_offset!(Scenario, "file"));
 	compare(include_str!("value_hash_test/scenario.txt"), |h| {
 		h.group("scenario", |h| gs.scenario.visit_in(h, &gs.tiles));
 	});
@@ -709,10 +718,10 @@ fn the_scenario() {
 #[test]
 fn the_trade_network() {
 	let (_es, mut gs) = state();
-	let u = gs.units.insert(Unit::default());
+	let unit = gs.units.insert(Unit::default());
 	let t = &mut gs.path_manager;
 	t.vtable = vtable!(PATH_MANAGER_VTABLE);
-	t.key_unit = Some(u);
+	t.key_unit = Some(unit);
 	(t.key_x, t.key_y, t.key_player) = (3, -4, 2);
 	t.kept_count = 1;
 	t.kept_steps = Some(vec![
@@ -736,7 +745,7 @@ fn the_trade_network() {
 			tile_count: 2,
 			..Default::default()
 		});
-		h.object(ObjectKey::of(u), "unit", -1, 12);
+		h.object(ObjectKey::of(unit), "unit", -1, 12);
 		h.field("path_manager", &gs.path_manager);
 	});
 }
@@ -824,13 +833,13 @@ fn the_tiles_units_and_the_unit_list() {
 		TileUnitSlot { next: 0, unit: 5 },
 	]);
 	(tu.capacity, tu.last, tu.no_unit) = (2, 1, -1);
-	let u = gs.units.insert(Unit::default());
+	let unit_ref = gs.units.insert(Unit::default());
 	let units = &mut gs.unit_list;
 	units.vtable = vtable!(UNIT_TRASH_ARRAY_VTABLE);
 	units.slots = Some(vec![
 		TrashSlot {
 			next_free: -1,
-			item: Some(u),
+			item: Some(unit_ref),
 		},
 		TrashSlot {
 			next_free: 2,
@@ -850,7 +859,7 @@ fn the_tiles_units_and_the_unit_list() {
 	) = (3, 0, 1, 1);
 	compare(include_str!("value_hash_test/lists.txt"), |h| {
 		h.field("tile_units", &gs.tile_units);
-		h.object(ObjectKey::of(u), "unit", -1, 0);
+		h.object(ObjectKey::of(unit_ref), "unit", -1, 0);
 		h.field("unit_list", &gs.unit_list);
 	});
 }

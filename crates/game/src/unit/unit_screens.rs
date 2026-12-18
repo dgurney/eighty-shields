@@ -40,22 +40,23 @@ fn wake_up(cx: &mut Cx<'_>, unit: UnitRef) {
 	if cx.gs.units[unit].stack_move != 0 {
 		Unit::remove_from_stack(cx, unit);
 	}
-	let u = &cx.gs.units[unit];
-	let ship = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitPrototype::SEA;
-	let watching = ship && (u.orders == Unit::FORTIFIED || u.orders == Unit::AIR_SUPERIORITY);
+	let unit_data = &cx.gs.units[unit];
+	let ship = scenario::unit_type(cx.gs, unit_data.r#type).unit_class == UnitPrototype::SEA;
+	let watching =
+		ship && (unit_data.orders == Unit::FORTIFIED || unit_data.orders == Unit::AIR_SUPERIORITY);
 	Unit::ai_wake(cx, unit);
 	if watching {
 		Unit::spot_all(cx, unit, false, false, true);
 	}
-	let u = &cx.gs.units[unit];
-	if u.container != -1 {
+	let unit_data = &cx.gs.units[unit];
+	if unit_data.container != -1 {
 		let map = &cx.gs.scenario.map;
 		let index = (((map.width >> 1) as u32)
-			.wrapping_mul(u.y as u32)
-			.wrapping_add((u.x as u32 & 0xFFFF) >> 1)
+			.wrapping_mul(unit_data.y as u32)
+			.wrapping_add((unit_data.x as u32 & 0xFFFF) >> 1)
 			& 0xFFFF) as i32;
 		let here = map.tile(cx.gs, index);
-		let sea = scenario::unit_type(cx.gs, u.r#type).unit_class == UnitPrototype::SEA;
+		let sea = scenario::unit_type(cx.gs, unit_data.r#type).unit_class == UnitPrototype::SEA;
 		if cx.gs.tiles[here].is_water() == sea {
 			Unit::exit_transport(cx, unit, -1, -1);
 		}
@@ -148,9 +149,9 @@ impl Unit {
 pub fn icon_index(cx: &mut Cx<'_>, r#type: i32, player: i32, flags: u32) -> i32 {
 	let mut name = FixedString::<260>::new();
 	let file = Scenario::resolve(cx, STR_PEDIA_ICONS, true).to_vec();
-	let t = scenario::unit_type(cx.gs, r#type);
-	let entry = t.civilopedia_entry;
-	let icon = t.icon;
+	let prototype = scenario::unit_type(cx.gs, r#type);
+	let entry = prototype.civilopedia_entry;
+	let icon = prototype.icon;
 	let start = |name: &mut FixedString<260>| {
 		name.assign(STR_UNIT_ICON);
 		name.append(entry.view());

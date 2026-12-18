@@ -94,18 +94,18 @@ fn write_city_record(
 	range: &SavedRange,
 	bytes: &mut [u8],
 ) -> u32 {
-	let c = &mut gs.cities[city];
-	let mut io = c.io;
-	let n = write_record_at(&mut io, place_of(city), &*c, range, bytes);
-	c.io = io;
+	let city_data = &mut gs.cities[city];
+	let mut io = city_data.io;
+	let n = write_record_at(&mut io, place_of(city), &*city_data, range, bytes);
+	city_data.io = io;
 	n
 }
 
 fn read_city_record(gs: &mut GameState, city: CityRef, range: &SavedRange, bytes: &[u8]) -> u32 {
-	let c = &mut gs.cities[city];
-	let mut io = c.io;
-	let n = read_record_at(&mut io, place_of(city), &mut *c, range, bytes);
-	c.io = io;
+	let city_data = &mut gs.cities[city];
+	let mut io = city_data.io;
+	let n = read_record_at(&mut io, place_of(city), &mut *city_data, range, bytes);
+	city_data.io = io;
 	n
 }
 
@@ -273,8 +273,8 @@ impl City {
 			return 0;
 		}
 		written += n;
-		let c = &mut cx.gs.cities[city];
-		c.timer_count = timer_size(c);
+		let city_data = &mut cx.gs.cities[city];
+		city_data.timer_count = timer_size(city_data);
 		let n = write_city_record(
 			cx.gs,
 			city,
@@ -285,12 +285,12 @@ impl City {
 			return 0;
 		}
 		written += n;
-		let c = &cx.gs.cities[city];
-		for k in 0..c.timer_count {
+		let city_data = &cx.gs.cities[city];
+		for k in 0..city_data.timer_count {
 			let at = written as usize;
-			store(bytes, at, c.io.fourcc);
+			store(bytes, at, city_data.io.fourcc);
 			store(bytes, at + 4, 4i32);
-			store(bytes, at + 8, c.timer_vector.items()[k as usize]);
+			store(bytes, at + 8, city_data.timer_vector.items()[k as usize]);
 			written += TIMER_RECORD_SIZE;
 		}
 		part(cx, &mut CityPlagueOf(city), bytes, &mut written);
@@ -342,8 +342,8 @@ impl City {
 		read += n;
 		{
 			// The copy keeps its own vtable.
-			let c = &mut cx.gs.cities[city];
-			let (improvements, too) = (&c.improvements, &mut c.improvements_too);
+			let city_data = &mut cx.gs.cities[city];
+			let (improvements, too) = (&city_data.improvements, &mut city_data.improvements_too);
 			too.io = DataIOBase {
 				vtable: too.io.vtable,
 				..improvements.io
@@ -375,8 +375,8 @@ impl City {
 			cx.gs.cities[city].teleports = 0;
 		}
 		if cx.gs.cities[city].record_version >= 2 {
-			let c = &mut cx.gs.cities[city];
-			c.timer_count = timer_size(c);
+			let city_data = &mut cx.gs.cities[city];
+			city_data.timer_count = timer_size(city_data);
 			let n = read_city_record(cx.gs, city, &TIMER_COUNT_BLOCK, save_tail(bytes, read));
 			if n == 0 {
 				return 0;
@@ -384,15 +384,15 @@ impl City {
 			read += n;
 			for k in 0..cx.gs.cities[city].timer_count {
 				let record = save_tail(bytes, read);
-				let c = &mut cx.gs.cities[city];
-				let Some(recorded) = c.io.payload_size(record) else {
+				let city_data = &mut cx.gs.cities[city];
+				let Some(recorded) = city_data.io.payload_size(record) else {
 					return 0;
 				};
-				c.io.size = 4;
+				city_data.io.size = 4;
 				// A record past the city's timers is read and not kept,
 				// where the original writes its value past the vector's
 				// block.
-				if let Some(timer) = c.timer_vector.items_mut().get_mut(k as usize) {
+				if let Some(timer) = city_data.timer_vector.items_mut().get_mut(k as usize) {
 					*timer = 0;
 					let held = recorded.min(4);
 					let mut payload = save_block(bytes, read + DataIOBase::HEADER as u32, held);
@@ -404,9 +404,9 @@ impl City {
 			}
 		} else {
 			let count = cx.gs.scenario.building_count as u32;
-			let c = &mut cx.gs.cities[city];
-			let vector = &mut c.timer_vector;
-			c.timer_count = count as i32;
+			let city_data = &mut cx.gs.cities[city];
+			let vector = &mut city_data.timer_vector;
+			city_data.timer_count = count as i32;
 			let size = if vector.first.is_some() {
 				vector.last
 			} else {
@@ -420,11 +420,11 @@ impl City {
 			} else if count < vector.size() {
 				vector.erase(count, vector.last);
 			}
-			for timer in c
+			for timer in city_data
 				.timer_vector
 				.items_mut()
 				.iter_mut()
-				.take(c.timer_count.max(0) as usize)
+				.take(city_data.timer_count.max(0) as usize)
 			{
 				*timer = 0;
 			}
@@ -672,16 +672,16 @@ fn ctpg_place(city: CityRef) -> BlockBound {
 
 /// The set-up: "CTPG", and its fields as a set-up leaves them, by a date of
 /// the frame's reset to the time scale's start.
-fn ctpg_init(gs: &GameState, p: &mut CityPlague) {
+fn ctpg_init(gs: &GameState, plague: &mut CityPlague) {
 	let frame = frame_place();
 	let mut date = GameDate::new(gs, frame.owner, frame.offset);
-	p.io.fourcc = record_code(STR_CTPG, true);
+	plague.io.fourcc = record_code(STR_CTPG, true);
 	date.reset_to_start(gs, frame.owner, frame.offset);
-	p.reserved = 0;
-	p.year = if date.year != 0 { date.year } else { 1 };
-	p.infected = 0;
-	p.losses = 0;
-	p.record_version = 1;
+	plague.reserved = 0;
+	plague.year = if date.year != 0 { date.year } else { 1 };
+	plague.infected = 0;
+	plague.losses = 0;
+	plague.record_version = 1;
 }
 
 impl CityPlague {

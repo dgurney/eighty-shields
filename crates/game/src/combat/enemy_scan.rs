@@ -28,12 +28,12 @@ fn tile(gs: &GameState, x: u32, y: u32) -> TileRef {
 	map.tile(gs, index as i32)
 }
 
-fn landmass(gs: &GameState, t: TileRef) -> i16 {
-	gs.tiles[t].continent()
+fn landmass(gs: &GameState, tile: TileRef) -> i16 {
+	gs.tiles[tile].continent()
 }
 
-fn has_camp(gs: &GameState, t: TileRef, player: u32) -> bool {
-	gs.tiles[t].has_barbarian_camp(player)
+fn has_camp(gs: &GameState, tile: TileRef, player: u32) -> bool {
+	gs.tiles[tile].has_barbarian_camp(player)
 }
 
 /// What a scan holds still: its arguments but the centre, and what it reads
@@ -89,15 +89,15 @@ fn scan_of(
 /// Whether the tile at (nx, ny), on the map and on the centre's landmass,
 /// holds an enemy the scan takes: the loop's body after its landmass test,
 /// which depends on nothing of the centre.
-fn verdict_of(gs: &mut GameState, s: &Scan, nx: u32, ny: u32, t: TileRef) -> bool {
-	let (id, bit) = (s.id, s.bit);
-	let tile = &gs.tiles[t];
-	if s.human && tile.explored & bit == 0 {
+fn verdict_of(gs: &mut GameState, scan: &Scan, nx: u32, ny: u32, tile_ref: TileRef) -> bool {
+	let (id, bit) = (scan.id, scan.bit);
+	let tile = &gs.tiles[tile_ref];
+	if scan.human && tile.explored & bit == 0 {
 		return false;
 	}
-	let mut in_sight = !s.human;
+	let mut in_sight = !scan.human;
 	let (x_at, y_at) = (nx as i32, ny as i32);
-	if s.human {
+	if scan.human {
 		in_sight = (tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon)
 			& bit
 			!= 0;
@@ -105,7 +105,7 @@ fn verdict_of(gs: &mut GameState, s: &Scan, nx: u32, ny: u32, t: TileRef) -> boo
 	let mut owner;
 	if in_sight {
 		let player = id as i32;
-		owner = if s.by_sight {
+		owner = if scan.by_sight {
 			combat_occupier_at(gs, x_at, y_at, player, true)
 		} else {
 			occupier_at(gs, x_at, y_at, player, true)
@@ -119,7 +119,7 @@ fn verdict_of(gs: &mut GameState, s: &Scan, nx: u32, ny: u32, t: TileRef) -> boo
 			owner = building_owner_at(gs, x_at, y_at) as u32;
 		}
 		if owner == 0xFFFFFFFF {
-			if !has_camp(gs, t, id) {
+			if !has_camp(gs, tile_ref, id) {
 				return false;
 			}
 			owner = BARBARIANS;
@@ -128,19 +128,19 @@ fn verdict_of(gs: &mut GameState, s: &Scan, nx: u32, ny: u32, t: TileRef) -> boo
 	if owner == id {
 		return false;
 	}
-	let at_war = &gs.players[s.player as usize].at_war;
-	if s.at_war_only && at_war[owner as i32 as usize] == 0 {
+	let at_war = &gs.players[scan.player as usize].at_war;
+	if scan.at_war_only && at_war[owner as i32 as usize] == 0 {
 		return false;
 	}
-	if s.at_peace_only && at_war[owner as i32 as usize] != 0 {
+	if scan.at_peace_only && at_war[owner as i32 as usize] != 0 {
 		return false;
 	}
-	if !s.with_barbarians && owner == BARBARIANS {
+	if !scan.with_barbarians && owner == BARBARIANS {
 		return false;
 	}
-	if s.camps_need_units
+	if scan.camps_need_units
 		&& owner == BARBARIANS
-		&& has_camp(gs, t, BARBARIANS)
+		&& has_camp(gs, tile_ref, BARBARIANS)
 		&& count_units_at(gs, x_at, y_at, BARBARIANS, ANY, ANY, ANY) <= 1
 	{
 		return false;
@@ -148,9 +148,9 @@ fn verdict_of(gs: &mut GameState, s: &Scan, nx: u32, ny: u32, t: TileRef) -> boo
 	true
 }
 
-fn verdict_at(gs: &mut GameState, s: &Scan, nx: u32, ny: u32) -> bool {
+fn verdict_at(gs: &mut GameState, scan: &Scan, nx: u32, ny: u32) -> bool {
 	let t = tile(gs, nx, ny);
-	verdict_of(gs, s, nx, ny, t)
+	verdict_of(gs, scan, nx, ny, t)
 }
 
 /// The scan as the original makes it: the first `neighbours` tiles around
@@ -160,7 +160,7 @@ fn verdict_at(gs: &mut GameState, s: &Scan, nx: u32, ny: u32) -> bool {
 /// 0).
 fn scan_in_full(
 	gs: &mut GameState,
-	s: &Scan,
+	scan: &Scan,
 	x: u32,
 	y: u32,
 	neighbours: i32,
@@ -180,7 +180,7 @@ fn scan_in_full(
 			&& (nx as i32) < map.width
 			&& (ny as i32) >= 0
 			&& (ny as i32) < map.height;
-		if on_map && landmass(gs, tile(gs, nx, ny)) == home && verdict_at(gs, s, nx, ny) {
+		if on_map && landmass(gs, tile(gs, nx, ny)) == home && verdict_at(gs, scan, nx, ny) {
 			if let Some(f) = found {
 				*f = i;
 			}
@@ -191,12 +191,12 @@ fn scan_in_full(
 	i as u32 & 0xFFFFFF00
 }
 
-fn key_flags(s: &Scan) -> u32 {
-	u32::from(s.by_sight)
-		| u32::from(s.at_war_only) << 1
-		| u32::from(s.at_peace_only) << 2
-		| u32::from(s.with_barbarians) << 3
-		| u32::from(s.camps_need_units) << 4
+fn key_flags(scan: &Scan) -> u32 {
+	u32::from(scan.by_sight)
+		| u32::from(scan.at_war_only) << 1
+		| u32::from(scan.at_peace_only) << 2
+		| u32::from(scan.with_barbarians) << 3
+		| u32::from(scan.camps_need_units) << 4
 }
 
 impl BlockIndex {
@@ -220,10 +220,10 @@ impl BlockIndex {
 	}
 }
 
-fn restart_memo(m: &mut EnemyScanMemo, k: Key) {
-	m.restart(k);
-	let generation = m.generation;
-	m.blocks.on_restart(generation);
+fn restart_memo(memo: &mut EnemyScanMemo, k: Key) {
+	memo.restart(k);
+	let generation = memo.generation;
+	memo.blocks.on_restart(generation);
 }
 
 /// The blocks a span of one axis covers: one run, or two where it wraps
@@ -276,9 +276,9 @@ fn place(x: u32, y: u32) -> u32 {
 }
 
 /// A tile's landmass, asked once per generation.
-fn landmass_of(gs: &GameState, m: &mut EnemyScanMemo, i: u32) -> i16 {
-	let generation = m.generation;
-	let e = &mut m.entries[i as usize];
+fn landmass_of(gs: &GameState, memo: &mut EnemyScanMemo, i: u32) -> i16 {
+	let generation = memo.generation;
+	let e = &mut memo.entries[i as usize];
 	if e.landmass_generation != generation {
 		e.landmass = landmass(gs, gs.scenario.map.tile(gs, i as i32));
 		e.landmass_generation = generation;
@@ -289,18 +289,18 @@ fn landmass_of(gs: &GameState, m: &mut EnemyScanMemo, i: u32) -> i16 {
 /// A tile's verdict, asked once per generation.
 fn verdict_remembered(
 	gs: &mut GameState,
-	m: &mut EnemyScanMemo,
-	s: &Scan,
+	memo: &mut EnemyScanMemo,
+	scan: &Scan,
 	x: u32,
 	y: u32,
 	n: u32,
 ) -> u8 {
-	let generation = m.generation;
+	let generation = memo.generation;
 	let np = place(x, y);
-	let e = &mut m.entries[n as usize];
+	let e = &mut memo.entries[n as usize];
 	if e.verdict_generation != generation || e.verdict_place != np {
 		let t = gs.scenario.map.tile(gs, n as i32);
-		e.verdict = if verdict_of(gs, s, x, y, t) {
+		e.verdict = if verdict_of(gs, scan, x, y, t) {
 			verdict::YES
 		} else {
 			verdict::NO
@@ -323,53 +323,56 @@ fn index(gs: &GameState, x: u32, y: u32) -> u32 {
 /// written.
 fn scan_remembered(
 	gs: &mut GameState,
-	m: &mut EnemyScanMemo,
-	s: &Scan,
+	memo: &mut EnemyScanMemo,
+	scan: &Scan,
 	x: u32,
 	y: u32,
 	neighbours: i32,
 	found: &mut i32,
 ) -> u32 {
 	let key = Key {
-		player: Some(s.player),
-		flags: key_flags(s),
+		player: Some(scan.player),
+		flags: key_flags(scan),
 		neighbours,
 	};
-	if m.key != key {
-		restart_memo(m, key);
+	if memo.key != key {
+		restart_memo(memo, key);
 	}
 	let on_map = |px: u32, py: u32| {
-		(px as i32) >= 0 && (px as i32) < s.width && (py as i32) >= 0 && (py as i32) < s.height
+		(px as i32) >= 0
+			&& (px as i32) < scan.width
+			&& (py as i32) >= 0
+			&& (py as i32) < scan.height
 	};
 	if !on_map(x, y) {
 		let mut full_found = 0;
-		let word = scan_in_full(gs, s, x, y, neighbours, Some(&mut full_found));
+		let word = scan_in_full(gs, scan, x, y, neighbours, Some(&mut full_found));
 		*found = full_found;
 		return word;
 	}
-	let generation = m.generation;
+	let generation = memo.generation;
 	let ci = index(gs, x, y);
 	let cp = place(x, y);
 	{
-		let centre = &m.entries[ci as usize];
+		let centre = &memo.entries[ci as usize];
 		if centre.centre_generation == generation && centre.centre_place == cp {
 			*found = centre.found;
 			return centre.word;
 		}
 	}
-	let home = landmass_of(gs, m, ci);
-	m.blocks.centre_misses += 1;
+	let home = landmass_of(gs, memo, ci);
+	memo.blocks.centre_misses += 1;
 
 	let block_threshold = if neighbours > 9 { 4u32 } else { 12u32 };
-	let half_width = s.width >> 1;
-	let expected_tiles = if half_width > 0 && s.height > 0 {
-		half_width as u64 * s.height as u64
+	let half_width = scan.width >> 1;
+	let expected_tiles = if half_width > 0 && scan.height > 0 {
+		half_width as u64 * scan.height as u64
 	} else {
 		0
 	};
-	if m.blocks.centre_misses >= block_threshold
+	if memo.blocks.centre_misses >= block_threshold
 		&& (2..=TABLED_OFFSETS).contains(&neighbours)
-		&& s.width & 1 == 0
+		&& scan.width & 1 == 0
 		&& (x.wrapping_add(y)) & 1 == 0
 		&& expected_tiles == u64::from(gs.scenario.map.tile_count)
 		&& expected_tiles <= u64::from(EnemyScanMemo::TILES)
@@ -383,21 +386,21 @@ fn scan_remembered(
 		} else {
 			4
 		};
-		if half_width > 2 * radius && s.height > 4 * radius {
-			m.blocks.ensure_size(half_width, s.height);
+		if half_width > 2 * radius && scan.height > 4 * radius {
+			memo.blocks.ensure_size(half_width, scan.height);
 			let ctx = (x >> 1) as i32;
 			let cy = y as i32;
-			let xs = axis_blocks(ctx - radius, ctx + radius, half_width, s.wraps_x);
-			let ys = axis_blocks(cy - 2 * radius, cy + 2 * radius, s.height, s.wraps_y);
+			let xs = axis_blocks(ctx - radius, ctx + radius, half_width, scan.wraps_x);
+			let ys = axis_blocks(cy - 2 * radius, cy + 2 * radius, scan.height, scan.wraps_y);
 			let mut may_have_enemy = false;
 			'rows: for yi in 0..ys.count {
 				for by in ys.lo[yi]..=ys.hi[yi] {
 					for xi in 0..xs.count {
 						for bx in xs.lo[xi]..=xs.hi[xi] {
-							let b = by as usize * m.blocks.columns as usize + bx as usize;
-							if m.blocks.blocks[b].generation != generation {
+							let b = by as usize * memo.blocks.columns as usize + bx as usize;
+							if memo.blocks.blocks[b].generation != generation {
 								let ty0 = by << 3;
-								let ty1 = (ty0 + 8).min(s.height);
+								let ty1 = (ty0 + 8).min(scan.height);
 								let tx0 = bx << 3;
 								let tx1 = (tx0 + 8).min(half_width);
 								let mut state = 0u8;
@@ -408,10 +411,10 @@ fn scan_remembered(
 									for tx in tx0..tx1 {
 										let px = ((tx as u32) << 1) | parity;
 										let n = row_base + tx as u32;
-										if verdict_remembered(gs, m, s, px, ty as u32, n)
+										if verdict_remembered(gs, memo, scan, px, ty as u32, n)
 											== verdict::YES
 										{
-											let lm = landmass_of(gs, m, n);
+											let lm = landmass_of(gs, memo, n);
 											if state == 0 {
 												state = 1;
 												enemy_landmass = lm;
@@ -421,13 +424,13 @@ fn scan_remembered(
 										}
 									}
 								}
-								m.blocks.blocks[b] = Block {
+								memo.blocks.blocks[b] = Block {
 									generation,
 									enemy_landmass,
 									state,
 								};
 							}
-							let block = m.blocks.blocks[b];
+							let block = memo.blocks.blocks[b];
 							if block.state == 2
 								|| (block.state == 1 && block.enemy_landmass == home)
 							{
@@ -441,7 +444,7 @@ fn scan_remembered(
 			if !may_have_enemy {
 				let word = neighbours as u32 & 0xFFFFFF00;
 				*found = 0;
-				let centre = &mut m.entries[ci as usize];
+				let centre = &mut memo.entries[ci as usize];
 				centre.centre_generation = generation;
 				centre.centre_place = cp;
 				centre.word = word;
@@ -451,7 +454,7 @@ fn scan_remembered(
 		}
 	}
 
-	let table = m.offsets.take().unwrap_or_else(|| {
+	let table = memo.offsets.take().unwrap_or_else(|| {
 		let mut t = Box::new([Offset::default(); TABLED_OFFSETS as usize]);
 		for n in 1..TABLED_OFFSETS {
 			let (dx, dy) = neighbor_offset(n);
@@ -473,12 +476,12 @@ fn scan_remembered(
 			dx = far_dx;
 			dy = far_dy;
 		}
-		let nx = wrap_coord(x.wrapping_add(dx as u32) as i32, s.width, s.wraps_x) as u32;
-		let ny = wrap_coord(y.wrapping_add(dy as u32) as i32, s.height, s.wraps_y) as u32;
+		let nx = wrap_coord(x.wrapping_add(dx as u32) as i32, scan.width, scan.wraps_x) as u32;
+		let ny = wrap_coord(y.wrapping_add(dy as u32) as i32, scan.height, scan.wraps_y) as u32;
 		if on_map(nx, ny) {
 			let n = index(gs, nx, ny);
-			if landmass_of(gs, m, n) == home
-				&& verdict_remembered(gs, m, s, nx, ny, n) == verdict::YES
+			if landmass_of(gs, memo, n) == home
+				&& verdict_remembered(gs, memo, scan, nx, ny, n) == verdict::YES
 			{
 				*found = i;
 				word = 1;
@@ -487,11 +490,11 @@ fn scan_remembered(
 		}
 		i += 1;
 	}
-	m.offsets = Some(table);
+	memo.offsets = Some(table);
 	if word == 0 {
 		word = i as u32 & 0xFFFFFF00;
 	}
-	let centre = &mut m.entries[ci as usize];
+	let centre = &mut memo.entries[ci as usize];
 	centre.centre_generation = generation;
 	centre.centre_place = cp;
 	centre.word = word;

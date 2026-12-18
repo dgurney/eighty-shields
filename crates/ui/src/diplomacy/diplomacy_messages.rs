@@ -43,11 +43,11 @@ pub(crate) struct TradeAnswer {
 /// attitude). The table's two lists are lent to it.
 pub(crate) fn consider_trade(cx: &mut UiCx<'_>, id: WindowId) -> TradeAnswer {
 	let me = cx.ui.screen_player();
-	let f = form_mut(cx, id);
-	let other = f.other;
+	let form = form_mut(cx, id);
+	let other = form.other;
 	let at = other as usize;
-	let mut ours = std::mem::take(&mut f.our_offers[at]);
-	let mut theirs = std::mem::take(&mut f.their_offers[at]);
+	let mut ours = std::mem::take(&mut form.our_offers[at]);
+	let mut theirs = std::mem::take(&mut form.their_offers[at]);
 	let (mut shortfall, mut lasting_shortfall, mut third) = (0, 0, 0);
 	let answer = Leader::ai_consider_offer(
 		&mut cx.rules(),
@@ -63,9 +63,9 @@ pub(crate) fn consider_trade(cx: &mut UiCx<'_>, id: WindowId) -> TradeAnswer {
 		&mut lasting_shortfall,
 		&mut third,
 	);
-	let f = form_mut(cx, id);
-	f.our_offers[at] = ours;
-	f.their_offers[at] = theirs;
+	let form = form_mut(cx, id);
+	form.our_offers[at] = ours;
+	form.their_offers[at] = theirs;
 	TradeAnswer {
 		answer,
 		shortfall,
@@ -298,9 +298,9 @@ impl DiplomacyWindow {
 			}
 			None => advisor_say_skipping(cx, STR_ADVICE_DEAL_TOTAL_REJECT, into),
 		}
-		let f = form_mut(cx, id);
-		f.advice_stays = 1;
-		f.advice_time = milliseconds();
+		let form = form_mut(cx, id);
+		form.advice_stays = 1;
+		form.advice_time = milliseconds();
 	}
 
 	/// The leader's art set by the AI's mood (0x0051b4f0): 50 less three

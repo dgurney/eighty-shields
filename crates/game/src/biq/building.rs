@@ -271,10 +271,10 @@ impl Building {
 	/// flag in the wonders', below 4 one in the small wonders'), and the
 	/// rest skipped.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		r.field_of(&mut self.description);
-		let _ = r.field_of(&mut self.name) && r.field_of(&mut self.civilopedia);
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.description);
+		let _ = reader.field_of(&mut self.name) && reader.field_of(&mut self.civilopedia);
 		// The dwords from doubles_happiness_of to obsolete_by, one at a time,
 		// up to the first that does not fit.
 		let dwords = |first: u32, last: u32| (first..=last).step_by(4);
@@ -282,24 +282,24 @@ impl Building {
 			original_offset!(Building, "doubles_happiness_of"),
 			original_offset!(Building, "obsolete_by"),
 		) {
-			if !r.span(&mut *self, at, 4) {
+			if !reader.span(&mut *self, at, 4) {
 				break;
 			}
 		}
-		r.field_of(&mut self.required_resources);
+		reader.field_of(&mut self.required_resources);
 		// The dwords from flags to format, as far as they fit.
 		let all = dwords(
 			original_offset!(Building, "flags"),
 			original_offset!(Building, "format"),
 		)
-		.all(|at| r.span(&mut *self, at, 4));
+		.all(|at| reader.span(&mut *self, at, 4));
 		if !all {
 			self.format = 0;
 		}
-		if !r.field_of(&mut self.unit_produced) {
+		if !reader.field_of(&mut self.unit_produced) {
 			self.unit_produced = -1;
 		}
-		if !r.field_of(&mut self.unit_frequency) {
+		if !reader.field_of(&mut self.unit_frequency) {
 			self.unit_frequency = 1;
 		}
 		if self.format == 0 && self.characteristics & Self::OLD_FLAVOURS != 0 {
@@ -322,52 +322,52 @@ impl Building {
 			self.small_wonder_flags = small & !0x200;
 		}
 		self.format = Self::CURRENT_FORMAT;
-		self.unread = r.left();
-		r.finish();
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order, the resources as one as it reads them.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.description);
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia);
-		w.one_field(&self.doubles_happiness_of);
-		w.one_field(&self.gain_in_every_city);
-		w.one_field(&self.gain_on_continent);
-		w.one_field(&self.required_building);
-		w.one_field(&self.cost);
-		w.one_field(&self.culture);
-		w.one_field(&self.bombard_defence);
-		w.one_field(&self.naval_bombard_defence);
-		w.one_field(&self.defence_bonus);
-		w.one_field(&self.naval_defence_bonus);
-		w.one_field(&self.maintenance);
-		w.one_field(&self.happy_all_cities);
-		w.one_field(&self.happy);
-		w.one_field(&self.unhappy_all_cities);
-		w.one_field(&self.unhappy);
-		w.one_field(&self.required_building_count);
-		w.one_field(&self.air_power);
-		w.one_field(&self.naval_power);
-		w.one_field(&self.pollution);
-		w.one_field(&self.production);
-		w.one_field(&self.required_government);
-		w.one_field(&self.spaceship_part);
-		w.one_field(&self.required_tech);
-		w.one_field(&self.obsolete_by);
-		w.one_field(&self.required_resources);
-		w.one_field(&self.flags);
-		w.one_field(&self.characteristics);
-		w.one_field(&self.small_wonder_flags);
-		w.one_field(&self.wonder_flags);
-		w.one_field(&self.armies_required);
-		w.one_field(&self.flavours);
-		w.one_field(&self.format);
-		w.one_field(&self.unit_produced);
-		w.one_field(&self.unit_frequency);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.description);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia);
+		writer.one_field(&self.doubles_happiness_of);
+		writer.one_field(&self.gain_in_every_city);
+		writer.one_field(&self.gain_on_continent);
+		writer.one_field(&self.required_building);
+		writer.one_field(&self.cost);
+		writer.one_field(&self.culture);
+		writer.one_field(&self.bombard_defence);
+		writer.one_field(&self.naval_bombard_defence);
+		writer.one_field(&self.defence_bonus);
+		writer.one_field(&self.naval_defence_bonus);
+		writer.one_field(&self.maintenance);
+		writer.one_field(&self.happy_all_cities);
+		writer.one_field(&self.happy);
+		writer.one_field(&self.unhappy_all_cities);
+		writer.one_field(&self.unhappy);
+		writer.one_field(&self.required_building_count);
+		writer.one_field(&self.air_power);
+		writer.one_field(&self.naval_power);
+		writer.one_field(&self.pollution);
+		writer.one_field(&self.production);
+		writer.one_field(&self.required_government);
+		writer.one_field(&self.spaceship_part);
+		writer.one_field(&self.required_tech);
+		writer.one_field(&self.obsolete_by);
+		writer.one_field(&self.required_resources);
+		writer.one_field(&self.flags);
+		writer.one_field(&self.characteristics);
+		writer.one_field(&self.small_wonder_flags);
+		writer.one_field(&self.wonder_flags);
+		writer.one_field(&self.armies_required);
+		writer.one_field(&self.flavours);
+		writer.one_field(&self.format);
+		writer.one_field(&self.unit_produced);
+		writer.one_field(&self.unit_frequency);
+		writer.finish();
 	}
 }
 

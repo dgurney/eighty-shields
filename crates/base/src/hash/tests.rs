@@ -223,12 +223,12 @@ fn overrides_are_checked() {
 	}
 	.check(&fields);
 	assert_eq!(Overrides::NONE.class("a", Class::Value), Class::Value);
-	let o = Overrides {
+	let overrides = Overrides {
 		skip: &["a"],
 		presence: &["b"],
 	};
-	assert_eq!(o.class("a", Class::Reference), Class::Skip);
-	assert_eq!(o.class("b", Class::Reference), Class::Presence);
+	assert_eq!(overrides.class("a", Class::Reference), Class::Skip);
+	assert_eq!(overrides.class("b", Class::Reference), Class::Presence);
 	for bad in [
 		Overrides {
 			skip: &["c"],
@@ -245,7 +245,7 @@ fn overrides_are_checked() {
 	] {
 		assert!(std::panic::catch_unwind(|| bad.check(&fields)).is_err());
 	}
-	assert!(std::panic::catch_unwind(|| o.class("b", Class::Value)).is_err());
+	assert!(std::panic::catch_unwind(|| overrides.class("b", Class::Value)).is_err());
 }
 
 #[test]

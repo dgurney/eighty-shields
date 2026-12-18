@@ -27,13 +27,13 @@ pub(super) fn lakes(cx: &mut Cx<'_>) {
 	for index in order {
 		let map = &cx.gs.scenario.map;
 		let tile = map.tile_unchecked(index);
-		let t = &cx.gs.tiles[tile];
-		let wanted = &mut needs_lake[t.continent() as usize];
-		if !*wanted || t.rivers() != 0 || t.is_water() {
+		let tile_data = &cx.gs.tiles[tile];
+		let wanted = &mut needs_lake[tile_data.continent() as usize];
+		if !*wanted || tile_data.rivers() != 0 || tile_data.is_water() {
 			continue;
 		}
-		let p = map.tile_coords(index, "lake");
-		if !Civ3World::is_water_in_radius(cx.gs, p.x, p.y, 9) {
+		let coords = map.tile_coords(index, "lake");
+		if !Civ3World::is_water_in_radius(cx.gs, coords.x, coords.y, 9) {
 			Tile::change_terrain(cx, tile, Tile::COAST, -1, -1);
 			*wanted = false;
 		}

@@ -60,34 +60,34 @@ impl Resource {
 
 	/// read(stream): the record from its length on.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		r.field_of(&mut self.name);
-		r.field_of(&mut self.civilopedia_entry);
-		let _ = r.field_of(&mut self.r#type)
-			&& r.field_of(&mut self.appearance_ratio)
-			&& r.field_of(&mut self.disappearance_probability)
-			&& r.field_of(&mut self.icon)
-			&& r.field_of(&mut self.required_tech);
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.name);
+		reader.field_of(&mut self.civilopedia_entry);
+		let _ = reader.field_of(&mut self.r#type)
+			&& reader.field_of(&mut self.appearance_ratio)
+			&& reader.field_of(&mut self.disappearance_probability)
+			&& reader.field_of(&mut self.icon)
+			&& reader.field_of(&mut self.required_tech);
 		// The yields as one read.
-		r.span(&mut *self, original_offset!(Resource, "food"), 0xc);
-		self.unread = r.left();
-		r.finish();
+		reader.span(&mut *self, original_offset!(Resource, "food"), 0xc);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order, the yields as one as it reads them.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia_entry);
-		w.one_field(&self.r#type);
-		w.one_field(&self.appearance_ratio);
-		w.one_field(&self.disappearance_probability);
-		w.one_field(&self.icon);
-		w.one_field(&self.required_tech);
-		w.span(self, original_offset!(Resource, "food"), 0xc);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia_entry);
+		writer.one_field(&self.r#type);
+		writer.one_field(&self.appearance_ratio);
+		writer.one_field(&self.disappearance_probability);
+		writer.one_field(&self.icon);
+		writer.one_field(&self.required_tech);
+		writer.span(self, original_offset!(Resource, "food"), 0xc);
+		writer.finish();
 	}
 
 	/// Its type: a luxury or a strategic resource is one that trades, a

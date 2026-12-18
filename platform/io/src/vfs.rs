@@ -582,32 +582,32 @@ pub fn wildcard_match(pattern: &[u8], name: &[u8]) -> bool {
 	if matches!(pattern, b"*" | b"*.*") {
 		return true;
 	}
-	let (mut p, mut n) = (0, 0);
+	let (mut pattern_pos, mut name_pos) = (0, 0);
 	let mut backtrack = None;
-	while n < name.len() {
-		match pattern.get(p) {
+	while name_pos < name.len() {
+		match pattern.get(pattern_pos) {
 			Some(b'?') => {
-				p += 1;
-				n += 1;
+				pattern_pos += 1;
+				name_pos += 1;
 			}
-			Some(&b) if cp1252::lower(b) == cp1252::lower(name[n]) => {
-				p += 1;
-				n += 1;
+			Some(&b) if cp1252::lower(b) == cp1252::lower(name[name_pos]) => {
+				pattern_pos += 1;
+				name_pos += 1;
 			}
 			Some(b'*') => {
-				p += 1;
-				backtrack = Some((p, n + 1));
+				pattern_pos += 1;
+				backtrack = Some((pattern_pos, name_pos + 1));
 			}
 			_ => {
 				let Some((after_star, next)) = backtrack else {
 					return false;
 				};
-				(p, n) = (after_star, next);
-				backtrack = Some((p, n + 1));
+				(pattern_pos, name_pos) = (after_star, next);
+				backtrack = Some((pattern_pos, name_pos + 1));
 			}
 		}
 	}
-	let rest = &pattern[p..];
+	let rest = &pattern[pattern_pos..];
 	let rest = rest.strip_suffix(b".").unwrap_or(rest);
 	rest.iter().all(|&b| b == b'*')
 }

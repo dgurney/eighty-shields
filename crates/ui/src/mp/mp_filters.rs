@@ -248,13 +248,13 @@ impl FiltersWindow {
 			0x257, 0x26e, 0x285,
 		];
 		let (players, types, states, rules, ping) = {
-			let l = lobby(cx);
+			let lobby_data = lobby(cx);
 			(
-				l.player_filters,
-				l.type_filters,
-				l.state_filters,
-				l.rules_filters,
-				l.ping_filter,
+				lobby_data.player_filters,
+				lobby_data.type_filters,
+				lobby_data.state_filters,
+				lobby_data.rules_filters,
+				lobby_data.ping_filter,
 			)
 		};
 		let f = filters(cx, id);
@@ -379,12 +379,12 @@ impl FiltersWindow {
 		civ3_game::prefs::write_int(&mut rules_cx, STR_RULES_FILTERS, rules, 1);
 		civ3_game::prefs::write_int(&mut rules_cx, STR_STATE_FILTERS, states, 1);
 		civ3_game::prefs::write_int(&mut rules_cx, STR_PING_FILTERS, ping as u32, 0);
-		let l = lobby(cx);
-		l.player_filters = players;
-		l.type_filters = types;
-		l.rules_filters = rules;
-		l.state_filters = states;
-		l.ping_filter = ping;
+		let lobby_data = lobby(cx);
+		lobby_data.player_filters = players;
+		lobby_data.type_filters = types;
+		lobby_data.rules_filters = rules;
+		lobby_data.state_filters = states;
+		lobby_data.ping_filter = ping;
 	}
 
 	/// The screen drawn (slot 0x58): the background, the headings and the

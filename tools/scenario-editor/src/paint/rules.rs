@@ -41,7 +41,9 @@ pub fn apply_terrain_rules(before: &Biq, draft: &mut Biq, id: usize) -> Result<S
 					put(edit.data.edit(b"TILE", i), 2, -1);
 					edit.losses.resources += 1;
 				}
-				Removed::Overlay(o) => set_overlay(edit.data.edit(b"TILE", i), o, false, 0),
+				Removed::Overlay(overlay) => {
+					set_overlay(edit.data.edit(b"TILE", i), overlay, false, 0)
+				}
 			}
 			*counts.entry(name).or_default() += 1;
 		}
@@ -66,7 +68,7 @@ impl Removed {
 			Self::Resource(id) => {
 				record_name(b"GOOD", id as usize, catalog.data.row(b"GOOD", id as usize))
 			}
-			Self::Overlay(o) => o.name().to_owned(),
+			Self::Overlay(overlay) => overlay.name().to_owned(),
 		}
 	}
 }
@@ -84,9 +86,12 @@ fn removed_features(before: &Catalog<'_>, after: &Catalog<'_>, i: usize) -> Vec<
 	}
 	let previous = objects::terrain_rule(before, i);
 	let next = objects::terrain_rule(after, i);
-	for o in Overlay::ALL {
-		if o.present(row) && o.allowed_on(old, previous) && !o.allowed_on(row, next) {
-			removed.push(Removed::Overlay(o));
+	for overlay in Overlay::ALL {
+		if overlay.present(row)
+			&& overlay.allowed_on(old, previous)
+			&& !overlay.allowed_on(row, next)
+		{
+			removed.push(Removed::Overlay(overlay));
 		}
 	}
 	removed
@@ -138,9 +143,9 @@ pub fn check_import(
 	}
 	if chosen(b"WMAP") != chosen(b"TERR") || chosen(b"WMAP") != chosen(b"GOOD") {
 		let map = origin(b"WMAP");
-		for i in 0..data.rows(b"TILE").len() {
-			if let Some(kind) = removed_features(&map, &after, i).first() {
-				let (x, y) = Grid::from(data).coords(i);
+		for rows in 0..data.rows(b"TILE").len() {
+			if let Some(kind) = removed_features(&map, &after, rows).first() {
+				let (x, y) = Grid::from(data).coords(rows);
 				let label = kind.name(&after);
 				bail!(
 					"The terrain at ({x}, {y}) would no longer allow {label}. Import the map and terrain rules together, or edit this tile first."

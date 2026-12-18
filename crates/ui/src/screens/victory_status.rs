@@ -141,9 +141,9 @@ fn convert_range(cx: &mut UiCx<'_>, id: WindowId, first: Option<HistographItemRe
 		None
 	};
 	if let Some((from, to)) = range {
-		let s = screen_mut(cx, id);
-		s.range_from = from;
-		s.range_to = to;
+		let screen = screen_mut(cx, id);
+		screen.range_from = from;
+		screen.range_to = to;
 	}
 }
 
@@ -176,13 +176,13 @@ impl HistographView {
 			civ3_base::vtable!(HISTOGRAPH_VIEW_VTABLE),
 			civ3_base::vtable!(HISTOGRAPH_VIEW_PART_VTABLE),
 		);
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		let (status, histograph, bar, close, pickers) = (
-			s.status_art,
-			s.histograph_art,
-			s.scroll_bar.id,
-			s.close_button.id,
-			s.pickers,
+			screen_data.status_art,
+			screen_data.histograph_art,
+			screen_data.scroll_bar.id,
+			screen_data.close_button.id,
+			screen_data.pickers,
 		);
 		for sprite in [status, histograph] {
 			cx.es.sprites[sprite.0] = Sprite::new();
@@ -204,13 +204,13 @@ impl HistographView {
 			civ3_base::vtable!(HISTOGRAPH_VIEW_VTABLE),
 			civ3_base::vtable!(HISTOGRAPH_VIEW_PART_VTABLE),
 		);
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		let (status, histograph, bar, close, pickers) = (
-			s.status_art,
-			s.histograph_art,
-			s.scroll_bar.id,
-			s.close_button.id,
-			s.pickers,
+			screen_data.status_art,
+			screen_data.histograph_art,
+			screen_data.scroll_bar.id,
+			screen_data.close_button.id,
+			screen_data.pickers,
 		);
 		for picker in pickers.iter().rev() {
 			cx.ui.windows.pickers[picker.picker].picker.vtable =
@@ -314,8 +314,8 @@ impl HistographView {
 				// The axis turns, where the scenario counts its time in years
 				// (its time unit 0; otherwise the drawing alone).
 				if cx.gs.scenario.game_setup.base_time_unit == 0 {
-					let s = screen_mut(cx, id);
-					s.axis = (s.axis + 1) % 2;
+					let screen = screen_mut(cx, id);
+					screen.axis = (screen.axis + 1) % 2;
 					let first = cx.gs.history.first;
 					convert_range(cx, id, first);
 				}
@@ -328,17 +328,17 @@ impl HistographView {
 				} else {
 					4
 				};
-				let s = screen_mut(cx, id);
-				s.page = (s.page + 1) % pages;
-				let page = s.page;
+				let screen = screen_mut(cx, id);
+				screen.page = (screen.page + 1) % pages;
+				let page = screen.page;
 				let picker = pages_picker(cx, id);
 				ComboBox::set_selected_id(cx, picker, page);
 				refresh(cx, id);
 				1
 			}
 			_ if is(b't') => {
-				let s = screen_mut(cx, id);
-				s.turn_scores = u8::from(s.turn_scores == 0);
+				let screen = screen_mut(cx, id);
+				screen.turn_scores = u8::from(screen.turn_scores == 0);
 				refresh(cx, id);
 				1
 			}
@@ -429,14 +429,14 @@ impl HistographView {
 		let title_font = font_get(cx, 0x18, 0);
 		let text_font = font_get(cx, 0xc, 0);
 		let graph_font = font_get(cx, if small { 8 } else { 10 }, 0);
-		let s = screen_mut(cx, id);
-		s.label_font = label_font;
-		s.heading_font = heading_font;
-		s.title_font = title_font;
-		s.text_font = text_font;
-		s.graph_font = graph_font;
-		s.axis = HistographView::TURNS;
-		s.page = HistographView::STATUS;
+		let screen_data = screen_mut(cx, id);
+		screen_data.label_font = label_font;
+		screen_data.heading_font = heading_font;
+		screen_data.title_font = title_font;
+		screen_data.text_font = text_font;
+		screen_data.graph_font = graph_font;
+		screen_data.axis = HistographView::TURNS;
+		screen_data.page = HistographView::STATUS;
 		crate::advisor_text::set_font(cx, SurfaceAt::Form(id), text_font);
 		let picker_x = width_of(cx, id, label::SHOW) + left + 0xa0;
 
@@ -448,10 +448,10 @@ impl HistographView {
 			.part_mut::<ListBoxBase>(list)
 			.rows
 			.clear_names(cx.es);
-		let b = cx.ui.windows.part_mut::<ListBox>(list);
-		b.part.selected = 0;
-		b.top = 0;
-		b.lines = 0;
+		let list_box = cx.ui.windows.part_mut::<ListBox>(list);
+		list_box.part.selected = 0;
+		list_box.top = 0;
+		list_box.lines = 0;
 		let add = |cx: &mut UiCx<'_>, text: u32, page: i32| {
 			let text = label_text(cx, text);
 			ComboBox::add_item(cx, picker, text.as_deref(), page);
@@ -572,8 +572,8 @@ impl HistographView {
 		// The scroll bar, where the ranking lists more than its rows.
 		screen_mut(cx, id).scroll = 0;
 		let mut listed = 0;
-		for p in 1..Leader::COUNT as i32 {
-			if cx.gs.history.players & civ3_base::x86::bit(p) != 0 && shown(cx, id, p) {
+		for player in 1..Leader::COUNT as i32 {
+			if cx.gs.history.players & civ3_base::x86::bit(player) != 0 && shown(cx, id, player) {
 				listed += 1;
 			}
 		}
@@ -612,9 +612,9 @@ impl HistographView {
 			window_dismiss(cx, menu);
 		}
 		let game_over = cx.gs.game.end_kind != Game::END_NONE;
-		let s = screen_mut(cx, id);
-		s.key_after = 0;
-		s.game_over = u8::from(game_over);
+		let screen_data = screen_mut(cx, id);
+		screen_data.key_after = 0;
+		screen_data.game_over = u8::from(game_over);
 		HistographView::init(cx, id, false);
 		civ3_game::score::Histograph::update_cities(cx.gs);
 		sound(cx, SOUND_CLOSE);
@@ -629,9 +629,9 @@ impl HistographView {
 		} else {
 			(turns[first].year, turns[last].year)
 		};
-		let s = screen_mut(cx, id);
-		s.range_from = range.0;
-		s.range_to = range.1;
+		let screen_data = screen_mut(cx, id);
+		screen_data.range_from = range.0;
+		screen_data.range_to = range.1;
 		window_show(cx, id, 0);
 		let close_button = screen(cx, id).close_button.id;
 		dispatch::show(cx, close_button, 0);
@@ -696,8 +696,8 @@ fn destruct_sprite(cx: &mut UiCx<'_>, sprite: Held<Sprite>) {
 
 /// The player's units with the king's ability (UnitPrototype::king), which a
 /// regicide game counts.
-pub fn count_kings(gs: &GameState, p: i32) -> i32 {
-	let id = gs.players[p as usize].id;
+pub fn count_kings(gs: &GameState, player: i32) -> i32 {
+	let id = gs.players[player as usize].id;
 	let mut kings = 0;
 	for k in 0..=gs.unit_list.last {
 		if let Some(u) = gs.unit_list.object(k)

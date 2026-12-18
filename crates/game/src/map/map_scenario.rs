@@ -188,11 +188,11 @@ impl Civ3World {
 		Civ3World::find_choke_points(cx);
 		Civ3World::on_progress_change(cx);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let p = cx.gs.scenario.map.tile_coords(i, "map_set_up_scenario");
+			let coords = cx.gs.scenario.map.tile_coords(i, "map_set_up_scenario");
 			Civ3World::refresh_tile(
 				cx.gs,
-				(p.x as u32 & 0xffff) as i32,
-				(p.y as u32 & 0xffff) as i32,
+				(coords.x as u32 & 0xffff) as i32,
+				(coords.y as u32 & 0xffff) as i32,
 			);
 		}
 		Civ3World::on_progress_change(cx);
@@ -265,16 +265,16 @@ impl Civ3World {
 				i += 1;
 				continue;
 			}
-			let r = record(gs, i);
-			if r.owner_type != OWNER_PLAYER || r.owner >= player_count {
+			let player_record = record(gs, i);
+			if player_record.owner_type != OWNER_PLAYER || player_record.owner >= player_count {
 				i += 1;
 				continue;
 			}
-			let slot = slot_of(r.owner);
+			let slot = slot_of(player_record.owner);
 			if slot_free(gs, slot) {
-				gs.scenario.map.start_locations[slot as usize] = index_of(gs, &r);
+				gs.scenario.map.start_locations[slot as usize] = index_of(gs, &player_record);
 				placed += 1;
-				let civ = player_civs[r.owner as usize];
+				let civ = player_civs[player_record.owner as usize];
 				if civ > -1 {
 					mark_civ(&mut civ_used, civ);
 				}
@@ -292,17 +292,18 @@ impl Civ3World {
 			if used[at] != 0 {
 				continue;
 			}
-			let r = record(gs, i - 1);
-			if r.owner_type != OWNER_CIVILIZATION {
+			let player_record = record(gs, i - 1);
+			if player_record.owner_type != OWNER_CIVILIZATION {
 				continue;
 			}
-			if civ_is_used(&civ_used, r.owner) {
+			if civ_is_used(&civ_used, player_record.owner) {
 				used[at] = 1;
 				continue;
 			}
 			for p in 0..player_count {
-				if slot_free(gs, slot_of(p)) && player_civs[p as usize] == r.owner {
-					gs.scenario.map.start_locations[slot_of(p) as usize] = index_of(gs, &r);
+				if slot_free(gs, slot_of(p)) && player_civs[p as usize] == player_record.owner {
+					gs.scenario.map.start_locations[slot_of(p) as usize] =
+						index_of(gs, &player_record);
 					placed += 1;
 					mark_civ(&mut civ_used, player_civs[p as usize]);
 					used[at] = 1;
@@ -324,16 +325,17 @@ impl Civ3World {
 			}
 			for p in 0..player_count {
 				if slot_free(gs, slot_of(p)) {
-					let r = record(gs, i - 1);
-					if r.owner_type == OWNER_ANYONE
+					let player_record = record(gs, i - 1);
+					if player_record.owner_type == OWNER_ANYONE
 						|| (player_civs[p as usize] == ANY_CIVILIZATION
-							&& !civ_is_used(&civ_used, r.owner))
+							&& !civ_is_used(&civ_used, player_record.owner))
 					{
-						gs.scenario.map.start_locations[slot_of(p) as usize] = index_of(gs, &r);
+						gs.scenario.map.start_locations[slot_of(p) as usize] =
+							index_of(gs, &player_record);
 						placed += 1;
 						used[at] = 1;
-						if r.owner_type == OWNER_CIVILIZATION {
-							player_civs[p as usize] = r.owner;
+						if player_record.owner_type == OWNER_CIVILIZATION {
+							player_civs[p as usize] = player_record.owner;
 						}
 						if player_civs[p as usize] > -1 {
 							mark_civ(&mut civ_used, player_civs[p as usize]);
@@ -387,11 +389,11 @@ impl Civ3World {
 			}
 		});
 		log_step(cx);
-		let s = &mut cx.gs.scenario;
-		s.resize_start_locations(0);
-		s.resize_cities(0);
-		s.resize_units(0);
-		s.resize_colonies(0);
+		let scenario = &mut cx.gs.scenario;
+		scenario.resize_start_locations(0);
+		scenario.resize_cities(0);
+		scenario.resize_units(0);
+		scenario.resize_colonies(0);
 		log_step(cx);
 		debug(crate::source_literals::STR_BUILDING_TRADE_NETWORK);
 		// The players but the barbarians.
@@ -417,17 +419,17 @@ impl Civ3World {
 	pub fn setup_tile_objects(cx: &mut Cx<'_>) {
 		debug(STR_SETTING_UP_TILE_OBJECTS);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let t = cx.gs.scenario.map.tile_unchecked(i);
-			if cx.gs.tiles[t].has_barbarian_camp(0) {
-				if cx.gs.tiles[t].barbarian_camp_id() as i16 == -1 {
-					cx.gs.tiles[t].set_barbarian_camp_id(NO_TRIBE as i16);
+			let tile = cx.gs.scenario.map.tile_unchecked(i);
+			if cx.gs.tiles[tile].has_barbarian_camp(0) {
+				if cx.gs.tiles[tile].barbarian_camp_id() as i16 == -1 {
+					cx.gs.tiles[tile].set_barbarian_camp_id(NO_TRIBE as i16);
 				}
 				let p = cx
 					.gs
 					.scenario
 					.map
 					.tile_coords(i, "map_place_scenario_camps");
-				let tribe = i32::from(cx.gs.tiles[t].barbarian_camp_id() as i16);
+				let tribe = i32::from(cx.gs.tiles[tile].barbarian_camp_id() as i16);
 				Leader::place_camp_units(
 					cx,
 					0,
@@ -436,7 +438,7 @@ impl Civ3World {
 					(p.y as u32 & 0xffff) as i32,
 				);
 			}
-			if !cx.gs.tiles[t].has_victory_location() {
+			if !cx.gs.tiles[tile].has_victory_location() {
 				continue;
 			}
 			let p = cx
@@ -445,14 +447,14 @@ impl Civ3World {
 				.map
 				.tile_coords(i, "map_place_scenario_camps");
 			let (x, y) = ((p.x as u32 & 0xffff) as i32, (p.y as u32 & 0xffff) as i32);
-			let id = i32::from(cx.gs.tiles[t].victory_location());
+			let id = i32::from(cx.gs.tiles[tile].victory_location());
 			if let Some(there) = cx.gs.victory_location_list.object(id) {
 				let b = &cx.gs.map_buildings[there];
 				if i32::from(b.x()) == x && i32::from(b.y()) == y {
 					continue;
 				}
 			}
-			cx.gs.tiles[t].set_victory_location(-1);
+			cx.gs.tiles[tile].set_victory_location(-1);
 			Civ3World::init_victory_location(cx.gs, x, y, -1);
 			debug(STR_PLACE_VICTORY_POINT);
 		}
@@ -465,8 +467,8 @@ impl Civ3World {
 		shuffle(cx.gs, &mut order, count);
 		for k in 0..count {
 			let at = order[k as usize];
-			let r = scenario::record(cx.gs.scenario.colonies.as_deref(), at);
-			let (owner_type, owner) = (r.owner_type, r.owner);
+			let record = scenario::record(cx.gs.scenario.colonies.as_deref(), at);
+			let (owner_type, owner) = (record.owner_type, record.owner);
 			if owner_type == OWNER_CIVILIZATION {
 				let Some(civ) = civilization_at(cx.gs, owner) else {
 					continue;
@@ -486,8 +488,8 @@ impl Civ3World {
 
 	/// 0x005d24b0: the scenario's CLNY record at `record`.
 	pub fn place_colony(cx: &mut Cx<'_>, player: i32, record: i32) {
-		let r = scenario::record(cx.gs.scenario.colonies.as_deref(), record);
-		let (x, y, improvement) = (r.x, r.y, r.improvement);
+		let player_record = scenario::record(cx.gs.scenario.colonies.as_deref(), record);
+		let (x, y, improvement) = (player_record.x, player_record.y, player_record.improvement);
 		let t = record_tile(cx.gs, x, y);
 		Tile::clear_flags(cx, t, Tile::OVERLAYS as i32, COLONY_OVERLAYS, -1, -1);
 		match improvement as u32 {
@@ -514,11 +516,11 @@ impl Civ3World {
 		cx.gs.scenario_trade = ScenarioTrade::for_placement(cx.gs);
 		for automatic in [false, true] {
 			for k in 0..count {
-				let r = scenario::record(cx.gs.scenario.cities.as_deref(), k);
-				if (r.use_auto_name != 0) != automatic {
+				let player_record = scenario::record(cx.gs.scenario.cities.as_deref(), k);
+				if (player_record.use_auto_name != 0) != automatic {
 					continue;
 				}
-				let (owner_type, owner) = (r.owner_type, r.owner);
+				let (owner_type, owner) = (player_record.owner_type, player_record.owner);
 				if owner_type == OWNER_CIVILIZATION {
 					let civ = owner;
 					let Some(record) = civilization_at(cx.gs, civ) else {
@@ -541,9 +543,9 @@ impl Civ3World {
 		ReplaySystem::log_replay_event(cx.gs, REPLAY_SCENARIO_PLACED, 0, 0, 0, None, 0);
 
 		let mut order = new_order(count);
-		for b in 0..cx.gs.scenario.building_count {
+		for building_id in 0..cx.gs.scenario.building_count {
 			let (characteristics, flags) = {
-				let building = scenario::building(cx.gs, b);
+				let building = scenario::building(cx.gs, building_id);
 				(building.characteristics, building.flags)
 			};
 			let wonder = characteristics & (GREAT_WONDER | SMALL_WONDER) != 0;
@@ -552,29 +554,32 @@ impl Civ3World {
 			}
 			shuffle(cx.gs, &mut order, count);
 			for e in 0..count + count {
-				if characteristics & GREAT_WONDER != 0 && cx.gs.game.has_wonder_been_built(b) != 0 {
+				if characteristics & GREAT_WONDER != 0
+					&& cx.gs.game.has_wonder_been_built(building_id) != 0
+				{
 					break;
 				}
 				let first_round = e < count;
 				let at = order[(if first_round { e } else { e - count }) as usize];
-				let r = scenario::record(cx.gs.scenario.cities.as_deref(), at);
+				let player_record = scenario::record(cx.gs.scenario.cities.as_deref(), at);
 				let wanted = if first_round == wonder {
 					OWNER_CIVILIZATION
 				} else {
 					OWNER_PLAYER
 				};
-				if r.owner_type != wanted {
+				if player_record.owner_type != wanted {
 					continue;
 				}
-				let owner = if r.owner_type == OWNER_CIVILIZATION {
-					civilization_at(cx.gs, r.owner).map(|civ| race_player(cx.gs, civ))
+				let owner = if player_record.owner_type == OWNER_CIVILIZATION {
+					civilization_at(cx.gs, player_record.owner).map(|civ| race_player(cx.gs, civ))
 				} else {
-					Some(slot_of(r.owner))
+					Some(slot_of(player_record.owner))
 				};
-				if !r.has_building(b) {
+				if !player_record.has_building(building_id) {
 					continue;
 				}
-				let Some(city) = crate::map::map::city_at(cx.gs, r.x, r.y) else {
+				let Some(city) = crate::map::map::city_at(cx.gs, player_record.x, player_record.y)
+				else {
 					continue;
 				};
 				if characteristics & SMALL_WONDER != 0 {
@@ -586,7 +591,7 @@ impl Civ3World {
 								.small_wonder_cities
 								.as_ref()
 								.expect("the player's small wonders");
-							cities[b as usize] != -1
+							cities[building_id as usize] != -1
 						}
 						None => true,
 					};
@@ -594,31 +599,41 @@ impl Civ3World {
 						continue;
 					}
 				}
-				City::add_or_remove_improvement(cx, city, b, 1, 1);
+				City::add_or_remove_improvement(cx, city, building_id, 1, 1);
 			}
 		}
 
 		log_step(cx);
 		for k in 0..count {
-			let r = scenario::record(cx.gs.scenario.cities.as_deref(), k);
-			let Some(city) = crate::map::map::city_at(cx.gs, r.x, r.y) else {
+			let player_record = scenario::record(cx.gs.scenario.cities.as_deref(), k);
+			let Some(city) = crate::map::map::city_at(cx.gs, player_record.x, player_record.y)
+			else {
 				continue;
 			};
 			City::recompute_borders(cx, city, false, true, true);
-			let c = &cx.gs.cities[city];
-			let (x, y, level) = (i32::from(c.x), i32::from(c.y), c.culture_level);
+			let city_data = &cx.gs.cities[city];
+			let (x, y, level) = (
+				i32::from(city_data.x),
+				i32::from(city_data.y),
+				city_data.culture_level,
+			);
 			cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
 		}
 		log_step(cx);
 		Civ3World::do_city_territory(cx);
 		for k in 0..count {
-			let r = scenario::record(cx.gs.scenario.cities.as_deref(), k);
-			let Some(city) = crate::map::map::city_at(cx.gs, r.x, r.y) else {
+			let player_record = scenario::record(cx.gs.scenario.cities.as_deref(), k);
+			let Some(city) = crate::map::map::city_at(cx.gs, player_record.x, player_record.y)
+			else {
 				continue;
 			};
 			City::ai_employ_citizens(cx.gs, city, true);
-			let c = &cx.gs.cities[city];
-			let (x, y, level) = (i32::from(c.x), i32::from(c.y), c.culture_level);
+			let city_data = &cx.gs.cities[city];
+			let (x, y, level) = (
+				i32::from(city_data.x),
+				i32::from(city_data.y),
+				city_data.culture_level,
+			);
 			cx.ui.refresh_map(cx.gs, cx.es, x, y, level);
 		}
 		ReplaySystem::log_replay_event(cx.gs, REPLAY_SCENARIO_PLACED, 0, 0, 0, None, 0);
@@ -630,35 +645,47 @@ impl Civ3World {
 	/// it, at least 0 after.
 	pub fn place_city(cx: &mut Cx<'_>, player: i32, civ: i32, record: i32) {
 		let mut name = FixedString::<0x18>::new();
-		let r = scenario::record(cx.gs.scenario.cities.as_deref(), record).clone();
-		if r.use_auto_name != 0 {
+		let player_record = scenario::record(cx.gs.scenario.cities.as_deref(), record).clone();
+		if player_record.use_auto_name != 0 {
 			Leader::name_next_city(cx, player, name.data_mut(), None);
 		}
-		let chosen = if r.use_auto_name != 0 {
+		let chosen = if player_record.use_auto_name != 0 {
 			name.view().to_vec()
 		} else {
-			r.name.view().to_vec()
+			player_record.name.view().to_vec()
 		};
-		let Some(city) = Leader::create_city(cx, player, r.x, r.y, civ, -1, &chosen, false) else {
+		let Some(city) = Leader::create_city(
+			cx,
+			player,
+			player_record.x,
+			player_record.y,
+			civ,
+			-1,
+			&chosen,
+			false,
+		) else {
 			return;
 		};
 		if is_multiplayer(cx.gs) {
 			let id = cx.gs.cities[city].id;
 			cx.ui.send_city_upkeep(cx.gs, cx.es, id, 0);
 		}
-		if r.size > 1 {
-			City::add_population(cx.gs, city, r.size - 1, -1);
+		if player_record.size > 1 {
+			City::add_population(cx.gs, city, player_record.size - 1, -1);
 		}
-		let culture = r.culture;
-		let c = &mut cx.gs.cities[city];
-		c.culture[usize::from(c.owner)] = if culture > 0 { culture } else { 0 };
+		let culture = player_record.culture;
+		let city_data = &mut cx.gs.cities[city];
+		city_data.culture[usize::from(city_data.owner)] = if culture > 0 { culture } else { 0 };
 		let total = &mut player_mut(cx.gs, player as u32).culture.total;
-		*total += r.culture;
+		*total += player_record.culture;
 		if *total < 0 {
 			*total = 0;
 		}
-		for i in 0..r.building_count {
-			let b = r.buildings.as_ref().expect("the city record's buildings")[i as usize];
+		for i in 0..player_record.building_count {
+			let b = player_record
+				.buildings
+				.as_ref()
+				.expect("the city record's buildings")[i as usize];
 			if b == -1 {
 				continue;
 			}
@@ -690,8 +717,8 @@ impl Civ3World {
 		shuffle(cx.gs, &mut order, count);
 		for k in 0..count {
 			let at = order[k as usize];
-			let r = scenario::record(cx.gs.scenario.units.as_deref(), at);
-			let (owner_type, owner) = (r.owner_type, r.owner);
+			let record = scenario::record(cx.gs.scenario.units.as_deref(), at);
+			let (owner_type, owner) = (record.owner_type, record.owner);
 			if owner_type == OWNER_BARBARIANS {
 				let in_play = civilization_at(cx.gs, 0).is_some_and(|civ| race_in_play(cx.gs, civ));
 				if live(cx.gs, 0) && in_play {
@@ -735,13 +762,13 @@ impl Civ3World {
 		if base < 0 {
 			return;
 		}
-		let s = &cx.gs.scenario;
+		let scenario = &cx.gs.scenario;
 		let type_at = |t: i32| scenario::unit_type(cx.gs, t);
 		let mut r#type = base;
 		if r.ai_strategy == -1 {
 			let mut choices = 1;
-			for t in base..s.unit_type_count {
-				if type_at(t).base_type == base {
+			for unit_type in base..scenario.unit_type_count {
+				if type_at(unit_type).base_type == base {
 					choices += 1;
 				}
 			}
@@ -763,8 +790,8 @@ impl Civ3World {
 			}
 		} else {
 			let bit = 1u32 << (r.ai_strategy as u32 & 31);
-			if r#type < s.unit_type_count && type_at(r#type).ai_strategies & bit == 0 {
-				while r#type < s.unit_type_count
+			if r#type < scenario.unit_type_count && type_at(r#type).ai_strategies & bit == 0 {
+				while r#type < scenario.unit_type_count
 					&& !(type_at(r#type).base_type == base
 						&& type_at(r#type).ai_strategies & bit != 0)
 				{
@@ -784,11 +811,11 @@ impl Civ3World {
 		else {
 			return;
 		};
-		let u = &mut cx.gs.units[unit];
+		let unit_data = &mut cx.gs.units[unit];
 		if !r.custom_name.view().is_empty() {
-			u.name.assign(r.custom_name.view());
+			unit_data.name.assign(r.custom_name.view());
 		}
-		u.experience = r.experience;
+		unit_data.experience = r.experience;
 	}
 
 	/// 0x005d3030. The shift by the player's id is by its low five bits; the
@@ -809,11 +836,11 @@ impl Civ3World {
 			}
 		}
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let t = cx.gs.scenario.map.tile(cx.gs, i);
-			if !all && !cx.gs.tiles[t].is_initially_revealed() {
+			let tile_ref = cx.gs.scenario.map.tile(cx.gs, i);
+			if !all && !cx.gs.tiles[tile_ref].is_initially_revealed() {
 				continue;
 			}
-			let tile = &mut cx.gs.tiles[t];
+			let tile = &mut cx.gs.tiles[tile_ref];
 			let overlays = tile.overlays(0) as u8;
 			for &(slot, id) in &others {
 				if tile.explored & (1 << id) == 0 {
@@ -823,8 +850,8 @@ impl Civ3World {
 				tile.seen_overlays[id] = overlays;
 			}
 			if let Some(slot) = screen {
-				let p = cx.gs.scenario.map.tile_coords(i, "map_reveal");
-				Leader::reveal_tile(cx, slot, p.x & 0xffff, p.y & 0xffff);
+				let coords = cx.gs.scenario.map.tile_coords(i, "map_reveal");
+				Leader::reveal_tile(cx, slot, coords.x & 0xffff, coords.y & 0xffff);
 			}
 		}
 		cx.ui.redraw_all_tiles(cx.gs, cx.es);
@@ -837,7 +864,7 @@ impl Scenario {
 	/// are destroyed and freed as the resizes do. The tiles are the game's
 	/// map's, unchecked.
 	pub fn rebuild_start_location_array(gs: &mut GameState) {
-		let mut r = StartLocationInfo::new();
+		let mut locations = StartLocationInfo::new();
 		gs.scenario.start_locations = None;
 		gs.scenario.start_location_count = 0;
 		for i in 0..i32::from(gs.scenario.map.tile_count) {
@@ -846,12 +873,12 @@ impl Scenario {
 			if !gs.tiles[t].has_start_location() {
 				continue;
 			}
-			r.owner_type = 0;
-			r.owner = 0;
-			let p = map.tile_coords(i, "scenario_start_locations_from_tiles");
-			r.x = (p.x as u32 & 0xffff) as i32;
-			r.y = (p.y as u32 & 0xffff) as i32;
-			gs.scenario.add_start_location(&r);
+			locations.owner_type = 0;
+			locations.owner = 0;
+			let coords = map.tile_coords(i, "scenario_start_locations_from_tiles");
+			locations.x = (coords.x as u32 & 0xffff) as i32;
+			locations.y = (coords.y as u32 & 0xffff) as i32;
+			gs.scenario.add_start_location(&locations);
 		}
 	}
 }

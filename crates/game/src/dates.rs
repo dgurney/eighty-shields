@@ -271,9 +271,9 @@ impl GameDate {
 /// original makes for any FDT but none). A label that the labels' table does not hold (check_ptr's
 /// null) leaves the text parameter, or the date's text, as it was, as the
 /// calls given null return 3.
-pub fn say_date(cx: &mut Cx<'_>, out: &mut [u8], d: &mut GameDate) {
+pub fn say_date(cx: &mut Cx<'_>, out: &mut [u8], date: &mut GameDate) {
 	let label = |cx: &Cx<'_>, offset: u32| labels::get(cx.gs, cx.es, offset).map(<[u8]>::to_vec);
-	let year = if d.year == 0 { 1 } else { d.year };
+	let year = if date.year == 0 { 1 } else { date.year };
 	civ3_engine::graphics::snippets::text_param_int(cx.es, 0, year.wrapping_abs());
 	if let Some(era) = label(cx, LABEL_BC + if year >= 0 { 4 } else { 0 }) {
 		civ3_engine::graphics::snippets::text_param_string(cx.es, 0, &era, NONE, NONE);
@@ -284,7 +284,7 @@ pub fn say_date(cx: &mut Cx<'_>, out: &mut [u8], d: &mut GameDate) {
 	// of another unit. The original formats the long count into the buffer
 	// first, which they overwrite.
 	let mut mayan_text = [0u8; 0x100];
-	if mayan && matches!(d.unit, GameDate::YEARS | GameDate::MONTHS) {
+	if mayan && matches!(date.unit, GameDate::YEARS | GameDate::MONTHS) {
 		let both: FixedString<0x108> = formatted(
 			source::STR_TWO_TEXTS,
 			&[
@@ -292,32 +292,32 @@ pub fn say_date(cx: &mut Cx<'_>, out: &mut [u8], d: &mut GameDate) {
 				Arg::from(mayan_tzolkin(year).view()),
 			],
 		);
-		let n = both.view().len().min(mayan_text.len() - 1);
-		mayan_text[..n].copy_from_slice(&both.view()[..n]);
+		let view = both.view().len().min(mayan_text.len() - 1);
+		mayan_text[..view].copy_from_slice(&both.view()[..view]);
 	}
-	let text = match d.unit {
+	let text = match date.unit {
 		GameDate::YEARS => Some(LABEL_YEARS),
 		GameDate::MONTHS => {
-			if let Some(month) = label(cx, LABEL_MONTH + 4 * d.month as u32) {
+			if let Some(month) = label(cx, LABEL_MONTH + 4 * date.month as u32) {
 				civ3_engine::graphics::snippets::text_param_string(cx.es, 1, &month, NONE, NONE);
 			}
 			Some(LABEL_MONTHS)
 		}
 		GameDate::WEEKS => {
-			civ3_engine::graphics::snippets::text_param_int(cx.es, 1, d.week + 1);
+			civ3_engine::graphics::snippets::text_param_int(cx.es, 1, date.week + 1);
 			Some(LABEL_WEEKS)
 		}
 		_ => None,
 	};
 	if let Some(input) = text.and_then(|text| label(cx, text)) {
 		cx.ui
-			.process_text_snippet(cx.gs, cx.es, &input, d.text.data_mut());
+			.process_text_snippet(cx.gs, cx.es, &input, date.text.data_mut());
 	}
-	let from_mayan = mayan && d.unit != GameDate::WEEKS && (1..=4).contains(&calendar);
+	let from_mayan = mayan && date.unit != GameDate::WEEKS && (1..=4).contains(&calendar);
 	if from_mayan {
 		cstr::append(out, &mayan_text);
 	} else {
-		cstr::append(out, d.text.view());
+		cstr::append(out, date.text.view());
 	}
 	// The original's string copy leaves eax 0.
 }
@@ -372,28 +372,28 @@ pub fn mayan_tzolkin(year: i32) -> FixedString<0x108> {
 /// The game's date at its turn: a date of the frame's, at the start,
 /// brought to the game's turn by its unit.
 pub fn current_date(gs: &GameState) -> GameDate {
-	let mut d = GameDate::new(gs, BlockOwner::Frame, 0);
+	let mut date = GameDate::new(gs, BlockOwner::Frame, 0);
 	let turn = gs.game.turn;
 	let setup = &gs.scenario.game_setup;
 	let (month, year) = (setup.start_month, setup.start_year);
-	match d.unit {
+	match date.unit {
 		GameDate::YEARS => {
-			d.year = d.elapsed_time(gs, turn as u32).wrapping_add(year);
+			date.year = date.elapsed_time(gs, turn as u32).wrapping_add(year);
 		}
 		GameDate::MONTHS => {
-			let i = d
+			let i = date
 				.elapsed_time(gs, turn as u32)
 				.wrapping_add(month)
 				.wrapping_sub(1);
-			d.month = i % 12;
-			d.year = (i / 12).wrapping_add(year);
+			date.month = i % 12;
+			date.year = (i / 12).wrapping_add(year);
 		}
 		GameDate::WEEKS => {
-			d.week_at_turn(gs, turn as u32);
+			date.week_at_turn(gs, turn as u32);
 		}
 		_ => {}
 	}
-	d
+	date
 }
 
 /// The text of the game's date into `out` (format_current(out)): the

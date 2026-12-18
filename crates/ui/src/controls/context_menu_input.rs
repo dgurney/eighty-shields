@@ -279,8 +279,8 @@ impl PullDown {
 
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c: over it, the item
 	/// under the pointer chosen; off it, none chosen.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, raw_x: u32, raw_y: u32) {
+		let (x, y) = (raw_x as i32, raw_y as i32);
 		// A menu that takes the pointer is made, and has its surface.
 		let area = surface_rect(cx, id);
 		if rect_contains(x, y, &area) {
@@ -340,22 +340,22 @@ impl PullDown {
 
 	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84: as the left
 	/// button's.
-	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		dispatch::on_left_down(cx, id, a0 as i32, a1 as i32);
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		dispatch::on_left_down(cx, id, x as i32, y as i32);
 	}
 
 	/// `void on_right_up(uint32_t, uint32_t)`: as the left button's.
-	pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		dispatch::on_left_up(cx, id, a0 as i32, a1 as i32);
+	pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		dispatch::on_left_up(cx, id, x as i32, y as i32);
 	}
 
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c: Enter ends the
 	/// menu with its choice, Escape with none, Up and Down move the choice
 	/// over the items that can be chosen (round from either end), and an
 	/// item's mnemonic letter chooses it; any other key goes to the parent.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		let ch = a0 as i32;
-		let key = a1 as u32 & !0x40000;
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, character: u32, raw_key: i32) -> u32 {
+		let ch = character as i32;
+		let key = raw_key as u32 & !0x40000;
 		let old = cx.ui.windows.part::<PullDown>(id).chosen;
 		let selectable = |menu: &PullDown, k: i32| {
 			let flags = menu.items[k as usize].flags;
@@ -422,7 +422,7 @@ impl PullDown {
 			}
 		}
 		if let Some(parent) = cx.ui.windows.window(id).parent {
-			dispatch::on_key_click(cx, parent, a0, key as i32);
+			dispatch::on_key_click(cx, parent, character, key as i32);
 		}
 		0
 	}

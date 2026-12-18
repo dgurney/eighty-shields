@@ -49,26 +49,26 @@ fn any_left(full: u32, used: u32) -> bool {
 	full.wrapping_sub(used) as i32 > 0
 }
 
-fn alive(cx: &UiCx<'_>, u: UnitRef) -> bool {
+fn alive(cx: &UiCx<'_>, unit: UnitRef) -> bool {
 	any_left(
-		Unit::max_hit_points(cx.gs, u) as u32,
-		cx.gs.units[u].damage as u32,
+		Unit::max_hit_points(cx.gs, unit) as u32,
+		cx.gs.units[unit].damage as u32,
 	)
 }
 
-fn can_move(cx: &UiCx<'_>, u: UnitRef) -> bool {
+fn can_move(cx: &UiCx<'_>, unit: UnitRef) -> bool {
 	any_left(
-		Unit::max_move_points(cx.gs, u) as u32,
-		cx.gs.units[u].moves_used as u32,
+		Unit::max_move_points(cx.gs, unit) as u32,
+		cx.gs.units[unit].moves_used as u32,
 	)
 }
 
 /// The unit's hit points left, by clamp_int as the original calls it
 /// (0x0046893d..0x0046894f).
-fn hit_points_left(cx: &UiCx<'_>, u: UnitRef) -> i32 {
-	let full = Unit::max_hit_points(cx.gs, u);
+fn hit_points_left(cx: &UiCx<'_>, unit: UnitRef) -> i32 {
+	let full = Unit::max_hit_points(cx.gs, unit);
 	clamp_int(
-		(full as u32).wrapping_sub(cx.gs.units[u].damage as u32) as i32,
+		(full as u32).wrapping_sub(cx.gs.units[unit].damage as u32) as i32,
 		0,
 		9999,
 	)
@@ -82,9 +82,9 @@ fn current_unit(cx: &UiCx<'_>) -> Option<UnitRef> {
 		.current_unit
 }
 
-fn select(cx: &mut UiCx<'_>, u: Option<UnitRef>) {
+fn select(cx: &mut UiCx<'_>, unit: Option<UnitRef>) {
 	let screen = cx.ui.console.id;
-	Console::set_active_unit(cx, screen, u, 0);
+	Console::set_active_unit(cx, screen, unit, 0);
 }
 
 fn refresh_game_interface(cx: &mut UiCx<'_>) {
@@ -229,12 +229,12 @@ pub fn get_next_unit(cx: &mut UiCx<'_>) {
 	}
 	Console::update_ready_units(cx, screen);
 	let u = Console::ready_search(cx, screen);
-	if let Some(u) = u
-		&& alive(cx, u)
-		&& can_move(cx, u)
-		&& !cx.gs.units[u].has_protectors()
-		&& cx.gs.units[u].protected_unit() <= 0
-		&& cx.gs.units[u].orders == 0
+	if let Some(unit) = u
+		&& alive(cx, unit)
+		&& can_move(cx, unit)
+		&& !cx.gs.units[unit].has_protectors()
+		&& cx.gs.units[unit].protected_unit() <= 0
+		&& cx.gs.units[unit].orders == 0
 	{
 		let cur = current_unit(cx);
 		let busy = match cur {
@@ -245,8 +245,8 @@ pub fn get_next_unit(cx: &mut UiCx<'_>) {
 			None => false,
 		};
 		if !busy {
-			select(cx, Some(u));
-			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+			select(cx, Some(unit));
+			let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 			Console::show_tile(cx, screen, x, y);
 		}
 	}
@@ -323,17 +323,17 @@ pub fn check_for_battles_in_tile(cx: &mut UiCx<'_>, x: i32, y: i32) -> bool {
 		let item = &cx.gs.mp_peer.attacks.nodes[at];
 		let (id, next) = (item.id, item.next);
 		node = next;
-		let Some(u) = find_unit(cx.gs, id) else {
+		let Some(unit) = find_unit(cx.gs, id) else {
 			continue;
 		};
 		let mut holders = DestinationInfo::default();
-		let direction = cx.gs.units[u].battle.attack_direction;
-		Unit::destination_info_toward(cx.gs, u, direction, &mut holders);
-		if cx.gs.units[u].x == x && cx.gs.units[u].y == y {
+		let direction = cx.gs.units[unit].battle.attack_direction;
+		Unit::destination_info_toward(cx.gs, unit, direction, &mut holders);
+		if cx.gs.units[unit].x == x && cx.gs.units[unit].y == y {
 			shown_here = true;
 			continue;
 		}
-		if let Some(opponent) = Unit::enemy(cx.gs, u)
+		if let Some(opponent) = Unit::enemy(cx.gs, unit)
 			&& cx.gs.units[opponent].x == x
 			&& cx.gs.units[opponent].y == y
 		{

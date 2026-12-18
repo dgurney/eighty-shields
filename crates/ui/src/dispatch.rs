@@ -161,7 +161,7 @@ pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 }
 
 /// `uint32_t attach_window(Window*)`.
-pub fn attach_window(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) -> u32 {
+pub fn attach_window(cx: &mut UiCx<'_>, id: WindowId, window: Option<WindowId>) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -229,7 +229,7 @@ pub fn attach_window(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) -> u
 		ClassId::FlatButton | ClassId::ProductionButton | ClassId::CommandButton => {
 			FlatButton::attach_window(cx, id)
 		}
-		ClassId::DiplomacyWindow => DiplomacyWindow::attach_window(cx, id, a0),
+		ClassId::DiplomacyWindow => DiplomacyWindow::attach_window(cx, id, window),
 		ClassId::Dialogs => Dialogs::attach_window(),
 		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::attach_window(),
 		ClassId::GamePopup
@@ -326,7 +326,11 @@ pub fn on_scroll_create(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
 }
 
 /// `Window* on_scroll_delete(Window*)` (slot 0x1c).
-pub fn on_scroll_delete(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) -> Option<WindowId> {
+pub fn on_scroll_delete(
+	cx: &mut UiCx<'_>,
+	id: WindowId,
+	scroll_bar: Option<WindowId>,
+) -> Option<WindowId> {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -397,14 +401,14 @@ pub fn on_scroll_delete(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) -
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_scroll_delete(a0),
-		ClassId::ListBox => ListBox::on_scroll_delete(cx, id, a0),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_scroll_delete(cx, id, a0),
-		ClassId::Dialogs => Dialogs::on_scroll_delete(cx, id, a0),
+		| ClassId::WorldSetup => Window::on_scroll_delete(scroll_bar),
+		ClassId::ListBox => ListBox::on_scroll_delete(cx, id, scroll_bar),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_scroll_delete(cx, id, scroll_bar),
+		ClassId::Dialogs => Dialogs::on_scroll_delete(cx, id, scroll_bar),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_scroll_delete(cx, id, a0),
+		| ClassId::ProductionList => ClickOnlyListBox::on_scroll_delete(cx, id, scroll_bar),
 	}
 }
 
@@ -491,7 +495,7 @@ pub fn on_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)` (slot 0x64).
-pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
+pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -548,33 +552,39 @@ pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32
 		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen
 		| ClassId::WonderSplash => Window::on_mouse_wheel(),
-		ClassId::WorldSetup => WorldSetup::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::CultureAdvisor => CultureAdvisor::on_mouse_wheel(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::on_mouse_wheel(cx, id, a0),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::TradeAdvisor => TradeAdvisor::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::AdvisorWindow => AdvisorWindow::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::CityManagementWindow => CityManagementWindow::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::Civ3PullDown => Civ3PullDown::on_mouse_wheel(cx, id, a0),
-		ClassId::EspionageWindow => EspionageWindow::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::WorldSetup => WorldSetup::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::CultureAdvisor => CultureAdvisor::on_mouse_wheel(cx, id, delta, x),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_mouse_wheel(cx, id, delta),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::TradeAdvisor => TradeAdvisor::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::AdvisorWindow => AdvisorWindow::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::CityManagementWindow => CityManagementWindow::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::Civ3PullDown => Civ3PullDown::on_mouse_wheel(cx, id, delta),
+		ClassId::EspionageWindow => EspionageWindow::on_mouse_wheel(cx, id, delta, x, y),
 		ClassId::NetStagingWindow => NetStagingWindow::on_mouse_wheel(),
-		ClassId::ListBox => ListBox::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::Dialogs => Dialogs::on_mouse_wheel(cx, id, a0, a1, a2),
+		ClassId::ListBox => ListBox::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::Dialogs => Dialogs::on_mouse_wheel(cx, id, delta, x, y),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::Console => Console::on_mouse_wheel(cx, id, a0),
-		ClassId::NetLobbyWindow => NetLobbyWindow::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::NetSetupWindow => NetSetupWindow::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::HistographView => HistographView::on_mouse_wheel(cx, id, a0, a1, a2),
-		ClassId::WonderWindow => WonderWindow::on_mouse_wheel(cx, id, a0, a1, a2),
+		| ClassId::ProductionList => ClickOnlyListBox::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::Console => Console::on_mouse_wheel(cx, id, delta),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::NetSetupWindow => NetSetupWindow::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::HistographView => HistographView::on_mouse_wheel(cx, id, delta, x, y),
+		ClassId::WonderWindow => WonderWindow::on_mouse_wheel(cx, id, delta, x, y),
 	}
 }
 
 /// `uint32_t on_mouse_move_with_flags(int32_t, int32_t, uint32_t)`.
-pub fn on_mouse_move_with_flags(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
+pub fn on_mouse_move_with_flags(
+	cx: &mut UiCx<'_>,
+	id: WindowId,
+	x: i32,
+	y: i32,
+	in_frame: u32,
+) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -650,14 +660,14 @@ pub fn on_mouse_move_with_flags(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i3
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_mouse_move_with_flags(cx, id, a0, a1, a2),
-		ClassId::Dialogs => Dialogs::on_mouse_move_with_flags(cx, id, a0, a1, a2),
+		| ClassId::WorldSetup => Window::on_mouse_move_with_flags(cx, id, x, y, in_frame),
+		ClassId::Dialogs => Dialogs::on_mouse_move_with_flags(cx, id, x, y, in_frame),
 		ClassId::ComboBoxTopBar => ComboBoxTopBar::on_mouse_move_with_flags(cx, id),
 	}
 }
 
 /// `void on_mouse_leave(int32_t, int32_t)` (slot 0x70).
-pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
+pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -715,31 +725,31 @@ pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_mouse_leave(),
 		ClassId::PreferencesWindow => PreferencesWindow::on_mouse_leave(cx, id),
-		ClassId::CheckBox => CheckBox::on_mouse_leave(cx, id, a0, a1),
+		ClassId::CheckBox => CheckBox::on_mouse_leave(cx, id, x, y),
 		ClassId::SpriteBox => SpriteBox::on_mouse_leave(),
 		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_mouse_leave(),
-		ClassId::BaseButton => BaseButton::on_mouse_leave(cx, id, a0, a1),
+		ClassId::BaseButton => BaseButton::on_mouse_leave(cx, id, x, y),
 		ClassId::FlatButton | ClassId::ProductionButton | ClassId::CommandButton => {
-			FlatButton::on_mouse_leave(cx, id, a0, a1)
+			FlatButton::on_mouse_leave(cx, id, x, y)
 		}
-		ClassId::ListBox => ListBox::on_mouse_leave(cx, id, a0, a1),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_mouse_leave(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_mouse_leave(cx, id, a0, a1),
+		ClassId::ListBox => ListBox::on_mouse_leave(cx, id, x, y),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_mouse_leave(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_mouse_leave(cx, id, x, y),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_mouse_leave(cx, id, a0, a1),
+		| ClassId::ProductionList => ClickOnlyListBox::on_mouse_leave(cx, id, x, y),
 		ClassId::GameInterface => GameInterface::on_mouse_leave(cx, id),
 		ClassId::NetSetupWindow => NetSetupWindow::on_mouse_leave(cx, id),
 		ClassId::ComboBoxListPopup => ComboBoxListPopup::on_mouse_leave(),
-		ClassId::RadioButton => RadioButton::on_mouse_leave(cx, id, a0, a1),
+		ClassId::RadioButton => RadioButton::on_mouse_leave(cx, id, x, y),
 		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_mouse_leave(cx, id),
 		ClassId::ScrollBar => ScrollBar::on_mouse_leave(cx, id),
 	}
 }
 
 /// `void on_key(uint32_t, uint32_t)`.
-pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32, down: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -813,16 +823,16 @@ pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_key(cx, id, a0, a1),
-		ClassId::CityManagementWindow => CityManagementWindow::on_key(cx, id, a0, a1),
-		ClassId::DiplomacyWindow => DiplomacyWindow::on_key(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_key(cx, id, a0, a1),
-		ClassId::Console => Console::on_key(cx, id, a0, a1),
+		| ClassId::WorldSetup => Window::on_key(cx, id, key, down),
+		ClassId::CityManagementWindow => CityManagementWindow::on_key(cx, id, key, down),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_key(cx, id, key, down),
+		ClassId::Dialogs => Dialogs::on_key(cx, id, key, down),
+		ClassId::Console => Console::on_key(cx, id, key, down),
 	}
 }
 
 /// `uint32_t on_char(uint32_t)`.
-pub fn on_char(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
+pub fn on_char(cx: &mut UiCx<'_>, id: WindowId, character: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -899,13 +909,20 @@ pub fn on_char(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_char(cx, id, a0),
-		ClassId::Dialogs => Dialogs::on_char(cx, id, a0),
+		| ClassId::WorldSetup => Window::on_char(cx, id, character),
+		ClassId::Dialogs => Dialogs::on_char(cx, id, character),
 	}
 }
 
 /// `void on_left_button_down(uint32_t, int32_t, int32_t, uint32_t)`.
-pub fn on_left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32, a2: i32, a3: u32) {
+pub fn on_left_button_down(
+	cx: &mut UiCx<'_>,
+	id: WindowId,
+	twice: u32,
+	x: i32,
+	y: i32,
+	in_frame: u32,
+) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -982,13 +999,13 @@ pub fn on_left_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32, a2
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_left_button_down(cx, id, a0, a1, a2, a3),
-		ClassId::Dialogs => Dialogs::on_left_button_down(cx, id, a0, a1, a2, a3),
+		| ClassId::WorldSetup => Window::on_left_button_down(cx, id, twice, x, y, in_frame),
+		ClassId::Dialogs => Dialogs::on_left_button_down(cx, id, twice, x, y, in_frame),
 	}
 }
 
 /// `uint32_t on_left_button_up(int32_t, int32_t, uint32_t)`.
-pub fn on_left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
+pub fn on_left_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, in_frame: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -1065,13 +1082,20 @@ pub fn on_left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: 
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_left_button_up(cx, id, a0, a1, a2),
-		ClassId::Dialogs => Dialogs::on_left_button_up(cx, id, a0, a1, a2),
+		| ClassId::WorldSetup => Window::on_left_button_up(cx, id, x, y, in_frame),
+		ClassId::Dialogs => Dialogs::on_left_button_up(cx, id, x, y, in_frame),
 	}
 }
 
 /// `void on_right_button_down(uint32_t, int32_t, int32_t, uint32_t)`.
-pub fn on_right_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32, a2: i32, a3: u32) {
+pub fn on_right_button_down(
+	cx: &mut UiCx<'_>,
+	id: WindowId,
+	twice: u32,
+	x: i32,
+	y: i32,
+	in_frame: u32,
+) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -1148,13 +1172,13 @@ pub fn on_right_button_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32, a
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_right_button_down(cx, id, a0, a1, a2, a3),
-		ClassId::Dialogs => Dialogs::on_right_button_down(cx, id, a0, a1, a2, a3),
+		| ClassId::WorldSetup => Window::on_right_button_down(cx, id, twice, x, y, in_frame),
+		ClassId::Dialogs => Dialogs::on_right_button_down(cx, id, twice, x, y, in_frame),
 	}
 }
 
 /// `uint32_t on_right_button_up(int32_t, int32_t, uint32_t)`.
-pub fn on_right_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
+pub fn on_right_button_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, in_frame: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -1231,13 +1255,13 @@ pub fn on_right_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2:
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_right_button_up(cx, id, a0, a1, a2),
-		ClassId::Dialogs => Dialogs::on_right_button_up(cx, id, a0, a1, a2),
+		| ClassId::WorldSetup => Window::on_right_button_up(cx, id, x, y, in_frame),
+		ClassId::Dialogs => Dialogs::on_right_button_up(cx, id, x, y, in_frame),
 	}
 }
 
 /// `int32_t on_nc_hit_test(int32_t, int32_t)`.
-pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> i32 {
+pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -1306,8 +1330,8 @@ pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> i32 
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_nc_hit_test(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_nc_hit_test(cx, id, a0, a1),
+		| ClassId::WorldSetup => Window::on_nc_hit_test(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_nc_hit_test(cx, id, x, y),
 		ClassId::BasePopup
 		| ClassId::GamePopup
 		| ClassId::MainMenu
@@ -1315,7 +1339,7 @@ pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> i32 
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::ComboBoxListPopup => BasePopup::on_nc_hit_test(cx, id, a0, a1),
+		| ClassId::ComboBoxListPopup => BasePopup::on_nc_hit_test(cx, id, x, y),
 	}
 }
 
@@ -1403,7 +1427,7 @@ pub fn on_button_passover(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `uint32_t on_button_pressed(int32_t)`.
-pub fn on_button_pressed(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+pub fn on_button_pressed(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -1481,7 +1505,7 @@ pub fn on_button_pressed(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_button_pressed(),
 		ClassId::Dialogs => Dialogs::on_button_pressed(),
-		ClassId::ScrollBar => ScrollBar::on_button_pressed(cx, id, a0),
+		ClassId::ScrollBar => ScrollBar::on_button_pressed(cx, id, button),
 	}
 }
 
@@ -1818,7 +1842,7 @@ pub fn on_button_text_draw(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `void menu_to_screen(int32_t*, int32_t*)` (slot 0x180).
-pub fn menu_to_screen(cx: &mut UiCx<'_>, id: WindowId, a0: &mut i32, _a1: &mut i32) {
+pub fn menu_to_screen(cx: &mut UiCx<'_>, id: WindowId, x: &mut i32, _y: &mut i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -1895,7 +1919,7 @@ pub fn menu_to_screen(cx: &mut UiCx<'_>, id: WindowId, a0: &mut i32, _a1: &mut i
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::ComboBoxListPopup => BasePopup::menu_to_screen(cx, id, a0),
+		| ClassId::ComboBoxListPopup => BasePopup::menu_to_screen(cx, id, x),
 		ClassId::FinancesAdvisor => FinancesAdvisor::menu_to_screen(),
 	}
 }
@@ -1984,7 +2008,7 @@ pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `uint32_t on_button_clicked(int32_t)` (slot 0xd4).
-pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
+pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -2014,57 +2038,59 @@ pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
 		| ClassId::EditGroup
 		| ClassId::FinancesAdvisor
 		| ClassId::VictoryScreen => Window::on_button_clicked(),
-		ClassId::CultureAdvisor => CultureAdvisor::on_button_clicked(cx, id, a0),
-		ClassId::DomesticAdvisor => DomesticAdvisor::on_button_clicked(cx, id, a0),
-		ClassId::ForeignAdvisor => ForeignAdvisor::on_button_clicked(cx, id, a0),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_button_clicked(cx, id, a0),
-		ClassId::SorenAdvisor => SorenAdvisor::on_button_clicked(cx, id, a0),
-		ClassId::TechChooser => TechChooser::on_button_clicked(cx, id, a0),
-		ClassId::TradeAdvisor => TradeAdvisor::on_button_clicked(cx, id, a0),
-		ClassId::AdvisorWindow => AdvisorWindow::on_button_clicked(cx, id, a0),
-		ClassId::CityView => CityView::on_button_clicked(cx, id, a0),
-		ClassId::PreferencesWindow => PreferencesWindow::on_button_clicked(cx, id, a0),
-		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_button_clicked(cx, id, a0),
-		ClassId::CityManagementWindow => CityManagementWindow::on_button_clicked(cx, id, a0),
-		ClassId::Civilopedia => Civilopedia::on_button_clicked(cx, id, a0),
-		ClassId::Credits => Credits::on_button_clicked(cx, id, a0),
-		ClassId::Demographics => Demographics::on_button_clicked(cx, id, a0),
-		ClassId::EraSplash => EraSplash::on_button_clicked(cx, id, a0),
-		ClassId::EspionageWindow => EspionageWindow::on_button_clicked(cx, id, a0),
-		ClassId::AlphaSave => AlphaSave::on_button_clicked(cx, id, a0),
-		ClassId::GameSpyWindow => GameSpyWindow::on_button_clicked(cx, id, a0),
+		ClassId::CultureAdvisor => CultureAdvisor::on_button_clicked(cx, id, button),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_button_clicked(cx, id, button),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_button_clicked(cx, id, button),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_button_clicked(cx, id, button),
+		ClassId::SorenAdvisor => SorenAdvisor::on_button_clicked(cx, id, button),
+		ClassId::TechChooser => TechChooser::on_button_clicked(cx, id, button),
+		ClassId::TradeAdvisor => TradeAdvisor::on_button_clicked(cx, id, button),
+		ClassId::AdvisorWindow => AdvisorWindow::on_button_clicked(cx, id, button),
+		ClassId::CityView => CityView::on_button_clicked(cx, id, button),
+		ClassId::PreferencesWindow => PreferencesWindow::on_button_clicked(cx, id, button),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_button_clicked(cx, id, button),
+		ClassId::CityManagementWindow => CityManagementWindow::on_button_clicked(cx, id, button),
+		ClassId::Civilopedia => Civilopedia::on_button_clicked(cx, id, button),
+		ClassId::Credits => Credits::on_button_clicked(cx, id, button),
+		ClassId::Demographics => Demographics::on_button_clicked(cx, id, button),
+		ClassId::EraSplash => EraSplash::on_button_clicked(cx, id, button),
+		ClassId::EspionageWindow => EspionageWindow::on_button_clicked(cx, id, button),
+		ClassId::AlphaSave => AlphaSave::on_button_clicked(cx, id, button),
+		ClassId::GameSpyWindow => GameSpyWindow::on_button_clicked(cx, id, button),
 		ClassId::NetStagingWindow => NetStagingWindow::on_button_clicked(),
-		ClassId::HallOfFame => HallOfFame::on_button_clicked(cx, id, a0),
+		ClassId::HallOfFame => HallOfFame::on_button_clicked(cx, id, button),
 		ClassId::Dialogs => Dialogs::on_button_clicked(),
-		ClassId::GameInterface => GameInterface::on_button_clicked(cx, id, a0),
-		ClassId::FiltersWindow => FiltersWindow::on_button_clicked(cx, id, a0),
-		ClassId::ConnectionWindow => ConnectionWindow::on_button_clicked(cx, id, a0),
-		ClassId::NetLobbyWindow => NetLobbyWindow::on_button_clicked(cx, id, a0),
-		ClassId::NetSetupWindow => NetSetupWindow::on_button_clicked(cx, id, a0),
-		ClassId::LinkLossWindow => LinkLossWindow::on_button_clicked(cx, id, a0),
-		ClassId::PalaceView => PalaceView::on_button_clicked(cx, id, a0),
-		ClassId::ComboBoxTopBar => ComboBoxTopBar::on_button_clicked(cx, id, a0),
-		ClassId::PlayerSetup => PlayerSetup::on_button_clicked(cx, id, a0),
-		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::on_button_clicked(cx, id, a0),
+		ClassId::GameInterface => GameInterface::on_button_clicked(cx, id, button),
+		ClassId::FiltersWindow => FiltersWindow::on_button_clicked(cx, id, button),
+		ClassId::ConnectionWindow => ConnectionWindow::on_button_clicked(cx, id, button),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_button_clicked(cx, id, button),
+		ClassId::NetSetupWindow => NetSetupWindow::on_button_clicked(cx, id, button),
+		ClassId::LinkLossWindow => LinkLossWindow::on_button_clicked(cx, id, button),
+		ClassId::PalaceView => PalaceView::on_button_clicked(cx, id, button),
+		ClassId::ComboBoxTopBar => ComboBoxTopBar::on_button_clicked(cx, id, button),
+		ClassId::PlayerSetup => PlayerSetup::on_button_clicked(cx, id, button),
+		ClassId::BasePopup | ClassId::ComboBoxListPopup => {
+			BasePopup::on_button_clicked(cx, id, button)
+		}
 		ClassId::GamePopup
 		| ClassId::MainMenu
 		| ClassId::GreatBooksPopup
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
-		| ClassId::TutorialPopup => GamePopup::on_button_clicked(cx, id, a0),
+		| ClassId::TutorialPopup => GamePopup::on_button_clicked(cx, id, button),
 		ClassId::RemasterSettingsDialog => {
-			RemasterSettingsDialog::on_button_clicked(cx, id, a0);
+			RemasterSettingsDialog::on_button_clicked(cx, id, button);
 			0
 		}
-		ClassId::ReplayScreen => ReplayScreen::on_button_clicked(cx, id, a0),
-		ClassId::ScenarioScreen => ScenarioScreen::on_button_clicked(cx, id, a0),
-		ClassId::ScrollBar => ScrollBar::on_button_clicked(cx, id, a0),
-		ClassId::SpaceShipView => SpaceShipView::on_button_clicked(cx, id, a0),
-		ClassId::TileStatsWindow => TileStatsWindow::on_button_clicked(cx, id, a0),
-		ClassId::HistographView => HistographView::on_button_clicked(cx, id, a0),
-		ClassId::WonderSplash => WonderSplash::on_button_clicked(cx, id, a0),
-		ClassId::WonderWindow => WonderWindow::on_button_clicked(cx, id, a0),
-		ClassId::WorldSetup => WorldSetup::on_button_clicked(cx, id, a0),
+		ClassId::ReplayScreen => ReplayScreen::on_button_clicked(cx, id, button),
+		ClassId::ScenarioScreen => ScenarioScreen::on_button_clicked(cx, id, button),
+		ClassId::ScrollBar => ScrollBar::on_button_clicked(cx, id, button),
+		ClassId::SpaceShipView => SpaceShipView::on_button_clicked(cx, id, button),
+		ClassId::TileStatsWindow => TileStatsWindow::on_button_clicked(cx, id, button),
+		ClassId::HistographView => HistographView::on_button_clicked(cx, id, button),
+		ClassId::WonderSplash => WonderSplash::on_button_clicked(cx, id, button),
+		ClassId::WonderWindow => WonderWindow::on_button_clicked(cx, id, button),
+		ClassId::WorldSetup => WorldSetup::on_button_clicked(cx, id, button),
 	}
 }
 
@@ -2235,7 +2261,7 @@ pub fn on_spot_move(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `void on_mouse_move(uint32_t, uint32_t)` (slot 0x6c).
-pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -2254,66 +2280,64 @@ pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		| ClassId::EditGroup
 		| ClassId::TileStatsWindow
 		| ClassId::HistographView => Window::on_mouse_move(),
-		ClassId::AdvisorChild | ClassId::SorenAdvisor => {
-			AdvisorChild::on_mouse_move(cx, id, a0, a1)
-		}
-		ClassId::CultureAdvisor => CultureAdvisor::on_mouse_move(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::on_mouse_move(cx, id, a0, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::on_mouse_move(cx, id, a0, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_mouse_move(cx, id, a0, a1),
-		ClassId::TechChooser => TechChooser::on_mouse_move(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::on_mouse_move(cx, id, a0, a1),
-		ClassId::AdvisorWindow => AdvisorWindow::on_mouse_move(cx, id, a0, a1),
-		ClassId::CityView => CityView::on_mouse_move(cx, id, a0, a1),
-		ClassId::PreferencesWindow => PreferencesWindow::on_mouse_move(cx, id, a0, a1),
-		ClassId::CheckBox => CheckBox::on_mouse_move(cx, id, a0, a1),
+		ClassId::AdvisorChild | ClassId::SorenAdvisor => AdvisorChild::on_mouse_move(cx, id, x, y),
+		ClassId::CultureAdvisor => CultureAdvisor::on_mouse_move(cx, id, x, y),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_mouse_move(cx, id, x, y),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_mouse_move(cx, id, x, y),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_mouse_move(cx, id, x, y),
+		ClassId::TechChooser => TechChooser::on_mouse_move(cx, id, x, y),
+		ClassId::TradeAdvisor => TradeAdvisor::on_mouse_move(cx, id, x, y),
+		ClassId::AdvisorWindow => AdvisorWindow::on_mouse_move(cx, id, x, y),
+		ClassId::CityView => CityView::on_mouse_move(cx, id, x, y),
+		ClassId::PreferencesWindow => PreferencesWindow::on_mouse_move(cx, id, x, y),
+		ClassId::CheckBox => CheckBox::on_mouse_move(cx, id, x, y),
 		ClassId::SpriteBox => SpriteBox::on_mouse_move(),
-		ClassId::CityManagementWindow => CityManagementWindow::on_mouse_move(cx, id, a0, a1),
-		ClassId::Civilopedia => Civilopedia::on_mouse_move(cx, id, a0, a1),
-		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_mouse_move(cx, id, a0, a1),
-		ClassId::BaseButton => BaseButton::on_mouse_move(cx, id, a0, a1),
+		ClassId::CityManagementWindow => CityManagementWindow::on_mouse_move(cx, id, x, y),
+		ClassId::Civilopedia => Civilopedia::on_mouse_move(cx, id, x, y),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_mouse_move(cx, id, x, y),
+		ClassId::BaseButton => BaseButton::on_mouse_move(cx, id, x, y),
 		ClassId::FlatButton | ClassId::ProductionButton | ClassId::CommandButton => {
-			FlatButton::on_mouse_move(cx, id, a0, a1)
+			FlatButton::on_mouse_move(cx, id, x, y)
 		}
 		ClassId::Credits => Credits::on_mouse_move(),
-		ClassId::DiplomacyWindow => DiplomacyWindow::on_mouse_move(cx, id, a0, a1),
-		ClassId::EspionageWindow => EspionageWindow::on_mouse_move(cx, id, a0, a1),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_mouse_move(cx, id, x, y),
+		ClassId::EspionageWindow => EspionageWindow::on_mouse_move(cx, id, x, y),
 		ClassId::NetStagingWindow => NetStagingWindow::on_mouse_move(),
-		ClassId::Governor => Governor::on_mouse_move(cx, id, a0, a1),
-		ClassId::HallOfFame => HallOfFame::on_mouse_move(cx, id, a0, a1),
-		ClassId::ListBox => ListBox::on_mouse_move(cx, id, a0, a1),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_mouse_move(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_mouse_move(cx, id, a0, a1),
+		ClassId::Governor => Governor::on_mouse_move(cx, id, x, y),
+		ClassId::HallOfFame => HallOfFame::on_mouse_move(cx, id, x, y),
+		ClassId::ListBox => ListBox::on_mouse_move(cx, id, x, y),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_mouse_move(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_mouse_move(cx, id, x, y),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_mouse_move(cx, id, a0, a1),
-		ClassId::GameInterface => GameInterface::on_mouse_move(cx, id, a0, a1),
-		ClassId::Console => Console::on_mouse_move(cx, id, a0, a1),
-		ClassId::FiltersWindow => FiltersWindow::on_mouse_move(cx, id, a0, a1),
-		ClassId::NetLobbyWindow => NetLobbyWindow::on_mouse_move(cx, id, a0, a1),
-		ClassId::NetSetupWindow => NetSetupWindow::on_mouse_move(cx, id, a0, a1),
-		ClassId::PalaceView => PalaceView::on_mouse_move(cx, id, a0, a1),
-		ClassId::PlayerSetup => PlayerSetup::on_mouse_move(cx, id, a0, a1),
+		| ClassId::ProductionList => ClickOnlyListBox::on_mouse_move(cx, id, x, y),
+		ClassId::GameInterface => GameInterface::on_mouse_move(cx, id, x, y),
+		ClassId::Console => Console::on_mouse_move(cx, id, x, y),
+		ClassId::FiltersWindow => FiltersWindow::on_mouse_move(cx, id, x, y),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_mouse_move(cx, id, x, y),
+		ClassId::NetSetupWindow => NetSetupWindow::on_mouse_move(cx, id, x, y),
+		ClassId::PalaceView => PalaceView::on_mouse_move(cx, id, x, y),
+		ClassId::PlayerSetup => PlayerSetup::on_mouse_move(cx, id, x, y),
 		ClassId::GamePopup
 		| ClassId::MainMenu
 		| ClassId::GreatBooksPopup
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
-		| ClassId::TutorialPopup => GamePopup::on_mouse_move(cx, id, a0, a1),
+		| ClassId::TutorialPopup => GamePopup::on_mouse_move(cx, id, x, y),
 		ClassId::ComboBoxListPopup => ComboBoxListPopup::on_mouse_move(),
-		ClassId::RadioButton => RadioButton::on_mouse_move(cx, id, a0, a1),
-		ClassId::RankView => RankView::on_mouse_move(cx, id, a0, a1),
-		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_mouse_move(cx, id, a0, a1),
-		ClassId::ReplayScreen => ReplayScreen::on_mouse_move(cx, id, a0, a1),
-		ClassId::ScrollBar => ScrollBar::on_mouse_move(cx, id, a0, a1),
-		ClassId::SpaceShipView => SpaceShipView::on_mouse_move(cx, id, a0, a1),
-		ClassId::EditBox => EditBox::on_mouse_move(cx, id, a0, a1),
+		ClassId::RadioButton => RadioButton::on_mouse_move(cx, id, x, y),
+		ClassId::RankView => RankView::on_mouse_move(cx, id, x, y),
+		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_mouse_move(cx, id, x, y),
+		ClassId::ReplayScreen => ReplayScreen::on_mouse_move(cx, id, x, y),
+		ClassId::ScrollBar => ScrollBar::on_mouse_move(cx, id, x, y),
+		ClassId::SpaceShipView => SpaceShipView::on_mouse_move(cx, id, x, y),
+		ClassId::EditBox => EditBox::on_mouse_move(cx, id, x, y),
 		ClassId::FinancesAdvisor => FinancesAdvisor::on_mouse_move(),
-		ClassId::VictoryScreen => VictoryScreen::on_mouse_move(cx, id, a0, a1),
-		ClassId::WonderSplash => WonderSplash::on_mouse_move(cx, id, a0, a1),
-		ClassId::WonderWindow => WonderWindow::on_mouse_move(cx, id, a0, a1),
-		ClassId::WorldSetup => WorldSetup::on_mouse_move(cx, id, a0, a1),
+		ClassId::VictoryScreen => VictoryScreen::on_mouse_move(cx, id, x, y),
+		ClassId::WonderSplash => WonderSplash::on_mouse_move(cx, id, x, y),
+		ClassId::WonderWindow => WonderWindow::on_mouse_move(cx, id, x, y),
+		ClassId::WorldSetup => WorldSetup::on_mouse_move(cx, id, x, y),
 	}
 }
 
@@ -2401,7 +2425,12 @@ pub fn on_nc_mouse_move(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `uint32_t on_number_link_clicked(uint32_t, int32_t)` (slot 0x160).
-pub fn on_number_link_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
+pub fn on_number_link_clicked(
+	cx: &mut UiCx<'_>,
+	id: WindowId,
+	link_index: u32,
+	target: i32,
+) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window => Window::on_number_link_clicked(),
 		ClassId::GraphicWindow
@@ -2470,21 +2499,21 @@ pub fn on_number_link_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32)
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => GraphicWindow::on_number_link_clicked(a0, a1),
-		ClassId::Civilopedia => Civilopedia::on_number_link_clicked(cx, id, a1),
+		| ClassId::WorldSetup => GraphicWindow::on_number_link_clicked(link_index, target),
+		ClassId::Civilopedia => Civilopedia::on_number_link_clicked(cx, id, target),
 		ClassId::Dialogs => Dialogs::on_number_link_clicked(),
 		ClassId::GamePopup
 		| ClassId::MainMenu
 		| ClassId::GreatBooksPopup
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
-		| ClassId::TutorialPopup => GamePopup::on_number_link_clicked(cx, id, a0, a1),
-		ClassId::SpaceShipView => SpaceShipView::on_number_link_clicked(cx, a1),
+		| ClassId::TutorialPopup => GamePopup::on_number_link_clicked(cx, id, link_index, target),
+		ClassId::SpaceShipView => SpaceShipView::on_number_link_clicked(cx, target),
 	}
 }
 
 /// `uint32_t on_name_link_clicked(uint32_t, const char*)` (slot 0x164).
-pub fn on_name_link_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: &[u8]) -> u32 {
+pub fn on_name_link_clicked(cx: &mut UiCx<'_>, id: WindowId, link_index: u32, name: &[u8]) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window => Window::on_name_link_clicked(),
 		ClassId::GraphicWindow
@@ -2553,21 +2582,21 @@ pub fn on_name_link_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: &[u8])
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => GraphicWindow::on_name_link_clicked(a0),
-		ClassId::Civilopedia => Civilopedia::on_name_link_clicked(cx, id, a1),
+		| ClassId::WorldSetup => GraphicWindow::on_name_link_clicked(link_index),
+		ClassId::Civilopedia => Civilopedia::on_name_link_clicked(cx, id, name),
 		ClassId::Dialogs => Dialogs::on_name_link_clicked(),
 		ClassId::GamePopup
 		| ClassId::MainMenu
 		| ClassId::GreatBooksPopup
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
-		| ClassId::TutorialPopup => GamePopup::on_name_link_clicked(cx, id, a0, a1),
-		ClassId::SpaceShipView => SpaceShipView::on_name_link_clicked(cx, a1),
+		| ClassId::TutorialPopup => GamePopup::on_name_link_clicked(cx, id, link_index, name),
+		ClassId::SpaceShipView => SpaceShipView::on_name_link_clicked(cx, name),
 	}
 }
 
 /// `uint32_t on_key_up(uint32_t)`.
-pub fn on_key_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
+pub fn on_key_up(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -2645,12 +2674,12 @@ pub fn on_key_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::ComboBoxListPopup => BasePopup::on_key_up(cx, id, a0),
+		| ClassId::ComboBoxListPopup => BasePopup::on_key_up(cx, id, key),
 	}
 }
 
 /// `uint32_t on_key_down(uint32_t)` (slot 0x90).
-pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
+pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -2705,19 +2734,19 @@ pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_key_down(),
-		ClassId::CheckBox => CheckBox::on_key_down(cx, id, a0),
-		ClassId::SpriteBox => SpriteBox::on_key_down(cx, id, a0),
+		ClassId::CheckBox => CheckBox::on_key_down(cx, id, key),
+		ClassId::SpriteBox => SpriteBox::on_key_down(cx, id, key),
 		ClassId::BaseButton
 		| ClassId::FlatButton
 		| ClassId::ProductionButton
 		| ClassId::CommandButton => BaseButton::on_key_down(),
-		ClassId::ListBox => ListBox::on_key_down(cx, id, a0),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_key_down(cx, id, a0),
-		ClassId::Dialogs => Dialogs::on_key_down(cx, id, a0),
+		ClassId::ListBox => ListBox::on_key_down(cx, id, key),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_key_down(cx, id, key),
+		ClassId::Dialogs => Dialogs::on_key_down(cx, id, key),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_key_down(cx, id, a0),
+		| ClassId::ProductionList => ClickOnlyListBox::on_key_down(cx, id, key),
 		ClassId::BasePopup
 		| ClassId::GamePopup
 		| ClassId::MainMenu
@@ -2725,10 +2754,10 @@ pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::ComboBoxListPopup => BasePopup::on_key_down(cx, id, a0),
-		ClassId::RadioButton => RadioButton::on_key_down(cx, id, a0),
-		ClassId::EditBox => EditBox::on_key_down(cx, id, a0),
-		ClassId::HistographView => HistographView::on_key_down(cx, id, a0),
+		| ClassId::ComboBoxListPopup => BasePopup::on_key_down(cx, id, key),
+		ClassId::RadioButton => RadioButton::on_key_down(cx, id, key),
+		ClassId::EditBox => EditBox::on_key_down(cx, id, key),
+		ClassId::HistographView => HistographView::on_key_down(cx, id, key),
 	}
 }
 
@@ -2819,7 +2848,7 @@ pub fn on_listbox_scroll_create(cx: &mut UiCx<'_>, id: WindowId) -> Option<Windo
 pub fn on_listbox_scroll_delete(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	a0: Option<WindowId>,
+	scroll_bar: Option<WindowId>,
 ) -> Option<WindowId> {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
@@ -2896,9 +2925,9 @@ pub fn on_listbox_scroll_delete(
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_listbox_scroll_delete(a0),
+		| ClassId::WorldSetup => Window::on_listbox_scroll_delete(scroll_bar),
 		ClassId::AlphaSave => AlphaSave::on_listbox_scroll_delete(),
-		ClassId::Dialogs => Dialogs::on_listbox_scroll_delete(a0),
+		ClassId::Dialogs => Dialogs::on_listbox_scroll_delete(scroll_bar),
 	}
 }
 
@@ -3069,7 +3098,7 @@ pub fn on_dialog_item_back_draw(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `uint32_t on_left_click(int32_t, int32_t)` (slot 0x74).
-pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -3092,70 +3121,70 @@ pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		| ClassId::EditGroup
 		| ClassId::TileStatsWindow
 		| ClassId::VictoryScreen => Window::on_left_click(),
-		ClassId::AdvisorChild => AdvisorChild::on_left_click(cx, id, a0, a1),
-		ClassId::CultureAdvisor => CultureAdvisor::on_left_click(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::on_left_click(cx, id, a0, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::on_left_click(cx, id, a0, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_left_click(cx, id, a0, a1),
-		ClassId::SorenAdvisor => SorenAdvisor::on_left_click(cx, id, a0, a1),
-		ClassId::TechChooser => TechChooser::on_left_click(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::on_left_click(cx, id, a0, a1),
-		ClassId::AdvisorWindow => AdvisorWindow::on_left_click(cx, id, a0, a1),
-		ClassId::CityView => CityView::on_left_click(cx, id, a0, a1),
+		ClassId::AdvisorChild => AdvisorChild::on_left_click(cx, id, x, y),
+		ClassId::CultureAdvisor => CultureAdvisor::on_left_click(cx, id, x, y),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_left_click(cx, id, x, y),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_left_click(cx, id, x, y),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_left_click(cx, id, x, y),
+		ClassId::SorenAdvisor => SorenAdvisor::on_left_click(cx, id, x, y),
+		ClassId::TechChooser => TechChooser::on_left_click(cx, id, x, y),
+		ClassId::TradeAdvisor => TradeAdvisor::on_left_click(cx, id, x, y),
+		ClassId::AdvisorWindow => AdvisorWindow::on_left_click(cx, id, x, y),
+		ClassId::CityView => CityView::on_left_click(cx, id, x, y),
 		ClassId::PreferencesWindow => {
-			PreferencesWindow::on_left_click(cx, id, a0, a1);
+			PreferencesWindow::on_left_click(cx, id, x, y);
 			0
 		}
 		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_left_click(),
-		ClassId::SpriteBox => SpriteBox::on_left_click(cx, id, a0, a1),
-		ClassId::CityManagementWindow => CityManagementWindow::on_left_click(cx, id, a0, a1),
-		ClassId::Civilopedia => Civilopedia::on_left_click(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_left_click(cx, id, x, y),
+		ClassId::CityManagementWindow => CityManagementWindow::on_left_click(cx, id, x, y),
+		ClassId::Civilopedia => Civilopedia::on_left_click(cx, id, x, y),
 		ClassId::BaseButton
 		| ClassId::FlatButton
 		| ClassId::ProductionButton
-		| ClassId::CommandButton => BaseButton::on_left_click(cx, id, a0, a1),
+		| ClassId::CommandButton => BaseButton::on_left_click(cx, id, x, y),
 		ClassId::Credits => Credits::on_left_click(),
 		ClassId::Demographics => Demographics::on_left_click(),
-		ClassId::DiplomacyWindow => DiplomacyWindow::on_left_click(cx, id, a0, a1),
-		ClassId::EspionageWindow => EspionageWindow::on_left_click(cx, id, a0, a1),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_left_click(cx, id, x, y),
+		ClassId::EspionageWindow => EspionageWindow::on_left_click(cx, id, x, y),
 		ClassId::NetStagingWindow => NetStagingWindow::on_left_click(),
-		ClassId::Governor => Governor::on_left_click(cx, id, a0, a1),
-		ClassId::HallOfFame => HallOfFame::on_left_click(cx, id, a0, a1),
-		ClassId::ListBox => ListBox::on_left_click(cx, id, a0, a1),
+		ClassId::Governor => Governor::on_left_click(cx, id, x, y),
+		ClassId::HallOfFame => HallOfFame::on_left_click(cx, id, x, y),
+		ClassId::ListBox => ListBox::on_left_click(cx, id, x, y),
 		ClassId::ComboBoxListBox => ComboBoxListBox::on_left_click(cx, id),
-		ClassId::Dialogs => Dialogs::on_left_click(cx, id, a0, a1),
+		ClassId::Dialogs => Dialogs::on_left_click(cx, id, x, y),
 		ClassId::ClickOnlyListBox | ClassId::CityWindowListBox | ClassId::ProductionList => {
-			ClickOnlyListBox::on_left_click(cx, id, a0, a1)
+			ClickOnlyListBox::on_left_click(cx, id, x, y)
 		}
-		ClassId::ImprovementList => ImprovementList::on_left_click(cx, id, a0, a1),
-		ClassId::GameInterface => GameInterface::on_left_click(cx, id, a0, a1),
-		ClassId::Console => Console::on_left_click(cx, id, a0, a1),
-		ClassId::FiltersWindow => FiltersWindow::on_left_click(cx, id, a0, a1),
-		ClassId::NetLobbyWindow => NetLobbyWindow::on_left_click(cx, id, a0, a1),
-		ClassId::NetSetupWindow => NetSetupWindow::on_left_click(cx, id, a0, a1),
-		ClassId::PalaceView => PalaceView::on_left_click(cx, id, a0, a1),
-		ClassId::ComboBoxTopBar => ComboBoxTopBar::on_left_click(cx, id, a0, a1),
-		ClassId::PlayerSetup => PlayerSetup::on_left_click(cx, id, a0, a1),
+		ClassId::ImprovementList => ImprovementList::on_left_click(cx, id, x, y),
+		ClassId::GameInterface => GameInterface::on_left_click(cx, id, x, y),
+		ClassId::Console => Console::on_left_click(cx, id, x, y),
+		ClassId::FiltersWindow => FiltersWindow::on_left_click(cx, id, x, y),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_left_click(cx, id, x, y),
+		ClassId::NetSetupWindow => NetSetupWindow::on_left_click(cx, id, x, y),
+		ClassId::PalaceView => PalaceView::on_left_click(cx, id, x, y),
+		ClassId::ComboBoxTopBar => ComboBoxTopBar::on_left_click(cx, id, x, y),
+		ClassId::PlayerSetup => PlayerSetup::on_left_click(cx, id, x, y),
 		ClassId::BasePopup => BasePopup::on_left_click(),
 		ClassId::GamePopup
 		| ClassId::MainMenu
 		| ClassId::GreatBooksPopup
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
-		| ClassId::TutorialPopup => GamePopup::on_left_click(cx, id, a0, a1),
+		| ClassId::TutorialPopup => GamePopup::on_left_click(cx, id, x, y),
 		ClassId::ComboBoxListPopup => ComboBoxListPopup::on_left_click(cx, id),
-		ClassId::ReplayScreen => ReplayScreen::on_left_click(cx, id, a0, a1),
+		ClassId::ReplayScreen => ReplayScreen::on_left_click(cx, id, x, y),
 		ClassId::ScrollBar => ScrollBar::on_left_click(cx, id),
 		ClassId::FinancesAdvisor => FinancesAdvisor::on_left_click(),
 		ClassId::HistographView => HistographView::on_left_click(),
-		ClassId::WonderSplash => WonderSplash::on_left_click(cx, id, a0, a1),
-		ClassId::WonderWindow => WonderWindow::on_left_click(cx, id, a0, a1),
-		ClassId::WorldSetup => WorldSetup::on_left_click(cx, id, a0, a1),
+		ClassId::WonderSplash => WonderSplash::on_left_click(cx, id, x, y),
+		ClassId::WonderWindow => WonderWindow::on_left_click(cx, id, x, y),
+		ClassId::WorldSetup => WorldSetup::on_left_click(cx, id, x, y),
 	}
 }
 
 /// `uint32_t on_left_down(int32_t, int32_t)` (slot 0x78).
-pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -3197,29 +3226,29 @@ pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_left_down(),
-		ClassId::DomesticAdvisor => DomesticAdvisor::on_left_down(cx, id, a0, a1),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_left_down(cx, id, x, y),
 		ClassId::CityView => CityView::on_left_down(),
 		ClassId::PreferencesWindow => {
-			PreferencesWindow::on_left_down(cx, id, a0, a1);
+			PreferencesWindow::on_left_down(cx, id, x, y);
 			0
 		}
-		ClassId::CheckBox => CheckBox::on_left_down(cx, id, a0, a1),
-		ClassId::SpriteBox => SpriteBox::on_left_down(cx, id, a0, a1),
-		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_left_down(cx, id, a0, a1),
+		ClassId::CheckBox => CheckBox::on_left_down(cx, id, x, y),
+		ClassId::SpriteBox => SpriteBox::on_left_down(cx, id, x, y),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_left_down(cx, id, x, y),
 		ClassId::BaseButton
 		| ClassId::FlatButton
 		| ClassId::ProductionButton
-		| ClassId::CommandButton => BaseButton::on_left_down(cx, id, a0, a1),
+		| ClassId::CommandButton => BaseButton::on_left_down(cx, id, x, y),
 		ClassId::Credits => Credits::on_left_down(),
-		ClassId::ListBox => ListBox::on_left_down(cx, id, a0, a1),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_left_down(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_left_down(cx, id, a0, a1),
+		ClassId::ListBox => ListBox::on_left_down(cx, id, x, y),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_left_down(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_left_down(cx, id, x, y),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_left_down(cx, id, a0, a1),
-		ClassId::GameInterface => GameInterface::on_left_down(cx, id, a0, a1),
-		ClassId::Console => Console::on_left_down(cx, id, a0, a1),
+		| ClassId::ProductionList => ClickOnlyListBox::on_left_down(cx, id, x, y),
+		ClassId::GameInterface => GameInterface::on_left_down(cx, id, x, y),
+		ClassId::Console => Console::on_left_down(cx, id, x, y),
 		ClassId::BasePopup
 		| ClassId::GamePopup
 		| ClassId::MainMenu
@@ -3227,23 +3256,23 @@ pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::ComboBoxListPopup => BasePopup::on_left_down(cx, id, a0, a1),
-		ClassId::RadioButton => RadioButton::on_left_down(cx, id, a0, a1),
-		ClassId::RankView => RankView::on_left_down(cx, id, a0, a1),
+		| ClassId::ComboBoxListPopup => BasePopup::on_left_down(cx, id, x, y),
+		ClassId::RadioButton => RadioButton::on_left_down(cx, id, x, y),
+		ClassId::RankView => RankView::on_left_down(cx, id, x, y),
 		ClassId::RemasterSettingsDialog => {
-			RemasterSettingsDialog::on_left_down(cx, id, a0, a1);
+			RemasterSettingsDialog::on_left_down(cx, id, x, y);
 			0
 		}
-		ClassId::ScrollBar => ScrollBar::on_left_down(cx, id, a0, a1),
-		ClassId::SpaceShipView => SpaceShipView::on_left_down(cx, id, a0, a1),
-		ClassId::EditBox => EditBox::on_left_down(cx, id, a0, a1),
-		ClassId::TileStatsWindow => TileStatsWindow::on_left_down(cx, id, a0, a1),
-		ClassId::VictoryScreen => VictoryScreen::on_left_down(cx, id, a0, a1),
+		ClassId::ScrollBar => ScrollBar::on_left_down(cx, id, x, y),
+		ClassId::SpaceShipView => SpaceShipView::on_left_down(cx, id, x, y),
+		ClassId::EditBox => EditBox::on_left_down(cx, id, x, y),
+		ClassId::TileStatsWindow => TileStatsWindow::on_left_down(cx, id, x, y),
+		ClassId::VictoryScreen => VictoryScreen::on_left_down(cx, id, x, y),
 	}
 }
 
 /// `uint32_t on_left_double_click(int32_t, int32_t)` (slot 0x98).
-pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -3307,26 +3336,26 @@ pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_left_double_click(),
-		ClassId::CultureAdvisor => CultureAdvisor::on_left_double_click(cx, id, a0, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::on_left_double_click(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::on_left_double_click(cx, id, a0, a1),
-		ClassId::CheckBox => CheckBox::on_left_double_click(cx, id, a0, a1),
-		ClassId::SpriteBox => SpriteBox::on_left_double_click(cx, id, a0, a1),
-		ClassId::ListBox => ListBox::on_left_double_click(cx, id, a0, a1),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_left_double_click(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_left_double_click(cx, id, a0, a1),
+		ClassId::CultureAdvisor => CultureAdvisor::on_left_double_click(cx, id, x, y),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_left_double_click(cx, id, x, y),
+		ClassId::TradeAdvisor => TradeAdvisor::on_left_double_click(cx, id, x, y),
+		ClassId::CheckBox => CheckBox::on_left_double_click(cx, id, x, y),
+		ClassId::SpriteBox => SpriteBox::on_left_double_click(cx, id, x, y),
+		ClassId::ListBox => ListBox::on_left_double_click(cx, id, x, y),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_left_double_click(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_left_double_click(cx, id, x, y),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_left_double_click(cx, id, a0, a1),
-		ClassId::Console => Console::on_left_double_click(cx, id, a0, a1),
-		ClassId::NetLobbyWindow => NetLobbyWindow::on_left_double_click(cx, id, a0, a1),
-		ClassId::RadioButton => RadioButton::on_left_double_click(cx, id, a0, a1),
+		| ClassId::ProductionList => ClickOnlyListBox::on_left_double_click(cx, id, x, y),
+		ClassId::Console => Console::on_left_double_click(cx, id, x, y),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_left_double_click(cx, id, x, y),
+		ClassId::RadioButton => RadioButton::on_left_double_click(cx, id, x, y),
 	}
 }
 
 /// `uint32_t on_scrolled(int32_t, int32_t)` (slot 0xe4).
-pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -3381,35 +3410,35 @@ pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		| ClassId::VictoryScreen
 		| ClassId::WonderSplash
 		| ClassId::WorldSetup => Window::on_scrolled(),
-		ClassId::CultureAdvisor => CultureAdvisor::on_scrolled(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::on_scrolled(cx, id, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::on_scrolled(cx, id, a0, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_scrolled(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::on_scrolled(cx, id, a0, a1),
-		ClassId::PreferencesWindow => PreferencesWindow::on_scrolled(cx, id, a0, a1),
-		ClassId::CityManagementWindow => CityManagementWindow::on_scrolled(cx, id, a0, a1),
-		ClassId::Civilopedia => Civilopedia::on_scrolled(cx, id, a0, a1),
-		ClassId::EspionageWindow => EspionageWindow::on_scrolled(cx, id, a0, a1),
-		ClassId::AlphaSave => AlphaSave::on_scrolled(cx, id, a0, a1),
-		ClassId::NetStagingWindow => NetStagingWindow::on_scrolled(cx, id, a0, a1),
+		ClassId::CultureAdvisor => CultureAdvisor::on_scrolled(cx, id, bar, position),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_scrolled(cx, id, position),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_scrolled(cx, id, bar, position),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_scrolled(cx, id, bar, position),
+		ClassId::TradeAdvisor => TradeAdvisor::on_scrolled(cx, id, bar, position),
+		ClassId::PreferencesWindow => PreferencesWindow::on_scrolled(cx, id, bar, position),
+		ClassId::CityManagementWindow => CityManagementWindow::on_scrolled(cx, id, bar, position),
+		ClassId::Civilopedia => Civilopedia::on_scrolled(cx, id, bar, position),
+		ClassId::EspionageWindow => EspionageWindow::on_scrolled(cx, id, bar, position),
+		ClassId::AlphaSave => AlphaSave::on_scrolled(cx, id, bar, position),
+		ClassId::NetStagingWindow => NetStagingWindow::on_scrolled(cx, id, bar, position),
 		ClassId::HallOfFame => HallOfFame::on_scrolled(),
-		ClassId::ListBox => ListBox::on_scrolled(cx, id, a0, a1),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_scrolled(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_scrolled(cx, id, a0, a1),
+		ClassId::ListBox => ListBox::on_scrolled(cx, id, bar, position),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_scrolled(cx, id, bar, position),
+		ClassId::Dialogs => Dialogs::on_scrolled(cx, id, bar, position),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_scrolled(cx, id, a0, a1),
-		ClassId::NetLobbyWindow => NetLobbyWindow::on_scrolled(cx, id, a0, a1),
-		ClassId::NetSetupWindow => NetSetupWindow::on_scrolled(cx, id, a0, a1),
+		| ClassId::ProductionList => ClickOnlyListBox::on_scrolled(cx, id, bar, position),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_scrolled(cx, id, bar, position),
+		ClassId::NetSetupWindow => NetSetupWindow::on_scrolled(cx, id, bar, position),
 		ClassId::EditBox => EditBox::on_scrolled(cx, id),
-		ClassId::HistographView => HistographView::on_scrolled(cx, id, a0, a1),
-		ClassId::WonderWindow => WonderWindow::on_scrolled(cx, id, a0, a1),
+		ClassId::HistographView => HistographView::on_scrolled(cx, id, bar, position),
+		ClassId::WonderWindow => WonderWindow::on_scrolled(cx, id, bar, position),
 	}
 }
 
 /// `uint32_t on_scrolling(int32_t, int32_t)` (slot 0xe8).
-pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -3464,30 +3493,30 @@ pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		| ClassId::VictoryScreen
 		| ClassId::WonderSplash
 		| ClassId::WorldSetup => Window::on_scrolling(),
-		ClassId::CultureAdvisor => CultureAdvisor::on_scrolling(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::on_scrolling(cx, id, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::on_scrolling(cx, id, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_scrolling(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::on_scrolling(cx, id, a0, a1),
-		ClassId::PreferencesWindow => PreferencesWindow::on_scrolling(cx, id, a0, a1),
-		ClassId::CityManagementWindow => CityManagementWindow::on_scrolling(cx, id, a0, a1),
-		ClassId::Civilopedia => Civilopedia::on_scrolling(cx, id, a0, a1),
-		ClassId::EspionageWindow => EspionageWindow::on_scrolling(cx, id, a0, a1),
-		ClassId::AlphaSave => AlphaSave::on_scrolling(cx, id, a0, a1),
+		ClassId::CultureAdvisor => CultureAdvisor::on_scrolling(cx, id, bar, position),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_scrolling(cx, id, position),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_scrolling(cx, id, position),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_scrolling(cx, id, bar, position),
+		ClassId::TradeAdvisor => TradeAdvisor::on_scrolling(cx, id, bar, position),
+		ClassId::PreferencesWindow => PreferencesWindow::on_scrolling(cx, id, bar, position),
+		ClassId::CityManagementWindow => CityManagementWindow::on_scrolling(cx, id, bar, position),
+		ClassId::Civilopedia => Civilopedia::on_scrolling(cx, id, bar, position),
+		ClassId::EspionageWindow => EspionageWindow::on_scrolling(cx, id, bar, position),
+		ClassId::AlphaSave => AlphaSave::on_scrolling(cx, id, bar, position),
 		ClassId::NetStagingWindow => NetStagingWindow::on_scrolling(),
 		ClassId::HallOfFame => HallOfFame::on_scrolling(),
-		ClassId::ListBox => ListBox::on_scrolling(cx, id, a0, a1),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_scrolling(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_scrolling(cx, id, a0, a1),
+		ClassId::ListBox => ListBox::on_scrolling(cx, id, bar, position),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_scrolling(cx, id, bar, position),
+		ClassId::Dialogs => Dialogs::on_scrolling(cx, id, bar, position),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_scrolling(cx, id, a0, a1),
-		ClassId::NetLobbyWindow => NetLobbyWindow::on_scrolling(cx, id, a0, a1),
-		ClassId::NetSetupWindow => NetSetupWindow::on_scrolling(cx, id, a0, a1),
-		ClassId::EditBox => EditBox::on_scrolling(cx, id, a0, a1),
-		ClassId::HistographView => HistographView::on_scrolling(cx, id, a0, a1),
-		ClassId::WonderWindow => WonderWindow::on_scrolling(cx, id, a0, a1),
+		| ClassId::ProductionList => ClickOnlyListBox::on_scrolling(cx, id, bar, position),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_scrolling(cx, id, bar, position),
+		ClassId::NetSetupWindow => NetSetupWindow::on_scrolling(cx, id, bar, position),
+		ClassId::EditBox => EditBox::on_scrolling(cx, id, bar, position),
+		ClassId::HistographView => HistographView::on_scrolling(cx, id, bar, position),
+		ClassId::WonderWindow => WonderWindow::on_scrolling(cx, id, bar, position),
 	}
 }
 
@@ -3575,7 +3604,7 @@ pub fn on_selected_with_id(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `void on_selected(int32_t)`.
-pub fn on_selected(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+pub fn on_selected(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -3653,7 +3682,7 @@ pub fn on_selected(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 		| ClassId::WorldSetup => Window::on_selected(),
 		ClassId::AlphaSave => AlphaSave::on_selected(cx, id),
 		ClassId::Dialogs => Dialogs::on_selected(),
-		ClassId::ScenarioScreen => ScenarioScreen::on_selected(cx, id, a0),
+		ClassId::ScenarioScreen => ScenarioScreen::on_selected(cx, id, row_id),
 	}
 }
 
@@ -3741,7 +3770,7 @@ pub fn on_double_clicked_with_id(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `void on_double_clicked(int32_t)`.
-pub fn on_double_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+pub fn on_double_clicked(cx: &mut UiCx<'_>, id: WindowId, row_id: i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -3816,10 +3845,10 @@ pub fn on_double_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_double_clicked(),
-		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_double_clicked(cx, id, a0),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_double_clicked(cx, id, row_id),
 		ClassId::AlphaSave => AlphaSave::on_double_clicked(cx, id),
 		ClassId::Dialogs => Dialogs::on_double_clicked(),
-		ClassId::ScenarioScreen => ScenarioScreen::on_double_clicked(cx, id, a0),
+		ClassId::ScenarioScreen => ScenarioScreen::on_double_clicked(cx, id, row_id),
 	}
 }
 
@@ -3907,7 +3936,7 @@ pub fn on_check_size(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `void on_resize(uint32_t, uint32_t)`.
-pub fn on_resize(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+pub fn on_resize(cx: &mut UiCx<'_>, id: WindowId, width: u32, height: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -3985,7 +4014,7 @@ pub fn on_resize(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_resize(),
 		ClassId::Dialogs => Dialogs::on_resize(),
-		ClassId::ScrollBar => ScrollBar::on_resize(cx, id, a0, a1),
+		ClassId::ScrollBar => ScrollBar::on_resize(cx, id, width, height),
 	}
 }
 
@@ -4156,9 +4185,9 @@ pub fn set_rects(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `void on_redraw_nc(int32_t)`.
-pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, frame_part: i32) {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::on_redraw_nc(cx, id, a0),
+		ClassId::Window => Window::on_redraw_nc(cx, id, frame_part),
 		ClassId::GraphicWindow
 		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
@@ -4224,8 +4253,8 @@ pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => GraphicWindow::on_redraw_nc(cx, id, a0),
-		ClassId::Dialogs => Dialogs::on_redraw_nc(cx, id, a0),
+		| ClassId::WorldSetup => GraphicWindow::on_redraw_nc(cx, id, frame_part),
+		ClassId::Dialogs => Dialogs::on_redraw_nc(cx, id, frame_part),
 		ClassId::BasePopup
 		| ClassId::GamePopup
 		| ClassId::MainMenu
@@ -4233,8 +4262,8 @@ pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::ComboBoxListPopup => BasePopup::on_redraw_nc(cx, id, a0),
-		ClassId::ProgressBar => ProgressBar::on_redraw_nc(cx, id, a0),
+		| ClassId::ComboBoxListPopup => BasePopup::on_redraw_nc(cx, id, frame_part),
+		ClassId::ProgressBar => ProgressBar::on_redraw_nc(cx, id, frame_part),
 	}
 }
 
@@ -4322,9 +4351,9 @@ pub fn on_post_redraw_nc_buffer(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `void on_paint(UiRect*)`.
-pub fn on_paint(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>) {
+pub fn on_paint(cx: &mut UiCx<'_>, id: WindowId, rect: Option<&mut UiRect>) {
 	match cx.ui.windows.class(id) {
-		ClassId::Window => Window::on_paint(cx, id, a0),
+		ClassId::Window => Window::on_paint(cx, id, rect),
 		ClassId::GraphicWindow
 		| ClassId::AdvisorChild
 		| ClassId::CultureAdvisor
@@ -4400,12 +4429,12 @@ pub fn on_paint(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>) {
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => GraphicWindow::on_paint(cx, id),
-		ClassId::Dialogs => Dialogs::on_paint(cx, id, a0),
+		ClassId::Dialogs => Dialogs::on_paint(cx, id, rect),
 	}
 }
 
 /// `void on_nc_paint(UiRect*, int32_t)`.
-pub fn on_nc_paint(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>, a1: i32) {
+pub fn on_nc_paint(cx: &mut UiCx<'_>, id: WindowId, rect: Option<&mut UiRect>, frame_part: i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -4482,8 +4511,8 @@ pub fn on_nc_paint(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>, a1:
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::on_nc_paint(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_nc_paint(cx, id, a0, a1),
+		| ClassId::WorldSetup => Window::on_nc_paint(cx, id, rect, frame_part),
+		ClassId::Dialogs => Dialogs::on_nc_paint(cx, id, rect, frame_part),
 	}
 }
 
@@ -4739,7 +4768,7 @@ pub fn release_modal(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `void set_dialog_focus(Window*)` (slot 0x130).
-pub fn set_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) {
+pub fn set_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, target: Option<WindowId>) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -4816,13 +4845,13 @@ pub fn set_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) {
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::set_dialog_focus(cx, id, a0),
-		ClassId::Dialogs => Dialogs::set_dialog_focus(cx, id, a0),
+		| ClassId::WorldSetup => Window::set_dialog_focus(cx, id, target),
+		ClassId::Dialogs => Dialogs::set_dialog_focus(cx, id, target),
 	}
 }
 
 /// `uint32_t on_key_click(uint32_t, int32_t)` (slot 0x8c).
-pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
+pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -4846,65 +4875,65 @@ pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
 		| ClassId::ScenarioScreen
 		| ClassId::EditGroup
 		| ClassId::FinancesAdvisor => Window::on_key_click(),
-		ClassId::DomesticAdvisor => DomesticAdvisor::on_key_click(cx, id, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::on_key_click(id, a0, a1),
-		ClassId::SorenAdvisor => SorenAdvisor::on_key_click(cx, id, a1),
-		ClassId::TechChooser => TechChooser::on_key_click(cx, id, a0, a1),
-		ClassId::AdvisorWindow => AdvisorWindow::on_key_click(cx, id, a0, a1),
-		ClassId::CityView => CityView::on_key_click(cx, id, a1),
-		ClassId::PreferencesWindow => PreferencesWindow::on_key_click(cx, id, a1),
-		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_key_click(cx, id, a0, a1),
-		ClassId::CityManagementWindow => CityManagementWindow::on_key_click(cx, id, a1),
-		ClassId::Civilopedia => Civilopedia::on_key_click(cx, id, a1),
-		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_key_click(cx, id, a0, a1),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_key_click(cx, id, key),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_key_click(id, character, key),
+		ClassId::SorenAdvisor => SorenAdvisor::on_key_click(cx, id, key),
+		ClassId::TechChooser => TechChooser::on_key_click(cx, id, character, key),
+		ClassId::AdvisorWindow => AdvisorWindow::on_key_click(cx, id, character, key),
+		ClassId::CityView => CityView::on_key_click(cx, id, key),
+		ClassId::PreferencesWindow => PreferencesWindow::on_key_click(cx, id, key),
+		ClassId::CampaignRecordWindow => CampaignRecordWindow::on_key_click(cx, id, character, key),
+		ClassId::CityManagementWindow => CityManagementWindow::on_key_click(cx, id, key),
+		ClassId::Civilopedia => Civilopedia::on_key_click(cx, id, key),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_key_click(cx, id, character, key),
 		ClassId::BaseButton
 		| ClassId::FlatButton
 		| ClassId::ProductionButton
 		| ClassId::CommandButton => BaseButton::on_key_click(),
-		ClassId::Credits => Credits::on_key_click(cx, id, a1),
-		ClassId::Demographics => Demographics::on_key_click(cx, id, a1),
-		ClassId::DiplomacyWindow => DiplomacyWindow::on_key_click(cx, id, a0, a1),
-		ClassId::EraSplash => EraSplash::on_key_click(cx, id, a0, a1),
-		ClassId::EspionageWindow => EspionageWindow::on_key_click(cx, id, a1),
-		ClassId::AlphaSave => AlphaSave::on_key_click(cx, id, a0, a1),
-		ClassId::GameSpyWindow => GameSpyWindow::on_key_click(cx, id, a1),
+		ClassId::Credits => Credits::on_key_click(cx, id, key),
+		ClassId::Demographics => Demographics::on_key_click(cx, id, key),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_key_click(cx, id, character, key),
+		ClassId::EraSplash => EraSplash::on_key_click(cx, id, character, key),
+		ClassId::EspionageWindow => EspionageWindow::on_key_click(cx, id, key),
+		ClassId::AlphaSave => AlphaSave::on_key_click(cx, id, character, key),
+		ClassId::GameSpyWindow => GameSpyWindow::on_key_click(cx, id, key),
 		ClassId::NetStagingWindow => NetStagingWindow::on_key_click(),
-		ClassId::Governor => Governor::on_key_click(cx, id, a1),
-		ClassId::HallOfFame => HallOfFame::on_key_click(cx, id, a0, a1),
+		ClassId::Governor => Governor::on_key_click(cx, id, key),
+		ClassId::HallOfFame => HallOfFame::on_key_click(cx, id, character, key),
 		ClassId::Dialogs => Dialogs::on_key_click(),
-		ClassId::Console => Console::on_key_click(cx, id, a0, a1),
-		ClassId::FiltersWindow => FiltersWindow::on_key_click(cx, id, a1),
-		ClassId::ConnectionWindow => ConnectionWindow::on_key_click(cx, id, a1),
-		ClassId::NetLobbyWindow => NetLobbyWindow::on_key_click(cx, id, a1),
-		ClassId::NetSetupWindow => NetSetupWindow::on_key_click(cx, id, a1),
+		ClassId::Console => Console::on_key_click(cx, id, character, key),
+		ClassId::FiltersWindow => FiltersWindow::on_key_click(cx, id, key),
+		ClassId::ConnectionWindow => ConnectionWindow::on_key_click(cx, id, key),
+		ClassId::NetLobbyWindow => NetLobbyWindow::on_key_click(cx, id, key),
+		ClassId::NetSetupWindow => NetSetupWindow::on_key_click(cx, id, key),
 		ClassId::LinkLossWindow => LinkLossWindow::on_key_click(),
-		ClassId::PalaceView => PalaceView::on_key_click(cx, id, a0, a1),
-		ClassId::PlayerSetup => PlayerSetup::on_key_click(cx, id, a0, a1),
+		ClassId::PalaceView => PalaceView::on_key_click(cx, id, character, key),
+		ClassId::PlayerSetup => PlayerSetup::on_key_click(cx, id, character, key),
 		ClassId::BasePopup
 		| ClassId::GamePopup
 		| ClassId::GreatBooksPopup
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
 		| ClassId::TutorialPopup
-		| ClassId::ComboBoxListPopup => BasePopup::on_key_click(cx, id, a0, a1),
-		ClassId::MainMenu => MainMenu::on_key_click(cx, id, a0, a1),
-		ClassId::RankView => RankView::on_key_click(cx, id, a0, a1),
-		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_key_click(cx, id, a1),
-		ClassId::ReplayScreen => ReplayScreen::on_key_click(cx, id, a0, a1),
-		ClassId::ScrollBar => ScrollBar::on_key_click(cx, id, a1),
-		ClassId::SpaceShipView => SpaceShipView::on_key_click(cx, id, a1),
-		ClassId::EditBox => EditBox::on_key_click(cx, id, a0, a1),
-		ClassId::TileStatsWindow => TileStatsWindow::on_key_click(cx, id, a0, a1),
-		ClassId::VictoryScreen => VictoryScreen::on_key_click(cx, id, a0, a1),
-		ClassId::HistographView => HistographView::on_key_click(cx, id, a0, a1),
-		ClassId::WonderSplash => WonderSplash::on_key_click(cx, id, a1),
-		ClassId::WonderWindow => WonderWindow::on_key_click(cx, id, a1),
-		ClassId::WorldSetup => WorldSetup::on_key_click(cx, id, a0, a1),
+		| ClassId::ComboBoxListPopup => BasePopup::on_key_click(cx, id, character, key),
+		ClassId::MainMenu => MainMenu::on_key_click(cx, id, character, key),
+		ClassId::RankView => RankView::on_key_click(cx, id, character, key),
+		ClassId::RemasterSettingsDialog => RemasterSettingsDialog::on_key_click(cx, id, key),
+		ClassId::ReplayScreen => ReplayScreen::on_key_click(cx, id, character, key),
+		ClassId::ScrollBar => ScrollBar::on_key_click(cx, id, key),
+		ClassId::SpaceShipView => SpaceShipView::on_key_click(cx, id, key),
+		ClassId::EditBox => EditBox::on_key_click(cx, id, character, key),
+		ClassId::TileStatsWindow => TileStatsWindow::on_key_click(cx, id, character, key),
+		ClassId::VictoryScreen => VictoryScreen::on_key_click(cx, id, character, key),
+		ClassId::HistographView => HistographView::on_key_click(cx, id, character, key),
+		ClassId::WonderSplash => WonderSplash::on_key_click(cx, id, key),
+		ClassId::WonderWindow => WonderWindow::on_key_click(cx, id, key),
+		ClassId::WorldSetup => WorldSetup::on_key_click(cx, id, character, key),
 	}
 }
 
 /// `uint32_t show(uint32_t)` (slot 0x4).
-pub fn show(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
+pub fn show(cx: &mut UiCx<'_>, id: WindowId, flags: u32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -4979,10 +5008,10 @@ pub fn show(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::show(cx, id, a0),
-		ClassId::DiplomacyWindow => DiplomacyWindow::show(cx, id, a0),
+		| ClassId::WorldSetup => Window::show(cx, id, flags),
+		ClassId::DiplomacyWindow => DiplomacyWindow::show(cx, id, flags),
 		ClassId::AlphaSave => AlphaSave::show(cx, id),
-		ClassId::Dialogs => Dialogs::show(cx, id, a0),
+		ClassId::Dialogs => Dialogs::show(cx, id, flags),
 	}
 }
 
@@ -5482,10 +5511,17 @@ pub fn reset(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `uint32_t resize(int32_t, int32_t, uint32_t, uint32_t)` (slot 0xc).
-pub fn resize(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32, a3: u32) -> u32 {
+pub fn resize(
+	cx: &mut UiCx<'_>,
+	id: WindowId,
+	width: i32,
+	height: i32,
+	client: u32,
+	bits: u32,
+) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window => {
-			Window::resize(cx, id, a0, a1, a2);
+			Window::resize(cx, id, width, height, client);
 			0
 		}
 		ClassId::GraphicWindow
@@ -5562,8 +5598,8 @@ pub fn resize(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32, a3: u3
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => GraphicWindow::resize(cx, id, a0, a1, a2, a3),
-		ClassId::Dialogs => Dialogs::resize(cx, id, a0, a1, a2, a3),
+		| ClassId::WorldSetup => GraphicWindow::resize(cx, id, width, height, client, bits),
+		ClassId::Dialogs => Dialogs::resize(cx, id, width, height, client, bits),
 	}
 }
 
@@ -5571,9 +5607,9 @@ pub fn resize(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32, a3: u3
 pub fn set_modal(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	a0: u32,
-	a1: Option<ModalPoll>,
-	a2: Option<WindowId>,
+	flags: u32,
+	poll: Option<ModalPoll>,
+	other: Option<WindowId>,
 ) -> i32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
@@ -5651,13 +5687,13 @@ pub fn set_modal(
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => Window::set_modal(cx, id, a0, a1, a2),
-		ClassId::Dialogs => Dialogs::set_modal(cx, id, a0, a1, a2),
+		| ClassId::WorldSetup => Window::set_modal(cx, id, flags, poll, other),
+		ClassId::Dialogs => Dialogs::set_modal(cx, id, flags, poll, other),
 	}
 }
 
 /// `void on_dialog_focus(uint32_t)` (slot 0xf0).
-pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
+pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, has_focus: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -5720,22 +5756,22 @@ pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_dialog_focus(),
-		ClassId::CheckBox => CheckBox::on_dialog_focus(cx, id, a0),
-		ClassId::SpriteBox => SpriteBox::on_dialog_focus(cx, id, a0),
+		ClassId::CheckBox => CheckBox::on_dialog_focus(cx, id, has_focus),
+		ClassId::SpriteBox => SpriteBox::on_dialog_focus(cx, id, has_focus),
 		ClassId::BaseButton
 		| ClassId::FlatButton
 		| ClassId::ProductionButton
 		| ClassId::CommandButton => BaseButton::on_dialog_focus(cx, id),
 		ClassId::ListBox => ListBox::on_dialog_focus(),
 		ClassId::ComboBoxListBox => ComboBoxListBox::on_dialog_focus(),
-		ClassId::Dialogs => Dialogs::on_dialog_focus(cx, id, a0),
+		ClassId::Dialogs => Dialogs::on_dialog_focus(cx, id, has_focus),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_dialog_focus(cx, id, a0),
-		ClassId::RadioButton => RadioButton::on_dialog_focus(cx, id, a0),
-		ClassId::EditBox => EditBox::on_dialog_focus(cx, id, a0),
-		ClassId::EditGroup => EditGroup::on_dialog_focus(cx, id, a0),
+		| ClassId::ProductionList => ClickOnlyListBox::on_dialog_focus(cx, id, has_focus),
+		ClassId::RadioButton => RadioButton::on_dialog_focus(cx, id, has_focus),
+		ClassId::EditBox => EditBox::on_dialog_focus(cx, id, has_focus),
+		ClassId::EditGroup => EditGroup::on_dialog_focus(cx, id, has_focus),
 	}
 }
 
@@ -6403,7 +6439,7 @@ pub fn on_spot_left_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `uint32_t on_left_up(int32_t, int32_t)`.
-pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
+pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -6470,17 +6506,17 @@ pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
 		| ClassId::WorldSetup => Window::on_left_up(),
 		ClassId::DomesticAdvisor => DomesticAdvisor::on_left_up(cx, id),
 		ClassId::CityView => CityView::on_left_up(),
-		ClassId::SpriteBox => SpriteBox::on_left_up(cx, id, a0, a1),
-		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_left_up(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_left_up(cx, id, x, y),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_left_up(cx, id, x, y),
 		ClassId::BaseButton
 		| ClassId::FlatButton
 		| ClassId::ProductionButton
-		| ClassId::CommandButton => BaseButton::on_left_up(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_left_up(cx, id, a0, a1),
+		| ClassId::CommandButton => BaseButton::on_left_up(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_left_up(cx, id, x, y),
 		ClassId::GameInterface => GameInterface::on_left_up(cx, id),
-		ClassId::Console => Console::on_left_up(cx, id, a0, a1),
+		ClassId::Console => Console::on_left_up(cx, id, x, y),
 		ClassId::ScrollBar => ScrollBar::on_left_up(cx, id),
-		ClassId::EditBox => EditBox::on_left_up(cx, id, a0, a1),
+		ClassId::EditBox => EditBox::on_left_up(cx, id, x, y),
 	}
 }
 
@@ -6651,7 +6687,7 @@ pub fn on_spot_right_double_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `void on_right_double_click(uint32_t, uint32_t)` (slot 0x9c).
-pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -6722,14 +6758,14 @@ pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) 
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_right_double_click(),
-		ClassId::SpriteBox => SpriteBox::on_right_double_click(cx, id, a0, a1),
-		ClassId::ListBox => ListBox::on_right_double_click(cx, id, a0, a1),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_right_double_click(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_right_double_click(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_right_double_click(cx, id, x, y),
+		ClassId::ListBox => ListBox::on_right_double_click(cx, id, x, y),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_right_double_click(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_right_double_click(cx, id, x, y),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::on_right_double_click(cx, id, a0, a1),
+		| ClassId::ProductionList => ClickOnlyListBox::on_right_double_click(cx, id, x, y),
 	}
 }
 
@@ -6900,7 +6936,7 @@ pub fn on_spot_right_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `void on_right_click(uint32_t, uint32_t)`.
-pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -6955,30 +6991,30 @@ pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		| ClassId::HistographView
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_right_click(),
-		ClassId::CultureAdvisor => CultureAdvisor::on_right_click(cx, id, a0, a1),
-		ClassId::DomesticAdvisor => DomesticAdvisor::on_right_click(cx, id, a0, a1),
-		ClassId::ForeignAdvisor => ForeignAdvisor::on_right_click(cx, id, a0, a1),
-		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_right_click(cx, id, a0, a1),
-		ClassId::TechChooser => TechChooser::on_right_click(cx, id, a0, a1),
-		ClassId::TradeAdvisor => TradeAdvisor::on_right_click(cx, id, a0, a1),
-		ClassId::AdvisorWindow => AdvisorWindow::on_right_click(cx, id, a0, a1),
-		ClassId::CityView => CityView::on_right_click(cx, id, a0, a1),
-		ClassId::SpriteBox => SpriteBox::on_right_click(cx, id, a0, a1),
-		ClassId::CityManagementWindow => CityManagementWindow::on_right_click(cx, id, a0, a1),
+		ClassId::CultureAdvisor => CultureAdvisor::on_right_click(cx, id, x, y),
+		ClassId::DomesticAdvisor => DomesticAdvisor::on_right_click(cx, id, x, y),
+		ClassId::ForeignAdvisor => ForeignAdvisor::on_right_click(cx, id, x, y),
+		ClassId::MilitaryAdvisor => MilitaryAdvisor::on_right_click(cx, id, x, y),
+		ClassId::TechChooser => TechChooser::on_right_click(cx, id, x, y),
+		ClassId::TradeAdvisor => TradeAdvisor::on_right_click(cx, id, x, y),
+		ClassId::AdvisorWindow => AdvisorWindow::on_right_click(cx, id, x, y),
+		ClassId::CityView => CityView::on_right_click(cx, id, x, y),
+		ClassId::SpriteBox => SpriteBox::on_right_click(cx, id, x, y),
+		ClassId::CityManagementWindow => CityManagementWindow::on_right_click(cx, id, x, y),
 		ClassId::BaseButton | ClassId::FlatButton | ClassId::CommandButton => {
 			BaseButton::on_right_click(cx, id)
 		}
-		ClassId::ProductionButton => ProductionButton::on_right_click(cx, id, a0, a1),
-		ClassId::DiplomacyWindow => DiplomacyWindow::on_right_click(cx, id, a0, a1),
-		ClassId::EspionageWindow => EspionageWindow::on_right_click(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_right_click(cx, id, a0, a1),
-		ClassId::ImprovementList => ImprovementList::on_right_click(cx, id, a0, a1),
+		ClassId::ProductionButton => ProductionButton::on_right_click(cx, id, x, y),
+		ClassId::DiplomacyWindow => DiplomacyWindow::on_right_click(cx, id, x, y),
+		ClassId::EspionageWindow => EspionageWindow::on_right_click(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_right_click(cx, id, x, y),
+		ClassId::ImprovementList => ImprovementList::on_right_click(cx, id, x, y),
 		ClassId::GameInterface => GameInterface::on_right_click(cx, id),
-		ClassId::Console => Console::on_right_click(cx, id, a0, a1),
-		ClassId::NetSetupWindow => NetSetupWindow::on_right_click(cx, id, a0, a1),
+		ClassId::Console => Console::on_right_click(cx, id, x, y),
+		ClassId::NetSetupWindow => NetSetupWindow::on_right_click(cx, id, x, y),
 		ClassId::PalaceView => PalaceView::on_right_click(),
-		ClassId::PlayerSetup => PlayerSetup::on_right_click(cx, id, a0, a1),
-		ClassId::WonderSplash => WonderSplash::on_right_click(cx, id, a0, a1),
+		ClassId::PlayerSetup => PlayerSetup::on_right_click(cx, id, x, y),
+		ClassId::WonderSplash => WonderSplash::on_right_click(cx, id, x, y),
 	}
 }
 
@@ -7149,7 +7185,7 @@ pub fn on_spot_right_down(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `void on_right_down(uint32_t, uint32_t)` (slot 0x84).
-pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -7214,20 +7250,20 @@ pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_right_down(),
-		ClassId::SpriteBox => SpriteBox::on_right_down(cx, id, a0, a1),
-		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_right_down(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_right_down(cx, id, x, y),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_right_down(cx, id, x, y),
 		ClassId::Credits => Credits::on_right_down(),
-		ClassId::ListBox => ListBox::on_right_down(cx, id, a0, a1),
-		ClassId::ComboBoxListBox => ComboBoxListBox::on_right_down(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_right_down(cx, id, a0, a1),
-		ClassId::ClickOnlyListBox => ClickOnlyListBox::on_right_down(cx, id, a0, a1),
+		ClassId::ListBox => ListBox::on_right_down(cx, id, x, y),
+		ClassId::ComboBoxListBox => ComboBoxListBox::on_right_down(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_right_down(cx, id, x, y),
+		ClassId::ClickOnlyListBox => ClickOnlyListBox::on_right_down(cx, id, x, y),
 		ClassId::CityWindowListBox | ClassId::ProductionList => {
-			CityWindowListBox::on_right_down(cx, id, a0, a1)
+			CityWindowListBox::on_right_down(cx, id, x, y)
 		}
-		ClassId::ImprovementList => ImprovementList::on_right_down(cx, id, a0, a1),
+		ClassId::ImprovementList => ImprovementList::on_right_down(cx, id, x, y),
 		ClassId::Console => Console::on_right_down(),
-		ClassId::SpaceShipView => SpaceShipView::on_right_down(cx, id, a0, a1),
-		ClassId::TileStatsWindow => TileStatsWindow::on_right_down(cx, id, a0, a1),
+		ClassId::SpaceShipView => SpaceShipView::on_right_down(cx, id, x, y),
+		ClassId::TileStatsWindow => TileStatsWindow::on_right_down(cx, id, x, y),
 	}
 }
 
@@ -7398,7 +7434,7 @@ pub fn on_spot_right_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 }
 
 /// `void on_right_up(uint32_t, uint32_t)`.
-pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 	match cx.ui.windows.class(id) {
 		ClassId::Window
 		| ClassId::GraphicWindow
@@ -7473,9 +7509,9 @@ pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
 		| ClassId::WorldSetup => Window::on_right_up(),
-		ClassId::SpriteBox => SpriteBox::on_right_up(cx, id, a0, a1),
-		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_right_up(cx, id, a0, a1),
-		ClassId::Dialogs => Dialogs::on_right_up(cx, id, a0, a1),
+		ClassId::SpriteBox => SpriteBox::on_right_up(cx, id, x, y),
+		ClassId::PullDown | ClassId::Civ3PullDown => PullDown::on_right_up(cx, id, x, y),
+		ClassId::Dialogs => Dialogs::on_right_up(cx, id, x, y),
 	}
 }
 
@@ -7646,7 +7682,14 @@ pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 }
 
 /// `uint32_t make(int32_t, int32_t, int32_t, uint32_t)` (slot 0x0) of a form's surface.
-pub fn make(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32, a3: u32) -> u32 {
+pub fn make(
+	cx: &mut UiCx<'_>,
+	id: WindowId,
+	width: i32,
+	height: i32,
+	bits: i32,
+	flags: u32,
+) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::GraphicWindow
 		| ClassId::AdvisorChild
@@ -7722,8 +7765,8 @@ pub fn make(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32, a3: u32)
 		| ClassId::HistographView
 		| ClassId::WonderSplash
 		| ClassId::WonderWindow
-		| ClassId::WorldSetup => surface_make(cx, id, a0, a1, a2, a3),
-		ClassId::Dialogs => Dialogs::make(cx, id, a0, a1, a2, a3),
+		| ClassId::WorldSetup => surface_make(cx, id, width, height, bits, flags),
+		ClassId::Dialogs => Dialogs::make(cx, id, width, height, bits, flags),
 		class => not_derived(class, "GraphicWindow"),
 	}
 }
@@ -7969,23 +8012,23 @@ pub fn on_advisor_show(cx: &mut UiCx<'_>, id: WindowId) -> u8 {
 }
 
 /// `void leave(uint8_t)` of a window derived from `DiplomacyWindow`.
-pub fn leave(cx: &mut UiCx<'_>, id: WindowId, a0: u8) {
+pub fn leave(cx: &mut UiCx<'_>, id: WindowId, keep_art: u8) {
 	match cx.ui.windows.class(id) {
-		ClassId::DiplomacyWindow => DiplomacyWindow::leave(cx, id, a0 != 0),
+		ClassId::DiplomacyWindow => DiplomacyWindow::leave(cx, id, keep_art != 0),
 		class => not_derived(class, "DiplomacyWindow"),
 	}
 }
 
 /// `void draw_row(int32_t)` of a window derived from `ListBox`.
-pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
+pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::ListBox | ClassId::ComboBoxListBox | ClassId::Dialogs => {
-			ListBox::draw_row(cx, id, a0)
+			ListBox::draw_row(cx, id, row)
 		}
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::draw_row(cx, id, a0),
+		| ClassId::ProductionList => ClickOnlyListBox::draw_row(cx, id, row),
 		class => not_derived(class, "ListBox"),
 	}
 }
@@ -8050,7 +8093,7 @@ pub fn on_post_window_init(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `void on_adjust_button_placement(int32_t*, int32_t*, uint32_t*)` of a window derived from `BasePopup`.
-pub fn on_adjust_button_placement(cx: &mut UiCx<'_>, id: WindowId, a0: &mut i32) {
+pub fn on_adjust_button_placement(cx: &mut UiCx<'_>, id: WindowId, button_x: &mut i32) {
 	match cx.ui.windows.class(id) {
 		ClassId::BasePopup | ClassId::ComboBoxListPopup => BasePopup::on_adjust_button_placement(),
 		ClassId::GamePopup
@@ -8058,7 +8101,7 @@ pub fn on_adjust_button_placement(cx: &mut UiCx<'_>, id: WindowId, a0: &mut i32)
 		| ClassId::GreatBooksPopup
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
-		| ClassId::TutorialPopup => GamePopup::on_adjust_button_placement(cx, id, a0),
+		| ClassId::TutorialPopup => GamePopup::on_adjust_button_placement(cx, id, button_x),
 		class => not_derived(class, "BasePopup"),
 	}
 }
@@ -8152,7 +8195,7 @@ pub fn on_init(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// `uint32_t handle_game_specific_control_lines(char*)` (slot 0x1ac) of a window derived from `BasePopup`.
-pub fn handle_game_specific_control_lines(cx: &mut UiCx<'_>, id: WindowId, a0: &[u8]) -> u32 {
+pub fn handle_game_specific_control_lines(cx: &mut UiCx<'_>, id: WindowId, line: &[u8]) -> u32 {
 	match cx.ui.windows.class(id) {
 		ClassId::BasePopup | ClassId::ComboBoxListPopup => {
 			BasePopup::handle_game_specific_control_lines()
@@ -8162,7 +8205,7 @@ pub fn handle_game_specific_control_lines(cx: &mut UiCx<'_>, id: WindowId, a0: &
 		| ClassId::GreatBooksPopup
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
-		| ClassId::TutorialPopup => GamePopup::handle_game_specific_control_lines(cx, id, a0),
+		| ClassId::TutorialPopup => GamePopup::handle_game_specific_control_lines(cx, id, line),
 		class => not_derived(class, "BasePopup"),
 	}
 }
@@ -8171,23 +8214,25 @@ pub fn handle_game_specific_control_lines(cx: &mut UiCx<'_>, id: WindowId, a0: &
 pub fn start_popup(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	a0: &[u8],
-	a1: &[u8],
-	a2: i32,
-	a3: Option<&[u8]>,
-	a4: u32,
-	a5: Option<WindowId>,
+	script: &[u8],
+	key: &[u8],
+	choice: i32,
+	text: Option<&[u8]>,
+	flags: u32,
+	owner_frame: Option<WindowId>,
 ) -> i32 {
 	match cx.ui.windows.class(id) {
 		ClassId::BasePopup | ClassId::ComboBoxListPopup => {
-			BasePopup::start_popup(cx, id, a0, a1, a2, a3, a4, a5)
+			BasePopup::start_popup(cx, id, script, key, choice, text, flags, owner_frame)
 		}
 		ClassId::GamePopup
 		| ClassId::MainMenu
 		| ClassId::GreatBooksPopup
 		| ClassId::SessionBeginWaitPopup
 		| ClassId::AdvisorMessagePopup
-		| ClassId::TutorialPopup => GamePopup::start_popup(cx, id, a0, a1, a2, a3, a4, a5),
+		| ClassId::TutorialPopup => {
+			GamePopup::start_popup(cx, id, script, key, choice, text, flags, owner_frame)
+		}
 		class => not_derived(class, "BasePopup"),
 	}
 }
@@ -8196,32 +8241,39 @@ pub fn start_popup(
 pub fn attach_to(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	a0: Option<WindowId>,
-	a1: i32,
-	a2: i32,
-	a3: u32,
+	parent: Option<WindowId>,
+	x: i32,
+	y: i32,
+	flags: u32,
 ) -> i32 {
 	match cx.ui.windows.class(id) {
-		ClassId::CheckBox => CheckBox::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::SpriteBox => SpriteBox::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::ListBox => ListBox::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::ComboBoxListBox => ComboBoxListBox::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::Dialogs => Dialogs::attach_to(cx, id, a0, a1, a2, a3),
+		ClassId::CheckBox => CheckBox::attach_to(cx, id, parent, x, y, flags),
+		ClassId::SpriteBox => SpriteBox::attach_to(cx, id, parent, x, y, flags),
+		ClassId::ListBox => ListBox::attach_to(cx, id, parent, x, y, flags),
+		ClassId::ComboBoxListBox => ComboBoxListBox::attach_to(cx, id, parent, x, y, flags),
+		ClassId::Dialogs => Dialogs::attach_to(cx, id, parent, x, y, flags),
 		ClassId::ClickOnlyListBox
 		| ClassId::CityWindowListBox
 		| ClassId::ImprovementList
-		| ClassId::ProductionList => ClickOnlyListBox::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::RadioButton => RadioButton::attach_to(cx, id, a0, a1, a2, a3),
-		ClassId::EditGroup => EditGroup::attach_to(cx, id, a0, a1, a2, a3),
+		| ClassId::ProductionList => ClickOnlyListBox::attach_to(cx, id, parent, x, y, flags),
+		ClassId::RadioButton => RadioButton::attach_to(cx, id, parent, x, y, flags),
+		ClassId::EditGroup => EditGroup::attach_to(cx, id, parent, x, y, flags),
 		class => not_derived(class, "ListBoxBase"),
 	}
 }
 
 /// A form's surface's slot 0 where the class keeps the engine surface's
 /// (Buffer::make, `init_buffer` with a kind of 0).
-fn surface_make(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32, a3: u32) -> u32 {
+fn surface_make(
+	cx: &mut UiCx<'_>,
+	id: WindowId,
+	width: i32,
+	height: i32,
+	bits: i32,
+	flags: u32,
+) -> u32 {
 	cx.with_surface(SurfaceAt::Form(id), |calls, surface| {
-		Buffer::make(surface, calls, a0, a1, a2, a3)
+		Buffer::make(surface, calls, width, height, bits, flags)
 	})
 }
 

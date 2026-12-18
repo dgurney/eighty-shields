@@ -27,8 +27,8 @@ use crate::state::UiCx;
 // unit_holders_toward fills.
 
 /// Whether a battle of the network game holds the unit (unit_opponent).
-fn in_battle(cx: &UiCx<'_>, u: UnitRef) -> bool {
-	Unit::enemy(cx.gs, u).is_some()
+fn in_battle(cx: &UiCx<'_>, unit: UnitRef) -> bool {
+	Unit::enemy(cx.gs, unit).is_some()
 }
 
 /// Whether a battle is fought at (x, y) (mp_check_for_battles_in_tile).
@@ -46,9 +46,9 @@ fn city_flag<'a>(cx: &'a mut UiCx<'_>, city: CityRef) -> Option<&'a mut u8> {
 /// Whether the unit has no moves left: its most less those it used, none
 /// or fewer (the original tests the difference's sign, then whether it is
 /// within 9999 and 0).
-fn no_moves_left(cx: &UiCx<'_>, u: UnitRef) -> bool {
-	let used = cx.gs.units[u].moves_used;
-	Unit::max_move_points(cx.gs, u) - used <= 0
+fn no_moves_left(cx: &UiCx<'_>, unit: UnitRef) -> bool {
+	let used = cx.gs.units[unit].moves_used;
+	Unit::max_move_points(cx.gs, unit) - used <= 0
 }
 
 fn current_unit(cx: &UiCx<'_>) -> Option<UnitRef> {
@@ -72,12 +72,12 @@ fn select_or_wait(cx: &mut UiCx<'_>) {
 /// battle's declares none with no holder, the capture's with none too.
 fn declare_war_for(
 	cx: &mut UiCx<'_>,
-	u: UnitRef,
+	unit: UnitRef,
 	toward: &DestinationInfo,
 	without_holder: bool,
 ) -> bool {
 	let holder = toward.holder;
-	let owner = cx.gs.units[u].owner;
+	let owner = cx.gs.units[unit].owner;
 	// The holder's treaty, which a holder past the players (none, -1)
 	// does not have: no bit forbids it.
 	let treaty = cx
@@ -101,16 +101,16 @@ fn declare_war_for(
 /// any) has been captured on the host, and a war that the step needs is
 /// declared.
 pub fn receive_move_unit(cx: &mut UiCx<'_>, message: &MoveUnitMessage) {
-	let Some(u) = find_unit(cx.gs, message.unit) else {
+	let Some(unit) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
 	let mut toward = DestinationInfo::default();
 	let direction = message.direction;
-	Unit::destination_info_toward(cx.gs, u, direction, &mut toward);
-	if in_battle(cx, u) {
+	Unit::destination_info_toward(cx.gs, unit, direction, &mut toward);
+	if in_battle(cx, unit) {
 		return;
 	}
-	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 	if fighting(cx, toward.x, toward.y) || fighting(cx, ux, uy) {
 		return;
 	}
@@ -120,20 +120,20 @@ pub fn receive_move_unit(cx: &mut UiCx<'_>, message: &MoveUnitMessage) {
 		return;
 	}
 	let mut war = false;
-	if Unit::can_move_unit(&mut cx.rules(), u, direction, false) == 9 {
-		if !declare_war_for(cx, u, &toward, false) {
+	if Unit::can_move_unit(&mut cx.rules(), unit, direction, false) == 9 {
+		if !declare_war_for(cx, unit, &toward, false) {
 			return;
 		}
 		war = true;
 	}
-	if Unit::can_move_unit(&mut cx.rules(), u, direction, false) != 0 && !war {
+	if Unit::can_move_unit(&mut cx.rules(), unit, direction, false) != 0 && !war {
 		return;
 	}
-	Unit::step_toward(&mut cx.rules(), u, direction, false, false);
-	if no_moves_left(cx, u) && cx.ui.net.mp_setup.game_type == mp_setup::TURNLESS {
-		crate::net::senders::send_unit_upkeep(cx, u, 0);
+	Unit::step_toward(&mut cx.rules(), unit, direction, false, false);
+	if no_moves_left(cx, unit) && cx.ui.net.mp_setup.game_type == mp_setup::TURNLESS {
+		crate::net::senders::send_unit_upkeep(cx, unit, 0);
 	}
-	if no_moves_left(cx, u) && Some(u) == current_unit(cx) {
+	if no_moves_left(cx, unit) && Some(unit) == current_unit(cx) {
 		select_or_wait(cx);
 	}
 }
@@ -142,16 +142,16 @@ pub fn receive_move_unit(cx: &mut UiCx<'_>, message: &MoveUnitMessage) {
 /// toward: the city there captured where another player's, else the step,
 /// its moves cut to whole moves.
 pub fn receive_move_ignore_blitz(cx: &mut UiCx<'_>, message: &MoveIgnoreBlitzMessage) {
-	let Some(u) = find_unit(cx.gs, message.unit) else {
+	let Some(unit) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
 	let mut toward = DestinationInfo::default();
 	let direction = message.direction;
-	Unit::destination_info_toward(cx.gs, u, direction, &mut toward);
-	if in_battle(cx, u) {
+	Unit::destination_info_toward(cx.gs, unit, direction, &mut toward);
+	if in_battle(cx, unit) {
 		return;
 	}
-	let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 	if fighting(cx, toward.x, toward.y) || fighting(cx, ux, uy) {
 		return;
 	}
@@ -163,16 +163,16 @@ pub fn receive_move_ignore_blitz(cx: &mut UiCx<'_>, message: &MoveIgnoreBlitzMes
 		*flag = 1;
 	}
 	let mut war = false;
-	if Unit::can_move_unit(&mut cx.rules(), u, direction, true) == 9 {
-		if !declare_war_for(cx, u, &toward, true) {
+	if Unit::can_move_unit(&mut cx.rules(), unit, direction, true) == 9 {
+		if !declare_war_for(cx, unit, &toward, true) {
 			return;
 		}
 		war = true;
 	}
-	if Unit::can_move_unit(&mut cx.rules(), u, direction, true) != 0 && !war {
+	if Unit::can_move_unit(&mut cx.rules(), unit, direction, true) != 0 && !war {
 		// Only a blitz's limit (8) lets it on, onto an empty tile without a
 		// battle.
-		if Unit::can_move_unit(&mut cx.rules(), u, direction, true) != 8 {
+		if Unit::can_move_unit(&mut cx.rules(), unit, direction, true) != 8 {
 			return;
 		}
 		if fighting(cx, toward.x, toward.y) {
@@ -188,27 +188,27 @@ pub fn receive_move_ignore_blitz(cx: &mut UiCx<'_>, message: &MoveIgnoreBlitzMes
 		if let Some(flag) = city_flag(cx, city) {
 			*flag = 1;
 		}
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		if i32::from(cx.gs.cities[city].owner) != owner {
-			captured = Leader::acquire_city(&mut cx.rules(), owner, city, Some(u), true, false);
+			captured = Leader::acquire_city(&mut cx.rules(), owner, city, Some(unit), true, false);
 		}
 	}
 	if !captured {
-		Unit::step_toward(&mut cx.rules(), u, direction, false, false);
+		Unit::step_toward(&mut cx.rules(), unit, direction, false, false);
 		// The moves left cut to whole moves (thirds), each read of them
 		// asking the unit's most anew.
 		let left = |cx: &UiCx<'_>| {
-			let used = cx.gs.units[u].moves_used;
-			(Unit::max_move_points(cx.gs, u) - used).clamp(0, 9999)
+			let used = cx.gs.units[unit].moves_used;
+			(Unit::max_move_points(cx.gs, unit) - used).clamp(0, 9999)
 		};
 		if left(cx) % 3 != 0 {
 			let l = left(cx);
-			cx.gs.units[u].moves_used = Unit::max_move_points(cx.gs, u) - l / 3 * 3;
+			cx.gs.units[unit].moves_used = Unit::max_move_points(cx.gs, unit) - l / 3 * 3;
 		}
-		if no_moves_left(cx, u) && cx.ui.net.mp_setup.game_type == mp_setup::TURNLESS {
-			crate::net::senders::send_unit_upkeep(cx, u, 0);
+		if no_moves_left(cx, unit) && cx.ui.net.mp_setup.game_type == mp_setup::TURNLESS {
+			crate::net::senders::send_unit_upkeep(cx, unit, 0);
 		}
-		if !no_moves_left(cx, u) || Some(u) != current_unit(cx) {
+		if !no_moves_left(cx, unit) || Some(unit) != current_unit(cx) {
 			return;
 		}
 	}
@@ -220,31 +220,31 @@ pub fn receive_move_ignore_blitz(cx: &mut UiCx<'_>, message: &MoveIgnoreBlitzMes
 /// site is not blocked; the trade network told, this machine's player's
 /// told on the map, and in a turnless game the city sent.
 pub fn receive_build_city(cx: &mut UiCx<'_>, message: &FoundCityMessage) {
-	let Some(u) = find_unit(cx.gs, message.unit) else {
+	let Some(unit) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
 	// The unit's flag that its founding was sent, which the sender set.
 	const FOUNDING_SENT: u32 = 0x200;
-	let owner = cx.gs.units[u].owner;
+	let owner = cx.gs.units[unit].owner;
 	if civ3_game::map::Civ3World::city_site_blocked(cx.gs, message.x, message.y, owner, true) != 0 {
-		cx.gs.units[u].status &= !FOUNDING_SENT;
+		cx.gs.units[unit].status &= !FOUNDING_SENT;
 		return;
 	}
-	if Some(u) == current_unit(cx) {
+	if Some(unit) == current_unit(cx) {
 		select_or_wait(cx);
 	}
-	Unit::r#move(&mut cx.rules(), u, message.x, message.y);
-	let city = Unit::found_city(&mut cx.rules(), u, message.name.view(), -1);
+	Unit::r#move(&mut cx.rules(), unit, message.x, message.y);
+	let city = Unit::found_city(&mut cx.rules(), unit, message.name.view(), -1);
 	let Some(city) = city else {
 		// The unit's status written whether or not the founding took it out
 		// of the game, as the original's 0x0047629f does.
-		cx.gs.units[u].status &= !FOUNDING_SENT;
+		cx.gs.units[unit].status &= !FOUNDING_SENT;
 		return;
 	};
-	let c = &mut cx.gs.cities[city];
-	c.set_governor(message.governor);
-	c.set_build_never(message.build_never);
-	c.set_build_often(message.build_often);
+	let city_data = &mut cx.gs.cities[city];
+	city_data.set_governor(message.governor);
+	city_data.set_build_never(message.build_never);
+	city_data.set_build_often(message.build_often);
 	City::ai_base_reset(&mut cx.rules(), city, true);
 	let (x, y) = (
 		i32::from(cx.gs.cities[city].x),
@@ -274,27 +274,27 @@ const AUTO_PRECISION_STRIKE: i32 = 7;
 /// (0x004785c0, mp_receive_cursor_action) An air unit's mission from where it
 /// was ordered.
 pub fn receive_cursor_action(cx: &mut UiCx<'_>, message: &CursorActionMessage) {
-	let u = find_unit(cx.gs, message.unit);
-	if let Some(u) = u {
-		move_to(cx, u, message.from_x, message.from_y);
+	let unit = find_unit(cx.gs, message.unit);
+	if let Some(unit) = unit {
+		move_to(cx, unit, message.from_x, message.from_y);
 		let (x, y) = (message.x, message.y);
 		match message.action {
-			AIRDROP => Unit::airdrop(&mut cx.rules(), u, x, y),
-			BOMBARD => Unit::bombard(&mut cx.rules(), u, x, y),
-			AIRLIFT => Unit::airlift(&mut cx.rules(), u, x, y),
-			RECON => Unit::recon_on(&mut cx.rules(), u, x, y),
-			REBASE => Unit::rebase(&mut cx.rules(), u, x, y),
-			PRECISION_STRIKE => Unit::precision_bomb(&mut cx.rules(), u, x, y),
+			AIRDROP => Unit::airdrop(&mut cx.rules(), unit, x, y),
+			BOMBARD => Unit::bombard(&mut cx.rules(), unit, x, y),
+			AIRLIFT => Unit::airlift(&mut cx.rules(), unit, x, y),
+			RECON => Unit::recon_on(&mut cx.rules(), unit, x, y),
+			REBASE => Unit::rebase(&mut cx.rules(), unit, x, y),
+			PRECISION_STRIKE => Unit::precision_bomb(&mut cx.rules(), unit, x, y),
 			AUTO_AIR_BOMBARD => {
-				Console::set_unit_auto_artillery(cx, Some(u), x, y, Unit::AUTO_AIR_BOMBARD)
+				Console::set_unit_auto_artillery(cx, Some(unit), x, y, Unit::AUTO_AIR_BOMBARD)
 			}
 			AUTO_PRECISION_STRIKE => {
-				Console::set_unit_auto_artillery(cx, Some(u), x, y, Unit::AUTO_PRECISION_STRIKE)
+				Console::set_unit_auto_artillery(cx, Some(unit), x, y, Unit::AUTO_PRECISION_STRIKE)
 			}
 			_ => {}
 		}
 	}
-	if u == current_unit(cx) {
+	if unit == current_unit(cx) {
 		select_or_wait(cx);
 	}
 }
@@ -302,13 +302,13 @@ pub fn receive_cursor_action(cx: &mut UiCx<'_>, message: &CursorActionMessage) {
 /// (0x00478b30, mp_receive_airdrop) An airdrop's end: its passengers
 /// dropped, or the unit landed.
 pub fn receive_airdrop(cx: &mut UiCx<'_>, message: &AirdropMessage) {
-	let Some(u) = find_unit(cx.gs, message.unit) else {
+	let Some(unit) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
 	if message.passengers != 0 {
-		Unit::helicopter_post_draw(&mut cx.rules(), u, message.x, message.y);
+		Unit::helicopter_post_draw(&mut cx.rules(), unit, message.x, message.y);
 	} else {
-		Unit::paratrooper_post_draw(&mut cx.rules(), u, message.x, message.y);
+		Unit::paratrooper_post_draw(&mut cx.rules(), unit, message.x, message.y);
 	}
 }
 
@@ -327,14 +327,14 @@ pub fn receive_bombard_defend(cx: &mut UiCx<'_>, message: &BombardDefendMessage)
 /// (0x00478970, mp_receive_cruise_cleanup) A missile's attack on a tile, and
 /// the missile gone.
 pub fn receive_cruise_cleanup(cx: &mut UiCx<'_>, message: &CruiseCleanupMessage) {
-	let Some(u) = find_unit(cx.gs, message.unit) else {
+	let Some(unit) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
 	// Both calls are below the saved unit register at 0x0047897f.
-	Unit::attack_tile(&mut cx.rules(), u, message.x, message.y, true);
+	Unit::attack_tile(&mut cx.rules(), unit, message.x, message.y, true);
 	Unit::kill(
 		&mut cx.rules(),
-		u,
+		unit,
 		0,
 		false,
 		false,
@@ -375,17 +375,17 @@ pub fn receive_air_attack(cx: &mut UiCx<'_>, message: &AirAttackMessage) {
 /// it is; for this machine's player's, its promotion told on the map and,
 /// where its preferences show them, its promotion's animation queued.
 pub fn receive_promote(cx: &mut UiCx<'_>, message: &PromoteMessage) {
-	let Some(u) = find_unit(cx.gs, message.unit) else {
+	let Some(unit) = find_unit(cx.gs, message.unit) else {
 		return;
 	};
-	move_to(cx, u, message.x, message.y);
-	cx.gs.units[u].experience = message.experience;
-	if cx.ui.screen_player() != cx.gs.units[u].owner {
+	move_to(cx, unit, message.x, message.y);
+	cx.gs.units[unit].experience = message.experience;
+	if cx.ui.screen_player() != cx.gs.units[unit].owner {
 		return;
 	}
 	// The promotion's key in temp_str, emptied and the key appended: none
 	// for a level other than the three.
-	let key = match cx.gs.units[u].experience {
+	let key = match cx.gs.units[unit].experience {
 		1 => Some(literals::STR_UNIT_PROMOTION_REGULAR),
 		2 => Some(literals::STR_UNIT_PROMOTION_VETERAN),
 		3 => Some(literals::STR_UNIT_PROMOTION_ELITE),
@@ -396,18 +396,18 @@ pub fn receive_promote(cx: &mut UiCx<'_>, message: &PromoteMessage) {
 	if let Some(key) = key {
 		temp.assign(key);
 	}
-	let r#type = cx.gs.units[u].r#type;
-	let name = if cx.gs.units[u].name.is_empty() {
+	let r#type = cx.gs.units[unit].r#type;
+	let name = if cx.gs.units[unit].name.is_empty() {
 		scenario::unit_type(cx.gs, r#type).name.view().to_vec()
 	} else {
-		cx.gs.units[u].name.view().to_vec()
+		cx.gs.units[unit].name.view().to_vec()
 	};
 	text_param_string(cx.es, 0, &name, -1, -1);
-	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 	let text = cx.es.temp_str.view().to_vec();
 	let screen = cx.ui.console.id;
 	Console::set_message(cx, screen, x, y, &text, 0);
-	if cx.gs.units[u].animation.holds_art == 0 {
+	if cx.gs.units[unit].animation.holds_art == 0 {
 		return;
 	}
 	let class = scenario::unit_type(cx.gs, r#type).unit_class;
@@ -419,7 +419,7 @@ pub fn receive_promote(cx: &mut UiCx<'_>, message: &PromoteMessage) {
 	}
 	// The promotion's animation, of no player.
 	const PROMOTION: i32 = 9;
-	let id = cx.gs.units[u].id;
+	let id = cx.gs.units[unit].id;
 	let now = civ3_core::timer::milliseconds();
 	civ3_game::unit::animation_queue::queue_animation(cx.gs, id, PROMOTION, -1, now, !0, !0, !0, 0);
 }

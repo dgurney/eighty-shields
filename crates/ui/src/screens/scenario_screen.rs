@@ -103,13 +103,13 @@ fn font(cx: &mut UiCx<'_>, at: SurfaceAt, size: i32, style_: i32, colour: u32) {
 }
 
 fn centered(cx: &mut UiCx<'_>, at: SurfaceAt, s: &[u8], x: u32, y: u32, w: u32) {
-	let s = cstr::view(s);
-	Buffer::draw_text_centered(cx, at, s, x, y, w, s.len() as i32);
+	let view = cstr::view(s);
+	Buffer::draw_text_centered(cx, at, view, x, y, w, view.len() as i32);
 }
 
 fn draw_at(cx: &mut UiCx<'_>, at: SurfaceAt, s: &[u8], x: u32, y: u32) {
-	let s = cstr::view(s);
-	Buffer::draw_text(cx, at, s, x, y, s.len() as i32);
+	let view = cstr::view(s);
+	Buffer::draw_text(cx, at, view, x, y, view.len() as i32);
 }
 
 /// _itoa's decimal digits of `v`.
@@ -238,10 +238,16 @@ impl ScenarioScreen {
 	/// tooltips (the labels' 0x104 and 0) and their three sprites each,
 	/// shown.
 	pub fn init_buttons(cx: &mut UiCx<'_>, id: WindowId) {
-		let s = cx.ui.windows.part::<ScenarioScreen>(id);
+		let screen = cx.ui.windows.part::<ScenarioScreen>(id);
 		let buttons = [
-			(s.ok_button.id, -1, 0x3c5, cx.ui.ok_button_sprites, 1),
-			(s.close_button.id, -2, 0x3e3, cx.ui.close_button_sprites, 0),
+			(screen.ok_button.id, -1, 0x3c5, cx.ui.ok_button_sprites, 1),
+			(
+				screen.close_button.id,
+				-2,
+				0x3e3,
+				cx.ui.close_button_sprites,
+				0,
+			),
 		];
 		for (button, button_id, x, sprites, tip) in buttons {
 			let normal = &cx.es.sprites[sprites[0]];
@@ -280,8 +286,8 @@ impl ScenarioScreen {
 		window_show(cx, id, 0);
 		// The list box's window, by its virtual base, its OK and its close
 		// button shown (their slot 4).
-		let s = cx.ui.windows.part::<ScenarioScreen>(id);
-		let (list_box, ok, close) = (s.list.id, s.ok_button.id, s.close_button.id);
+		let screen = cx.ui.windows.part::<ScenarioScreen>(id);
+		let (list_box, ok, close) = (screen.list.id, screen.ok_button.id, screen.close_button.id);
 		dispatch::show(cx, list_box, 0);
 		dispatch::show(cx, ok, 0);
 		dispatch::show(cx, close, 0);
@@ -403,8 +409,8 @@ impl ScenarioScreen {
 			rules(cx, at, &source_literals::RULE_BITS, 0x8b4, 0x8e4, 0x2dc);
 		}
 		let (previewed, preview) = {
-			let s = cx.ui.windows.part::<ScenarioScreen>(id);
-			(s.previewed, s.preview)
+			let screen = cx.ui.windows.part::<ScenarioScreen>(id);
+			(screen.previewed, screen.preview)
 		};
 		match previewed {
 			2 => {
@@ -474,16 +480,20 @@ impl ScenarioScreen {
 	/// cleared (the same) with their cursors' index 0, and its surface at
 	/// 0x59c released, a tail call. Its result is the release's.
 	pub fn close(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		let s = cx.ui.windows.part::<ScenarioScreen>(id);
-		let (close, ok, list_box, preview) =
-			(s.close_button.id, s.ok_button.id, s.list.id, s.preview);
+		let screen = cx.ui.windows.part::<ScenarioScreen>(id);
+		let (close, ok, list_box, preview) = (
+			screen.close_button.id,
+			screen.ok_button.id,
+			screen.list.id,
+			screen.preview,
+		);
 		dispatch::reset(cx, close);
 		dispatch::reset(cx, ok);
 		list_box_clear_rows_inline(cx, list_box);
-		let b = cx.ui.windows.part_mut::<ListBox>(list_box);
-		b.part.selected = 0;
-		b.top = 0;
-		b.lines = 0;
+		let list = cx.ui.windows.part_mut::<ListBox>(list_box);
+		list.part.selected = 0;
+		list.top = 0;
+		list.lines = 0;
 		ListBox::close(cx, list_box);
 		let middle = cx.ui.scenario_pane_middle;
 		release_surface(cx, middle);
@@ -524,9 +534,13 @@ impl ScenarioScreen {
 			civ3_base::vtable!(SCENARIO_SCREEN_VTABLE),
 			civ3_base::vtable!(SCENARIO_SCREEN_PART_VTABLE),
 		);
-		let s = cx.ui.windows.part::<ScenarioScreen>(id);
-		let (preview, close, ok, list_box) =
-			(s.preview, s.close_button.id, s.ok_button.id, s.list.id);
+		let screen = cx.ui.windows.part::<ScenarioScreen>(id);
+		let (preview, close, ok, list_box) = (
+			screen.preview,
+			screen.close_button.id,
+			screen.ok_button.id,
+			screen.list.id,
+		);
 		let surface = Buffer::new(cx);
 		cx.es.surfaces[preview.0] = surface;
 		FlatButton::construct(cx, close);
@@ -546,9 +560,13 @@ impl ScenarioScreen {
 			civ3_base::vtable!(SCENARIO_SCREEN_PART_VTABLE),
 		);
 		ScenarioScreen::close(cx, id);
-		let s = cx.ui.windows.part::<ScenarioScreen>(id);
-		let (preview, close, ok, list_box) =
-			(s.preview, s.close_button.id, s.ok_button.id, s.list.id);
+		let screen = cx.ui.windows.part::<ScenarioScreen>(id);
+		let (preview, close, ok, list_box) = (
+			screen.preview,
+			screen.close_button.id,
+			screen.ok_button.id,
+			screen.list.id,
+		);
 		ListBox::destruct(cx, list_box);
 		FlatButton::destruct(cx, ok);
 		FlatButton::destruct(cx, close);

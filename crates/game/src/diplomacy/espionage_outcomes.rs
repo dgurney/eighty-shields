@@ -98,10 +98,10 @@ fn city_at(gs: &GameState, id: i32) -> Option<CityRef> {
 	gs.city_list.object(id)
 }
 
-/// The name of player q's capital; where it has none the original reads it
+/// The name of `player`'s capital; where it has none the original reads it
 /// of no city.
-fn capital_name(gs: &GameState, q: i32) -> Vec<u8> {
-	city_name(gs, city_at(gs, gs.players[at(q)].capital))
+fn capital_name(gs: &GameState, player: i32) -> Vec<u8> {
+	city_name(gs, city_at(gs, gs.players[at(player)].capital))
 }
 
 fn draw(gs: &mut GameState, limit: u32) -> i32 {
@@ -119,9 +119,9 @@ fn text(cx: &mut Cx<'_>, index: u32, s: &[u8]) {
 	text_param_string(cx.es, index, s, NONE, NONE);
 }
 
-fn government_title(cx: &mut Cx<'_>, q: i32) -> Vec<u8> {
-	let government = cx.gs.players[at(q)].government;
-	let gender = Leader::leader_gender(cx.gs, q);
+fn government_title(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
+	let government = cx.gs.players[at(player)].government;
+	let gender = Leader::leader_gender(cx.gs, player);
 	leader_title(cx, government, gender).to_vec()
 }
 
@@ -171,9 +171,9 @@ fn mission_of(gs: &GameState, player: i32, slot: i32) -> Mission {
 }
 
 /// The incident of e's spy caught by the city's owner.
-fn caught(cx: &mut Cx<'_>, e: &Mission, city: CityRef) {
+fn caught(cx: &mut Cx<'_>, mission: &Mission, city: CityRef) {
 	let victim = owner_of(cx.gs, city);
-	Leader::international_incident_by(cx, victim, e.owner, e.kind == KIND_SPY);
+	Leader::international_incident_by(cx, victim, mission.owner, mission.kind == KIND_SPY);
 }
 
 /// The thefts of a tech and of the world map caught: the incident, then the
@@ -181,15 +181,15 @@ fn caught(cx: &mut Cx<'_>, e: &Mission, city: CityRef) {
 /// leader's title and name, or the victim's person told in the log.
 fn theft_caught(
 	cx: &mut Cx<'_>,
-	e: &Mission,
+	mission: &Mission,
 	city: CityRef,
 	popup: &mut Popup,
 	told: &[u8],
 	logged: &[u8],
 ) {
-	caught(cx, e, city);
+	caught(cx, mission, city);
 	let owner = owner_of(cx.gs, city);
-	if e.owner == cx.ui.screen_player() {
+	if mission.owner == cx.ui.screen_player() {
 		let name = capital_name(cx.gs, owner);
 		text(cx, 0, &name);
 		let name = city_text(cx.gs, city);
@@ -200,14 +200,14 @@ fn theft_caught(
 		text(cx, 3, &name);
 		tell(cx, popup, told);
 	} else if owner == cx.ui.screen_player() {
-		spy_texts(cx, e.owner);
+		spy_texts(cx, mission.owner);
 		summary(cx, logged);
 	}
 }
 
 fn reveal_around(
 	cx: &mut Cx<'_>,
-	p: i32,
+	player: i32,
 	x: i32,
 	y: i32,
 	wrap: impl Fn(&Civ3World, i32, i32) -> (i32, i32),
@@ -219,16 +219,16 @@ fn reveal_around(
 		if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
 			continue;
 		}
-		Leader::reveal_tile(cx, p, nx, ny);
+		Leader::reveal_tile(cx, player, nx, ny);
 	}
 }
 
 /// The thefts' and the sabotage's key, the expose's suffix, and the
 /// exposure's draw: the second key a success may end with. Whether it is
 /// exposed.
-fn key_exposed(cx: &mut Cx<'_>, e: &Mission, below: i32) -> bool {
+fn key_exposed(cx: &mut Cx<'_>, mission: &Mission, below: i32) -> bool {
 	let exposed = draw(cx.gs, PERCENT) < below;
-	if exposed && e.owner == cx.ui.screen_player() {
+	if exposed && mission.owner == cx.ui.screen_player() {
 		cx.es.temp_append(STR_ESPIONAGE_EXPOSED);
 	}
 	exposed
@@ -243,20 +243,20 @@ impl Espionage {
 	/// its own with the embassy's picture, then the city; the other's is
 	/// told in the log. A failure is silent.
 	pub fn do_mission_establish_embassy(cx: &mut Cx<'_>, player: i32, slot: i32) {
-		let e = mission_of(cx.gs, player, slot);
-		let Some(city) = city_at(cx.gs, e.city) else {
+		let mission = mission_of(cx.gs, player, slot);
+		let Some(city) = city_at(cx.gs, mission.city) else {
 			return;
 		};
-		if draw(cx.gs, PERCENT) >= e.chance {
+		if draw(cx.gs, PERCENT) >= mission.chance {
 			return;
 		}
 		let owner = owner_of(cx.gs, city);
-		Leader::establish_embassy(cx, e.owner, owner);
+		Leader::establish_embassy(cx, mission.owner, owner);
 		let owner = owner_of(cx.gs, city);
-		Leader::establish_embassy(cx, owner, e.owner);
-		if e.owner == cx.ui.screen_player() {
+		Leader::establish_embassy(cx, owner, mission.owner);
+		if mission.owner == cx.ui.screen_player() {
 			let mut popup = Popup::new(cx, PopupKind::Own);
-			let title = government_title(cx, e.owner);
+			let title = government_title(cx, mission.owner);
 			text(cx, 0, &title);
 			let adjective = Leader::civ_adjective(cx.gs, owner_of(cx.gs, city));
 			text(cx, 1, &adjective);
@@ -285,9 +285,9 @@ impl Espionage {
 		}
 		let title = government_title(cx, owner);
 		text(cx, 0, &title);
-		let name = Leader::leader_name(cx, e.owner);
+		let name = Leader::leader_name(cx, mission.owner);
 		text(cx, 1, &name);
-		let noun = Leader::civ_noun(cx, e.owner);
+		let noun = Leader::civ_noun(cx, mission.owner);
 		text(cx, 2, &noun);
 		summary(cx, STR_ESPIONAGE_FOREIGN_EMBASSY);
 	}
@@ -373,22 +373,22 @@ impl Espionage {
 }
 
 fn investigation(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
-	let e = mission_of(cx.gs, player, slot);
-	let Some(city) = city_at(cx.gs, e.city) else {
+	let mission = mission_of(cx.gs, player, slot);
+	let Some(city) = city_at(cx.gs, mission.city) else {
 		return;
 	};
-	if draw(cx.gs, PERCENT) >= e.chance {
+	if draw(cx.gs, PERCENT) >= mission.chance {
 		return;
 	}
 	let (x, y) = (
 		i32::from(cx.gs.cities[city].x),
 		i32::from(cx.gs.cities[city].y),
 	);
-	reveal_around(cx, e.owner, x, y, |map, x, y| {
+	reveal_around(cx, mission.owner, x, y, |map, x, y| {
 		let nx = map.wrap_x(x);
 		(nx, map.wrap_y(y))
 	});
-	if e.owner != cx.ui.screen_player() {
+	if mission.owner != cx.ui.screen_player() {
 		return;
 	}
 	let name = capital_name(cx.gs, owner_of(cx.gs, city));
@@ -400,14 +400,14 @@ fn investigation(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 }
 
 fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
-	let e = mission_of(cx.gs, player, slot);
-	let Some(city) = city_at(cx.gs, e.city) else {
+	let mission = mission_of(cx.gs, player, slot);
+	let Some(city) = city_at(cx.gs, mission.city) else {
 		return;
 	};
-	if draw(cx.gs, PERCENT) >= e.chance {
+	if draw(cx.gs, PERCENT) >= mission.chance {
 		theft_caught(
 			cx,
-			&e,
+			&mission,
 			city,
 			popup,
 			STR_ESPIONAGE_STEAL_TECH_CAUGHT,
@@ -417,7 +417,7 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	}
 	let victim = owner_of(cx.gs, city);
 	if draw(cx.gs, PERCENT) >= THEFT_SUCCEEDS {
-		if e.owner != cx.ui.screen_player() {
+		if mission.owner != cx.ui.screen_player() {
 			return;
 		}
 		let name = capital_name(cx.gs, victim);
@@ -429,48 +429,48 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	}
 	let found = (0..cx.gs.scenario.tech_count).any(|tech| {
 		Leader::has_tech(cx.gs, victim, tech)
-			&& !Leader::has_tech(cx.gs, e.owner, tech)
+			&& !Leader::has_tech(cx.gs, mission.owner, tech)
 			&& scenario::tech(cx.gs, tech).era != -1
 	});
 	if !found {
-		if e.owner != cx.ui.screen_player() {
+		if mission.owner != cx.ui.screen_player() {
 			return;
 		}
 		let name = capital_name(cx.gs, victim);
 		text(cx, 0, &name);
 		let noun = Leader::civ_noun(cx, victim);
 		text(cx, 1, &noun);
-		let title = government_title(cx, e.owner);
+		let title = government_title(cx, mission.owner);
 		text(cx, 2, &title);
 		tell(cx, popup, STR_ESPIONAGE_STEAL_TECH_UNABLE);
 		return;
 	}
-	if e.owner == cx.ui.screen_player() {
+	if mission.owner == cx.ui.screen_player() {
 		let name = capital_name(cx.gs, victim);
 		text(cx, 0, &name);
 		let noun = Leader::civ_noun(cx, victim);
 		text(cx, 1, &noun);
 		tell(cx, popup, STR_ESPIONAGE_STEAL_TECH_SUCCESS);
 	}
-	if !player_is_human(cx.gs, cx.gs.players[at(e.owner)].id) {
-		let tech = Leader::ai_pick_tech_to_steal(cx.gs, e.owner, victim);
+	if !player_is_human(cx.gs, cx.gs.players[at(mission.owner)].id) {
+		let tech = Leader::ai_pick_tech_to_steal(cx.gs, mission.owner, victim);
 		if tech == -1 {
 			return;
 		}
 		if is_multiplayer(cx.gs) {
 			cx.ui
-				.send_tech_achieved(cx.gs, cx.es, e.owner, tech, 0, 1, 1);
+				.send_tech_achieved(cx.gs, cx.es, mission.owner, tech, 0, 1, 1);
 		} else {
-			Leader::tech_achieved(cx, e.owner, tech, false, 1, true);
+			Leader::tech_achieved(cx, mission.owner, tech, false, 1, true);
 		}
 		return;
 	}
-	if e.owner != cx.ui.screen_player() {
+	if mission.owner != cx.ui.screen_player() {
 		return;
 	}
 	let kept = cx.gs.players[at(victim)].era;
-	cx.gs.players[at(victim)].era = cx.gs.players[at(e.owner)].era;
-	cx.ui.set_tech_tree_theft(e.owner, victim);
+	cx.gs.players[at(victim)].era = cx.gs.players[at(mission.owner)].era;
+	cx.ui.set_tech_tree_theft(mission.owner, victim);
 	cx.gs.advisor_city = Some(city);
 	cx.ui.open_advisor(cx.gs, cx.es, SCIENCE_ADVISOR);
 	// The city's owner after the advisor, which the network's messages it
@@ -485,14 +485,14 @@ fn tech_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 }
 
 fn map_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
-	let e = mission_of(cx.gs, player, slot);
-	let Some(city) = city_at(cx.gs, e.city) else {
+	let mission = mission_of(cx.gs, player, slot);
+	let Some(city) = city_at(cx.gs, mission.city) else {
 		return;
 	};
-	if draw(cx.gs, PERCENT) >= e.chance {
+	if draw(cx.gs, PERCENT) >= mission.chance {
 		theft_caught(
 			cx,
-			&e,
+			&mission,
 			city,
 			popup,
 			STR_ESPIONAGE_STEAL_MAP_CAUGHT,
@@ -501,7 +501,7 @@ fn map_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		return;
 	}
 	if draw(cx.gs, PERCENT) >= THEFT_SUCCEEDS {
-		if e.owner != cx.ui.screen_player() {
+		if mission.owner != cx.ui.screen_player() {
 			return;
 		}
 		let name = capital_name(cx.gs, owner_of(cx.gs, city));
@@ -511,8 +511,8 @@ fn map_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		tell(cx, popup, STR_ESPIONAGE_STEAL_MAP_FAILURE);
 		return;
 	}
-	Leader::share_map_with(cx, owner_of(cx.gs, city), e.owner, false);
-	if e.owner != cx.ui.screen_player() {
+	Leader::share_map_with(cx, owner_of(cx.gs, city), mission.owner, false);
+	if mission.owner != cx.ui.screen_player() {
 		return;
 	}
 	let owner = owner_of(cx.gs, city);
@@ -524,20 +524,20 @@ fn map_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 }
 
 fn planting(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
-	let e = mission_of(cx.gs, player, slot);
-	let Some(city) = city_at(cx.gs, e.city) else {
+	let mission = mission_of(cx.gs, player, slot);
+	let Some(city) = city_at(cx.gs, mission.city) else {
 		return;
 	};
 	let victim = owner_of(cx.gs, city);
-	let was_caught = cx.gs.players[at(e.owner)].spy_planting_failed[at(victim)];
-	if was_caught == 0 && draw(cx.gs, PERCENT) < e.chance {
+	let was_caught = cx.gs.players[at(mission.owner)].spy_planting_failed[at(victim)];
+	if was_caught == 0 && draw(cx.gs, PERCENT) < mission.chance {
 		let owner = owner_of(cx.gs, city);
-		cx.gs.players[at(e.owner)].spy[at(owner)] = 1;
+		cx.gs.players[at(mission.owner)].spy[at(owner)] = 1;
 		if let Some(capital) = city_at(cx.gs, cx.gs.players[at(owner)].capital) {
 			let (x, y) = (cx.gs.cities[capital].x, cx.gs.cities[capital].y);
-			Leader::reveal_tile(cx, e.owner, i32::from(x), i32::from(y));
+			Leader::reveal_tile(cx, mission.owner, i32::from(x), i32::from(y));
 		}
-		if e.owner != cx.ui.screen_player() {
+		if mission.owner != cx.ui.screen_player() {
 			return;
 		}
 		let name = city_text(cx.gs, city);
@@ -545,10 +545,10 @@ fn planting(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		tell(cx, popup, STR_ESPIONAGE_PLANT_SPY_SUCCESS);
 		return;
 	}
-	caught(cx, &e, city);
-	cx.gs.players[at(e.owner)].spy_planting_failed[at(victim)] = 1;
+	caught(cx, &mission, city);
+	cx.gs.players[at(mission.owner)].spy_planting_failed[at(victim)] = 1;
 	let owner = owner_of(cx.gs, city);
-	if e.owner == cx.ui.screen_player() {
+	if mission.owner == cx.ui.screen_player() {
 		let name = city_text(cx.gs, city);
 		text(cx, 0, &name);
 		let title = Leader::leader_title(cx, owner);
@@ -557,17 +557,17 @@ fn planting(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		text(cx, 2, &name);
 		tell(cx, popup, STR_ESPIONAGE_PLANT_SPY_FAILURE);
 	} else if owner == cx.ui.screen_player() {
-		spy_texts(cx, e.owner);
+		spy_texts(cx, mission.owner);
 		summary(cx, STR_ESPIONAGE_CAUGHT_SPY);
 	}
 }
 
 fn plans_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
-	let e = mission_of(cx.gs, player, slot);
-	let Some(city) = city_at(cx.gs, e.city) else {
+	let mission = mission_of(cx.gs, player, slot);
+	let Some(city) = city_at(cx.gs, mission.city) else {
 		return;
 	};
-	let screen = e.owner == cx.ui.screen_player();
+	let screen = mission.owner == cx.ui.screen_player();
 	if screen {
 		let owner = owner_of(cx.gs, city);
 		let name = city_text(cx.gs, city);
@@ -577,36 +577,36 @@ fn plans_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		let name = Leader::leader_name(cx, owner);
 		text(cx, 2, &name);
 	}
-	let succeeded = draw(cx.gs, PERCENT) < e.chance;
+	let succeeded = draw(cx.gs, PERCENT) < mission.chance;
 	let exposed = if succeeded {
-		if e.owner == cx.ui.screen_player() {
+		if mission.owner == cx.ui.screen_player() {
 			cx.es.temp_str.data_mut()[0] = 0;
 			let mut pronoun = [0u8; 0x18];
 			Leader::leader_pronoun(cx, owner_of(cx.gs, city), &mut pronoun, 0x18);
 			text(cx, 3, until_nul(&pronoun));
 			cx.es.temp_append(STR_ESPIONAGE_STEAL_PLANS_SUCCESS);
 		}
-		let exposed = key_exposed(cx, &e, PLANS_EXPOSED);
+		let exposed = key_exposed(cx, &mission, PLANS_EXPOSED);
 		let victim = owner_of(cx.gs, city);
 		if is_multiplayer(cx.gs)
-			&& (player_is_human(cx.gs, cx.gs.players[at(e.owner)].id)
+			&& (player_is_human(cx.gs, cx.gs.players[at(mission.owner)].id)
 				|| player_is_human(cx.gs, cx.gs.players[at(victim)].id))
 		{
 			cx.ui
-				.send_set_history(cx.gs, cx.es, e.owner, victim, MP_CONTACT_PLANS, 0);
+				.send_set_history(cx.gs, cx.es, mission.owner, victim, MP_CONTACT_PLANS, 0);
 		} else {
-			cx.gs.players[at(e.owner)].contact[at(victim)] |= CONTACT_PLANS;
+			cx.gs.players[at(mission.owner)].contact[at(victim)] |= CONTACT_PLANS;
 		}
 		exposed
 	} else {
-		if e.owner == cx.ui.screen_player() {
+		if mission.owner == cx.ui.screen_player() {
 			set_key(cx, STR_ESPIONAGE_STEAL_PLANS_FAILURE);
 		}
 		true
 	};
 	if exposed {
 		if owner_of(cx.gs, city) == cx.ui.screen_player() {
-			spy_texts(cx, e.owner);
+			spy_texts(cx, mission.owner);
 			summary(
 				cx,
 				if succeeded {
@@ -616,19 +616,19 @@ fn plans_theft(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 				},
 			);
 		}
-		caught(cx, &e, city);
+		caught(cx, &mission, city);
 	} else if owner_of(cx.gs, city) == cx.ui.screen_player() {
 		summary(cx, STR_ESPIONAGE_MISSED_STEALING_PLANS);
 	}
-	if e.owner == cx.ui.screen_player() {
+	if mission.owner == cx.ui.screen_player() {
 		let key = temp_text(cx);
 		tell(cx, popup, &key);
 	}
 }
 
 fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
-	let e = mission_of(cx.gs, player, slot);
-	let Some(city) = city_at(cx.gs, e.city) else {
+	let mission = mission_of(cx.gs, player, slot);
+	let Some(city) = city_at(cx.gs, mission.city) else {
 		return;
 	};
 	let (x, y) = (
@@ -650,17 +650,17 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	if status & 1 == 1 {
 		base += STATUS_EFFECT;
 	}
-	let spy_government = cx.gs.players[at(e.owner)].government;
+	let spy_government = cx.gs.players[at(mission.owner)].government;
 	let relations = &scenario::government(cx.gs, spy_government).relations;
 	base += scenario::record(relations.as_deref(), cx.gs.players[at(owner)].government)
 		.bribery_modifier;
 	let mut won = 0;
-	let spy_race = cx.gs.players[at(e.owner)].race;
+	let spy_race = cx.gs.players[at(mission.owner)].race;
 	for at_slot in 0..=cx.gs.cities[city].citizens.last {
 		let Some(z) = cx.gs.cities[city].citizens.object(at_slot) else {
 			continue;
 		};
-		let mut chance = e.chance + base;
+		let mut chance = mission.chance + base;
 		if cx.gs.citizens[z].race == spy_race {
 			chance += OWN_RACE;
 		}
@@ -675,19 +675,19 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	}
 	let captured = (won * 100) / size >= PROPAGANDA_SHARE;
 	let unhappy = |gs: &mut GameState| {
-		let c = &mut gs.cities[city];
-		c.propaganda_unhappy = c.propaganda_unhappy.max(won);
+		let city_data = &mut gs.cities[city];
+		city_data.propaganda_unhappy = city_data.propaganda_unhappy.max(won);
 		City::recompute_happiness(gs, city);
 	};
 	if captured {
-		Leader::acquire_city(cx, e.owner, city, None, true, true);
-		if owner_of(cx.gs, city) != e.owner {
+		Leader::acquire_city(cx, mission.owner, city, None, true, true);
+		if owner_of(cx.gs, city) != mission.owner {
 			unhappy(cx.gs);
 		}
 	} else {
 		unhappy(cx.gs);
 	}
-	if e.owner == cx.ui.screen_player() {
+	if mission.owner == cx.ui.screen_player() {
 		let name = city_text(cx.gs, city);
 		text(cx, 0, &name);
 		let name = capital_name(cx.gs, owner_of(cx.gs, city));
@@ -716,19 +716,19 @@ fn propaganda(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 }
 
 fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
-	let e = mission_of(cx.gs, player, slot);
-	let Some(city) = city_at(cx.gs, e.city) else {
+	let mission = mission_of(cx.gs, player, slot);
+	let Some(city) = city_at(cx.gs, mission.city) else {
 		return;
 	};
-	if e.owner == cx.ui.screen_player() {
+	if mission.owner == cx.ui.screen_player() {
 		let name = city_text(cx.gs, city);
 		text(cx, 0, &name);
 		let name = capital_name(cx.gs, owner_of(cx.gs, city));
 		text(cx, 4, &name);
 	}
-	let succeeded = draw(cx.gs, PERCENT) < e.chance;
+	let succeeded = draw(cx.gs, PERCENT) < mission.chance;
 	let exposed = if succeeded {
-		if e.owner == cx.ui.screen_player() {
+		if mission.owner == cx.ui.screen_player() {
 			set_key(cx, STR_ESPIONAGE_SABOTAGE_SUCCESS);
 			let order = cx.gs.cities[city].order;
 			let id = order.id;
@@ -741,7 +741,7 @@ fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 				text(cx, 1, &name);
 			}
 		}
-		let exposed = key_exposed(cx, &e, SABOTAGE_EXPOSED);
+		let exposed = key_exposed(cx, &mission, SABOTAGE_EXPOSED);
 		let half = cx.gs.cities[city].shields / 2;
 		let cost = City::order_cost(cx.gs, city);
 		let shields = if half < cost {
@@ -752,20 +752,20 @@ fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		cx.gs.cities[city].shields = shields;
 		exposed
 	} else {
-		if e.owner == cx.ui.screen_player() {
+		if mission.owner == cx.ui.screen_player() {
 			set_key(cx, STR_ESPIONAGE_SABOTAGE_FAILURE);
 		}
 		true
 	};
 	if exposed {
 		let owner = owner_of(cx.gs, city);
-		if e.owner == cx.ui.screen_player() {
+		if mission.owner == cx.ui.screen_player() {
 			let title = Leader::leader_title(cx, owner);
 			text(cx, 2, &title);
 			let name = Leader::leader_name(cx, owner);
 			text(cx, 3, &name);
 		} else if owner == cx.ui.screen_player() {
-			spy_texts(cx, e.owner);
+			spy_texts(cx, mission.owner);
 			let name = city_text(cx.gs, city);
 			text(cx, 3, &name);
 			summary(
@@ -777,26 +777,26 @@ fn sabotage(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 				},
 			);
 		}
-		caught(cx, &e, city);
+		caught(cx, &mission, city);
 	} else if owner_of(cx.gs, city) == cx.ui.screen_player() {
 		let name = city_text(cx.gs, city);
 		text(cx, 0, &name);
 		summary(cx, STR_ESPIONAGE_MISSED_SABOTAGING);
 	}
-	if e.owner == cx.ui.screen_player() {
+	if mission.owner == cx.ui.screen_player() {
 		let key = temp_text(cx);
 		tell(cx, popup, &key);
 	}
 }
 
 fn exposure(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
-	let e = mission_of(cx.gs, player, slot);
-	let city = city_at(cx.gs, e.city);
-	let own = city_at(cx.gs, cx.gs.players[at(e.owner)].capital);
+	let mission = mission_of(cx.gs, player, slot);
+	let city = city_at(cx.gs, mission.city);
+	let own = city_at(cx.gs, cx.gs.players[at(mission.owner)].capital);
 	let (Some(city), Some(own)) = (city, own) else {
 		return;
 	};
-	if e.owner == cx.ui.screen_player() {
+	if mission.owner == cx.ui.screen_player() {
 		let owner = owner_of(cx.gs, city);
 		let name = city_text(cx.gs, own);
 		text(cx, 0, &name);
@@ -805,26 +805,26 @@ fn exposure(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 		let name = Leader::leader_name(cx, owner);
 		text(cx, 2, &name);
 	}
-	let failed = draw(cx.gs, PERCENT) >= e.chance;
+	let failed = draw(cx.gs, PERCENT) >= mission.chance;
 	let victim = owner_of(cx.gs, city);
-	let has_spy = cx.gs.players[at(victim)].spy[at(e.owner)] != 0;
+	let has_spy = cx.gs.players[at(victim)].spy[at(mission.owner)] != 0;
 	let succeeded = has_spy && !failed;
 	let exposed = if succeeded {
-		if e.owner == cx.ui.screen_player() {
+		if mission.owner == cx.ui.screen_player() {
 			set_key(cx, STR_ESPIONAGE_EXPOSE_SPY_SUCCESS);
 		}
-		let exposed = key_exposed(cx, &e, EXPOSURE_EXPOSED);
-		cx.gs.players[at(victim)].spy[at(e.owner)] = 0;
+		let exposed = key_exposed(cx, &mission, EXPOSURE_EXPOSED);
+		cx.gs.players[at(victim)].spy[at(mission.owner)] = 0;
 		exposed
 	} else {
-		if e.owner == cx.ui.screen_player() {
+		if mission.owner == cx.ui.screen_player() {
 			set_key(cx, STR_ESPIONAGE_EXPOSE_SPY_FAILURE);
 		}
 		true
 	};
 	if exposed {
 		if owner_of(cx.gs, city) == cx.ui.screen_player() {
-			spy_texts(cx, e.owner);
+			spy_texts(cx, mission.owner);
 			let name = city_text(cx.gs, own);
 			text(cx, 3, &name);
 			summary(
@@ -836,22 +836,22 @@ fn exposure(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 				},
 			);
 		}
-		caught(cx, &e, city);
+		caught(cx, &mission, city);
 	} else if owner_of(cx.gs, city) == cx.ui.screen_player() {
 		let name = city_text(cx.gs, own);
 		text(cx, 0, &name);
 		summary(cx, STR_ESPIONAGE_MISSED_EXPOSING_SPY);
 	}
-	if e.owner == cx.ui.screen_player() {
+	if mission.owner == cx.ui.screen_player() {
 		let key = temp_text(cx);
 		tell(cx, popup, &key);
 	}
 }
 
 impl Leader {
-	pub fn establish_embassy(cx: &mut Cx<'_>, player: i32, q: i32) -> bool {
-		cx.gs.players[at(player)].embassy[at(q)] = 1;
-		let Some(capital) = city_at(cx.gs, cx.gs.players[at(q)].capital) else {
+	pub fn establish_embassy(cx: &mut Cx<'_>, player: i32, other: i32) -> bool {
+		cx.gs.players[at(player)].embassy[at(other)] = 1;
+		let Some(capital) = city_at(cx.gs, cx.gs.players[at(other)].capital) else {
 			return false;
 		};
 		let (x, y) = (

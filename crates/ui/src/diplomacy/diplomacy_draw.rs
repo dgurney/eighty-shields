@@ -61,15 +61,15 @@ impl DiplomacyWindow {
 				let Some(unit) = cx.gs.unit_list.object(id) else {
 					return;
 				};
-				let u = &cx.gs.units[unit];
+				let unit_data = &cx.gs.units[unit];
 				// Its own name, else its type's; then its nation's in
 				// brackets.
-				if u.name.chars[0] != 0 {
-					out.extend_from_slice(u.name.view());
+				if unit_data.name.chars[0] != 0 {
+					out.extend_from_slice(unit_data.name.view());
 				} else {
-					out.extend_from_slice(scenario::unit_type(cx.gs, u.r#type).name.view());
+					out.extend_from_slice(scenario::unit_type(cx.gs, unit_data.r#type).name.view());
 				}
-				let race = u.race;
+				let race = unit_data.race;
 				out.extend_from_slice(literals::STR_SPACE.get());
 				out.extend_from_slice(literals::STR_OPEN_PAREN.get());
 				let name = scenario::civilization(cx.gs, race).name(cx.es);
@@ -141,11 +141,11 @@ impl DiplomacyWindow {
 		let advice_box = form(cx, id).advice_box.0;
 		draw_sprite(cx, advice_box, surface, 0x327, 0x63);
 		set_font(cx, surface, 0);
-		let f = form_mut(cx, id);
-		if f.advice_fades == 0 {
-			f.advice_shade = 0;
+		let form_data = form_mut(cx, id);
+		if form_data.advice_fades == 0 {
+			form_data.advice_shade = 0;
 		}
-		let shade = f.advice_shade as u32 & 0xff;
+		let shade = form_data.advice_shade as u32 & 0xff;
 		style(cx, surface, pixel(shade, shade, shade));
 		let word = cx.ui.advisor_ai.diplo_message.view().to_vec();
 		set_text(cx, &word);
@@ -168,8 +168,8 @@ impl DiplomacyWindow {
 		let surface = surface_of(id);
 		let other = form(cx, id).other;
 		set_font(cx, surface, 0);
-		let f = form(cx, id);
-		if f.mode == 2 && f.trade_state == 2 {
+		let form_data = form(cx, id);
+		if form_data.mode == 2 && form_data.trade_state == 2 {
 			style_grey(cx, surface);
 		} else {
 			let colour = diplomacy_window_text_color(cx, other);
@@ -203,8 +203,8 @@ impl DiplomacyWindow {
 		temp_append(cx, literals::STR_CLOSE_PAREN.get());
 		crate::diplomacy_text::draw_text_centered(cx, surface, 0x19d, 0x14d, 200);
 		let (message, arg) = {
-			let f = form(cx, id);
-			(f.their_message, f.their_message_arg)
+			let form_data = form(cx, id);
+			(form_data.their_message, form_data.their_message_arg)
 		};
 		DiplomacyWindow::comment(cx, id, message, arg);
 		let text = temp(cx);
@@ -234,11 +234,11 @@ impl DiplomacyWindow {
 		let mut marked = false;
 		for choice in &choices {
 			let message = choice[0];
-			let f = form(cx, id);
-			let hovered = f.hovered_choice;
+			let form_data = form(cx, id);
+			let hovered = form_data.hovered_choice;
 			let under_mouse =
 				hovered >= row && hovered < (choice[2] as u32).wrapping_add(row as u32) as i32;
-			if f.mode == 2 && f.trade_state == 2 {
+			if form_data.mode == 2 && form_data.trade_state == 2 {
 				style_grey(cx, surface);
 			} else if under_mouse
 				|| (!marked && row == (choice_rows(cx, id, NAME) as u32).wrapping_sub(1) as i32)
@@ -246,14 +246,14 @@ impl DiplomacyWindow {
 				marked = true;
 				// War, and what ends the talk while the two meet or as war is
 				// declared, in red.
-				let f = form(cx, id);
+				let form_data = form(cx, id);
 				let ends = message == 0x4c
-					|| (f.meeting != 0
+					|| (form_data.meeting != 0
 						&& (message == 0x3e
 							|| message == 0x4d
 							|| message == 0x40
-							|| (message == 0x36 && f.mode != 2)))
-					|| (f.outcome == 5 && message == 0x4d);
+							|| (message == 0x36 && form_data.mode != 2)))
+					|| (form_data.outcome == 5 && message == 0x4d);
 				if ends {
 					style_red(cx, surface);
 				} else {
@@ -283,10 +283,10 @@ impl DiplomacyWindow {
 		const NAMES: [u32; 3] = [labels::HAPPY, labels::NEUTRAL, labels::ANGRY];
 		for (k, &label) in NAMES.iter().enumerate() {
 			// The button: under the mouse, chosen, or neither.
-			let f = form(cx, id);
-			let state = if f.hovered_expression == k as i32 {
+			let form_data = form(cx, id);
+			let state = if form_data.hovered_expression == k as i32 {
 				1
-			} else if f.expression == k as i32 {
+			} else if form_data.expression == k as i32 {
 				2
 			} else {
 				0
@@ -379,13 +379,13 @@ impl DiplomacyWindow {
 	}
 }
 
-/// The entry 0x44 of player `p`'s colours at half its brightness, as a
+/// The entry 0x44 of `player`'s colours at half its brightness, as a
 /// pixel of the screen's format (0x0055a460). The scenario's art loads
 /// every colour's scheme with its palette before a game is shown, so a
 /// colour without one, which the original reads at address 0, never comes;
 /// it would read as black.
-pub fn diplomacy_window_text_color(cx: &mut UiCx<'_>, p: i32) -> u32 {
-	let colour = cx.gs.players[p as usize].colour;
+pub fn diplomacy_window_text_color(cx: &mut UiCx<'_>, player: i32) -> u32 {
+	let colour = cx.gs.players[player as usize].colour;
 	let scheme = cx.es.unit_art.palettes[colour as u32 as usize];
 	let palette = scheme.and_then(|scheme| cx.es.palettes[scheme].jgl_palette);
 	let [r, g, b] = match palette {

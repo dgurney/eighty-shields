@@ -31,31 +31,31 @@ const GREET_WARNING: i32 = 2;
 
 /// A list emptied as the original inlines it: each node deleted (its slot 0
 /// with 1), the next read first, then its head, tail and count cleared.
-fn empty(l: &mut OfferList) {
-	let mut node = l.head;
+fn empty(offers: &mut OfferList) {
+	let mut node = offers.head;
 	while let Some(n) = node {
-		let next = l.nodes[n].next;
-		OfferNode::delete_with(&mut l.nodes, n, true);
+		let next = offers.nodes[n].next;
+		OfferNode::delete_with(&mut offers.nodes, n, true);
 		node = next;
 	}
-	l.head = None;
-	l.tail = None;
-	l.count = 0;
+	offers.head = None;
+	offers.tail = None;
+	offers.count = 0;
 }
 
-fn append(l: &mut OfferList, kind: i32, sub: i32, amount: i32) {
-	l.insert_at_end(kind, sub, amount);
+fn append(offers: &mut OfferList, kind: i32, sub: i32, amount: i32) {
+	offers.insert_at_end(kind, sub, amount);
 }
 
-fn prepend(l: &mut OfferList, kind: i32, sub: i32, amount: i32) {
-	l.insert_at_beginning(kind, sub, amount);
+fn prepend(offers: &mut OfferList, kind: i32, sub: i32, amount: i32) {
+	offers.insert_at_beginning(kind, sub, amount);
 }
 
 /// The items of a list, from its head.
-fn items(l: &OfferList) -> Vec<crate::player::OfferRecord> {
+fn items(offers: &OfferList) -> Vec<crate::player::OfferRecord> {
 	let mut out = Vec::new();
-	let mut node = l.head;
-	while let Some(n) = node.and_then(|n| l.nodes.get(n)) {
+	let mut node = offers.head;
+	while let Some(n) = node.and_then(|n| offers.nodes.get(n)) {
 		out.push(n.item);
 		node = n.next;
 	}
@@ -64,12 +64,12 @@ fn items(l: &OfferList) -> Vec<crate::player::OfferRecord> {
 
 /// A copy of a list that lives in the game's state, for the diplomacy
 /// screen, which reads it while the state stays lent to the screen.
-fn copied(l: &OfferList) -> OfferList {
+fn copied(offers: &OfferList) -> OfferList {
 	let mut copy = OfferList {
-		vtable: l.vtable,
+		vtable: offers.vtable,
 		..OfferList::default()
 	};
-	for item in items(l) {
+	for item in items(offers) {
 		let n = copy.nodes.insert(OfferNode {
 			vtable: OFFER_NODE_VTABLE,
 			item,
@@ -82,64 +82,72 @@ fn copied(l: &OfferList) -> OfferList {
 		}
 		copy.tail = Some(n);
 	}
-	copy.count = l.count;
+	copy.count = offers.count;
 	copy
 }
 
 /// What the AI makes of the other's value of a deal (ai_diplo_factor), with
 /// the offer's two flags, their low bytes.
-fn adjusted(gs: &mut GameState, p: i32, q: i32, value: i32, flag: u32, one: u32) -> i32 {
-	Leader::ai_diplo_factor(gs, p, q, value, flag & 0xFF != 0, one & 0xFF != 0)
+fn adjusted(gs: &mut GameState, player: i32, other: i32, value: i32, flag: u32, one: u32) -> i32 {
+	Leader::ai_diplo_factor(gs, player, other, value, flag & 0xFF != 0, one & 0xFF != 0)
 }
 
-/// The third player p is at war with whom q is not, in contact with q, for a
-/// deal `can` allows, whose value to p less the other's (adjusted) is the
-/// least above none; -1 for none.
+/// A target at war with `player_slot` that `other` knows and is at peace with.
+/// Among deals `can` allows, take the smallest positive difference between
+/// our value and their adjusted value. Return -1 if none qualifies.
 fn third_player(
 	gs: &mut GameState,
-	p: i32,
-	q: i32,
+	player_slot: i32,
+	other: i32,
 	flag: u32,
 	one: u32,
 	can: impl Fn(&mut GameState, i32) -> bool,
 	value: impl Fn(&mut GameState, i32, i32, i32) -> i32,
 ) -> i32 {
 	let (mut best, mut third) = (NO_VALUE, -1);
-	let pid = player(gs, p as u32).id;
-	for k in 1..Leader::COUNT as i32 {
-		if k == pid || k == q || !player_in_game(gs, player(gs, k as u32).id) {
+	let pid = player(gs, player_slot as u32).id;
+	for target in 1..Leader::COUNT as i32 {
+		if target == pid || target == other || !player_in_game(gs, player(gs, target as u32).id) {
 			continue;
 		}
-		if player(gs, p as u32).at_war[k as usize] == 0
-			|| player(gs, q as u32).at_war[k as usize] != 0
+		if player(gs, player_slot as u32).at_war[target as usize] == 0
+			|| player(gs, other as u32).at_war[target as usize] != 0
 		{
 			continue;
 		}
-		if player(gs, q as u32).contact[k as usize] & Leader::HAS_CONTACT == 0 {
+		if player(gs, other as u32).contact[target as usize] & Leader::HAS_CONTACT == 0 {
 			continue;
 		}
-		if !can(gs, k) {
+		if !can(gs, target) {
 			continue;
 		}
-		let ours = value(gs, p, q, k);
-		let theirs = value(gs, q, pid, k);
-		let d = (ours as u32).wrapping_sub(adjusted(gs, p, q, theirs, flag, one) as u32) as i32;
+		let ours = value(gs, player_slot, other, target);
+		let theirs = value(gs, other, pid, target);
+		let d = (ours as u32)
+			.wrapping_sub(adjusted(gs, player_slot, other, theirs, flag, one) as u32)
+			as i32;
 		if d > 0 && d < best {
 			best = d;
-			third = k;
+			third = target;
 		}
 	}
 	third
 }
 
 /// A right of passage put first on both lists, where neither side's third
-/// player turns on it and p may sign one with q.
-fn add_passage(gs: &mut GameState, p: i32, q: i32, theirs: &mut OfferList, ours: &mut OfferList) {
-	let pid = player(gs, p as u32).id;
-	if Leader::most_passage_violations_known_by(gs, q, pid) != -1 {
+/// player turns on it and `player_slot` may sign one with `other`.
+fn add_passage(
+	gs: &mut GameState,
+	player_slot: i32,
+	other: i32,
+	theirs: &mut OfferList,
+	ours: &mut OfferList,
+) {
+	let pid = player(gs, player_slot as u32).id;
+	if Leader::most_passage_violations_known_by(gs, other, pid) != -1 {
 		return;
 	}
-	if !Leader::can_sign_right_of_passage_treaty(gs, p, q) {
+	if !Leader::can_sign_right_of_passage_treaty(gs, player_slot, other) {
 		return;
 	}
 	prepend(ours, ITEM_TREATY, PASSAGE, 0);
@@ -147,8 +155,8 @@ fn add_passage(gs: &mut GameState, p: i32, q: i32, theirs: &mut OfferList, ours:
 }
 
 impl Leader {
-	/// A mutual protection pact with q, where no third player's regard turns
-	/// on it and p may sign one: its value to p, made up with gold where the
+	/// A mutual protection pact with `other`, where no third player's regard turns
+	/// on it and `player` may sign one: its value to `player`, made up with gold where the
 	/// other's (adjusted) is more, not below it; the pact (and a right of
 	/// passage) put on both lists, `theirs` taking the gold a turn. The
 	/// original keeps the values and the gold in its own argument slots,
@@ -158,24 +166,23 @@ impl Leader {
 		player: i32,
 		theirs: &mut OfferList,
 		ours: &mut OfferList,
-		q: i32,
+		other: i32,
 		flag: u32,
 		one: u32,
 	) -> bool {
-		let p = player;
-		let pid = crate::state::player(gs, p as u32).id;
-		if Leader::most_military_retractions_known_by(gs, q, pid) != -1 {
+		let pid = crate::state::player(gs, player as u32).id;
+		if Leader::most_military_retractions_known_by(gs, other, pid) != -1 {
 			return false;
 		}
-		if !Leader::can_sign_mutual_protection_pact(gs, p, q, false) {
+		if !Leader::can_sign_mutual_protection_pact(gs, player, other, false) {
 			return false;
 		}
-		let mut have = Leader::ai_mutual_protection_pact_value(gs, p, q);
-		let value = Leader::ai_mutual_protection_pact_value(gs, q, pid);
-		let wanted = adjusted(gs, p, q, value, flag, one);
+		let mut have = Leader::ai_mutual_protection_pact_value(gs, player, other);
+		let value = Leader::ai_mutual_protection_pact_value(gs, other, pid);
+		let wanted = adjusted(gs, player, other, value, flag, one);
 		let mut need = wanted;
 		let mut gold = 0;
-		Leader::ai_sweeten_deal_with_gold(gs, q, &mut gold, &mut have, &mut need, true, true);
+		Leader::ai_sweeten_deal_with_gold(gs, other, &mut gold, &mut have, &mut need, true, true);
 		if have < wanted {
 			return false;
 		}
@@ -183,7 +190,7 @@ impl Leader {
 		empty(ours);
 		append(ours, ITEM_TREATY, PACT, 0);
 		append(theirs, ITEM_TREATY, PACT, 0);
-		add_passage(gs, p, q, theirs, ours);
+		add_passage(gs, player, other, theirs, ours);
 		let lump = gold;
 		let a_turn = lump / GOLD_TURNS + i32::from(lump % GOLD_TURNS > 0);
 		if a_turn > 0 {
@@ -192,7 +199,7 @@ impl Leader {
 		true
 	}
 
-	/// An alliance with q against the third player third_player picks, into
+	/// An alliance with `other` against the third player third_player picks, into
 	/// `third`; with lists to put it on, the alliance on both (and a right of
 	/// passage).
 	pub fn ai_create_military_alliance_offer(
@@ -200,67 +207,65 @@ impl Leader {
 		player: i32,
 		theirs: &mut OfferList,
 		ours: &mut OfferList,
-		q: i32,
+		other: i32,
 		flag: u32,
 		one: u32,
 		third: &mut i32,
 	) -> bool {
-		let p = player;
-		let pid = crate::state::player(gs, p as u32).id;
-		if Leader::most_military_retractions_known_by(gs, q, pid) != -1 {
+		let pid = crate::state::player(gs, player as u32).id;
+		if Leader::most_military_retractions_known_by(gs, other, pid) != -1 {
 			return false;
 		}
-		let k = third_player(
+		let target = third_player(
 			gs,
-			p,
-			q,
+			player,
+			other,
 			flag,
 			one,
-			|gs, e| Leader::can_sign_military_alliance(gs, p, q, e, false),
+			|gs, e| Leader::can_sign_military_alliance(gs, player, other, e, false),
 			|gs, a, b, e| Leader::ai_military_alliance_against_value(gs, a, b, e),
 		);
-		if k == -1 {
+		if target == -1 {
 			return false;
 		}
 		empty(theirs);
 		empty(ours);
-		append(ours, ITEM_ALLIANCE, k, 0);
-		append(theirs, ITEM_ALLIANCE, k, 0);
-		add_passage(gs, p, q, theirs, ours);
-		*third = k;
+		append(ours, ITEM_ALLIANCE, target, 0);
+		append(theirs, ITEM_ALLIANCE, target, 0);
+		add_passage(gs, player, other, theirs, ours);
+		*third = target;
 		true
 	}
 
-	/// An embargo with q against a third player, likewise, without the
+	/// An embargo with `other` against a third player, likewise, without the
 	/// passage.
 	pub fn ai_create_trade_embargo_offer(
 		gs: &mut GameState,
 		player: i32,
 		theirs: &mut OfferList,
 		ours: &mut OfferList,
-		q: i32,
+		other: i32,
 		flag: u32,
 		one: u32,
 		third: &mut i32,
 	) -> bool {
-		let p = player;
-		let k = third_player(
+		let target = third_player(
 			gs,
-			p,
-			q,
+			player,
+			other,
 			flag,
 			one,
-			|gs, e| Leader::can_sign_trade_embargo(gs, p, q, e, false),
+			|gs, e| Leader::can_sign_trade_embargo(gs, player, other, e, false),
 			|gs, a, b, e| Leader::ai_trade_embargo_against_value(gs, a, b, e),
 		);
-		if k == -1 {
+		if target == -1 {
 			return false;
 		}
 		empty(theirs);
 		empty(ours);
-		append(ours, ITEM_EMBARGO, k, 0);
-		append(theirs, ITEM_EMBARGO, k, 0);
-		*third = k;
+		append(ours, ITEM_EMBARGO, target, 0);
+		append(theirs, ITEM_EMBARGO, target, 0);
+		*third = target;
 		true
 	}
 
@@ -269,9 +274,9 @@ impl Leader {
 		if player_is_human(gs, crate::state::player(gs, from as u32).id) {
 			return;
 		}
-		let p = player_mut(gs, player as u32);
-		p.contact_waiting[from as usize] = 1;
-		p.contact_kind[from as usize] = kind;
+		let leader = player_mut(gs, player as u32);
+		leader.contact_waiting[from as usize] = 1;
+		leader.contact_kind[from as usize] = kind;
 	}
 
 	/// A deal from the AI `from` for a person, where none waits from it yet:
@@ -326,9 +331,9 @@ impl Leader {
 			GREET_WARNING => Leader::ai_border_warning(cx, from, id),
 			_ => {}
 		}
-		let p = player_mut(cx.gs, player as u32);
-		p.contact_waiting[f] = 0;
-		p.contact_kind[f] = -1;
+		let leader = player_mut(cx.gs, player as u32);
+		leader.contact_waiting[f] = 0;
+		leader.contact_kind[f] = -1;
 	}
 
 	/// The deal `from` keeps for it, where `from` is in the game: the
@@ -341,16 +346,20 @@ impl Leader {
 		{
 			return;
 		}
-		let p = crate::state::player(cx.gs, player as u32);
-		let kept_theirs = &p.hotseat_their_offers[f];
-		let kept_ours = &p.hotseat_our_offers[f];
+		let leader = crate::state::player(cx.gs, player as u32);
+		let kept_theirs = &leader.hotseat_their_offers[f];
+		let kept_ours = &leader.hotseat_our_offers[f];
 		let mut theirs = kept_theirs.head.map(|_| copied(kept_theirs));
 		let mut ours = kept_ours.head.map(|_| copied(kept_ours));
-		let (message, arg, deal_from) = (p.deal_message[f], p.deal_arg[f], p.deal_from[f]);
+		let (message, arg, deal_from) = (
+			leader.deal_message[f],
+			leader.deal_arg[f],
+			leader.deal_from[f],
+		);
 		let (no_audience, meeting, their_proposal) = (
-			p.deal_no_audience[f],
-			p.deal_meeting[f],
-			p.deal_their_proposal[f],
+			leader.deal_no_audience[f],
+			leader.deal_meeting[f],
+			leader.deal_their_proposal[f],
 		);
 		cx.ui.diplomacy(
 			cx.gs,
@@ -364,15 +373,15 @@ impl Leader {
 			ours.as_mut(),
 			theirs.as_mut(),
 		);
-		let p = player_mut(cx.gs, player as u32);
-		p.deal_waiting[f] = 0;
-		p.deal_message[f] = -1;
-		p.deal_arg[f] = -1;
-		p.deal_from[f] = -1;
-		p.deal_no_audience[f] = 0;
-		p.deal_meeting[f] = 0;
-		p.deal_their_proposal[f] = 0;
-		empty(&mut p.hotseat_their_offers[f]);
-		empty(&mut p.hotseat_our_offers[f]);
+		let leader = player_mut(cx.gs, player as u32);
+		leader.deal_waiting[f] = 0;
+		leader.deal_message[f] = -1;
+		leader.deal_arg[f] = -1;
+		leader.deal_from[f] = -1;
+		leader.deal_no_audience[f] = 0;
+		leader.deal_meeting[f] = 0;
+		leader.deal_their_proposal[f] = 0;
+		empty(&mut leader.hotseat_their_offers[f]);
+		empty(&mut leader.hotseat_our_offers[f]);
 	}
 }

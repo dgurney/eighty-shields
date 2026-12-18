@@ -50,7 +50,7 @@ impl Brush {
 	pub fn uses_owner(self) -> bool {
 		match self.kind {
 			Kind::Ownership | Kind::Overlay(Overlay::Camp | Overlay::Start) => true,
-			Kind::Overlay(o) => o.structure().is_some(),
+			Kind::Overlay(overlay) => overlay.structure().is_some(),
 			_ => false,
 		}
 	}
@@ -69,7 +69,7 @@ impl Brush {
 				id as usize,
 				catalog.source(b"GOOD").row(b"GOOD", id as usize),
 			),
-			Kind::Overlay(o) => o.name().into(),
+			Kind::Overlay(overlay) => overlay.name().into(),
 			Kind::Fog => if self.erase { "Restore fog" } else { "Reveal" }.into(),
 			Kind::Ownership => {
 				if self.erase {
@@ -239,32 +239,32 @@ pub fn resources(catalog: &Catalog<'_>, terrain: usize) -> Choices {
 fn allowed(terrain: &[u8], id: i32) -> bool {
 	(0..number(terrain, 0)).contains(&id) && terrain[4 + id as usize / 8] & (1 << (id % 8)) != 0
 }
-fn validate_feature(catalog: &Catalog<'_>, i: usize, o: Overlay) -> Result<()> {
+fn validate_feature(catalog: &Catalog<'_>, i: usize, overlay: Overlay) -> Result<()> {
 	use Overlay::*;
-	let r = catalog.data.row(b"TILE", i);
+	let row = catalog.data.row(b"TILE", i);
 	let rule = objects::terrain_rule(catalog, i);
 	let terrain = string(rule, 0, 32);
-	let occupied = short(r, 16) >= 0 || short(r, 18) >= 0;
-	let accepts = o.allowed_on(r, rule);
-	ensure!(accepts, "{} is unavailable on {terrain}.", o.name());
-	match o {
+	let occupied = short(row, 16) >= 0 || short(row, 18) >= 0;
+	let accepts = overlay.allowed_on(row, rule);
+	ensure!(accepts, "{} is unavailable on {terrain}.", overlay.name());
+	match overlay {
 		Hut | Camp | Start => {
 			let other = [Hut, Camp, Start]
 				.into_iter()
-				.find(|&v| v != o && v.present(r));
+				.find(|&v| v != overlay && v.present(row));
 			if let Some(other) = other {
 				bail!("Remove the {} first.", other.name().to_lowercase());
 			}
-			if o != Start {
+			if overlay != Start {
 				ensure!(!occupied, "A city or structure already occupies this tile.");
 			}
 		}
 		Ruins => ensure!(
-			!occupied && !Hut.present(r) && !Camp.present(r),
+			!occupied && !Hut.present(row) && !Camp.present(row),
 			"Ruins need a tile without a city, structure, hut, or camp."
 		),
 		Fortress | Barricade => ensure!(
-			!flag(r, WORKS, layout::SATELLITES),
+			!flag(row, WORKS, layout::SATELLITES),
 			"Remove the structure before adding a fort or barricade."
 		),
 		_ => {}
@@ -272,12 +272,12 @@ fn validate_feature(catalog: &Catalog<'_>, i: usize, o: Overlay) -> Result<()> {
 	Ok(())
 }
 
-fn set_overlay(r: &mut [u8], o: Overlay, on: bool, tribe: i16) {
+fn set_overlay(r: &mut [u8], overlay: Overlay, on: bool, tribe: i16) {
 	use Overlay::*;
-	if let Some(mask) = o.flag() {
+	if let Some(mask) = overlay.flag() {
 		set(r, WORKS, mask, on);
 	}
-	match o {
+	match overlay {
 		Road if !on => set(r, WORKS, Tile::RAILROAD, false),
 		Railroad if on => set(r, WORKS, Tile::ROAD, true),
 		Irrigation if on => set(r, WORKS, Tile::MINE, false),
@@ -286,7 +286,7 @@ fn set_overlay(r: &mut [u8], o: Overlay, on: bool, tribe: i16) {
 			if on {
 				put(r, 25, 0);
 			}
-			if o == Camp {
+			if overlay == Camp {
 				put_short(r, 14, if on { tribe } else { -1 });
 			}
 		}
@@ -418,12 +418,14 @@ pub fn apply(root: &Path, catalog: &Catalog<'_>, stroke: &Stroke) -> Result<Edit
 
 fn paint_tile(catalog: &Catalog<'_>, edit: &mut Edit, i: usize, brush: Brush) -> Result<()> {
 	let on = !brush.erase;
-	let r = edit.data.edit(b"TILE", i);
+	let edit_box = edit.data.edit(b"TILE", i);
 	match brush.kind {
-		Kind::Fog => set(r, FEATURES, Tile::INITIALLY_REVEALED, on),
+		Kind::Fog => set(edit_box, FEATURES, Tile::INITIALLY_REVEALED, on),
 		Kind::Resource(id) => {
 			if on {
-				let t = catalog.source(b"TERR").row(b"TERR", (r[34] >> 4) as usize);
+				let t = catalog
+					.source(b"TERR")
+					.row(b"TERR", (edit_box[34] >> 4) as usize);
 				ensure!(
 					allowed(t, id),
 					"{} is unavailable on {}.",
@@ -432,22 +434,25 @@ fn paint_tile(catalog: &Catalog<'_>, edit: &mut Edit, i: usize, brush: Brush) ->
 						id as usize,
 						catalog.source(b"GOOD").row(b"GOOD", id as usize)
 					),
-					record_name(b"TERR", (r[34] >> 4) as usize, t)
+					record_name(b"TERR", (edit_box[34] >> 4) as usize, t)
 				);
 			}
-			put(r, 2, if on { id } else { -1 });
+			put(edit_box, 2, if on { id } else { -1 });
 		}
-		Kind::Overlay(o) => {
+		Kind::Overlay(overlay) => {
 			if on {
-				validate_feature(catalog, i, o)?;
+				validate_feature(catalog, i, overlay)?;
 			}
-			if on && matches!(o, Overlay::Hut | Overlay::Camp) && Overlay::Ruins.present(r) {
+			if on
+				&& matches!(overlay, Overlay::Hut | Overlay::Camp)
+				&& Overlay::Ruins.present(edit_box)
+			{
 				edit.losses.overlays += 1;
 			}
-			set_overlay(r, o, on, brush.owner.id as i16);
+			set_overlay(edit_box, overlay, on, brush.owner.id as i16);
 		}
 		Kind::Ownership => {
-			r[1] = if on {
+			edit_box[1] = if on {
 				layout::territory(brush.owner)
 			} else {
 				0
@@ -601,25 +606,25 @@ fn clear(catalog: &Catalog<'_>, edit: &mut Edit, tiles: &Tiles) -> Result<()> {
 		.count();
 	river::clear_rivers(&mut edit.data, tiles)?;
 	for &i in tiles {
-		let r = edit.data.edit(b"TILE", i);
-		if number(r, 2) >= 0 {
+		let edit_box = edit.data.edit(b"TILE", i);
+		if number(edit_box, 2) >= 0 {
 			edit.losses.resources += 1;
-			put(r, 2, -1);
+			put(edit_box, 2, -1);
 		}
-		for o in Overlay::ALL {
-			if o != Overlay::Start && o.present(r) {
+		for overlay in Overlay::ALL {
+			if overlay != Overlay::Start && overlay.present(edit_box) {
 				edit.losses.overlays += 1;
-				set_overlay(r, o, false, 0);
+				set_overlay(edit_box, overlay, false, 0);
 			}
 		}
-		if flag(r, FEATURES, Tile::INITIALLY_REVEALED) {
+		if flag(edit_box, FEATURES, Tile::INITIALLY_REVEALED) {
 			edit.losses.overlays += 1;
 		}
-		if r[1] != 0 {
+		if edit_box[1] != 0 {
 			edit.losses.overlays += 1;
 		}
-		set(r, FEATURES, Tile::INITIALLY_REVEALED, false);
-		r[1] = 0;
+		set(edit_box, FEATURES, Tile::INITIALLY_REVEALED, false);
+		edit_box[1] = 0;
 	}
 	Ok(())
 }

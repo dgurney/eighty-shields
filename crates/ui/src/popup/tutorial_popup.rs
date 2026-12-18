@@ -20,34 +20,37 @@ fn draw_pointers(cx: &mut UiCx<'_>) {
 	let form = cx.ui.city_management.id;
 	let showing = cx.ui.tutorial_screen.showing;
 	let middle = |cx: &UiCx<'_>| {
-		let w = cx.ui.windows.window(popup);
-		(w.right - w.left) / 2 + w.left
+		let window = cx.ui.windows.window(popup);
+		(window.right - window.left) / 2 + window.left
 	};
 	let bottom = |cx: &UiCx<'_>| cx.ui.windows.window(popup).bottom;
 	if showing[0] != 0 {
-		let c = cx.ui.windows.part::<CityManagementWindow>(form);
-		let (b, limit) = (c.production_box, c.bottom_fade_bar_box[1]);
+		let city_form = cx.ui.windows.part::<CityManagementWindow>(form);
+		let (b, limit) = (city_form.production_box, city_form.bottom_fade_bar_box[1]);
 		let (x1, y1) = (middle(cx), bottom(cx));
 		let (x2, y2) = ((b[2] - b[0]) / 2 + b[0], (b[3] - b[1]) / 2 + b[1]);
-		let mut r = UiRect {
+		let mut rect = UiRect {
 			left: x1 - 5,
 			top: y1,
 			right: x2,
 			bottom: limit,
 		};
-		tutorial_draw_pointer(cx, x1, y1, x2, y2, Some(form), Some(&mut r));
+		tutorial_draw_pointer(cx, x1, y1, x2, y2, Some(form), Some(&mut rect));
 	}
 	if showing[1] != 0 {
-		let c = cx.ui.windows.part::<CityManagementWindow>(form);
-		let (b, limit) = (c.shields_stock_box, c.bottom_fade_bar_box[1]);
+		let city_form = cx.ui.windows.part::<CityManagementWindow>(form);
+		let (b, limit) = (
+			city_form.shields_stock_box,
+			city_form.bottom_fade_bar_box[1],
+		);
 		let (x1, y1) = (middle(cx) + 0xf, bottom(cx));
-		let mut r = UiRect {
+		let mut rect = UiRect {
 			left: x1 - 5,
 			top: y1,
 			right: b[0],
 			bottom: limit,
 		};
-		tutorial_draw_pointer(cx, x1, y1, b[0], b[1], Some(form), Some(&mut r));
+		tutorial_draw_pointer(cx, x1, y1, b[0], b[1], Some(form), Some(&mut rect));
 	}
 	if showing[2] != 0 {
 		let b = cx
@@ -57,13 +60,13 @@ fn draw_pointers(cx: &mut UiCx<'_>) {
 			.citizens_box;
 		let (x1, y1) = (middle(cx), bottom(cx));
 		let (x2, y2) = ((b[2] - b[0]) / 2 + b[0], b[1]);
-		let mut r = UiRect {
+		let mut rect = UiRect {
 			left: x1 - 5,
 			top: y1,
 			right: x2,
 			bottom: y2,
 		};
-		tutorial_draw_pointer(cx, x1, y1, x2, y2, Some(form), Some(&mut r));
+		tutorial_draw_pointer(cx, x1, y1, x2, y2, Some(form), Some(&mut rect));
 	}
 }
 

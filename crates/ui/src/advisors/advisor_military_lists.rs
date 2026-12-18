@@ -45,8 +45,8 @@ fn type_count(gs: &GameState) -> i32 {
 }
 
 /// A unit type's family (its record's 0xa0, the type it is a kind of).
-fn family(gs: &GameState, t: i32) -> i32 {
-	scenario::unit_type(gs, t).base_type
+fn family(gs: &GameState, unit_type: i32) -> i32 {
+	scenario::unit_type(gs, unit_type).base_type
 }
 
 /// Whether a type is `family` or one of its kin.
@@ -54,10 +54,10 @@ fn of_family(gs: &GameState, r#type: i32, f: i32) -> bool {
 	r#type == f || family(gs, r#type) == f
 }
 
-/// How many units of type `k` player `p` has: none past its array, or
+/// How many units of type `k` player `player_slot` has: none past its array, or
 /// without one.
-fn has_units(gs: &GameState, p: i32, k: i32) -> i32 {
-	player(gs, p as u32)
+fn has_units(gs: &GameState, player_slot: i32, k: i32) -> i32 {
+	player(gs, player_slot as u32)
 		.unit_type_counts
 		.as_ref()
 		.and_then(|counts| counts.get(k as u32 as usize))
@@ -65,8 +65,8 @@ fn has_units(gs: &GameState, p: i32, k: i32) -> i32 {
 }
 
 /// Whether a unit type is a great leader.
-fn is_great_leader(gs: &GameState, t: i32) -> bool {
-	scenario::unit_type(gs, t).has_ability(UnitPrototype::GREAT_LEADER as i32)
+fn is_great_leader(gs: &GameState, unit_type: i32) -> bool {
+	scenario::unit_type(gs, unit_type).has_ability(UnitPrototype::GREAT_LEADER as i32)
 }
 
 /// How a caller tests the debug bit: as the header inlines it, or by the
@@ -265,10 +265,10 @@ impl MilitaryAdvisor {
 					let mut city_id = 0;
 					while city_id <= last && !building {
 						if let Some(city) = cx.gs.city_list.object(city_id) {
-							let c = &cx.gs.cities[city];
-							building = u32::from(c.owner) == mine as u32
-								&& c.order.r#type == City::UNIT
-								&& c.order.id == k;
+							let city_data = &cx.gs.cities[city];
+							building = u32::from(city_data.owner) == mine as u32
+								&& city_data.order.r#type == City::UNIT
+								&& city_data.order.id == k;
 						}
 						city_id += 1;
 					}
@@ -317,8 +317,8 @@ impl MilitaryAdvisor {
 					let mut unit_id = 0;
 					while unit_id <= cx.gs.unit_list.last && !own_race {
 						own_race = cx.gs.unit_list.object(unit_id).is_some_and(|at| {
-							let u = &cx.gs.units[at];
-							u.owner == q && u.race == player(cx.gs, q as u32).race
+							let unit = &cx.gs.units[at];
+							unit.owner == q && unit.race == player(cx.gs, q as u32).race
 						});
 						unit_id += 1;
 					}
@@ -366,32 +366,34 @@ impl MilitaryAdvisor {
 	/// The player's units by type (0x00572990): the list made where it is
 	/// not (a row per type of no family that the player has units of, of
 	/// its own race), then the page's rows drawn; the rows' count kept.
-	pub fn draw_units_by_unit_type(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
-		let mine_at_entry = p == screen_player(cx);
+	pub fn draw_units_by_unit_type(cx: &mut UiCx<'_>, id: WindowId, player_slot: i32) {
+		let mine_at_entry = player_slot == screen_player(cx);
 		let page = screen(cx, id).first_type_row[usize::from(!mine_at_entry)];
-		let made = |rows: &UnitRows| rows.player == Some(p) && rows.listed && rows.row_count >= 1;
+		let made = |rows: &UnitRows| {
+			rows.player == Some(player_slot) && rows.listed && rows.row_count >= 1
+		};
 		let mut total = 0;
 		let mut rows = take_rows(cx, id, mine_at_entry);
 		if !made(&rows) {
 			unit_rows_reset(cx.gs, &mut rows);
-			rows.player = Some(p);
+			rows.player = Some(player_slot);
 			let watched = |cx: &UiCx<'_>| {
 				let shown = shown_player(cx, id);
-				p == shown && shown != screen_player(cx)
+				player_slot == shown && shown != screen_player(cx)
 			};
 			let mut listed = true;
 			if watched(cx) {
 				let shown = shown_player(cx, id);
 				listed = see_units(cx, shown, Debug::Inline);
 			}
-			let mut t = 0;
-			while listed && t < type_count(cx.gs) {
-				if family(cx.gs, t) != -1 {
-					t += 1;
+			let mut unit_type = 0;
+			while listed && unit_type < type_count(cx.gs) {
+				if family(cx.gs, unit_type) != -1 {
+					unit_type += 1;
 					continue;
 				}
-				if p != shown_player(cx, id) && is_great_leader(cx.gs, t) {
-					t += 1;
+				if player_slot != shown_player(cx, id) && is_great_leader(cx.gs, unit_type) {
+					unit_type += 1;
 					continue;
 				}
 				// Any of its family, of the player's own, not taken from
@@ -399,19 +401,19 @@ impl MilitaryAdvisor {
 				let mut any = false;
 				let mut j = 0;
 				while !any && j < type_count(cx.gs) {
-					if j != t && family(cx.gs, j) != t {
+					if j != unit_type && family(cx.gs, j) != unit_type {
 						j += 1;
 						continue;
 					}
-					if has_units(cx.gs, p, j) <= 0 {
+					if has_units(cx.gs, player_slot, j) <= 0 {
 						j += 1;
 						continue;
 					}
 					let mut unit_id = 0;
 					while !any && unit_id <= cx.gs.unit_list.last {
 						if let Some(u) = cx.gs.unit_list.object(unit_id)
-							&& cx.gs.units[u].owner == p
-							&& !MilitaryAdvisor::unit_captured(cx, p, u)
+							&& cx.gs.units[u].owner == player_slot
+							&& !MilitaryAdvisor::unit_captured(cx, player_slot, u)
 						{
 							any = true;
 						}
@@ -420,20 +422,21 @@ impl MilitaryAdvisor {
 					j += 1;
 				}
 				if !any {
-					t += 1;
+					unit_type += 1;
 					continue;
 				}
-				if p == shown_player(cx, id) {
+				if player_slot == shown_player(cx, id) {
 					let mut has = false;
 					let mut unit_id = 0;
 					while !has && unit_id <= cx.gs.unit_list.last {
 						has = cx.gs.unit_list.object(unit_id).is_some_and(|u| {
-							cx.gs.units[u].owner == p && of_family(cx.gs, cx.gs.units[u].r#type, t)
+							cx.gs.units[u].owner == player_slot
+								&& of_family(cx.gs, cx.gs.units[u].r#type, unit_type)
 						});
 						unit_id += 1;
 					}
 					if !has {
-						t += 1;
+						unit_type += 1;
 						continue;
 					}
 				}
@@ -449,17 +452,19 @@ impl MilitaryAdvisor {
 					let Some(u) = at else {
 						continue;
 					};
-					if cx.gs.units[u].owner != p || !of_family(cx.gs, cx.gs.units[u].r#type, t) {
+					if cx.gs.units[u].owner != player_slot
+						|| !of_family(cx.gs, cx.gs.units[u].r#type, unit_type)
+					{
 						continue;
 					}
 					let shown = shown_player(cx, id);
-					if p == shown
+					if player_slot == shown
 						&& shown != screen_player(cx)
 						&& !see_units(cx, shown, Debug::Called)
 					{
 						continue;
 					}
-					if cx.gs.units[u].race != player(cx.gs, p as u32).race {
+					if cx.gs.units[u].race != player(cx.gs, player_slot as u32).race {
 						continue;
 					}
 					let row = unit_rows_at(&mut rows, i as u32);
@@ -479,12 +484,12 @@ impl MilitaryAdvisor {
 					}
 					row.units[next as usize] = this_id;
 				}
-				unit_rows_at(&mut rows, i as u32).r#type = t;
+				unit_rows_at(&mut rows, i as u32).r#type = unit_type;
 				unit_rows_at(&mut rows, i as u32).listed = true;
 				if i >= rows.row_count {
 					rows.row_count = total;
 				}
-				t += 1;
+				unit_type += 1;
 			}
 			rows.listed = true;
 		}
@@ -492,7 +497,7 @@ impl MilitaryAdvisor {
 		let row_count = rows.row_count;
 		put_rows(cx, id, mine_at_entry, rows);
 		if drawn {
-			let side = usize::from(p != screen_player(cx));
+			let side = usize::from(player_slot != screen_player(cx));
 			for k in 0..6 {
 				let bar = screen(cx, id).row_bars[side][k].id;
 				dispatch::hide(cx, bar);
@@ -500,13 +505,13 @@ impl MilitaryAdvisor {
 			let mut i = 0;
 			while i < row_count {
 				if i >= page && i < page + 6 {
-					MilitaryAdvisor::draw_unit_row_by_unit_type(cx, id, i, i - page, p);
+					MilitaryAdvisor::draw_unit_row_by_unit_type(cx, id, i, i - page, player_slot);
 				}
 				i += 1;
 			}
 			total = i;
 		}
-		let side = usize::from(p != screen_player(cx));
+		let side = usize::from(player_slot != screen_player(cx));
 		screen_mut(cx, id).type_row_count[side] = total;
 	}
 
@@ -517,12 +522,12 @@ impl MilitaryAdvisor {
 		id: WindowId,
 		i: i32,
 		row_on_page: i32,
-		p: i32,
+		player_slot: i32,
 	) {
 		// The palette, where the original's frame has it.
 		let mut palette = [0u8; 0x300];
 		let surface = SurfaceAt::Form(id);
-		let mine = p == screen_player(cx);
+		let mine = player_slot == screen_player(cx);
 		let (r#type, count_listed, units) = {
 			let screen = screen_mut(cx, id);
 			let rows = if mine {
@@ -535,7 +540,7 @@ impl MilitaryAdvisor {
 		};
 		let k = row_on_page as u32 as usize;
 		let scroll = screen(cx, id).row_columns[if mine { 2 } else { 3 }][k];
-		let name_rect = if screen_player(cx) == p {
+		let name_rect = if screen_player(cx) == player_slot {
 			screen(cx, id).our_city_names[k]
 		} else {
 			screen(cx, id).shown_city_names[k]
@@ -556,7 +561,7 @@ impl MilitaryAdvisor {
 		);
 		temp_clear(cx);
 		let mut more = scroll > 0;
-		let rest = if p == screen_player(cx) {
+		let rest = if player_slot == screen_player(cx) {
 			screen(cx, id).our_unit_rows[k]
 		} else {
 			screen(cx, id).shown_unit_rows[k]
@@ -570,17 +575,22 @@ impl MilitaryAdvisor {
 			if units.len() <= j as u32 as usize {
 				vector_out_of_range();
 			}
-			let Some(u) = cx.gs.unit_list.object(units[j as usize]) else {
+			let Some(unit) = cx.gs.unit_list.object(units[j as usize]) else {
 				continue;
 			};
-			if cx.gs.units[u].owner != p || !of_family(cx.gs, cx.gs.units[u].r#type, r#type) {
+			if cx.gs.units[unit].owner != player_slot
+				|| !of_family(cx.gs, cx.gs.units[unit].r#type, r#type)
+			{
 				continue;
 			}
 			let shown = shown_player(cx, id);
-			if p == shown && shown != screen_player(cx) && !see_units(cx, shown, Debug::Called) {
+			if player_slot == shown
+				&& shown != screen_player(cx)
+				&& !see_units(cx, shown, Debug::Called)
+			{
 				continue;
 			}
-			if cx.gs.units[u].race != player(cx.gs, p as u32).race {
+			if cx.gs.units[unit].race != player(cx.gs, player_slot as u32).race {
 				continue;
 			}
 			// None past the icons that the art read.
@@ -598,7 +608,7 @@ impl MilitaryAdvisor {
 				if let Some(icon) = icon {
 					let height = cx.es.sprites[icon].height;
 					let y = (rest.bottom - height - rest.top) / 2 + rest.top;
-					give_owner_palette(cx, p, Some(icon), &mut palette);
+					give_owner_palette(cx, player_slot, Some(icon), &mut palette);
 					draw_sprite(cx, icon, surface, left, y);
 				}
 				temp_clear(cx);
@@ -606,8 +616,16 @@ impl MilitaryAdvisor {
 			}
 			count += 1;
 		}
-		show_bar(cx, id, p == screen_player(cx), k, more, over, scroll);
-		let name_again = if p == screen_player(cx) {
+		show_bar(
+			cx,
+			id,
+			player_slot == screen_player(cx),
+			k,
+			more,
+			over,
+			scroll,
+		);
+		let name_again = if player_slot == screen_player(cx) {
 			screen(cx, id).our_city_names[k]
 		} else {
 			screen(cx, id).shown_city_names[k]

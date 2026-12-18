@@ -61,9 +61,9 @@ fn each_city(gs: &mut GameState, mut f: impl FnMut(&mut GameState, CityRef)) {
 
 /// The others ranked with the screen's player: in the game, past the
 /// barbarians.
-fn ranked(gs: &GameState, mine: i32, p: i32) -> bool {
-	let id = gs.players[p as usize].id;
-	gs.game.active_players & bit(id) != 0 && p != mine && id != 0
+fn ranked(gs: &GameState, mine: i32, player: i32) -> bool {
+	let id = gs.players[player as usize].id;
+	gs.game.active_players & bit(id) != 0 && player != mine && id != 0
 }
 
 /// The rank: one more for each other for whom `better(p)` holds.
@@ -102,8 +102,8 @@ fn size(gs: &GameState, city: CityRef) -> i32 {
 	gs.cities[city].population.size
 }
 
-fn in_game(gs: &GameState, p: usize) -> bool {
-	gs.game.active_players & bit(gs.players[p].id) != 0
+fn in_game(gs: &GameState, player_index: usize) -> bool {
+	gs.game.active_players & bit(gs.players[player_index].id) != 0
 }
 
 impl Demographics {
@@ -212,14 +212,14 @@ impl Demographics {
 			let owner = owner(gs, city);
 			let size = size(gs, city);
 			people[owner] += size;
-			for b in 0..gs.scenario.building_count {
-				let rec = scenario::building(gs, b);
+			for building_id in 0..gs.scenario.building_count {
+				let rec = scenario::building(gs, building_id);
 				let (characteristics, required_tech) = (rec.characteristics, rec.required_tech);
 				if characteristics & 0x20 == 0 {
 					continue;
 				}
-				if City::has_improvement(gs, city, b, true)
-					&& !City::improvement_obsolete(gs, city, b)
+				if City::has_improvement(gs, city, building_id, true)
+					&& !City::improvement_obsolete(gs, city, building_id)
 				{
 					let part = if characteristics & 4 != 0 {
 						1.0
@@ -266,7 +266,9 @@ impl Demographics {
 				*v = (f64::from(*v) + 1.0) as f32;
 			}
 		});
-		let share = |p: usize| f64::from(sick[p]) * 100.0 / f64::from(tiles[p].max(1));
+		let share = |player_index: usize| {
+			f64::from(sick[player_index]) * 100.0 / f64::from(tiles[player_index].max(1))
+		};
 		let own = share(mine as usize) as f32;
 		let rank = rank_where(gs, mine, |p| share(p) < f64::from(own));
 		(f64::from(own), rank)
@@ -294,13 +296,13 @@ impl Demographics {
 			let size = size(gs, city);
 			let add = |v: &mut f32, part: f64| *v = (f64::from(size) * part + f64::from(*v)) as f32;
 			add(&mut people[owner], 1.0);
-			for b in 0..gs.scenario.building_count {
-				if !City::has_improvement(gs, city, b, true)
-					|| City::improvement_obsolete(gs, city, b)
+			for building_id in 0..gs.scenario.building_count {
+				if !City::has_improvement(gs, city, building_id, true)
+					|| City::improvement_obsolete(gs, city, building_id)
 				{
 					continue;
 				}
-				let rec = scenario::building(gs, b);
+				let rec = scenario::building(gs, building_id);
 				if rec.flags & 0x200 != 0 {
 					add(&mut helped[owner], A_THIRD);
 				}
@@ -315,11 +317,11 @@ impl Demographics {
 				}
 			}
 		});
-		let people_of = |p: usize| {
-			if f64::from(people[p]) < 1.0 {
+		let people_of = |player_index: usize| {
+			if f64::from(people[player_index]) < 1.0 {
 				1.0
 			} else {
-				f64::from(people[p])
+				f64::from(people[player_index])
 			}
 		};
 		let m = mine as usize;
@@ -340,7 +342,9 @@ impl Demographics {
 			let v = &mut children[owner];
 			*v = (f64::from(*v) + if half > 1.0 { half } else { 1.0 }) as f32;
 		});
-		let mean = |p: usize| f64::from(children[p]) / f64::from(cities[p]);
+		let mean = |player_index: usize| {
+			f64::from(children[player_index]) / f64::from(cities[player_index])
+		};
 		let own = mean(mine as usize) as f32;
 		let rank = rank_where(gs, mine, |p| mean(p) > f64::from(own));
 		(f64::from(own), rank)
@@ -355,7 +359,9 @@ impl Demographics {
 			}
 		}
 		each_city(gs, |gs, city| people[owner(gs, city)] += size(gs, city));
-		let per_person = |p: usize| f64::from(units[p]) * 10.0 / f64::from(people[p].max(1));
+		let per_person = |player_index: usize| {
+			f64::from(units[player_index]) * 10.0 / f64::from(people[player_index].max(1))
+		};
 		let own = per_person(mine as usize) as f32;
 		let rank = rank_where(gs, mine, |p| per_person(p) > f64::from(own));
 		(f64::from(own), rank)
@@ -370,8 +376,8 @@ impl Demographics {
 			let goods = gs.scenario.resource_count;
 			if goods > 0 {
 				let mut sum = f64::from(income[owner]);
-				for g in 0..goods {
-					if gs.cities[city].resources & bit(g) != 0 {
+				for good in 0..goods {
+					if gs.cities[city].resources & bit(good) != 0 {
 						sum += f64::from(size);
 					}
 				}
@@ -380,7 +386,8 @@ impl Demographics {
 			income[owner] = (f64::from(size) + f64::from(income[owner])) as f32;
 			people[owner] += size;
 		});
-		let per_person = |p: usize| f64::from(income[p]) / f64::from(people[p]);
+		let per_person =
+			|player_index: usize| f64::from(income[player_index]) / f64::from(people[player_index]);
 		let own = per_person(mine as usize) as f32;
 		let rank = rank_where(gs, mine, |p| per_person(p) > f64::from(own));
 		(f64::from(own), rank)
@@ -658,14 +665,14 @@ impl Demographics {
 			}
 			// Its wonders, eight to a row.
 			let mut wonders = 0;
-			for b in 0..cx.gs.scenario.building_count {
-				if scenario::building(cx.gs, b).characteristics & 4 == 0
-					|| !City::has_improvement(cx.gs, city, b, true)
+			for building_id in 0..cx.gs.scenario.building_count {
+				if scenario::building(cx.gs, building_id).characteristics & 4 == 0
+					|| !City::has_improvement(cx.gs, city, building_id, true)
 				{
 					continue;
 				}
 				let pedia = cx.ui.civilopedia.id;
-				let entry = Civilopedia::entry_index(cx.ui, pedia, b, 0xa);
+				let entry = Civilopedia::entry_index(cx.ui, pedia, building_id, 0xa);
 				Civilopedia::draw_entry_icon(
 					cx,
 					entry,
@@ -733,8 +740,8 @@ impl Demographics {
 		let mut best = [-1i32; 5];
 		// Its owner's culture in it.
 		let culture = |gs: &GameState, city: CityRef| {
-			let c = &gs.cities[city];
-			c.culture[usize::from(c.owner)]
+			let city_data = &gs.cities[city];
+			city_data.culture[usize::from(city_data.owner)]
 		};
 		let gs = &*cx.gs;
 		for this_id in 0..=gs.city_list.last {

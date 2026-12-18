@@ -85,12 +85,12 @@ fn game(g: i32) -> MpGame {
 fn filters(cx: &mut UiCx<'_>, out: &mut String) {
 	let id = cx.ui.net_lobby.id;
 	for c in 0..256i32 {
-		let l = cx.ui.windows.part_mut::<NetLobbyWindow>(id);
-		l.rules_filters = ((c * 37) & 0x7f) as u32;
-		l.type_filters = (c & 7) as u32;
-		l.state_filters = ((c >> 3) & 7) as u32;
-		l.player_filters = ((c >> 6) & 3) as u32;
-		l.ping_filter = c % 3;
+		let lobby = cx.ui.windows.part_mut::<NetLobbyWindow>(id);
+		lobby.rules_filters = ((c * 37) & 0x7f) as u32;
+		lobby.type_filters = (c & 7) as u32;
+		lobby.state_filters = ((c >> 3) & 7) as u32;
+		lobby.player_filters = ((c >> 6) & 3) as u32;
+		lobby.ping_filter = c % 3;
 		let mut text = format!("f {c} ");
 		for g in 0..48 {
 			let filtered = NetLobbyWindow::filtered(cx, id, &game(g));
@@ -104,17 +104,17 @@ fn sort(cx: &mut UiCx<'_>, out: &mut String) {
 	let id = cx.ui.net_lobby.id;
 	for column in 0..6 {
 		for ascending in 0..2 {
-			let l = cx.ui.windows.part_mut::<NetLobbyWindow>(id);
-			for game in l.games.iter_mut() {
+			let lobby = cx.ui.windows.part_mut::<NetLobbyWindow>(id);
+			for game in lobby.games.iter_mut() {
 				game.reset();
 			}
 			for k in 0..30 {
 				if k % 5 != 3 {
-					l.games[k as usize] = game(k);
+					lobby.games[k as usize] = game(k);
 				}
 			}
-			l.sort_column = column;
-			l.ascending = ascending;
+			lobby.sort_column = column;
+			lobby.ascending = ascending;
 			NetLobbyWindow::sort(cx, id);
 			let mut text = format!("s {column} {ascending}");
 			for game in cx
@@ -369,13 +369,13 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 			0,
 		),
 	] {
-		let r = record(cx, k);
-		r.kind = kind;
-		r.civ = civ;
-		r.name.assign(name);
-		r.ready = ready;
-		r.id = id;
-		r.player = k as i32;
+		let player_record = record(cx, k);
+		player_record.kind = kind;
+		player_record.civ = civ;
+		player_record.name.assign(name);
+		player_record.ready = ready;
+		player_record.id = id;
+		player_record.player = k as i32;
 	}
 	let setup = &mut cx.ui.net.mp_setup;
 	setup.game_type = mp_setup::SIMULTANEOUS_MOVES;
@@ -516,14 +516,14 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 fn records(cx: &mut UiCx<'_>, out: &mut String, tag: &str) {
 	let mut text = tag.to_string();
 	for k in 0..=mp_player::MACHINES {
-		let r = record(cx, k);
+		let player_record = record(cx, k);
 		text += &format!(
 			" {}/{}/{}/{}/{}",
-			r.kind,
-			r.player,
-			r.slot,
-			r.civ,
-			String::from_utf8_lossy(r.name.view())
+			player_record.kind,
+			player_record.player,
+			player_record.slot,
+			player_record.civ,
+			String::from_utf8_lossy(player_record.name.view())
 		);
 	}
 	line(out, text);
@@ -581,19 +581,19 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 		let mut x = 0x10;
 		while x < 0x400 {
 			NetSetupWindow::r#move(cx, s, x, y);
-			let m = screen(cx, s);
+			let screen_data = screen(cx, s);
 			let text = format!(
 				"mv {x} {y} {}{}{}{}{} {} {} {}",
-				m.ready_hovered,
-				m.launch_hovered,
-				m.leader_name_hovered,
-				m.own_number_hovered,
-				m.session_name_hovered,
-				m.redraw,
-				m.hovered_rule,
-				m.hovered_number_row
+				screen_data.ready_hovered,
+				screen_data.launch_hovered,
+				screen_data.leader_name_hovered,
+				screen_data.own_number_hovered,
+				screen_data.session_name_hovered,
+				screen_data.redraw,
+				screen_data.hovered_rule,
+				screen_data.hovered_number_row
 			);
-			m.redraw = 0;
+			screen_data.redraw = 0;
 			line(out, text);
 			x += 0x6b;
 		}
@@ -605,8 +605,11 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 	for delta in [-1, 1, -1, -1, -1, -1, 1] {
 		NetSetupWindow::wheel(cx, s, delta, 0x200, 0x1d0);
 		NetSetupWindow::wheel(cx, s, delta, 0x200, 0x280);
-		let m = screen(cx, s);
-		let text = format!("w {} {}", m.rules_scroll, m.messages_scroll);
+		let screen_data = screen(cx, s);
+		let text = format!(
+			"w {} {}",
+			screen_data.rules_scroll, screen_data.messages_scroll
+		);
 		line(out, text);
 	}
 	for k in 0..=mp_player::MACHINES {
@@ -623,17 +626,17 @@ fn logic(cx: &mut UiCx<'_>, out: &mut String, s: WindowId) {
 		mp_player::PERSON,
 	];
 	for k in 1..=8u32 {
-		let r = record(cx, k);
-		r.kind = kinds[k as usize - 1];
-		r.player = k as i32;
-		r.slot = k as i32;
-		r.civ = (k + 1) as i32;
-		r.id = if r.kind == mp_player::REMOTE {
+		let player_record = record(cx, k);
+		player_record.kind = kinds[k as usize - 1];
+		player_record.player = k as i32;
+		player_record.slot = k as i32;
+		player_record.civ = (k + 1) as i32;
+		player_record.id = if player_record.kind == mp_player::REMOTE {
 			100 + k
 		} else {
 			0
 		};
-		r.name.assign(format!("P{k}").as_bytes());
+		player_record.name.assign(format!("P{k}").as_bytes());
 	}
 	cx.ui.net.mp_setup.game_type = mp_setup::SIMULTANEOUS_MOVES;
 	cx.ui.net.mp_setup.world_size = 0;

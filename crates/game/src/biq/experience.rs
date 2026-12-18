@@ -25,22 +25,23 @@ impl ExperienceLevel {
 
 	/// The name, then the numbers as one group.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		r.field_of(&mut self.name);
-		let _ = r.field_of(&mut self.base_hit_points) && r.field_of(&mut self.retreat_bonus);
-		self.unread = r.left();
-		r.finish();
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.name);
+		let _ =
+			reader.field_of(&mut self.base_hit_points) && reader.field_of(&mut self.retreat_bonus);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.name);
-		w.one_field(&self.base_hit_points);
-		w.one_field(&self.retreat_bonus);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.name);
+		writer.one_field(&self.base_hit_points);
+		writer.one_field(&self.retreat_bonus);
+		writer.finish();
 	}
 }
 

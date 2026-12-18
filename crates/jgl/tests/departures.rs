@@ -97,54 +97,60 @@ impl Objects {
 
 #[test]
 fn mirrored_walks_read_index_ff_before_the_sprite() {
-	let mut o = Objects::new();
-	let p = o.palette();
-	let s = o.surface(8, 4, 16);
-	let k = o.sprite(8, 4, 2, &[5; 8], Some(p));
+	let mut objects = Objects::new();
+	let palette = objects.palette();
+	let surface = objects.surface(8, 4, 16);
+	let k = objects.sprite(8, 4, 2, &[5; 8], Some(palette));
 	// Mirrored in x, unscaled: each row read backwards from its first
 	// pixel, the first row's past its first pixel before the sprite.
-	JglSystem::set_sprite_scale(&mut o.jgl, (-1i32) as u32, 1, 1);
-	assert_eq!(JglSprite::draw(&mut o.jgl, k, Some(s), 0, 0, None, None), 0);
-	let drawn = o.rgb555(p, 5);
-	assert_eq!(o.pixel16(s, 0, 0), drawn);
+	JglSystem::set_sprite_scale(&mut objects.jgl, (-1i32) as u32, 1, 1);
+	assert_eq!(
+		JglSprite::draw(&mut objects.jgl, k, Some(surface), 0, 0, None, None),
+		0
+	);
+	let drawn = objects.rgb555(palette, 5);
+	assert_eq!(objects.pixel16(surface, 0, 0), drawn);
 	for x in 1..4 {
-		assert_eq!(o.pixel16(s, x, 0), 0);
+		assert_eq!(objects.pixel16(surface, x, 0), 0);
 	}
 	for x in 0..4 {
-		assert_eq!(o.pixel16(s, x, 1), drawn);
+		assert_eq!(objects.pixel16(surface, x, 1), drawn);
 	}
 }
 
 #[test]
 fn y_mirrored_scaled_walks_read_index_ff_past_the_sprite() {
-	let mut o = Objects::new();
-	let p = o.palette();
-	let s = o.surface(16, 16, 16);
-	let k = o.sprite(8, 4, 4, &[7; 16], Some(p));
+	let mut objects = Objects::new();
+	let palette = objects.palette();
+	let surface = objects.surface(16, 16, 16);
+	let k = objects.sprite(8, 4, 4, &[7; 16], Some(palette));
 	// Mirrored in y and scaled by 3/2: from the last row downwards, past
 	// the sprite's pixels after it.
-	JglSystem::set_sprite_scale(&mut o.jgl, 3, (-3i32) as u32, 2);
-	assert_eq!(JglSprite::draw(&mut o.jgl, k, Some(s), 0, 0, None, None), 0);
-	let drawn = o.rgb555(p, 7);
+	JglSystem::set_sprite_scale(&mut objects.jgl, 3, (-3i32) as u32, 2);
+	assert_eq!(
+		JglSprite::draw(&mut objects.jgl, k, Some(surface), 0, 0, None, None),
+		0
+	);
+	let drawn = objects.rgb555(palette, 7);
 	// The first row it draws is the sprite's last; the next ones are past it.
-	assert_eq!(o.pixel16(s, 1, 1), drawn);
-	assert_eq!(o.pixel16(s, 1, 5), 0);
+	assert_eq!(objects.pixel16(surface, 1, 1), drawn);
+	assert_eq!(objects.pixel16(surface, 1, 5), 0);
 }
 
 #[test]
 fn masked_draws_leave_out_pixels_off_the_surface() {
-	let mut o = Objects::new();
-	let p = o.palette();
-	let s = o.surface(8, 4, 16);
-	let k = o.sprite(8, 4, 4, &[9; 16], Some(p));
-	let mask = o.sprite(8, 4, 4, &[0; 16], None);
+	let mut objects = Objects::new();
+	let p = objects.palette();
+	let surface = objects.surface(8, 4, 16);
+	let sprite = objects.sprite(8, 4, 4, &[9; 16], Some(p));
+	let mask = objects.sprite(8, 4, 4, &[0; 16], None);
 	// Off the top left: the first rows lie before the pixels.
 	assert_eq!(
 		JglSprite::draw_with_alpha(
-			&mut o.jgl,
-			k,
+			&mut objects.jgl,
+			sprite,
 			Some(mask),
-			Some(s),
+			Some(surface),
 			(-2i32) as u32,
 			(-2i32) as u32,
 			None
@@ -154,47 +160,66 @@ fn masked_draws_leave_out_pixels_off_the_surface() {
 	// Past the bounds: no pixel's address at all, until the draw passes the
 	// surface's end (0x1b).
 	assert_eq!(
-		JglSprite::draw_with_alpha(&mut o.jgl, k, Some(mask), Some(s), 9, 0, None),
+		JglSprite::draw_with_alpha(
+			&mut objects.jgl,
+			sprite,
+			Some(mask),
+			Some(surface),
+			9,
+			0,
+			None
+		),
 		0x1b
 	);
 	// A mask smaller than the sprite, which the sprite's pixels index: alpha
 	// 0xff past it, so only the sprite's first row is drawn.
-	let small = o.sprite(8, 2, 2, &[0; 4], None);
-	let fresh = o.surface(8, 4, 16);
+	let small = objects.sprite(8, 2, 2, &[0; 4], None);
+	let fresh = objects.surface(8, 4, 16);
 	assert_eq!(
-		JglSprite::draw_with_alpha(&mut o.jgl, k, Some(small), Some(fresh), 0, 0, None),
+		JglSprite::draw_with_alpha(
+			&mut objects.jgl,
+			sprite,
+			Some(small),
+			Some(fresh),
+			0,
+			0,
+			None
+		),
 		0
 	);
-	assert_ne!(o.pixel16(fresh, 3, 0), 0);
-	assert_eq!(o.pixel16(fresh, 0, 1), 0);
+	assert_ne!(objects.pixel16(fresh, 3, 0), 0);
+	assert_eq!(objects.pixel16(fresh, 0, 1), 0);
 }
 
 #[test]
 fn a_16_bit_sprite_onto_8_bits_writes_only_the_surfaces_pixels() {
-	let mut o = Objects::new();
-	let s = o.surface(4, 4, 8);
+	let mut objects = Objects::new();
+	let surface = objects.surface(4, 4, 8);
 	let pixels: Vec<u8> = (1..=32).collect();
-	let k = o.sprite(16, 4, 4, &pixels, None);
-	JglSprite::set_seethru(o.jgl.sprites.get_mut(k).unwrap(), 0x8000_0000);
-	assert_eq!(JglSprite::draw(&mut o.jgl, k, Some(s), 0, 0, None, None), 0);
+	let sprite = objects.sprite(16, 4, 4, &pixels, None);
+	JglSprite::set_seethru(objects.jgl.sprites.get_mut(sprite).unwrap(), 0x8000_0000);
+	assert_eq!(
+		JglSprite::draw(&mut objects.jgl, sprite, Some(surface), 0, 0, None, None),
+		0
+	);
 	// Its rows of 8 bytes at the surface's pitch of 4 pixels: two of them
 	// fill the surface's 16 bytes, the others are past it.
-	assert_eq!(o.pixels(s), pixels[..16]);
+	assert_eq!(objects.pixels(surface), pixels[..16]);
 }
 
 #[test]
 fn alpha_and_blended_draws_leave_out_pixels_past_onto() {
-	let mut o = Objects::new();
-	let p = o.palette();
-	let under = o.surface(16, 8, 16);
-	let onto = o.surface(4, 2, 16);
-	let k = o.sprite(8, 8, 8, &[0xe8; 64], Some(p));
-	let alpha = o.sprite(8, 8, 8, &[0x40; 64], None);
+	let mut objects = Objects::new();
+	let p = objects.palette();
+	let under = objects.surface(16, 8, 16);
+	let onto = objects.surface(4, 2, 16);
+	let sprite = objects.sprite(8, 8, 8, &[0xe8; 64], Some(p));
+	let alpha = objects.sprite(8, 8, 8, &[0x40; 64], None);
 	let shades = vec![0x1234u16; 32 * 32768];
 	assert_eq!(
 		JglSprite::draw_antialiased(
-			&mut o.jgl,
-			k,
+			&mut objects.jgl,
+			sprite,
 			Some(alpha),
 			Some(under),
 			Some(onto),
@@ -207,8 +232,8 @@ fn alpha_and_blended_draws_leave_out_pixels_past_onto() {
 	);
 	assert_eq!(
 		JglSprite::draw_civ3_units(
-			&mut o.jgl,
-			k,
+			&mut objects.jgl,
+			sprite,
 			Some(under),
 			Some(onto),
 			0,
@@ -220,22 +245,28 @@ fn alpha_and_blended_draws_leave_out_pixels_past_onto() {
 		0
 	);
 	// The first row of `onto` holds 4 of the 8 pixels each draw walks there.
-	assert_eq!(o.pixel16(onto, 0, 0), 0x1234);
+	assert_eq!(objects.pixel16(onto, 0, 0), 0x1234);
 }
 
 #[test]
 fn lookups_past_a_table_leave_the_pixel() {
-	let mut o = Objects::new();
-	let p = o.palette();
-	let s = o.surface(4, 4, 16);
-	let from = o.surface(2, 2, 16);
-	JglBuffer::fill(&mut o.jgl, s, None, 0x7c1f | (-1i32 << 16), None);
+	let mut objects = Objects::new();
+	let palette = objects.palette();
+	let surface = objects.surface(4, 4, 16);
+	let from = objects.surface(2, 2, 16);
+	JglBuffer::fill(
+		&mut objects.jgl,
+		surface,
+		None,
+		0x7c1f | (-1i32 << 16),
+		None,
+	);
 	// One level of the 16 that a shade at 50 of 100 needs the eighth of.
 	let table = vec![1u16; 32768];
 	assert_eq!(
 		JglBuffer::fill_shadow_over_underlay(
-			&mut o.jgl,
-			s,
+			&mut objects.jgl,
+			surface,
 			Some(&Rect {
 				left: 0,
 				top: 0,
@@ -248,14 +279,14 @@ fn lookups_past_a_table_leave_the_pixel() {
 		),
 		0
 	);
-	assert_eq!(o.pixel16(s, 3, 3), 0x7c1f);
+	assert_eq!(objects.pixel16(surface, 3, 3), 0x7c1f);
 	// At 100, the second level: its entries, and past `from`'s pixels,
 	// which it walks with this surface's pitch, magenta's own.
 	let two = vec![2u16; 2 * 32768];
 	assert_eq!(
 		JglBuffer::fill_shadow_over_underlay(
-			&mut o.jgl,
-			s,
+			&mut objects.jgl,
+			surface,
 			Some(&Rect {
 				left: 0,
 				top: 0,
@@ -268,53 +299,79 @@ fn lookups_past_a_table_leave_the_pixel() {
 		),
 		0
 	);
-	assert_eq!(o.pixel16(s, 3, 3), 2);
+	assert_eq!(objects.pixel16(surface, 3, 3), 2);
 	// A sprite's shade levels past its table.
-	let k = o.sprite(8, 2, 2, &[0x30; 4], Some(p));
+	let sprite = objects.sprite(8, 2, 2, &[0x30; 4], Some(palette));
 	let short = vec![3u16; 32768];
 	assert_eq!(
-		JglSprite::draw_multi_table_dest(&mut o.jgl, k, Some(s), 0, 0, &short, None, None),
+		JglSprite::draw_multi_table_dest(
+			&mut objects.jgl,
+			sprite,
+			Some(surface),
+			0,
+			0,
+			&short,
+			None,
+			None
+		),
 		0
 	);
 	assert_eq!(
-		JglSprite::draw_16_shadows(&mut o.jgl, k, Some(s), 0, 0, &short, None, None),
+		JglSprite::draw_16_shadows(
+			&mut objects.jgl,
+			sprite,
+			Some(surface),
+			0,
+			0,
+			&short,
+			None,
+			None
+		),
 		0
 	);
-	assert_eq!(o.pixel16(s, 0, 0), 2);
+	assert_eq!(objects.pixel16(surface, 0, 0), 2);
 }
 
 #[test]
 fn slots_stop_at_their_buffers_ends() {
-	let mut o = Objects::new();
-	let p = o.palette();
-	let palette = o.jgl.palettes.get_mut(p).unwrap();
+	let mut objects = Objects::new();
+	let p = objects.palette();
+	let palette = objects.jgl.palettes.get_mut(p).unwrap();
 	// Entries past the 256: black, and not set.
 	let mut out = [0xaa; 30];
 	palette.get_entries(&mut out, 250, 10);
 	assert_eq!(out[..3], [250, 5, 125]);
 	assert_eq!(out[18..], [0; 12]);
 	palette.set_entries(&[1; 30], 250, 10);
-	assert_eq!(JglPalette::entry_colour(&mut o.jgl, p, 255), [1, 1, 1]);
-	assert_eq!(JglPalette::entry_colour(&mut o.jgl, p, 300), [0, 0, 0]);
+	assert_eq!(
+		JglPalette::entry_colour(&mut objects.jgl, p, 255),
+		[1, 1, 1]
+	);
+	assert_eq!(
+		JglPalette::entry_colour(&mut objects.jgl, p, 300),
+		[0, 0, 0]
+	);
 	// A buffer shorter than its count.
-	o.jgl
+	objects
+		.jgl
 		.palettes
 		.get(p)
 		.unwrap()
 		.get_entries(&mut [0; 4], 0, 10);
 	// Pixels to copy shorter than the sprite's.
-	let k = JglSystem::get_sprite_data(&mut o.jgl, None, 0).unwrap();
+	let k = JglSystem::get_sprite_data(&mut objects.jgl, None, 0).unwrap();
 	assert_eq!(
-		JglSprite::init(&mut o.jgl, k, Some(&[1, 2, 3]), 4, 2, 8, 1, None),
+		JglSprite::init(&mut objects.jgl, k, Some(&[1, 2, 3]), 4, 2, 8, 1, None),
 		0
 	);
 	assert_eq!(
-		o.jgl.sprites.get(k).unwrap().heap_pixels().unwrap(),
+		objects.jgl.sprites.get(k).unwrap().heap_pixels().unwrap(),
 		[1, 2, 3, 0, 0, 0, 0, 0]
 	);
 	// Text shorter than its length.
-	let s = o.surface(4, 4, 8);
-	o.jgl
+	let s = objects.surface(4, 4, 8);
+	objects
+		.jgl
 		.surfaces
 		.get_mut(s)
 		.unwrap()

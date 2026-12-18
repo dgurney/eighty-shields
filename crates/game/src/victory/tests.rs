@@ -19,12 +19,12 @@ fn generated_victory_outcomes() {
 		es: &mut es,
 		ui: &mut ui,
 	};
-	let mut r = Lcg::new(0x0b1d_b133);
+	let mut rng = Lcg::new(0x0b1d_b133);
 	let mut actual = String::new();
 	let gs = &mut *cx.gs;
 	gs.scenario.resize_buildings(12);
 	for b in gs.scenario.buildings.as_mut().unwrap() {
-		b.characteristics = r.next() & 4;
+		b.characteristics = rng.next() & 4;
 	}
 	gs.game.wonders_built = Some(vec![0; 12]);
 	gs.scenario.rules.spaceship_part_count = 3;
@@ -34,51 +34,52 @@ fn generated_victory_outcomes() {
 	}
 	for case in 0..600 {
 		let gs = &mut *cx.gs;
-		let g = &mut gs.game;
-		g.active_players = (r.next() << 8 ^ r.next()) | 1;
-		if r.next() % 3 == 0 {
-			g.active_players &= 0x0000_0105;
+		let game = &mut gs.game;
+		game.active_players = (rng.next() << 8 ^ rng.next()) | 1;
+		if rng.next() % 3 == 0 {
+			game.active_players &= 0x0000_0105;
 		}
-		g.flags = if r.next() % 2 != 0 { 0x26000 } else { 0 };
-		g.victory_point_limit = (r.next() % 500) as i32;
-		g.victory_conditions[3] = (r.next() % 100) as i32;
-		g.victory_conditions[4] = (r.next() % 100) as i32;
-		g.turn = (r.next() % 3) as i32;
-		g.turn_limit = (r.next() % 3) as i32;
-		g.end_kind = -1;
-		g.winner = -1;
+		game.flags = if rng.next() % 2 != 0 { 0x26000 } else { 0 };
+		game.victory_point_limit = (rng.next() % 500) as i32;
+		game.victory_conditions[3] = (rng.next() % 100) as i32;
+		game.victory_conditions[4] = (rng.next() % 100) as i32;
+		game.turn = (rng.next() % 3) as i32;
+		game.turn_limit = (rng.next() % 3) as i32;
+		game.end_kind = -1;
+		game.winner = -1;
 		for (p, pl) in gs.players.iter_mut().enumerate() {
 			pl.id = p as i32;
-			pl.victory_points[0] = (r.next() % 600) as i32 - 50;
-			pl.score.set(((r.next() % 2000) as i32 - 100) as f32 * 0.25);
+			pl.victory_points[0] = (rng.next() % 600) as i32 - 50;
+			pl.score
+				.set(((rng.next() % 2000) as i32 - 100) as f32 * 0.25);
 			for part in pl.spaceship_parts.as_mut().unwrap() {
-				*part = (r.next() % 4) as i16;
+				*part = (rng.next() % 4) as i16;
 			}
 		}
 		for part in gs.scenario.rules.spaceship_parts.as_mut().unwrap() {
-			*part = (r.next() % 4) as i32;
+			*part = (rng.next() % 4) as i32;
 		}
 		for built in gs.game.wonders_built.as_mut().unwrap() {
-			*built = u8::from(r.next() % 4 != 0);
+			*built = u8::from(rng.next() % 4 != 0);
 		}
 		let mut counts = Counts {
 			counts: [0; 0x40 + 0x100],
 		};
 		let (mut total_land, mut total_people) = (0, 0);
-		for p in 0..32 {
-			counts.counts[p] = (r.next() % 40) as i32;
-			counts.counts[0x40 + p] = (r.next() % 300) as i32;
-			total_people += counts.counts[p];
-			total_land += counts.counts[0x40 + p];
+		for player in 0..32 {
+			counts.counts[player] = (rng.next() % 40) as i32;
+			counts.counts[0x40 + player] = (rng.next() % 300) as i32;
+			total_people += counts.counts[player];
+			total_land += counts.counts[0x40 + player];
 		}
-		total_land += (r.next() % 500) as i32;
+		total_land += (rng.next() % 500) as i32;
 		let k = Check {
 			alliances: false,
 			counts,
 			total_land,
 			total_people,
 		};
-		let kind = r.next() % 6;
+		let kind = rng.next() % 6;
 		let mut result = 0;
 		match kind {
 			0 => k.victory_points(cx),

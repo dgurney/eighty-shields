@@ -43,19 +43,19 @@ const TERRAINS: i32 = 14;
 
 fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	let mut gs = GameState::new(es);
-	let mut d = Draw(0x1234567);
+	let mut rng = Draw(0x1234567);
 	let mut unit_types = vec![UnitPrototype::default(); TYPES as usize];
 	for r in &mut unit_types {
-		r.unit_class = d.next(3);
-		r.abilities = d.bits() & !(1 << 18);
+		r.unit_class = rng.next(3);
+		r.abilities = rng.bits() & !(1 << 18);
 		r.more_abilities = 0;
-		r.attack = d.next(8);
-		r.defence = d.next(8);
-		r.capacity = if d.next(4) == 0 { d.next(5) } else { 0 };
-		r.movement = 1 + d.next(3);
-		r.hit_point_bonus = d.next(7) - 4;
-		r.shield_cost = 10 * d.next(40);
-		r.ai_strategies = d.bits();
+		r.attack = rng.next(8);
+		r.defence = rng.next(8);
+		r.capacity = if rng.next(4) == 0 { rng.next(5) } else { 0 };
+		r.movement = 1 + rng.next(3);
+		r.hit_point_bonus = rng.next(7) - 4;
+		r.shield_cost = 10 * rng.next(40);
+		r.ai_strategies = rng.bits();
 		let mut a = 0;
 		for f in [
 			0x1002_0000,
@@ -65,13 +65,13 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 			UnitPrototype::TELEPAD_ACTION,
 			0x8000,
 		] {
-			if d.next(2) != 0 {
+			if rng.next(2) != 0 {
 				a |= f;
 			}
 		}
 		r.actions[1] = a;
 		for k in 0..14 {
-			r.ignore_movement_cost[k] = d.next(2) as u8;
+			r.ignore_movement_cost[k] = rng.next(2) as u8;
 		}
 		r.base_type = -1;
 	}
@@ -80,38 +80,38 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	}
 	let mut experience = vec![ExperienceLevel::default(); 4];
 	for e in &mut experience {
-		e.base_hit_points = 1 + d.next(5);
+		e.base_hit_points = 1 + rng.next(5);
 	}
 	let mut terrain = vec![TerrainInfo::default(); TERRAINS as usize];
 	for t in &mut terrain {
-		t.impassable = u8::from(d.next(4) == 0);
-		t.impassable_by_wheeled = d.next(2) as u8;
+		t.impassable = u8::from(rng.next(4) == 0);
+		t.impassable_by_wheeled = rng.next(2) as u8;
 	}
-	let s = &mut gs.scenario;
-	s.unit_types = Some(unit_types);
-	s.unit_type_count = TYPES;
-	s.experience = Some(experience);
-	s.experience_count = 4;
-	s.terrains = Some(terrain);
-	s.rules.road_movement_rate = 3;
-	s.rules.fortification_defence_bonus = 25 + d.next(50);
-	for p in 0..PLAYERS as usize {
-		let pl = &mut gs.players[p];
-		pl.race = p as i32;
-		pl.id = p as i32;
-		for q in 0..PLAYERS as usize {
-			pl.contact[q] = d.bits();
-			pl.at_war[q] = d.next(2) as u8;
+	let scenario = &mut gs.scenario;
+	scenario.unit_types = Some(unit_types);
+	scenario.unit_type_count = TYPES;
+	scenario.experience = Some(experience);
+	scenario.experience_count = 4;
+	scenario.terrains = Some(terrain);
+	scenario.rules.road_movement_rate = 3;
+	scenario.rules.fortification_defence_bonus = 25 + rng.next(50);
+	for player in 0..PLAYERS as usize {
+		let pl = &mut gs.players[player];
+		pl.race = player as i32;
+		pl.id = player as i32;
+		for other in 0..PLAYERS as usize {
+			pl.contact[other] = rng.bits();
+			pl.at_war[other] = rng.next(2) as u8;
 		}
 	}
-	gs.game.human_players = d.bits() & 0xf;
+	gs.game.human_players = rng.bits() & 0xf;
 	let mut tiles = Vec::new();
 	for _ in 0..32 {
-		let r#type = d.next(14) as u32;
-		let base = d.next(14) as u32;
+		let r#type = rng.next(14) as u32;
+		let base = rng.next(14) as u32;
 		let tile = Tile {
 			flags: [0, r#type << 12 | base << 8, 0],
-			sight_mask: d.bits(),
+			sight_mask: rng.bits(),
 			..Tile::default()
 		};
 		tiles.push(gs.tiles.insert(tile));
@@ -123,39 +123,39 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	map.tiles = Some(tiles);
 	let mut all = Vec::new();
 	for id in 0..UNITS {
-		let u = gs.units.insert(Unit::default());
-		gs.units[u] = Unit::new(es, u);
-		all.push(u);
-		let r#type = d.next(TYPES);
-		let mut owner = d.next(PLAYERS);
+		let unit_ref = gs.units.insert(Unit::default());
+		gs.units[unit_ref] = Unit::new(es, unit_ref);
+		all.push(unit_ref);
+		let r#type = rng.next(TYPES);
+		let mut owner = rng.next(PLAYERS);
 		if gs.scenario.unit_types.as_ref().unwrap()[r#type as usize].unit_class
 			== UnitPrototype::SEA
 		{
 			owner = 0;
 		}
-		let unit = &mut gs.units[u];
+		let unit = &mut gs.units[unit_ref];
 		unit.id = id;
 		unit.r#type = r#type;
 		unit.owner = owner;
-		unit.x = d.next(8);
-		unit.y = d.next(8);
-		unit.orders = [0, 1, 0xf, 0x10, 0x1c][d.next(5) as usize];
-		unit.damage = d.next(6);
-		unit.moves_used = d.next(12) - 2;
-		unit.experience = d.next(4);
-		unit.charmed = d.next(2) as u8;
-		unit.automated = u8::from(d.next(3) == 0);
-		unit.stack_move = u8::from(d.next(4) == 0);
-		unit.leader_kind = d.next(4);
-		unit.status = d.bits() & 0x1ff;
+		unit.x = rng.next(8);
+		unit.y = rng.next(8);
+		unit.orders = [0, 1, 0xf, 0x10, 0x1c][rng.next(5) as usize];
+		unit.damage = rng.next(6);
+		unit.moves_used = rng.next(12) - 2;
+		unit.experience = rng.next(4);
+		unit.charmed = rng.next(2) as u8;
+		unit.automated = u8::from(rng.next(3) == 0);
+		unit.stack_move = u8::from(rng.next(4) == 0);
+		unit.leader_kind = rng.next(4);
+		unit.status = rng.bits() & 0x1ff;
 		unit.container = -1;
 		unit.protected_unit_id = -1;
-		unit.battle.enemy_id = d.next(25) - 1;
-		gs.unit_list.put(&mut gs.deferred_deletions, id, u);
-		if id > 0 && d.next(3) == 0 {
-			let e = d.next(id);
+		unit.battle.enemy_id = rng.next(25) - 1;
+		gs.unit_list.put(&mut gs.deferred_deletions, id, unit_ref);
+		if id > 0 && rng.next(3) == 0 {
+			let e = rng.next(id);
 			gs.units[all[e as usize]].protectors.add_id(id);
-			gs.units[u].protected_unit_id = e;
+			gs.units[unit_ref].protected_unit_id = e;
 		}
 	}
 	(gs, all)
@@ -171,38 +171,38 @@ fn unit_queries_match_expected() {
 		writeln!(out, "type {t} {mmp}").unwrap();
 	}
 	for id in 0..UNITS {
-		let u = all[id as usize];
+		let unit_ref = all[id as usize];
 		let gs = &mut *gs;
 		let (mut has, mut ign, mut imp, mut mil, mut esc) = (0u32, 0u32, 0u32, 0u32, 0u32);
 		for k in 0..32 {
-			if Unit::has_ability(gs, u, k) {
+			if Unit::has_ability(gs, unit_ref, k) {
 				has |= 1 << k;
 			}
 		}
 		for k in 0..TERRAINS {
-			if Unit::ignores_movement_cost(gs, u, k) != 0 {
+			if Unit::ignores_movement_cost(gs, unit_ref, k) != 0 {
 				ign |= 1 << k;
 			}
-			if Unit::terrain_impassable(gs, u, k) {
+			if Unit::terrain_impassable(gs, unit_ref, k) {
 				imp |= 1 << k;
 			}
 		}
-		for p in 0..PLAYERS {
-			if Unit::owner_on_military_map_of(gs, u, p) {
-				mil |= 1 << p;
+		for player in 0..PLAYERS {
+			if Unit::owner_on_military_map_of(gs, unit_ref, player) {
+				mil |= 1 << player;
 			}
 		}
 		for k in -1..UNITS {
-			if gs.units[u].is_protected_by(k) {
+			if gs.units[unit_ref].is_protected_by(k) {
 				esc |= 1 << (k + 1);
 			}
 		}
 		let mut walk = String::new();
 		let mut cursor = 0;
-		let mut e = gs.units[u].next_protector(&mut cursor, true);
+		let mut e = gs.units[unit_ref].next_protector(&mut cursor, true);
 		while e != -1 {
 			write!(walk, "{e}@{cursor},").unwrap();
-			e = gs.units[u].next_protector(&mut cursor, false);
+			e = gs.units[unit_ref].next_protector(&mut cursor, false);
 		}
 		let next = all[((id + 1) % UNITS) as usize];
 		let seventh = all[((id + 7) % UNITS) as usize];
@@ -211,38 +211,38 @@ fn unit_queries_match_expected() {
 			"unit {id} has={has:08x} mmp={} mhp={} att={} def={} ml={} move={} leader={} sci={} cost={},{} tele={} \
 			 ashore={},{} fort={} escn={},{} walk={walk} esc={esc:08x} ign={ign:04x} imp={imp:04x} cap={} mil={mil:x} \
 			 tgt={},{} escd={} army={} at={}",
-			Unit::max_move_points(gs, u),
-			Unit::max_hit_points(gs, u),
-			Unit::attack_strength(gs, u),
-			Unit::defence_strength(gs, u),
-			Unit::moves_left(gs, u),
-			i32::from(Unit::can_move(gs, u)),
-			i32::from(Unit::is_leader(gs, u)),
-			i32::from(Unit::is_scientific_leader(gs, u)),
-			Unit::shield_cost(gs, u, false),
-			Unit::shield_cost(gs, u, true),
-			i32::from(Unit::can_teleport_at_all(gs, u)),
-			i32::from(Unit::can_amphibious_assault(gs, u, false)),
-			i32::from(Unit::can_amphibious_assault(gs, u, true)),
-			Unit::fortification_bonus(gs, u),
-			Unit::protector_count(gs, u, false),
-			Unit::protector_count(gs, u, true),
-			Unit::cargo_capacity(gs, u),
-			Unit::ai_assassin_target_value(gs, u, next),
-			Unit::ai_assassin_target_value(gs, u, seventh),
-			gs.units[u].protected_unit(),
-			i32::from(Unit::containing_army(gs, u).is_some()),
-			i32::from(gs.units[u].is_at(3, 4)),
+			Unit::max_move_points(gs, unit_ref),
+			Unit::max_hit_points(gs, unit_ref),
+			Unit::attack_strength(gs, unit_ref),
+			Unit::defence_strength(gs, unit_ref),
+			Unit::moves_left(gs, unit_ref),
+			i32::from(Unit::can_move(gs, unit_ref)),
+			i32::from(Unit::is_leader(gs, unit_ref)),
+			i32::from(Unit::is_scientific_leader(gs, unit_ref)),
+			Unit::shield_cost(gs, unit_ref, false),
+			Unit::shield_cost(gs, unit_ref, true),
+			i32::from(Unit::can_teleport_at_all(gs, unit_ref)),
+			i32::from(Unit::can_amphibious_assault(gs, unit_ref, false)),
+			i32::from(Unit::can_amphibious_assault(gs, unit_ref, true)),
+			Unit::fortification_bonus(gs, unit_ref),
+			Unit::protector_count(gs, unit_ref, false),
+			Unit::protector_count(gs, unit_ref, true),
+			Unit::cargo_capacity(gs, unit_ref),
+			Unit::ai_assassin_target_value(gs, unit_ref, next),
+			Unit::ai_assassin_target_value(gs, unit_ref, seventh),
+			gs.units[unit_ref].protected_unit(),
+			i32::from(Unit::containing_army(gs, unit_ref).is_some()),
+			i32::from(gs.units[unit_ref].is_at(3, 4)),
 		)
 		.unwrap();
 	}
 	for id in 0..UNITS {
-		let u = all[id as usize];
+		let unit_ref = all[id as usize];
 		let other = (id % 5 != 0).then(|| all[((id * 7) % UNITS) as usize]);
-		let set = Unit::set_enemy(&mut gs, u, other);
-		let got = Unit::enemy(&gs, u).map_or(-1, |g| gs.units[g].id);
-		Unit::skip_turn(&mut gs, u);
-		let unit = &gs.units[u];
+		let set = Unit::set_enemy(&mut gs, unit_ref, other);
+		let got = Unit::enemy(&gs, unit_ref).map_or(-1, |g| gs.units[g].id);
+		Unit::skip_turn(&mut gs, unit_ref);
+		let unit = &gs.units[unit_ref];
 		writeln!(
 			out,
 			"after {id} set={set} opp={} got={got} used={} status={:x}",
@@ -279,26 +279,26 @@ fn unit_queries_match_expected() {
 		ui: &mut ui,
 	};
 	for id in 0..UNITS {
-		let u = all[id as usize];
-		let owner = cx.gs.units[u].owner;
-		Leader::name_leader(&mut cx, owner, u);
-		let p = &cx.gs.players[owner as usize];
+		let unit_ref = all[id as usize];
+		let owner = cx.gs.units[unit_ref].owner;
+		Leader::name_leader(&mut cx, owner, unit_ref);
+		let leader = &cx.gs.players[owner as usize];
 		writeln!(
 			out,
 			"leader {id} name={} next={},{}",
-			String::from_utf8_lossy(cx.gs.units[u].name.view()),
-			p.next_military_leader,
-			p.next_scientific_leader
+			String::from_utf8_lossy(cx.gs.units[unit_ref].name.view()),
+			leader.next_military_leader,
+			leader.next_scientific_leader
 		)
 		.unwrap();
 	}
 	for id in 0..UNITS {
-		let u = all[id as usize];
-		cx.gs.units[u].has_animation_focus = u8::from(id % 3 == 0);
-		if cx.gs.units[u].orders == Unit::GO_TO {
+		let unit_ref = all[id as usize];
+		cx.gs.units[unit_ref].has_animation_focus = u8::from(id % 3 == 0);
+		if cx.gs.units[unit_ref].orders == Unit::GO_TO {
 			continue;
 		}
-		let unit = &mut cx.gs.units[u];
+		let unit = &mut cx.gs.units[unit_ref];
 		unit.goto_x = 7;
 		unit.goto_y = 6;
 		unit.path_length = 3;
@@ -306,8 +306,12 @@ fn unit_queries_match_expected() {
 		unit.job_progress = 9;
 		unit.animation.status.current_animation = 7;
 		unit.animation.status.required_animation = 8;
-		Unit::set_orders(&mut cx, u, [0, 1, 0x1f, 0x20, 0x22, 5][(id % 6) as usize]);
-		let unit = &cx.gs.units[u];
+		Unit::set_orders(
+			&mut cx,
+			unit_ref,
+			[0, 1, 0x1f, 0x20, 0x22, 5][(id % 6) as usize],
+		);
+		let unit = &cx.gs.units[unit_ref];
 		writeln!(
 			out,
 			"state {id} state={} goto={},{} path={} job={},{} anim={},{}",
@@ -323,14 +327,14 @@ fn unit_queries_match_expected() {
 		.unwrap();
 	}
 	for id in 0..UNITS {
-		let u = all[id as usize];
-		if cx.gs.units[u].orders == Unit::GO_TO || cx.gs.units[u].stack_move != 0 {
+		let unit_ref = all[id as usize];
+		if cx.gs.units[unit_ref].orders == Unit::GO_TO || cx.gs.units[unit_ref].stack_move != 0 {
 			continue;
 		}
-		cx.gs.units[u].ai_target_x = 5;
-		cx.gs.units[u].worker_city_id = 2;
-		Unit::ai_wake(&mut cx, u);
-		let unit = &cx.gs.units[u];
+		cx.gs.units[unit_ref].ai_target_x = 5;
+		cx.gs.units[unit_ref].worker_city_id = 2;
+		Unit::ai_wake(&mut cx, unit_ref);
+		let unit = &cx.gs.units[unit_ref];
 		writeln!(
 			out,
 			"clear {id} state={} auto={} status={:x} target={},{} city={} escd={}",
@@ -371,10 +375,10 @@ const EXPECTED_ARMIES: &str = include_str!("expected_armies.txt");
 fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	const ARMY_TYPES: i32 = 10;
 	let mut gs = GameState::new(es);
-	let mut d = Draw(0x2468ace);
+	let mut rng = Draw(0x2468ace);
 	let mut unit_types = vec![UnitPrototype::default(); ARMY_TYPES as usize];
 	for (t, r) in unit_types.iter_mut().enumerate() {
-		let abilities = d.bits() & !(1 << 18);
+		let abilities = rng.bits() & !(1 << 18);
 		r.abilities = if t == 6 || t == 7 {
 			abilities | 1 << 18
 		} else {
@@ -385,43 +389,43 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		} else {
 			UnitPrototype::LAND
 		};
-		r.attack = d.next(8);
-		r.defence = d.next(8);
+		r.attack = rng.next(8);
+		r.defence = rng.next(8);
 		r.capacity = if t == 8 || t == 6 || t == 7 { 3 } else { 0 };
-		r.movement = 1 + d.next(3);
-		r.hit_point_bonus = d.next(4);
-		r.shield_cost = 10 * d.next(40);
-		r.ai_strategies = d.bits();
+		r.movement = 1 + rng.next(3);
+		r.hit_point_bonus = rng.next(4);
+		r.shield_cost = 10 * rng.next(40);
+		r.ai_strategies = rng.bits();
 		for k in 0..14 {
-			r.ignore_movement_cost[k] = d.next(2) as u8;
+			r.ignore_movement_cost[k] = rng.next(2) as u8;
 		}
 		r.base_type = -1;
 	}
 	let mut experience = vec![ExperienceLevel::default(); 4];
 	for e in &mut experience {
-		e.base_hit_points = 1 + d.next(5);
+		e.base_hit_points = 1 + rng.next(5);
 	}
 	let mut terrain = vec![TerrainInfo::default(); TERRAINS as usize];
 	for t in &mut terrain {
-		t.impassable = u8::from(d.next(5) == 0);
-		t.impassable_by_wheeled = d.next(2) as u8;
+		t.impassable = u8::from(rng.next(5) == 0);
+		t.impassable_by_wheeled = rng.next(2) as u8;
 	}
-	let s = &mut gs.scenario;
-	s.unit_types = Some(unit_types);
-	s.unit_type_count = ARMY_TYPES;
-	s.experience = Some(experience);
-	s.experience_count = 4;
-	s.terrains = Some(terrain);
-	s.terrain_count = TERRAINS;
-	s.rules.road_movement_rate = 3;
-	s.rules.fortification_defence_bonus = 50;
-	for p in 0..PLAYERS as usize {
-		let pl = &mut gs.players[p];
-		pl.race = p as i32;
-		pl.id = p as i32;
-		for q in 0..PLAYERS as usize {
-			pl.contact[q] = d.bits();
-			pl.at_war[q] = d.next(2) as u8;
+	let scenario = &mut gs.scenario;
+	scenario.unit_types = Some(unit_types);
+	scenario.unit_type_count = ARMY_TYPES;
+	scenario.experience = Some(experience);
+	scenario.experience_count = 4;
+	scenario.terrains = Some(terrain);
+	scenario.terrain_count = TERRAINS;
+	scenario.rules.road_movement_rate = 3;
+	scenario.rules.fortification_defence_bonus = 50;
+	for player in 0..PLAYERS as usize {
+		let pl = &mut gs.players[player];
+		pl.race = player as i32;
+		pl.id = player as i32;
+		for other in 0..PLAYERS as usize {
+			pl.contact[other] = rng.bits();
+			pl.at_war[other] = rng.next(2) as u8;
 		}
 	}
 	let dummy = gs.dummy_tile;
@@ -430,14 +434,14 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	for _ in 0..32 {
 		let tile = gs.tiles.insert(Tile::default());
 		Tile::construct(&mut gs, tile);
-		let r#type = d.next(14) as u32;
-		let base = d.next(14) as u32;
-		let t = &mut gs.tiles[tile];
-		t.flags[Tile::TERRAIN] = r#type << 12 | base << 8;
-		t.continent = d.next(3) as i16;
-		t.territory = d.next(4) as u8;
-		t.sight_mask = d.bits();
-		t.stack_index = -1;
+		let r#type = rng.next(14) as u32;
+		let base = rng.next(14) as u32;
+		let tile_data = &mut gs.tiles[tile];
+		tile_data.flags[Tile::TERRAIN] = r#type << 12 | base << 8;
+		tile_data.continent = rng.next(3) as i16;
+		tile_data.territory = rng.next(4) as u8;
+		tile_data.sight_mask = rng.bits();
+		tile_data.stack_index = -1;
 		tiles.push(tile);
 	}
 	let map = &mut gs.scenario.map;
@@ -455,37 +459,37 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 	list.no_unit = -1;
 	let mut all: Vec<UnitRef> = Vec::new();
 	for id in 0..30 {
-		let u = gs.units.insert(Unit::default());
-		gs.units[u] = Unit::new(es, u);
-		let r#type = d.next(ARMY_TYPES);
+		let unit_ref = gs.units.insert(Unit::default());
+		gs.units[unit_ref] = Unit::new(es, unit_ref);
+		let r#type = rng.next(ARMY_TYPES);
 		let class = gs.scenario.unit_types.as_ref().unwrap()[r#type as usize].unit_class;
 		let owner = if class == UnitPrototype::SEA {
 			0
 		} else {
-			d.next(PLAYERS)
+			rng.next(PLAYERS)
 		};
-		let unit = &mut gs.units[u];
+		let unit = &mut gs.units[unit_ref];
 		unit.id = id;
 		unit.r#type = r#type;
 		unit.owner = owner;
-		unit.x = d.next(8);
-		unit.y = d.next(8);
-		unit.orders = [0, 1, 0xf][d.next(3) as usize];
-		unit.damage = d.next(6);
-		unit.moves_used = d.next(12) - 2;
-		unit.experience = d.next(4);
-		unit.charmed = d.next(2) as u8;
-		unit.status = d.bits() & 0x1ff;
+		unit.x = rng.next(8);
+		unit.y = rng.next(8);
+		unit.orders = [0, 1, 0xf][rng.next(3) as usize];
+		unit.damage = rng.next(6);
+		unit.moves_used = rng.next(12) - 2;
+		unit.experience = rng.next(4);
+		unit.charmed = rng.next(2) as u8;
+		unit.status = rng.bits() & 0x1ff;
 		unit.container = -1;
 		unit.protected_unit_id = -1;
 		let land = class == UnitPrototype::LAND && r#type != 6 && r#type != 7;
-		if land && d.next(2) == 0 {
+		if land && rng.next(2) == 0 {
 			for (c, &holder) in all.iter().enumerate() {
 				let h = &gs.units[holder];
 				let army = h.r#type == 6 || h.r#type == 7;
 				if (army && h.owner == owner) || (h.r#type == 8 && owner == 0) {
 					let (hx, hy) = (h.x, h.y);
-					let unit = &mut gs.units[u];
+					let unit = &mut gs.units[unit_ref];
 					unit.container = c as i32;
 					unit.x = hx;
 					unit.y = hy;
@@ -493,11 +497,11 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 				}
 			}
 		}
-		all.push(u);
-		gs.unit_list.put(&mut gs.deferred_deletions, id, u);
-		let (x, y) = (gs.units[u].x, gs.units[u].y);
+		all.push(unit_ref);
+		gs.unit_list.put(&mut gs.deferred_deletions, id, unit_ref);
+		let (x, y) = (gs.units[unit_ref].x, gs.units[unit_ref].y);
 		let t = gs.scenario.map.tile_at(&gs, x, y);
-		Unit::enter(&mut gs, u, t);
+		Unit::enter(&mut gs, unit_ref, t);
 	}
 	(gs, all)
 }

@@ -43,20 +43,20 @@ impl Console {
 	/// unit or the tile changed, and drawn in the owner's colour at half
 	/// opacity along the tiles' boundaries.
 	pub fn draw_city_radius_lines(cx: &mut UiCx<'_>, id: WindowId) {
-		let s = cx.ui.windows.part::<Console>(id);
-		if s.city_site_drawn != 0 {
+		let console = cx.ui.windows.part::<Console>(id);
+		if console.city_site_drawn != 0 {
 			return;
 		}
-		let unit = s
+		let unit = console
 			.current_unit_holder
 			.current_unit
 			.expect("the city site is of the selected unit");
 		let site =
 			if Unit::can_perform_action(&mut cx.rules(), unit, UnitPrototype::BUILD_CITY_ACTION) {
-				let s = cx.ui.windows.part::<Console>(id);
-				let (tx, ty) = (s.drag[2], s.drag[3]);
+				let console = cx.ui.windows.part::<Console>(id);
+				let (tx, ty) = (console.drag[2], console.drag[3]);
 				if cx.gs.scenario.map.in_bounds(tx, ty) {
-					let viewer = s.screen_player;
+					let viewer = console.screen_player;
 					let t = cx.gs.scenario.map.tile_at(cx.gs, tx, ty);
 					let seer = cx.gs.players[viewer as usize].id as u32;
 					(cx.gs.tiles[t].explored & (1u32 << (seer & 31)) != 0).then_some((tx, ty))
@@ -75,14 +75,14 @@ impl Console {
 		lines.set_line_alpha(0x80);
 		if let Some((x, y)) = site.filter(|&(x, y)| cx.gs.scenario.map.in_bounds(x, y)) {
 			let unit_id = cx.gs.units[unit].id;
-			let s = cx.ui.windows.part::<Console>(id);
-			if s.site_unit != unit_id || s.site_x != x || s.site_y != y {
-				let screen_player = s.screen_player;
-				let s = cx.ui.windows.part_mut::<Console>(id);
-				s.site_unit = unit_id;
-				s.site_x = x;
-				s.site_y = y;
-				s.site_sides = [[0; 4]; 21];
+			let console = cx.ui.windows.part::<Console>(id);
+			if console.site_unit != unit_id || console.site_x != x || console.site_y != y {
+				let screen_player = console.screen_player;
+				let console = cx.ui.windows.part_mut::<Console>(id);
+				console.site_unit = unit_id;
+				console.site_x = x;
+				console.site_y = y;
+				console.site_sides = [[0; 4]; 21];
 				if Civ3World::city_site_blocked(cx.gs, x, y, screen_player, true) == 0 {
 					cx.ui.windows.part_mut::<Console>(id).site_sides = site_sides(cx, x, y, owner);
 				}
@@ -120,9 +120,9 @@ impl Console {
 				}
 			}
 		}
-		let s = cx.ui.windows.part_mut::<Console>(id);
-		s.city_site_drawn = 1;
-		s.render.present_all = 1;
+		let console = cx.ui.windows.part_mut::<Console>(id);
+		console.city_site_drawn = 1;
+		console.render.present_all = 1;
 	}
 }
 

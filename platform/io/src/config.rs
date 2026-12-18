@@ -132,7 +132,7 @@ impl Default for Config {
 	}
 }
 
-fn settings_text(c: &Config) -> String {
+fn settings_text(config: &Config) -> String {
 	let Config {
 		skip_intro,
 		mute_on_focus_loss,
@@ -155,7 +155,7 @@ fn settings_text(c: &Config) -> String {
 		mcp_port,
 		window_width,
 		window_height,
-	} = c;
+	} = config;
 	let skip_intro = u8::from(*skip_intro);
 	let mute_on_focus_loss = u8::from(*mute_on_focus_loss);
 	let fullscreen = u8::from(*fullscreen);

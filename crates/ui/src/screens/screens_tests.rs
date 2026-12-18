@@ -201,13 +201,13 @@ fn scenario(cx: &mut UiCx<'_>) {
 		GraphicWindow::init(cx, id, 0, 0, w, h, None, 0, None, None, None);
 		ScenarioScreen::init_buttons(cx, id);
 		ScenarioScreen::init_list(cx, id);
-		let s = cx.ui.windows.part::<ScenarioScreen>(id);
-		let base = cx.ui.windows.part::<ListBoxBase>(s.list.id);
+		let screen = cx.ui.windows.part::<ScenarioScreen>(id);
+		let base = cx.ui.windows.part::<ListBoxBase>(screen.list.id);
 		report(&format!(
 			"{tag} shown rows {} selected {} previewed {} title {}",
 			base.rows.list.count,
 			base.selected,
-			s.previewed,
+			screen.previewed,
 			quoted(cx.gs.scenario.version.title.view())
 		));
 		fill(cx, SurfaceAt::Form(id), w as u32, h as u32, 0);
@@ -354,39 +354,39 @@ fn box_text(b: &[i32; 4]) -> String {
 fn fit(cx: &mut UiCx<'_>) {
 	let city = cx.ui.city_management.id;
 	let record = |cx: &mut UiCx<'_>, what: &str| {
-		let f = cx.ui.windows.part::<CityManagementWindow>(city);
+		let form = cx.ui.windows.part::<CityManagementWindow>(city);
 		let boxes = [
-			("map_box", &f.map_box),
-			("citizens_box", &f.citizens_box),
-			("bottom_fade_bar_box", &f.bottom_fade_bar_box),
-			("top_fade_bar_box", &f.top_fade_bar_box),
-			("improvements_box", &f.improvements_box),
-			("luxuries_column_box", &f.luxuries_column_box),
-			("culture_box", &f.culture_box),
-			("shields_box", &f.shields_box),
-			("zero_height_box", &f.zero_height_box),
-			("surplus_box", &f.surplus_box),
-			("eaten_box", &f.eaten_box),
-			("commerce_box", &f.commerce_box),
-			("tax_box", &f.tax_box),
-			("science_box", &f.science_box),
-			("luxury_box", &f.luxury_box),
-			("corruption_box", &f.corruption_box),
-			("food_box", &f.food_box),
-			("shields_stock_box", &f.shields_stock_box),
-			("units_box", &f.units_box),
-			("pollution_box", &f.pollution_box),
-			("lower_panel_box", &f.lower_panel_box),
-			("queue_window_box", &f.queue_window_box),
-			("previous_box", &f.previous_box),
-			("next_box", &f.next_box),
-			("city_view_box", &f.city_view_box),
-			("close_box", &f.close_box),
-			("hurry_box", &f.hurry_box),
-			("resources_box", &f.resources_box),
-			("governor_box", &f.governor_box),
-			("draft_box", &f.draft_box),
-			("production_box", &f.production_box),
+			("map_box", &form.map_box),
+			("citizens_box", &form.citizens_box),
+			("bottom_fade_bar_box", &form.bottom_fade_bar_box),
+			("top_fade_bar_box", &form.top_fade_bar_box),
+			("improvements_box", &form.improvements_box),
+			("luxuries_column_box", &form.luxuries_column_box),
+			("culture_box", &form.culture_box),
+			("shields_box", &form.shields_box),
+			("zero_height_box", &form.zero_height_box),
+			("surplus_box", &form.surplus_box),
+			("eaten_box", &form.eaten_box),
+			("commerce_box", &form.commerce_box),
+			("tax_box", &form.tax_box),
+			("science_box", &form.science_box),
+			("luxury_box", &form.luxury_box),
+			("corruption_box", &form.corruption_box),
+			("food_box", &form.food_box),
+			("shields_stock_box", &form.shields_stock_box),
+			("units_box", &form.units_box),
+			("pollution_box", &form.pollution_box),
+			("lower_panel_box", &form.lower_panel_box),
+			("queue_window_box", &form.queue_window_box),
+			("previous_box", &form.previous_box),
+			("next_box", &form.next_box),
+			("city_view_box", &form.city_view_box),
+			("close_box", &form.close_box),
+			("hurry_box", &form.hurry_box),
+			("resources_box", &form.resources_box),
+			("governor_box", &form.governor_box),
+			("draft_box", &form.draft_box),
+			("production_box", &form.production_box),
 		];
 		for group in boxes.chunks(8) {
 			let mut line = format!("fit {what} boxes");
@@ -395,7 +395,7 @@ fn fit(cx: &mut UiCx<'_>) {
 			}
 			report(&line);
 		}
-		let (units, queue) = (f.units_scroll_bar.id, f.queue_window.id);
+		let (units, queue) = (form.units_scroll_bar.id, form.queue_window.id);
 		for (name, window) in [
 			("city", city),
 			("units_scroll_bar", units),

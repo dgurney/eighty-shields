@@ -5,12 +5,12 @@ use crate::{
 	scenario::rules_tail,
 };
 
-pub(super) fn fields(f: &mut Builder<'_>) {
-	if f.tag != b"RULE" {
-		f.group("Details");
-		let (at, len) = names(f.tag, f.data());
-		f.text(
-			if f.tag == b"RACE" {
+pub(super) fn fields(builder: &mut Builder<'_>) {
+	if builder.tag != b"RULE" {
+		builder.group("Details");
+		let (at, len) = names(builder.tag, builder.data());
+		builder.text(
+			if builder.tag == b"RACE" {
 				"Country name"
 			} else {
 				"Name"
@@ -19,20 +19,20 @@ pub(super) fn fields(f: &mut Builder<'_>) {
 			len,
 		);
 	}
-	match f.tag {
-		b"RULE" => general(f),
-		b"RACE" => civilizations::civilization(f),
-		b"GOVT" => civilizations::government(f),
-		b"TECH" => advance(f),
-		b"BLDG" => building(f),
-		b"PRTO" => units::unit(f),
-		b"TERR" => terrain(f),
+	match builder.tag {
+		b"RULE" => general(builder),
+		b"RACE" => civilizations::civilization(builder),
+		b"GOVT" => civilizations::government(builder),
+		b"TECH" => advance(builder),
+		b"BLDG" => building(builder),
+		b"PRTO" => units::unit(builder),
+		b"TERR" => terrain(builder),
 		b"CTZN" => {
-			f.text("Plural name", 68, 32);
-			f.text("Civilopedia entry", 36, 32);
-			f.unique("Default citizen", 0);
-			f.reference("Required advance", 100, b"TECH");
-			f.group("Bonuses");
+			builder.text("Plural name", 68, 32);
+			builder.text("Civilopedia entry", 36, 32);
+			builder.unique("Default citizen", 0);
+			builder.reference("Required advance", 100, b"TECH");
+			builder.group("Bonuses");
 			for (i, s) in [
 				"Luxuries",
 				"Research",
@@ -43,49 +43,49 @@ pub(super) fn fields(f: &mut Builder<'_>) {
 			.iter()
 			.enumerate()
 			{
-				f.num(*s, 104 + 4 * i, -10..=10);
+				builder.num(*s, 104 + 4 * i, -10..=10);
 			}
 		}
 		b"CULT" => {
-			let id = f.id;
+			let id = builder.id;
 			for (label, at) in [
 				("Culture ratio · numerator", 76),
 				("Culture ratio · denominator", 72),
 			] {
-				f.field(
+				builder.field(
 					label,
 					at,
 					Control::Number(1..=10),
-					Value::Int(number(f.data(), at)),
+					Value::Int(number(builder.data(), at)),
 					move |data, v| {
-						let r = data.edit(b"CULT", id);
-						put(r, at, v.int());
-						let percent = number(r, 76) * 100 / number(r, 72);
-						put(r, 68, percent);
+						let edit = data.edit(b"CULT", id);
+						put(edit, at, v.int());
+						let percent = number(edit, 76) * 100 / number(edit, 72);
+						put(edit, 68, percent);
 						Ok(())
 					},
 				);
 			}
-			f.hint(
+			builder.hint(
 				"A ratio of 3 to 1 means the other civilization has three times as much culture.",
 			);
-			f.num("Successful propaganda (%)", 64, 0..=100);
-			f.num("Initial resistance (%)", 80, 0..=100);
-			f.num("Continued resistance (%)", 84, 0..=100);
+			builder.num("Successful propaganda (%)", 64, 0..=100);
+			builder.num("Initial resistance (%)", 80, 0..=100);
+			builder.num("Continued resistance (%)", 84, 0..=100);
 		}
 		b"DIFF" => {
-			f.num("Citizens born content", 64, 0..=255);
-			f.num("Citizens quelled by military", 116, 0..=255);
-			f.num("Attack bonus against barbarians (%)", 96, 0..=1000);
-			f.num("Optimal cities (%)", 104, 0..=1000);
-			f.num("Corruption (%)", 112, 0..=200);
-			f.group("AI bonuses");
-			f.num("Maximum government transition (turns)", 68, 0..=100);
-			f.num("Cost factor", 100, 1..=100);
-			f.num("AI to AI trade rate (%)", 108, 100..=1000);
-			f.num("Additional free support", 88, 0..=100);
-			f.num("Extra support per city", 92, 0..=100);
-			f.group("Additional AI starting units");
+			builder.num("Citizens born content", 64, 0..=255);
+			builder.num("Citizens quelled by military", 116, 0..=255);
+			builder.num("Attack bonus against barbarians (%)", 96, 0..=1000);
+			builder.num("Optimal cities (%)", 104, 0..=1000);
+			builder.num("Corruption (%)", 112, 0..=200);
+			builder.group("AI bonuses");
+			builder.num("Maximum government transition (turns)", 68, 0..=100);
+			builder.num("Cost factor", 100, 1..=100);
+			builder.num("AI to AI trade rate (%)", 108, 100..=1000);
+			builder.num("Additional free support", 88, 0..=100);
+			builder.num("Extra support per city", 92, 0..=100);
+			builder.group("Additional AI starting units");
 			for (i, s) in [
 				"Defensive land units",
 				"Offensive land units",
@@ -95,140 +95,142 @@ pub(super) fn fields(f: &mut Builder<'_>) {
 			.iter()
 			.enumerate()
 			{
-				f.num(*s, 72 + 4 * i, 0..=100);
+				builder.num(*s, 72 + 4 * i, 0..=100);
 			}
 		}
 		b"ERAS" => {
-			f.text("Civilopedia entry", 64, 32);
-			f.group("Researcher titles");
-			let id = f.id;
+			builder.text("Civilopedia entry", 64, 32);
+			builder.group("Researcher titles");
+			let id = builder.id;
 			for i in 0..5 {
 				let at = 96 + 32 * i;
-				let title = string(f.data(), at, 32);
-				f.field(
+				let title = string(builder.data(), at, 32);
+				builder.field(
 					format!("Researcher {}", i + 1),
 					at,
 					Control::Text(TextMode::Line),
 					Value::Text(title),
 					move |data, v| {
-						let r = data.edit(b"ERAS", id);
-						r[at..at + 32].copy_from_slice(&encode(v.text(), 32)?);
-						let count = (0..5).take_while(|i| r[96 + 32 * i] != 0).count();
-						put(r, 256, count as i32);
+						let edit = data.edit(b"ERAS", id);
+						edit[at..at + 32].copy_from_slice(&encode(v.text(), 32)?);
+						let count = (0..5).take_while(|i| edit[96 + 32 * i] != 0).count();
+						put(edit, 256, count as i32);
 						Ok(())
 					},
 				);
 			}
-			f.hint("Fill the titles in order. The game picks one at random.");
+			builder.hint("Fill the titles in order. The game picks one at random.");
 		}
 		b"ESPN" => {
-			f.text("Civilopedia entry", 192, 32);
-			f.text_mode("Description", 0, 128, TextMode::Paragraph);
-			f.num("Base cost", 228, 0..=1000);
-			f.group("Mission performed by");
-			f.flags(224, 0, &["Diplomats", "Spies"]);
+			builder.text("Civilopedia entry", 192, 32);
+			builder.text_mode("Description", 0, 128, TextMode::Paragraph);
+			builder.num("Base cost", 228, 0..=1000);
+			builder.group("Mission performed by");
+			builder.flags(224, 0, &["Diplomats", "Spies"]);
 		}
 		b"EXPR" => {
-			f.num("Base hit points", 32, 1..=20);
-			f.num("Retreat bonus (%)", 36, 0..=100);
+			builder.num("Base hit points", 32, 1..=20);
+			builder.num("Retreat bonus (%)", 36, 0..=100);
 		}
 		b"FLAV" => {
-			f.group("Civilization flavor affinity");
-			let n = number(f.data(), 260) as usize;
-			for (i, s) in f.catalog.choices(b"FLAV").into_iter().take(n) {
-				f.num(format!("{s} (%)"), 264 + 4 * i as usize, 0..=100);
-				f.keywords("advance building");
+			builder.group("Civilization flavor affinity");
+			let n = number(builder.data(), 260) as usize;
+			for (i, s) in builder.catalog.choices(b"FLAV").into_iter().take(n) {
+				builder.num(format!("{s} (%)"), 264 + 4 * i as usize, 0..=100);
+				builder.keywords("advance building");
 			}
 		}
 		b"GOOD" => {
-			f.text("Civilopedia entry", 24, 32);
-			f.preview(Preview::Pedia);
-			f.pick(
+			builder.text("Civilopedia entry", 24, 32);
+			builder.preview(Preview::Pedia);
+			builder.pick(
 				"Resource type",
 				56,
 				options(0, &["Bonus", "Luxury", "Strategic"]),
 			);
-			f.num("Icon", 68, 0..=65535);
-			f.preview(Preview::Icon(b"GOOD"));
-			f.reference("Required advance", 72, b"TECH");
-			f.group("Tile bonuses");
-			f.bonuses(76, "");
-			if !crate::links::category::trades(f.data()) {
+			builder.num("Icon", 68, 0..=65535);
+			builder.preview(Preview::Icon(b"GOOD"));
+			builder.reference("Required advance", 72, b"TECH");
+			builder.group("Tile bonuses");
+			builder.bonuses(76, "");
+			if !crate::links::category::trades(builder.data()) {
 				return;
 			}
-			f.group("Strategic and luxury resources");
-			f.num("Appearance ratio", 60, 0..=900);
-			f.hint("160 gives roughly two deposits per player in an eight-player game.");
-			f.num("Disappearance chance (1 in…)", 64, 0..=10000);
-			f.hint("Zero keeps deposits from disappearing.");
+			builder.group("Strategic and luxury resources");
+			builder.num("Appearance ratio", 60, 0..=900);
+			builder.hint("160 gives roughly two deposits per player in an eight-player game.");
+			builder.num("Disappearance chance (1 in…)", 64, 0..=10000);
+			builder.hint("Zero keeps deposits from disappearing.");
 		}
 		b"TFRM" => {
-			f.text("Civilopedia entry", 32, 32);
-			f.text("Order", 80, 32);
-			f.num("Turns to complete", 64, 1..=1000);
-			f.reference("Required advance", 68, b"TECH");
-			f.resources(72, 2);
+			builder.text("Civilopedia entry", 32, 32);
+			builder.text("Order", 80, 32);
+			builder.num("Turns to complete", 64, 1..=1000);
+			builder.reference("Required advance", 68, b"TECH");
+			builder.resources(72, 2);
 		}
 		b"WSIZ" => {
-			f.num("Width", 76, 16..=362);
-			f.num("Height", 64, 16..=362);
-			f.hint("Width and height must be even. Each row has half as many tiles as the width.");
-			f.num("Player slots", 72, 1..=31);
-			f.num("Distance between civilizations", 68, 1..=362);
-			f.num("Optimal number of cities", 0, 1..=1000);
-			f.num("Technology rate", 4, 0..=1000);
+			builder.num("Width", 76, 16..=362);
+			builder.num("Height", 64, 16..=362);
+			builder.hint(
+				"Width and height must be even. Each row has half as many tiles as the width.",
+			);
+			builder.num("Player slots", 72, 1..=31);
+			builder.num("Distance between civilizations", 68, 1..=362);
+			builder.num("Optimal number of cities", 0, 1..=1000);
+			builder.num("Technology rate", 4, 0..=1000);
 		}
 		_ => unreachable!(),
 	}
-	if f.catalog.data.has(b"XCIV") {
-		artwork(f);
+	if builder.catalog.data.has(b"XCIV") {
+		artwork(builder);
 	}
 }
 
-fn general(f: &mut Builder<'_>) {
-	let t = rules_tail(f.data());
-	let u = after(f.data(), t + 160, 64);
-	f.group("Movement and units");
-	f.num("Road movement rate", t + 116, 1..=1000);
-	f.num("Forest value in shields", t + 44, 0..=1000);
-	f.num("Cities to support an army", t + 12, 1..=1000);
-	f.num("Intercept air missions (%)", t + 80, 0..=100);
-	f.num("Intercept stealth missions (%)", t + 84, 0..=100);
-	f.group("Economy");
-	f.num("Starting treasury", t + 88, 0..=1000000);
-	f.num("Food per citizen", t + 96, 1..=100);
-	f.num("Upgrade cost per shield", u + 28, 0..=1000);
-	f.num("Wealth · shields per gold", t + 24, 1..=1000);
-	f.num("Hurry · gold per shield", t + 48, 1..=1000);
-	f.num("Hurry · shields per citizen", t + 52, 1..=1000);
-	f.reference("Default money resource", t + 76, b"GOOD");
-	f.group("Citizen mood");
-	f.num("Riot chance (%)", t + 16, 0..=100);
-	f.num("We Love the King minimum population", t + 128, 0..=1000);
-	f.num("Citizens per happy face", t + 32, 1..=1000);
-	f.num("Turns of unhappiness per sacrifice", t + 104, 0..=1000);
-	f.num("Turns of unhappiness per draft", t + 20, 0..=1000);
-	f.group("Technology and golden ages");
-	f.num("Future tech cost", u + 8, 0..=1000);
-	f.num("Minimum research time", u + 20, 1..=1000);
-	f.num("Maximum research time", u + 16, 1..=1000);
-	f.num("Golden age duration", u + 12, 0..=100);
-	f.group("City sizes");
+fn general(builder: &mut Builder<'_>) {
+	let tail = rules_tail(builder.data());
+	let extra_rules = after(builder.data(), tail + 160, 64);
+	builder.group("Movement and units");
+	builder.num("Road movement rate", tail + 116, 1..=1000);
+	builder.num("Forest value in shields", tail + 44, 0..=1000);
+	builder.num("Cities to support an army", tail + 12, 1..=1000);
+	builder.num("Intercept air missions (%)", tail + 80, 0..=100);
+	builder.num("Intercept stealth missions (%)", tail + 84, 0..=100);
+	builder.group("Economy");
+	builder.num("Starting treasury", tail + 88, 0..=1000000);
+	builder.num("Food per citizen", tail + 96, 1..=100);
+	builder.num("Upgrade cost per shield", extra_rules + 28, 0..=1000);
+	builder.num("Wealth · shields per gold", tail + 24, 1..=1000);
+	builder.num("Hurry · gold per shield", tail + 48, 1..=1000);
+	builder.num("Hurry · shields per citizen", tail + 52, 1..=1000);
+	builder.reference("Default money resource", tail + 76, b"GOOD");
+	builder.group("Citizen mood");
+	builder.num("Riot chance (%)", tail + 16, 0..=100);
+	builder.num("We Love the King minimum population", tail + 128, 0..=1000);
+	builder.num("Citizens per happy face", tail + 32, 1..=1000);
+	builder.num("Turns of unhappiness per sacrifice", tail + 104, 0..=1000);
+	builder.num("Turns of unhappiness per draft", tail + 20, 0..=1000);
+	builder.group("Technology and golden ages");
+	builder.num("Future tech cost", extra_rules + 8, 0..=1000);
+	builder.num("Minimum research time", extra_rules + 20, 1..=1000);
+	builder.num("Maximum research time", extra_rules + 16, 1..=1000);
+	builder.num("Golden age duration", extra_rules + 12, 0..=100);
+	builder.group("City sizes");
 	for i in 0..3 {
-		f.text(format!("Level {} name", i + 1), 32 * i, 32);
+		builder.text(format!("Level {} name", i + 1), 32 * i, 32);
 		if i < 2 {
-			f.num(
+			builder.num(
 				format!("Level {} maximum size", i + 1),
-				t + 144 + 4 * i,
+				tail + 144 + 4 * i,
 				0..=1000,
 			);
 		}
 	}
-	f.group("Cultural borders");
-	f.names("Cultural levels", t + 160, 64, 1..=32);
-	f.num("Level multiplier", u, 1..=1000000);
-	f.num("Border factor", u + 4, 1..=100);
-	f.group("Defense bonuses");
+	builder.group("Cultural borders");
+	builder.names("Cultural levels", tail + 160, 64, 1..=32);
+	builder.num("Level multiplier", extra_rules, 1..=1000000);
+	builder.num("Border factor", extra_rules + 4, 1..=100);
+	builder.group("Defense bonuses");
 	for (label, p) in [
 		("Town", 132),
 		("City", 136),
@@ -239,46 +241,50 @@ fn general(f: &mut Builder<'_>) {
 		("Citizen", 72),
 		("Building", 68),
 	] {
-		f.num(label, t + p, 0..=1000);
+		builder.num(label, tail + p, 0..=1000);
 	}
-	f.group("Default units");
-	for (label, at, class) in crate::links::category::default_units(f.data()) {
-		f.filtered_reference(label, at, b"PRTO", |_, r| {
+	builder.group("Default units");
+	for (label, at, class) in crate::links::category::default_units(builder.data()) {
+		builder.filtered_reference(label, at, b"PRTO", |_, r| {
 			class.is_none_or(|c| number(r, 152) == c)
 		});
 	}
-	f.group("Artificial intelligence");
-	f.pick("Default difficulty", t + 56, f.catalog.choices(b"DIFF"));
-	f.group("Spaceship");
-	f.field(
+	builder.group("Artificial intelligence");
+	builder.pick(
+		"Default difficulty",
+		tail + 56,
+		builder.catalog.choices(b"DIFF"),
+	);
+	builder.group("Spaceship");
+	builder.field(
 		SHIP_PARTS,
 		96,
 		Control::Number(0..=100),
-		Value::Int(number(f.data(), 96)),
+		Value::Int(number(builder.data(), 96)),
 		|data, v| {
 			crate::links::resize_parts(data, v.int());
 			Ok(())
 		},
 	);
-	f.hint("Apply to update the part list. New parts need zero copies until you set a quantity. Zero different parts disables the space race.");
-	for i in 0..number(f.data(), 96) as usize {
-		f.num(format!("Part {} needed", i + 1), 100 + 4 * i, 0..=100);
+	builder.hint("Apply to update the part list. New parts need zero copies until you set a quantity. Zero different parts disables the space race.");
+	for i in 0..number(builder.data(), 96) as usize {
+		builder.num(format!("Part {} needed", i + 1), 100 + 4 * i, 0..=100);
 	}
 }
 
-fn advance(f: &mut Builder<'_>) {
-	f.text("Civilopedia entry", 32, 32);
-	f.preview(Preview::Pedia);
-	f.num("Cost", 64, 0..=1000);
-	f.reference("Era", 68, b"ERAS");
-	f.flavors(104);
-	f.group("Research tree");
-	f.num("X position", 76, -5000..=5000);
-	f.num("Y position", 80, -5000..=5000);
-	f.dependencies((0..4).map(|i| (format!("Prerequisite {}", i + 1), 84 + 4 * i)));
-	f.hint("Prerequisites must be in the same era or have no era. Advances that already depend on this one are excluded.");
-	f.group("Effects");
-	f.flags(
+fn advance(builder: &mut Builder<'_>) {
+	builder.text("Civilopedia entry", 32, 32);
+	builder.preview(Preview::Pedia);
+	builder.num("Cost", 64, 0..=1000);
+	builder.reference("Era", 68, b"ERAS");
+	builder.flavors(104);
+	builder.group("Research tree");
+	builder.num("X position", 76, -5000..=5000);
+	builder.num("Y position", 80, -5000..=5000);
+	builder.dependencies((0..4).map(|i| (format!("Prerequisite {}", i + 1), 84 + 4 * i)));
+	builder.hint("Prerequisites must be in the same era or have no era. Advances that already depend on this one are excluded.");
+	builder.group("Effects");
+	builder.flags(
 		100,
 		0,
 		&[
@@ -309,56 +315,61 @@ fn advance(f: &mut Builder<'_>) {
 	);
 }
 
-fn terrain(f: &mut Builder<'_>) {
-	let (h, _) = names(b"TERR", f.data());
-	let id = f.id;
-	f.text("Civilopedia entry", h + 32, 32);
+fn terrain(builder: &mut Builder<'_>) {
+	let (h, _) = names(b"TERR", builder.data());
+	let id = builder.id;
+	builder.text("Civilopedia entry", h + 32, 32);
 	use civ3_game::biq::worker_job::TerraformImprovement as Job;
-	f.filtered_reference("Worker job", h + 96, b"TFRM", |id, _| {
+	builder.filtered_reference("Worker job", h + 96, b"TFRM", |id, _| {
 		matches!(
 			id,
 			Job::PLANT_FOREST | Job::CLEAR_FOREST | Job::CLEAR_WETLANDS
 		)
 	});
 	let mut effects = options(-1, &["None"]);
-	effects.extend(f.catalog.choices(b"TERR"));
+	effects.extend(builder.catalog.choices(b"TERR"));
 	effects.push((14, "Return to base terrain".into()));
-	f.pick("Pollution effect", h + 100, effects);
-	let count = number(f.data(), 0) as usize;
-	let choices: Choices = f.catalog.choices(b"GOOD").into_iter().take(count).collect();
+	builder.pick("Pollution effect", h + 100, effects);
+	let count = number(builder.data(), 0) as usize;
+	let choices: Choices = builder
+		.catalog
+		.choices(b"GOOD")
+		.into_iter()
+		.take(count)
+		.collect();
 	let allowed = choices
 		.iter()
 		.map(|p| p.0 as usize)
-		.filter(|i| f.data()[4 + i / 8] & (1 << (i % 8)) != 0)
+		.filter(|i| builder.data()[4 + i / 8] & (1 << (i % 8)) != 0)
 		.map(|i| i as i32)
 		.collect();
-	f.field(
+	builder.field(
 		"Possible resources",
 		0,
 		Control::Many(choices),
 		Value::List(allowed),
 		move |data, v| {
-			let r = data.edit(b"TERR", id);
+			let edit = data.edit(b"TERR", id);
 			for i in 0..count {
 				let bit = 1 << (i % 8);
 				if v.list().contains(&(i as i32)) {
-					r[4 + i / 8] |= bit;
+					edit[4 + i / 8] |= bit;
 				} else {
-					r[4 + i / 8] &= !bit;
+					edit[4 + i / 8] &= !bit;
 				}
 			}
 			Ok(())
 		},
 	);
-	f.group("Tile values");
-	f.bonuses(h + 84, "");
-	f.num("Movement cost", h + 80, 0..=1000);
-	f.num("Defense bonus (%)", h + 76, -100..=1000);
-	f.group("Terraform bonuses");
-	f.num("Irrigation · food", h + 64, 0..=25);
-	f.num("Mining · shields", h + 68, 0..=25);
-	f.num("Road · commerce", h + 72, 0..=25);
-	f.group("Allowed improvements");
+	builder.group("Tile values");
+	builder.bonuses(h + 84, "");
+	builder.num("Movement cost", h + 80, 0..=1000);
+	builder.num("Defense bonus (%)", h + 76, -100..=1000);
+	builder.group("Terraform bonuses");
+	builder.num("Irrigation · food", h + 64, 0..=25);
+	builder.num("Mining · shields", h + 68, 0..=25);
+	builder.num("Road · commerce", h + 72, 0..=25);
+	builder.group("Allowed improvements");
 	for (i, s) in [
 		(104, "Cities"),
 		(105, "Colonies"),
@@ -367,105 +378,105 @@ fn terrain(f: &mut Builder<'_>) {
 		(110, "Outposts"),
 		(111, "Radar towers"),
 	] {
-		f.byte(s, h + i);
+		builder.byte(s, h + i);
 	}
-	f.group("Movement and disease");
+	builder.group("Movement and disease");
 	for (i, label) in ["Impassable", "Impassable by wheeled units"]
 		.iter()
 		.enumerate()
 	{
 		let mask = 1 << i;
-		let old = number(f.data(), h + 217);
-		f.field(
+		let old = number(builder.data(), h + 217);
+		builder.field(
 			*label,
 			h + 217,
 			Control::Check,
 			Value::Int((old & mask != 0) as i32),
 			move |data, v| {
-				let r = data.edit(b"TERR", id);
-				r[h + 106 + i] = v.int() as u8;
-				let flags = number(r, h + 217);
-				put(r, h + 217, (flags & !mask) | (v.int() << i));
+				let edit = data.edit(b"TERR", id);
+				edit[h + 106 + i] = v.int() as u8;
+				let flags = number(edit, h + 217);
+				put(edit, h + 217, (flags & !mask) | (v.int() << i));
 				Ok(())
 			},
 		);
 	}
-	f.flags(h + 217, 2, &["Causes disease", "Cured by Sanitation"]);
-	f.num("Disease strength", h + 221, 0..=100);
-	if f.data()[h + 116] != 0 {
-		f.group("Landmark terrain");
-		f.text("Landmark name", h + 149, 32);
-		f.text("Landmark Civilopedia entry", h + 181, 32);
-		f.bonuses(h + 117, "Landmark · ");
-		f.num("Landmark movement cost", h + 141, 0..=1000);
-		f.num("Landmark defense bonus (%)", h + 145, -100..=1000);
-		f.num("Landmark irrigation · food", h + 129, 0..=25);
-		f.field(
+	builder.flags(h + 217, 2, &["Causes disease", "Cured by Sanitation"]);
+	builder.num("Disease strength", h + 221, 0..=100);
+	if builder.data()[h + 116] != 0 {
+		builder.group("Landmark terrain");
+		builder.text("Landmark name", h + 149, 32);
+		builder.text("Landmark Civilopedia entry", h + 181, 32);
+		builder.bonuses(h + 117, "Landmark · ");
+		builder.num("Landmark movement cost", h + 141, 0..=1000);
+		builder.num("Landmark defense bonus (%)", h + 145, -100..=1000);
+		builder.num("Landmark irrigation · food", h + 129, 0..=25);
+		builder.field(
 			"Landmark mining · shields",
 			h + 133,
 			Control::Number(0..=25),
-			Value::Int(number(f.data(), h + 133)),
+			Value::Int(number(builder.data(), h + 133)),
 			move |data, v| {
-				let r = data.edit(b"TERR", id);
-				put(r, h + 133, v.int());
-				put(r, h + 213, v.int());
+				let edit = data.edit(b"TERR", id);
+				put(edit, h + 133, v.int());
+				put(edit, h + 213, v.int());
 				Ok(())
 			},
 		);
-		f.num("Landmark road · commerce", h + 137, 0..=25);
+		builder.num("Landmark road · commerce", h + 137, 0..=25);
 	}
 }
 
-fn building(f: &mut Builder<'_>) {
-	let id = f.id;
-	f.text("Civilopedia entry", 96, 32);
-	f.preview(Preview::Pedia);
-	f.field(
+fn building(builder: &mut Builder<'_>) {
+	let id = builder.id;
+	builder.text("Civilopedia entry", 96, 32);
+	builder.preview(Preview::Pedia);
+	builder.field(
 		"Category",
 		236,
 		Control::Pick(options(0, &["Improvement", "Great wonder", "Small wonder"])),
-		Value::Int((number(f.data(), 236) >> 2) & 3),
+		Value::Int((number(builder.data(), 236) >> 2) & 3),
 		move |data, v| {
 			crate::links::category::Category::Building.apply(data, id, v.int())?;
 			Ok(())
 		},
 	);
-	f.hint(
+	builder.hint(
 		"Choose Great wonder to grant buildings in other cities or double a building’s happiness.",
 	);
-	f.num("Cost (tens of shields)", 144, 0..=1000);
-	f.num("Maintenance", 168, 0..=100);
-	f.num("Culture", 148, -100..=100);
-	f.num("Production", 204, 0..=100);
-	f.num("Pollution", 200, -100..=100);
+	builder.num("Cost (tens of shields)", 144, 0..=1000);
+	builder.num("Maintenance", 168, 0..=100);
+	builder.num("Culture", 148, -100..=100);
+	builder.num("Production", 204, 0..=100);
+	builder.num("Pollution", 200, -100..=100);
 	let mut parts = options(-1, &["None"]);
-	let rule = f.catalog.source(b"RULE").row(b"RULE", 0);
+	let rule = builder.catalog.source(b"RULE").row(b"RULE", 0);
 	parts.extend((0..number(rule, 96)).map(|i| (i, format!("Part {}", i + 1))));
-	f.field(
+	builder.field(
 		"Spaceship part",
 		212,
 		Control::Pick(parts),
-		Value::Int(number(f.data(), 212)),
+		Value::Int(number(builder.data(), 212)),
 		move |data, v| {
 			crate::links::category::Category::Part.apply(data, id, v.int())?;
 			Ok(())
 		},
 	);
-	f.hint(
+	builder.hint(
 		"Create parts and set quantities in General settings. Only improvements can be spaceship parts.",
 	);
-	f.flavors(252);
-	f.group("Requirements");
-	f.reference("Required advance", 216, b"TECH");
-	f.dependencies([("Required building".into(), 140)]);
-	f.num("Buildings required", 188, 1..=25);
-	f.num("Armies required", 248, 0..=50);
-	f.reference("Required government", 208, b"GOVT");
-	f.resources(224, 2);
-	f.flag("Resources must be within city radius", 232, 1 << 31);
-	f.flag("Coastal installation", 236, 1);
-	f.flags(232, 14, &["Must be near water", "Must be near a river"]);
-	f.flags(
+	builder.flavors(252);
+	builder.group("Requirements");
+	builder.reference("Required advance", 216, b"TECH");
+	builder.dependencies([("Required building".into(), 140)]);
+	builder.num("Buildings required", 188, 1..=25);
+	builder.num("Armies required", 248, 0..=50);
+	builder.reference("Required government", 208, b"GOVT");
+	builder.resources(224, 2);
+	builder.flag("Resources must be within city radius", 232, 1 << 31);
+	builder.flag("Coastal installation", 236, 1);
+	builder.flags(232, 14, &["Must be near water", "Must be near a river"]);
+	builder.flags(
 		240,
 		10,
 		&[
@@ -473,13 +484,13 @@ fn building(f: &mut Builder<'_>) {
 			"Requires an elite naval victory",
 		],
 	);
-	f.group("Happy and unhappy faces");
-	f.num("Happy", 176, 0..=255);
-	f.num("Unhappy", 184, 0..=255);
-	f.num("Happy in all cities", 172, 0..=255);
-	f.num("Unhappy in all cities", 180, 0..=255);
-	f.flag("Mood effects limited to this continent", 236, 1 << 4);
-	f.group("Combat");
+	builder.group("Happy and unhappy faces");
+	builder.num("Happy", 176, 0..=255);
+	builder.num("Unhappy", 184, 0..=255);
+	builder.num("Happy in all cities", 172, 0..=255);
+	builder.num("Unhappy in all cities", 180, 0..=255);
+	builder.flag("Mood effects limited to this continent", 236, 1 << 4);
+	builder.group("Combat");
 	for (label, p) in [
 		("Bombard defense", 152),
 		("Defense bonus", 160),
@@ -488,14 +499,14 @@ fn building(f: &mut Builder<'_>) {
 		("Air power", 192),
 		("Naval power", 196),
 	] {
-		f.num(label, p, 0..=1000);
+		builder.num(label, p, 0..=1000);
 		if p == 152 {
-			f.hint("A positive value gives towns with this building walls on the map.");
+			builder.hint("A positive value gives towns with this building walls on the map.");
 		}
 	}
-	f.group("Civilization traits");
-	f.flag("Militaristic", 236, 2);
-	f.flags(
+	builder.group("Civilization traits");
+	builder.flag("Militaristic", 236, 2);
+	builder.flags(
 		236,
 		5,
 		&[
@@ -508,23 +519,23 @@ fn building(f: &mut Builder<'_>) {
 			"Seafaring",
 		],
 	);
-	f.group("Unit production");
-	f.flag("Produces units", 232, 1 << 30);
-	f.reference("Unit produced", 260, b"PRTO");
-	f.num("Turns between units", 264, 1..=100);
-	f.group("Improvement effects");
-	f.field(
+	builder.group("Unit production");
+	builder.flag("Produces units", 232, 1 << 30);
+	builder.reference("Unit produced", 260, b"PRTO");
+	builder.num("Turns between units", 264, 1..=100);
+	builder.group("Improvement effects");
+	builder.field(
 		"Center of empire",
 		232,
 		Control::Check,
-		Value::Int(number(f.data(), 232) & 1),
+		Value::Int(number(builder.data(), 232) & 1),
 		move |data, v| {
 			ensure!(v.int() != 0, "Choose a different center of empire first.");
 			crate::records::set_palace(data, id)
 		},
 	);
-	f.hint("Selecting this building makes it the palace in existing capitals.");
-	f.flags(
+	builder.hint("Selecting this building makes it the palace in existing capitals.");
+	builder.flags(
 		232,
 		1,
 		&[
@@ -543,7 +554,7 @@ fn building(f: &mut Builder<'_>) {
 			"Replaces other improvements with this effect",
 		],
 	);
-	f.flags(
+	builder.flags(
 		232,
 		16,
 		&[
@@ -563,17 +574,17 @@ fn building(f: &mut Builder<'_>) {
 			"Doubles sacrifice",
 		],
 	);
-	f.flag("Tourist attraction", 244, 1 << 17);
-	f.group("Obsolescence");
-	f.reference("Obsolete with", 220, b"TECH");
-	if number(f.data(), 236) & 12 == 4 {
-		f.group("Great wonder benefits");
+	builder.flag("Tourist attraction", 244, 1 << 17);
+	builder.group("Obsolescence");
+	builder.reference("Obsolete with", 220, b"TECH");
+	if number(builder.data(), 236) & 12 == 4 {
+		builder.group("Great wonder benefits");
 		for (at, label) in crate::links::category::WONDER_LINKS {
-			f.reference(label, at, b"BLDG");
+			builder.reference(label, at, b"BLDG");
 		}
 	}
-	f.group("Wonder effects");
-	f.flags(
+	builder.group("Wonder effects");
+	builder.flags(
 		244,
 		0,
 		&[
@@ -594,9 +605,9 @@ fn building(f: &mut Builder<'_>) {
 			"+2 ship movement",
 		],
 	);
-	f.flag("Increased army value", 244, 1 << 16);
-	f.group("More wonder effects");
-	f.flags(
+	builder.flag("Increased army value", 244, 1 << 16);
+	builder.group("More wonder effects");
+	builder.flags(
 		240,
 		0,
 		&[
@@ -613,13 +624,13 @@ fn building(f: &mut Builder<'_>) {
 	);
 }
 
-fn artwork(f: &mut Builder<'_>) {
+fn artwork(builder: &mut Builder<'_>) {
 	use crate::roster;
 	use civ3_io::cp1252;
-	if f.tag == b"RULE" {
-		f.group("Embedded artwork");
-		let text = cp1252::to_utf8(roster::icon_text(f.catalog.data)).replace("\r\n", "\n");
-		f.field(
+	if builder.tag == b"RULE" {
+		builder.group("Embedded artwork");
+		let text = cp1252::to_utf8(roster::icon_text(builder.catalog.data)).replace("\r\n", "\n");
+		builder.field(
 			"Additional PediaIcons entries",
 			0,
 			Control::Text(TextMode::Lines),
@@ -639,22 +650,22 @@ fn artwork(f: &mut Builder<'_>) {
 				Ok(())
 			},
 		);
-		f.hint("Use PediaIcons.txt format. These entries supply missing pictures and animation folders only in this scenario.");
+		builder.hint("Use PediaIcons.txt format. These entries supply missing pictures and animation folders only in this scenario.");
 		return;
 	}
-	let (at, files): (_, &[(&str, &str, usize)]) = match f.tag {
-		b"RACE" => (race_head(f.data()) + 56, roster::PORTRAITS),
+	let (at, files): (_, &[(&str, &str, usize)]) = match builder.tag {
+		b"RACE" => (race_head(builder.data()) + 56, roster::PORTRAITS),
 		b"PRTO" => (36, roster::UNIT_ART),
 		_ => return,
 	};
-	let pedia = string(f.data(), at, 32);
-	let (tag, id) = (f.tag, f.id);
-	f.group("Embedded artwork");
+	let pedia = string(builder.data(), at, 32);
+	let (tag, id) = (builder.tag, builder.id);
+	builder.group("Embedded artwork");
 	for &(label, prefix, line) in files {
 		let key = format!("{prefix}{pedia}");
 		let bytes: Vec<_> = key.chars().filter_map(cp1252::from_unicode).collect();
-		let value = roster::icon(f.catalog.data, &bytes, line);
-		f.field(
+		let value = roster::icon(builder.catalog.data, &bytes, line);
+		builder.field(
 			label,
 			0,
 			Control::Text(TextMode::Line),
@@ -671,9 +682,9 @@ fn artwork(f: &mut Builder<'_>) {
 				roster::set_icon(data, &[prefix.as_bytes(), key].concat(), line, v.text())
 			},
 		);
-		f.preview(Preview::Embedded(prefix, line));
+		builder.preview(Preview::Embedded(prefix, line));
 		if prefix.is_empty() && line == 0 || prefix == "ANIMNAME_" {
-			f.hint("Enter paths relative to the scenario. A shared Civilopedia entry uses the same artwork. To fill empty paths from another entry, use a new key. Installed artwork takes priority.");
+			builder.hint("Enter paths relative to the scenario. A shared Civilopedia entry uses the same artwork. To fill empty paths from another entry, use a new key. Installed artwork takes priority.");
 		}
 	}
 }

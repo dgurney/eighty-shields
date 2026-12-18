@@ -30,40 +30,40 @@ fn territory(catalog: &Catalog<'_>) -> Choices {
 	owners
 }
 
-pub(super) fn brush_fields(f: &mut Parameters, catalog: &Catalog<'_>, brush: Brush) {
+pub(super) fn brush_fields(fields: &mut Parameters, catalog: &Catalog<'_>, brush: Brush) {
 	let owner = brush.owner;
-	f.group("Brush");
+	fields.group("Brush");
 	match brush.kind {
 		Kind::Terrain(id) => {
-			f.choose(Key::Base, "Terrain", id, terrain_choices(catalog));
-			f.toggle(Key::Scatter, "Randomize bonus grassland", brush.scatter);
-			f.hint("Choose Bonus grassland for a guaranteed shield.");
+			fields.choose(Key::Base, "Terrain", id, terrain_choices(catalog));
+			fields.toggle(Key::Scatter, "Randomize bonus grassland", brush.scatter);
+			fields.hint("Choose Bonus grassland for a guaranteed shield.");
 		}
 		Kind::Resource(id) => {
-			f.choose(
+			fields.choose(
 				Key::Resource,
 				"Natural resource",
 				id,
 				catalog.choices(b"GOOD"),
 			);
-			f.hint("Only terrain that allows this resource will change.");
-			f.toggle(Key::Erase, "Remove resources instead", brush.erase);
+			fields.hint("Only terrain that allows this resource will change.");
+			fields.toggle(Key::Erase, "Remove resources instead", brush.erase);
 		}
 		Kind::Overlay(overlay) => {
-			f.choose(Key::Kind, "Overlay", overlay as i32, Overlay::choices());
-			f.toggle(Key::Erase, "Remove this overlay instead", brush.erase);
+			fields.choose(Key::Kind, "Overlay", overlay as i32, Overlay::choices());
+			fields.toggle(Key::Erase, "Remove this overlay instead", brush.erase);
 			let default = if owner.kind == 1 { Owner::ANY } else { owner };
-			f.choose(
+			fields.choose(
 				Key::Holder,
 				"Owner",
 				default.key(),
 				objects::owners(catalog, true, false),
 			);
 			if overlay == Overlay::Start {
-				f.hint(START_HINT);
+				fields.hint(START_HINT);
 			}
 			let items = tribes(catalog);
-			f.choose(
+			fields.choose(
 				Key::Tribe,
 				"Barbarian tribe",
 				if owner.kind == 1 {
@@ -75,28 +75,28 @@ pub(super) fn brush_fields(f: &mut Parameters, catalog: &Catalog<'_>, brush: Bru
 			);
 		}
 		Kind::Fog => {
-			f.choose(
+			fields.choose(
 				Key::Erase,
 				"Fog of war",
 				brush.erase as i32,
 				options(0, &["Reveal tiles", "Restore fog"]),
 			);
-			f.hint("While this brush is active, dark tiles start hidden. Revealing a tile makes it visible to every player.");
+			fields.hint("While this brush is active, dark tiles start hidden. Revealing a tile makes it visible to every player.");
 		}
 		Kind::Ownership => {
-			f.choose(
+			fields.choose(
 				Key::Holder,
 				"Tile owner",
 				if owner.kind == 1 { 0 } else { owner.key() },
 				territory(catalog),
 			);
-			f.hint(
+			fields.hint(
 				"This marks the scenario map. At game start, cities and culture determine territory.",
 			);
 		}
 		Kind::Clear => {}
 	}
-	f.choose(
+	fields.choose(
 		Key::Diameter,
 		"Brush size",
 		brush.diameter,
@@ -109,31 +109,31 @@ pub(super) fn brush_fields(f: &mut Parameters, catalog: &Catalog<'_>, brush: Bru
 		brush.kind,
 		Kind::Overlay(_) | Kind::Resource(_) | Kind::Fog | Kind::Ownership
 	) {
-		f.hint("Hold Shift to reverse the brush.");
+		fields.hint("Hold Shift to reverse the brush.");
 	}
 }
 
-pub(super) fn brush(old: Brush, a: &Answers<'_>) -> Result<Brush> {
+pub(super) fn brush(old: Brush, answers: &Answers<'_>) -> Result<Brush> {
 	let mut brush = Brush {
-		diameter: a.int(Key::Diameter),
+		diameter: answers.int(Key::Diameter),
 		..old
 	};
-	brush.erase = a.get(Key::Erase).is_some_and(|v| v.int() != 0);
+	brush.erase = answers.get(Key::Erase).is_some_and(|v| v.int() != 0);
 	brush.kind = match old.kind {
 		Kind::Terrain(_) => {
-			brush.scatter = a.on(Key::Scatter);
-			Kind::Terrain(a.int(Key::Base))
+			brush.scatter = answers.on(Key::Scatter);
+			Kind::Terrain(answers.int(Key::Base))
 		}
-		Kind::Resource(_) => Kind::Resource(a.int(Key::Resource)),
+		Kind::Resource(_) => Kind::Resource(answers.int(Key::Resource)),
 		Kind::Overlay(_) => {
-			let overlay = Overlay::ALL[a.int(Key::Kind) as usize];
+			let overlay = Overlay::ALL[answers.int(Key::Kind) as usize];
 			brush.owner = if overlay == Overlay::Camp {
 				Owner {
 					kind: 1,
-					id: a.int(Key::Tribe),
+					id: answers.int(Key::Tribe),
 				}
 			} else {
-				Owner::from_key(a.int(Key::Holder))
+				Owner::from_key(answers.int(Key::Holder))
 			};
 			ensure!(
 				brush.erase || overlay.structure().is_none() || brush.owner.kind > 1,
@@ -142,7 +142,7 @@ pub(super) fn brush(old: Brush, a: &Answers<'_>) -> Result<Brush> {
 			Kind::Overlay(overlay)
 		}
 		Kind::Ownership => {
-			brush.owner = Owner::from_key(a.int(Key::Holder));
+			brush.owner = Owner::from_key(answers.int(Key::Holder));
 			Kind::Ownership
 		}
 		kind => kind,
@@ -150,19 +150,19 @@ pub(super) fn brush(old: Brush, a: &Answers<'_>) -> Result<Brush> {
 	Ok(brush)
 }
 
-pub(super) fn fields(f: &mut Parameters, catalog: &Catalog<'_>, i: usize) {
+pub(super) fn fields(fields: &mut Parameters, catalog: &Catalog<'_>, i: usize) {
 	let data = catalog.data;
-	let r = data.row(b"TILE", i);
-	f.group("Tile");
-	f.choose(
+	let row = data.row(b"TILE", i);
+	fields.group("Tile");
+	fields.choose(
 		Key::Base,
 		"Terrain",
-		paint::terrain_id(r),
+		paint::terrain_id(row),
 		terrain_choices(catalog),
 	);
 	let mut goods = options(-1, &["None"]);
-	goods.extend(paint::resources(catalog, (r[34] >> 4) as usize));
-	let resource = number(r, 2);
+	goods.extend(paint::resources(catalog, (row[34] >> 4) as usize));
+	let resource = number(row, 2);
 	if !goods.iter().any(|g| g.0 == resource)
 		&& let Some(item) = catalog
 			.choices(b"GOOD")
@@ -171,33 +171,33 @@ pub(super) fn fields(f: &mut Parameters, catalog: &Catalog<'_>, i: usize) {
 	{
 		goods.push(item);
 	}
-	f.choose(Key::Resource, "Resource", resource, goods);
-	f.choose(
+	fields.choose(Key::Resource, "Resource", resource, goods);
+	fields.choose(
 		Key::Holder,
 		"Tile owner",
-		paint::territory_owner(r).key(),
+		paint::territory_owner(row).key(),
 		territory(catalog),
 	);
-	f.toggle(
+	fields.toggle(
 		Key::Revealed,
 		"Reveal to all civilizations at game start",
-		paint::flag(r, layout::FEATURES, Tile::INITIALLY_REVEALED),
+		paint::flag(row, layout::FEATURES, Tile::INITIALLY_REVEALED),
 	);
-	f.group("Improvements");
+	fields.group("Improvements");
 	let mut toggles = |features: &[Overlay]| {
 		for &o in features {
-			f.toggle(Key::Feature(o), o.name(), o.present(r));
+			fields.toggle(Key::Feature(o), o.name(), o.present(row));
 		}
 	};
 	use Overlay::*;
 	toggles(&[Road, Railroad, Irrigation, Mine, Fortress, Barricade]);
-	f.group("Sites and damage");
+	fields.group("Sites and damage");
 	for o in [Hut, Camp, Victory, Ruins, Pollution, Craters] {
-		f.toggle(Key::Feature(o), o.name(), o.present(r));
+		fields.toggle(Key::Feature(o), o.name(), o.present(row));
 	}
-	let tribe = layout::short(r, 14) as i32;
+	let tribe = layout::short(row, 14) as i32;
 	let items = tribes(catalog);
-	f.choose(
+	fields.choose(
 		Key::Tribe,
 		"Barbarian tribe",
 		if tribe >= 0 {
@@ -207,27 +207,27 @@ pub(super) fn fields(f: &mut Parameters, catalog: &Catalog<'_>, i: usize) {
 		},
 		items,
 	);
-	f.group("Starting location");
+	fields.group("Starting location");
 	let mut owners = options(-1, &["No start"]);
 	owners.extend(objects::owners(catalog, true, false));
 	let start = layout::at(data, b"SLOC", i)
 		.next()
 		.map_or(-1, |id| layout::owner(b"SLOC", data.row(b"SLOC", id)).key());
-	f.choose(Key::StartOwner, "Starting location for", start, owners);
-	f.hint(START_HINT);
-	f.group("Structure");
+	fields.choose(Key::StartOwner, "Starting location for", start, owners);
+	fields.hint(START_HINT);
+	fields.group("Structure");
 	let mut buildings = options(-1, &["None"]);
 	buildings.extend((0..4).map(|k| (k, objects::structure_name(k).into())));
 	let building = layout::at(data, b"CLNY", i)
 		.next()
 		.map(|id| data.row(b"CLNY", id));
-	f.choose(
+	fields.choose(
 		Key::Structure,
 		"Structure",
 		building.map_or(-1, |r| number(r, 16)),
 		buildings,
 	);
-	f.choose(
+	fields.choose(
 		Key::BuildingOwner,
 		"Structure owner",
 		building
@@ -235,14 +235,14 @@ pub(super) fn fields(f: &mut Parameters, catalog: &Catalog<'_>, i: usize) {
 			.key(),
 		objects::owners(catalog, false, false),
 	);
-	f.group("River edges");
+	fields.group("River edges");
 	for (edge, name) in [
 		(1, "Northeast"),
 		(3, "Southeast"),
 		(5, "Southwest"),
 		(7, "Northwest"),
 	] {
-		f.toggle(Key::Edge(edge), name, r[0] & (1 << edge) != 0);
+		fields.toggle(Key::Edge(edge), name, row[0] & (1 << edge) != 0);
 	}
 }
 
@@ -305,9 +305,19 @@ pub fn linked(fields: &mut [Setting], at: usize, catalog: &Catalog<'_>) {
 	}
 }
 
-pub(super) fn apply(root: &Path, catalog: &Catalog<'_>, i: usize, a: &Answers<'_>) -> Result<Biq> {
-	let changed = |k| a.0.iter().any(|f| f.parameter() == Some(k) && f.changed());
-	let int = |k| a.int(k);
+pub(super) fn apply(
+	root: &Path,
+	catalog: &Catalog<'_>,
+	i: usize,
+	answers: &Answers<'_>,
+) -> Result<Biq> {
+	let changed = |k| {
+		answers
+			.0
+			.iter()
+			.any(|f| f.parameter() == Some(k) && f.changed())
+	};
+	let int = |k| answers.int(k);
 	let mut data = catalog.data.clone();
 	let defaults = catalog.defaults;
 	let apply = |data: &mut Biq, kind, erase| {
@@ -323,7 +333,7 @@ pub(super) fn apply(root: &Path, catalog: &Catalog<'_>, i: usize, a: &Answers<'_
 		stroke.tiles.insert(i);
 		if let Kind::Overlay(Overlay::River) = kind {
 			for side in [1, 3, 5, 7] {
-				if changed(Key::Edge(side)) && a.on(Key::Edge(side)) != erase {
+				if changed(Key::Edge(side)) && answers.on(Key::Edge(side)) != erase {
 					stroke.edges.insert(Hit { tile: i, side });
 				}
 			}
@@ -358,10 +368,10 @@ pub(super) fn apply(root: &Path, catalog: &Catalog<'_>, i: usize, a: &Answers<'_
 			)?;
 		}
 	}
-	for o in Overlay::ALL {
-		let key = Key::Feature(o);
-		if changed(key) && !a.on(key) {
-			apply(&mut data, Kind::Overlay(o), true)?;
+	for overlay in Overlay::ALL {
+		let key = Key::Feature(overlay);
+		if changed(key) && !answers.on(key) {
+			apply(&mut data, Kind::Overlay(overlay), true)?;
 		}
 	}
 	if changed(Key::Resource) {
@@ -369,7 +379,7 @@ pub(super) fn apply(root: &Path, catalog: &Catalog<'_>, i: usize, a: &Answers<'_
 	}
 	if (1..=7)
 		.step_by(2)
-		.any(|s| changed(Key::Edge(s)) && !a.on(Key::Edge(s)))
+		.any(|s| changed(Key::Edge(s)) && !answers.on(Key::Edge(s)))
 	{
 		apply(&mut data, Kind::Overlay(Overlay::River), true)?;
 	}
@@ -378,17 +388,17 @@ pub(super) fn apply(root: &Path, catalog: &Catalog<'_>, i: usize, a: &Answers<'_
 	}
 	if (1..=7)
 		.step_by(2)
-		.any(|s| changed(Key::Edge(s)) && a.on(Key::Edge(s)))
+		.any(|s| changed(Key::Edge(s)) && answers.on(Key::Edge(s)))
 	{
 		apply(&mut data, Kind::Overlay(Overlay::River), false)?;
 	}
 	if changed(Key::Resource) && int(Key::Resource) >= 0 {
 		apply(&mut data, Kind::Resource(int(Key::Resource)), false)?;
 	}
-	for o in Overlay::ALL {
-		let key = Key::Feature(o);
-		if (changed(key) || o == Overlay::Camp && changed(Key::Tribe)) && a.on(key) {
-			apply(&mut data, Kind::Overlay(o), false)?;
+	for overlay in Overlay::ALL {
+		let key = Key::Feature(overlay);
+		if (changed(key) || overlay == Overlay::Camp && changed(Key::Tribe)) && answers.on(key) {
+			apply(&mut data, Kind::Overlay(overlay), false)?;
 		}
 	}
 	let assign = |data: &mut Biq, tag, owner, what| {
@@ -427,7 +437,7 @@ pub(super) fn apply(root: &Path, catalog: &Catalog<'_>, i: usize, a: &Answers<'_
 		layout::refresh_indices(&mut data)?;
 	}
 	if changed(Key::Revealed) {
-		apply(&mut data, Kind::Fog, !a.on(Key::Revealed))?;
+		apply(&mut data, Kind::Fog, !answers.on(Key::Revealed))?;
 	}
 	if changed(Key::Holder) {
 		data.edit(b"TILE", i)[1] = layout::territory(Owner::from_key(int(Key::Holder)));

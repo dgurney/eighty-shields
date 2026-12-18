@@ -111,8 +111,8 @@ fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut ForeignAdvisor 
 	cx.ui.windows.part_mut::<ForeignAdvisor>(id)
 }
 
-fn player<'a>(cx: &'a UiCx<'_>, p: i32) -> &'a Leader {
-	&cx.gs.players[p as u32 as usize]
+fn player<'a>(cx: &'a UiCx<'_>, player: i32) -> &'a Leader {
+	&cx.gs.players[player as u32 as usize]
 }
 
 fn treaties(cx: &UiCx<'_>, a: i32, b: i32) -> u32 {
@@ -138,8 +138,8 @@ fn deals(cx: &UiCx<'_>, a: i32, b: i32) -> Option<OfferNodeRef> {
 	player(cx, a).active_deals[b as usize].head
 }
 
-fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
-	player_in_game(cx.gs, player(cx, p).id)
+fn in_game(cx: &UiCx<'_>, player_slot: i32) -> bool {
+	player_in_game(cx.gs, player(cx, player_slot).id)
 }
 
 /// A label of the screen's.
@@ -205,12 +205,14 @@ fn leader_y(k: i32) -> i32 {
 }
 
 /// The place of a player in the list, the screen's player first, or -1.
-fn place_of(cx: &UiCx<'_>, id: WindowId, p: i32) -> i32 {
-	if p == screen_player(cx) {
+fn place_of(cx: &UiCx<'_>, id: WindowId, player: i32) -> i32 {
+	if player == screen_player(cx) {
 		return 0;
 	}
 	let compared = &screen(cx, id).record.compared;
-	(0..8).find(|&k| compared[k as usize] == p).unwrap_or(-1)
+	(0..8)
+		.find(|&k| compared[k as usize] == player)
+		.unwrap_or(-1)
 }
 
 fn in_box(rect: &UiRect, x: i32, y: i32) -> bool {
@@ -300,15 +302,21 @@ impl ForeignAdvisor {
 	}
 
 	pub fn draw_line(cx: &mut UiCx<'_>, id: WindowId, a: i32, b: i32, color: u32) {
-		let s = screen(cx, id);
-		let (mut x1, mut y1) = (s.leader_xs[a as usize], s.leader_ys[a as usize]);
-		let (mut x2, mut y2) = (s.leader_xs[b as usize], s.leader_ys[b as usize]);
+		let screen_data = screen(cx, id);
+		let (mut x1, mut y1) = (
+			screen_data.leader_xs[a as usize],
+			screen_data.leader_ys[a as usize],
+		);
+		let (mut x2, mut y2) = (
+			screen_data.leader_xs[b as usize],
+			screen_data.leader_ys[b as usize],
+		);
 		if x1 >= x2 {
 			std::mem::swap(&mut x1, &mut x2);
 			std::mem::swap(&mut y1, &mut y2);
 		}
 		// Lines already between the two move this one aside, across the slope.
-		let shift = s.line_counts[(b + a * 8) as usize] * 0xc;
+		let shift = screen_data.line_counts[(b + a * 8) as usize] * 0xc;
 		if shift != 0 {
 			if x1 == x2 {
 				x1 += shift;
@@ -335,10 +343,10 @@ impl ForeignAdvisor {
 	}
 
 	pub fn draw_triangle(cx: &mut UiCx<'_>, id: WindowId, a: i32, b: i32, d: i32, color: u32) {
-		let s = screen(cx, id);
-		let xs = s.leader_xs;
-		let ys = s.leader_ys;
-		let boxes = s.leader_boxes;
+		let screen_data = screen(cx, id);
+		let xs = screen_data.leader_xs;
+		let ys = screen_data.leader_ys;
+		let boxes = screen_data.leader_boxes;
 		let (mut x1, mut y1, mut x2, mut y2) = (
 			xs[a as usize],
 			ys[a as usize],
@@ -489,8 +497,8 @@ impl ForeignAdvisor {
 		}
 		// The leaders' pictures, by era and mood; an embassy's mark on
 		// those known.
-		let picture = |cx: &UiCx<'_>, p: i32, face: u32| {
-			let who = player(cx, p);
+		let picture = |cx: &UiCx<'_>, player_slot: i32, face: u32| {
+			let who = player(cx, player_slot);
 			let index = (who.era as u32).wrapping_add((who.race as u32).wrapping_mul(4));
 			cx.ui
 				.leader_pictures
@@ -704,17 +712,18 @@ impl ForeignAdvisor {
 			return;
 		}
 		let other = screen(cx, id).record.compared[chosen as usize];
-		let m = screen_player(cx);
-		if !(((other != m && deals(cx, m, other).is_some()) || deals(cx, other, m).is_some())
+		let local_player = screen_player(cx);
+		if !(((other != local_player && deals(cx, local_player, other).is_some())
+			|| deals(cx, other, local_player).is_some())
 			&& in_game(cx, other)
-			&& in_game(cx, m))
+			&& in_game(cx, local_player))
 		{
 			wrapped(cx, label::DEALS_NONE, 0x149);
 			return;
 		}
 		let top = 0x155 - screen(cx, id).deals_scroll;
-		let mut theirs = deals(cx, other, m);
-		let mut ours = deals(cx, m, other);
+		let mut theirs = deals(cx, other, local_player);
+		let mut ours = deals(cx, local_player, other);
 		cx.ui
 			.windows
 			.part_mut::<GraphicWindow>(id)
@@ -771,21 +780,21 @@ impl ForeignAdvisor {
 					let Some(their_head) = theirs else {
 						break 'deals;
 					};
-					let (their_words, their_next) = node(cx, other, m, their_head);
-					let (our_words, our_next) = node(cx, m, other, our_head);
+					let (their_words, their_next) = node(cx, other, local_player, their_head);
+					let (our_words, our_next) = node(cx, local_player, other, our_head);
 					let (their_count, our_count, until) =
 						(their_words[1], our_words[1], our_words[2]);
 					theirs = their_next;
 					ours = our_next;
 					for _ in (1..=their_count).rev() {
 						let Some(at) = theirs else { break 'deals };
-						let (words, next) = node(cx, other, m, at);
+						let (words, next) = node(cx, other, local_player, at);
 						item(cx, words, until, false, &mut y);
 						theirs = next;
 					}
 					for _ in (1..=our_count).rev() {
 						let Some(at) = ours else { break 'deals };
-						let (words, next) = node(cx, m, other, at);
+						let (words, next) = node(cx, local_player, other, at);
 						item(cx, words, until, true, &mut y);
 						ours = next;
 					}
@@ -808,7 +817,7 @@ impl ForeignAdvisor {
 			ScrollBar::set_position(cx, bar, scroll);
 			dispatch::show(cx, bar, 0);
 		}
-		if deals(cx, other, m).is_some() {
+		if deals(cx, other, local_player).is_some() {
 			style(cx, id, 0x8000001f);
 			cx.es.temp_str.data_mut()[0] = 0;
 			let name = Leader::leader_name(&mut cx.rules(), other);
@@ -819,7 +828,7 @@ impl ForeignAdvisor {
 			let text = temp(cx);
 			Buffer::draw_text(cx, surface, &text, 0x2e9, 0x145, text.len() as i32);
 		}
-		if deals(cx, m, other).is_none() {
+		if deals(cx, local_player, other).is_none() {
 			return;
 		}
 		style(cx, id, 0x8000001f);
@@ -861,22 +870,22 @@ impl ForeignAdvisor {
 	pub fn draw_names(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		let font = font_get(cx, 0xc, 1);
-		let name_of = |cx: &mut UiCx<'_>, p: i32| {
+		let name_of = |cx: &mut UiCx<'_>, player_slot: i32| {
 			cx.es.temp_str.data_mut()[0] = 0;
-			let title = Leader::leader_title(&mut cx.rules(), p);
+			let title = Leader::leader_title(&mut cx.rules(), player_slot);
 			cx.es.temp_str.append(cstr::view(&title));
 			cx.es.temp_str.append(STR_SPACE.get());
-			let name = Leader::leader_name(&mut cx.rules(), p);
+			let name = Leader::leader_name(&mut cx.rules(), player_slot);
 			cx.es.temp_str.append(cstr::view(&name));
 			cx.es.temp_str.append(STR_SPACE.get());
 			let of = label_text(cx, id, label::OF);
 			cx.es.temp_str.append(&of);
 			cx.es.temp_str.append(STR_SPACE.get());
-			let formal = Leader::civ_formal_name(&mut cx.rules(), p);
+			let formal = Leader::civ_formal_name(&mut cx.rules(), player_slot);
 			cx.es.temp_str.append(cstr::view(&formal));
 		};
-		let color_of = |cx: &mut UiCx<'_>, p: i32| {
-			let color = Leader::text_contrast_color(&mut cx.rules(), p);
+		let color_of = |cx: &mut UiCx<'_>, player_slot: i32| {
+			let color = Leader::text_contrast_color(&mut cx.rules(), player_slot);
 			style(cx, id, color);
 		};
 		// The name's box, where the original's frame has it; the calls go
@@ -898,21 +907,26 @@ impl ForeignAdvisor {
 		let sp = screen_player(cx);
 		screen_mut(cx, id).record.compared[0] = sp;
 		show(cx, 0x16b, 0xe4, 0x1dd, 0x134);
-		for p in 0..32 {
-			if !in_game(cx, p) || player(cx, p).id == 0 || p == screen_player(cx) {
+		for player_slot in 0..32 {
+			if !in_game(cx, player_slot)
+				|| player(cx, player_slot).id == 0
+				|| player_slot == screen_player(cx)
+			{
 				continue;
 			}
-			let Some(k) = (0..8).find(|&k| screen(cx, id).record.compared[k as usize] == p) else {
+			let Some(k) =
+				(0..8).find(|&k| screen(cx, id).record.compared[k as usize] == player_slot)
+			else {
 				continue;
 			};
 			let sp = screen_player(cx);
-			if !met(cx, sp, p) && !debug_shows(cx) {
+			if !met(cx, sp, player_slot) && !debug_shows(cx) {
 				continue;
 			}
-			name_of(cx, p);
+			name_of(cx, player_slot);
 			let x = leader_x(k);
 			let top = leader_y(k) + if k != 7 { 0xae } else { 0 } - 0x2d;
-			color_of(cx, p);
+			color_of(cx, player_slot);
 			show(cx, x, top, x + 0x72, top + 0x50);
 		}
 	}
@@ -1026,15 +1040,21 @@ impl ForeignAdvisor {
 		};
 		for k in 0..6 {
 			let (one, flag) = {
-				let s = screen(cx, id);
-				(s.check_boxes[k].id, s.record.mode_0_boxes[k])
+				let screen_data = screen(cx, id);
+				(
+					screen_data.check_boxes[k].id,
+					screen_data.record.mode_0_boxes[k],
+				)
 			};
 			changed(cx, one, flag);
 		}
 		for k in 0..3 {
 			let (one, flag) = {
-				let s = screen(cx, id);
-				(s.check_boxes[k + 6].id, s.record.mode_1_boxes[k])
+				let screen_data = screen(cx, id);
+				(
+					screen_data.check_boxes[k + 6].id,
+					screen_data.record.mode_1_boxes[k],
+				)
 			};
 			changed(cx, one, flag);
 		}
@@ -1090,15 +1110,15 @@ impl ForeignAdvisor {
 			over_tab = true;
 		}
 		for k in 0..8 {
-			let p = screen(cx, id).record.compared[k as usize];
-			if p == -1 || !in_box(&screen(cx, id).leader_boxes[k as usize], x, y) {
+			let screen_data = screen(cx, id).record.compared[k as usize];
+			if screen_data == -1 || !in_box(&screen(cx, id).leader_boxes[k as usize], x, y) {
 				continue;
 			}
-			if !in_game(cx, p) {
+			if !in_game(cx, screen_data) {
 				continue;
 			}
 			let sp = screen_player(cx);
-			if !met(cx, sp, p) && p != sp {
+			if !met(cx, sp, screen_data) && screen_data != sp {
 				continue;
 			}
 			if screen(cx, id).spoken[k as usize] == 0 {
@@ -1184,57 +1204,57 @@ impl ForeignAdvisor {
 	/// compared, its tabs' and buttons' boxes, fonts and colours, no best
 	/// unit known, and its close button made, hidden.
 	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
-		let s = screen_mut(cx, id);
-		s.said = 0;
-		s.first_input = 0;
-		s.shown_leader = -1;
-		s.in_diplomacy = 0;
-		let a = &mut s.advisor;
+		let screen = screen_mut(cx, id);
+		screen.said = 0;
+		screen.first_input = 0;
+		screen.shown_leader = -1;
+		screen.in_diplomacy = 0;
+		let a = &mut screen.advisor;
 		a.said_at = 0;
 		a.faded_at = 0;
 		a.fade = 0;
 		a.fading = 0;
-		s.cursor_set = 0;
-		s.record.compared = [-1; 8];
-		s.highlight = None;
-		s.highlight_hover = None;
-		s.hover_tab = -1;
-		s.shown_tab = -1;
-		s.hover_leader = -1;
-		s.deals_of = 0xffffu16 as i16;
+		screen.cursor_set = 0;
+		screen.record.compared = [-1; 8];
+		screen.highlight = None;
+		screen.highlight_hover = None;
+		screen.hover_tab = -1;
+		screen.shown_tab = -1;
+		screen.hover_leader = -1;
+		screen.deals_of = 0xffffu16 as i16;
 		const TABS: [[i32; 2]; 3] = [[0x2df, 0x327], [0x32b, 0x373], [0x377, 0x3bf]];
 		for (k, tab) in TABS.iter().enumerate() {
-			let b = &mut s.tab_boxes[k];
+			let b = &mut screen.tab_boxes[k];
 			b.left = tab[0];
 			b.right = tab[1];
 			b.top = 0x122;
 			b.bottom = 0x136;
 		}
 		let (f8, f12, f8u) = (font_get(cx, 8, 0), font_get(cx, 0xc, 1), font_get(cx, 8, 4));
-		let s = screen_mut(cx, id);
-		s.fonts[0] = f8;
-		s.fonts[2] = f12;
-		s.fonts[1] = f8u;
-		s.relation_colors[0] = 0x800024a5;
-		s.relation_colors[1] = 0x80000010;
-		s.relation_colors[2] = 0x8000001f;
-		s.relation_colors[3] = 0x80007c00;
-		s.relation_colors[4] = 0x800024a5;
-		s.box_all.top = 0x219;
-		s.box_all.bottom = 0x229;
-		s.box_none.top = 0x219;
-		s.box_none.bottom = 0x229;
-		s.relation_colors[5] = 0x80000000;
-		s.box_all.left = 0x2e9;
-		s.box_all.right = 0x333;
-		s.box_none.left = 0x36c;
-		s.box_none.right = 0x3b6;
-		s.hover_all = 0;
-		s.hover_none = 0;
-		s.was_all = 0;
-		s.was_none = 0;
-		s.best_unit = [-1; 0x20];
-		let button = s.close_button.id;
+		let screen = screen_mut(cx, id);
+		screen.fonts[0] = f8;
+		screen.fonts[2] = f12;
+		screen.fonts[1] = f8u;
+		screen.relation_colors[0] = 0x800024a5;
+		screen.relation_colors[1] = 0x80000010;
+		screen.relation_colors[2] = 0x8000001f;
+		screen.relation_colors[3] = 0x80007c00;
+		screen.relation_colors[4] = 0x800024a5;
+		screen.box_all.top = 0x219;
+		screen.box_all.bottom = 0x229;
+		screen.box_none.top = 0x219;
+		screen.box_none.bottom = 0x229;
+		screen.relation_colors[5] = 0x80000000;
+		screen.box_all.left = 0x2e9;
+		screen.box_all.right = 0x333;
+		screen.box_none.left = 0x36c;
+		screen.box_none.right = 0x3b6;
+		screen.hover_all = 0;
+		screen.hover_none = 0;
+		screen.was_all = 0;
+		screen.was_none = 0;
+		screen.best_unit = [-1; 0x20];
+		let button = screen.close_button.id;
 		FlatButton::create_button(
 			cx,
 			button,
@@ -1303,13 +1323,13 @@ impl ForeignAdvisor {
 		if in_box(&tabs[2], x, y) {
 			hide(cx, relation_box::TRADING, 3);
 			hide(cx, relation_box::WAR, 6);
-			let s = screen_mut(cx, id);
-			s.record.compared_flags = [0; 8];
-			let chosen = s.deals_of as u16;
+			let screen_data = screen_mut(cx, id);
+			screen_data.record.compared_flags = [0; 8];
+			let chosen = screen_data.deals_of as u16;
 			if chosen != 0xffff {
-				s.record.compared_flags[chosen as i16 as usize] = 1;
+				screen_data.record.compared_flags[chosen as i16 as usize] = 1;
 			}
-			s.record.mode = 2;
+			screen_data.record.mode = 2;
 		}
 		for k in 0..8 {
 			if !in_box(&screen(cx, id).leader_boxes[k], x, y) {
@@ -1326,30 +1346,30 @@ impl ForeignAdvisor {
 			screen_mut(cx, id).deals_scroll = 0;
 			let was = screen(cx, id).record.compared_flags[k];
 			let shift = civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT);
-			let sp = screen_player(cx);
-			let s = screen_mut(cx, id);
-			if shift && s.record.mode != 2 {
+			let local_player = screen_player(cx);
+			let screen_data = screen_mut(cx, id);
+			if shift && screen_data.record.mode != 2 {
 				let mut other = was == 0;
 				let mut j = 0;
 				while !other && j < 8 {
-					if j != k && s.record.compared_flags[j] != 0 {
+					if j != k && screen_data.record.compared_flags[j] != 0 {
 						other = true;
 					}
 					j += 1;
 				}
 				if other {
-					s.record.compared_flags[k] = u8::from(was == 0);
+					screen_data.record.compared_flags[k] = u8::from(was == 0);
 				}
 			} else {
-				s.record.compared_flags = [0; 8];
-				s.record.compared_flags[k] = 1;
-				if s.record.mode == 2 {
-					let place = if s.record.compared[k] == sp {
+				screen_data.record.compared_flags = [0; 8];
+				screen_data.record.compared_flags[k] = 1;
+				if screen_data.record.mode == 2 {
+					let place = if screen_data.record.compared[k] == local_player {
 						-1
 					} else {
 						k as i32
 					};
-					s.deals_of = place as u16 as i16;
+					screen_data.deals_of = place as u16 as i16;
 				}
 			}
 		}
@@ -1404,8 +1424,8 @@ impl ForeignAdvisor {
 				continue;
 			}
 			let p = |cx: &UiCx<'_>| screen(cx, id).record.compared[k];
-			let sp = screen_player(cx);
-			if p(cx) == -1 || !met(cx, sp, p(cx)) {
+			let local_player = screen_player(cx);
+			if p(cx) == -1 || !met(cx, local_player, p(cx)) {
 				continue;
 			}
 			let diplomacy = cx.ui.diplomacy_window.id;
@@ -1419,7 +1439,7 @@ impl ForeignAdvisor {
 				continue;
 			}
 			let them = p(cx);
-			if !Leader::ai_is_willing_to_talk(cx.gs, them, sp) {
+			if !Leader::ai_is_willing_to_talk(cx.gs, them, local_player) {
 				let form = popup_form(cx);
 				let noun = Leader::civ_noun(&mut cx.rules(), them);
 				text_param_string(cx.es, 0, &noun, -1, -1);
@@ -1459,12 +1479,12 @@ impl ForeignAdvisor {
 	/// (0x00535680) The kind of the next word on a leader: the one after
 	/// the last said, of three.
 	pub fn next_word_kind(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		let s = screen_mut(cx, id);
-		s.said += 1;
-		if s.said == 3 {
-			s.said = 0;
+		let screen = screen_mut(cx, id);
+		screen.said += 1;
+		if screen.said == 3 {
+			screen.said = 0;
 		}
-		s.said
+		screen.said
 	}
 
 	/// (0x005356b0) The first place of a leader the mouse spoke of, or 0.
@@ -1676,15 +1696,15 @@ impl ForeignAdvisor {
 	pub fn arrange(cx: &mut UiCx<'_>, id: WindowId) {
 		let close = screen(cx, id).close_button.id;
 		dispatch::show(cx, close, 0);
-		let sp = screen_player(cx);
+		let local_player = screen_player(cx);
 		let bits = cx.gs.game.active_players;
 		let mut met = 0;
-		for p in 0..32 {
-			let pid = player(cx, p).id;
+		for player_slot in 0..32 {
+			let pid = player(cx, player_slot).id;
 			if bits & civ3_base::x86::bit(pid) != 0
 				&& pid != 0
-				&& p != sp
-				&& player(cx, sp).contact[p as usize] & 1 != 0
+				&& player_slot != local_player
+				&& player(cx, local_player).contact[player_slot as usize] & 1 != 0
 			{
 				met += 1;
 			}
@@ -1718,7 +1738,7 @@ impl ForeignAdvisor {
 		}
 		ScrollBar::construct(cx, bar);
 
-		let sp = screen_player(cx);
+		let local_player = screen_player(cx);
 		let screen = screen_mut(cx, id);
 		for k in 0..0x2c {
 			screen.labels[k].data_mut()[0] = 0;
@@ -1735,7 +1755,7 @@ impl ForeignAdvisor {
 		// loop reads their zero-filled storage, finds no player in the game,
 		// and leaves people[1] to people[7] at the zeros of the screen's own
 		// storage.
-		screen.record.people[0] = sp;
+		screen.record.people[0] = local_player;
 		for k in 0..8 {
 			screen.spoken[k] = 0;
 			screen.record.compared_flags[k] = 0;
@@ -1819,12 +1839,12 @@ fn set_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 /// Its windows held by value: its two buttons, its nine check boxes and its
 /// scroll bar.
 fn members(cx: &UiCx<'_>, id: WindowId) -> (WindowId, WindowId, [WindowId; 9], WindowId) {
-	let s = screen(cx, id);
+	let screen_data = screen(cx, id);
 	(
-		s.more_civs_button.id,
-		s.close_button.id,
-		std::array::from_fn(|k| s.check_boxes[k].id),
-		s.deals_bar.id,
+		screen_data.more_civs_button.id,
+		screen_data.close_button.id,
+		std::array::from_fn(|k| screen_data.check_boxes[k].id),
+		screen_data.deals_bar.id,
 	)
 }
 
@@ -2123,16 +2143,19 @@ fn this_tab(
 /// Each other civilization in the game that the player met and that the
 /// list lacks, by a call of f, until it answers yes.
 fn each_unlisted(cx: &mut UiCx<'_>, id: WindowId, mut f: impl FnMut(&mut UiCx<'_>, i32) -> bool) {
-	for p in 0..32 {
-		if !in_game(cx, p) || player(cx, p).id == 0 || p == screen_player(cx) {
+	for player_slot in 0..32 {
+		if !in_game(cx, player_slot)
+			|| player(cx, player_slot).id == 0
+			|| player_slot == screen_player(cx)
+		{
 			continue;
 		}
-		let listed = screen(cx, id).record.compared.contains(&p);
+		let listed = screen(cx, id).record.compared.contains(&player_slot);
 		let sp = screen_player(cx);
-		if listed || !met(cx, sp, p) {
+		if listed || !met(cx, sp, player_slot) {
 			continue;
 		}
-		if f(cx, p) {
+		if f(cx, player_slot) {
 			return;
 		}
 	}
@@ -2185,13 +2208,13 @@ fn on_button_with(cx: &mut UiCx<'_>, id: WindowId, button: i32, menu: WindowId) 
 		}
 		return;
 	}
-	let s = screen_mut(cx, id);
-	let mode = s.record.mode;
+	let screen_data = screen_mut(cx, id);
+	let mode = screen_data.record.mode;
 	if mode == 0 && button > -1 && button < 6 {
-		let flag = &mut s.record.mode_0_boxes[button as usize];
+		let flag = &mut screen_data.record.mode_0_boxes[button as usize];
 		*flag = u8::from(*flag == 0);
 	} else if mode == 1 && button > -1 && button < 3 {
-		let flag = &mut s.record.mode_1_boxes[button as usize];
+		let flag = &mut screen_data.record.mode_1_boxes[button as usize];
 		*flag = u8::from(*flag == 0);
 	}
 	if button == 0x16 {
@@ -2253,10 +2276,10 @@ fn on_right_with(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, menu: WindowId
 					take_place(cx, id, k, item);
 				}
 			} else {
-				let p = screen(cx, id).record.compared[k];
+				let screen_data = screen(cx, id).record.compared[k];
 				let sp = screen_player(cx);
-				if p == sp || met(cx, sp, p) {
-					let race = player(cx, p).race;
+				if screen_data == sp || met(cx, sp, screen_data) {
+					let race = player(cx, screen_data).race;
 					let link = Civilopedia::entry_index(cx.ui, pedia, race, 0xc);
 					Civilopedia::view_entry(cx, pedia, link, true);
 				}

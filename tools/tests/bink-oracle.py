@@ -100,12 +100,12 @@ def compare_video(tool, path):
         if ours != theirs and mismatch is None:
             start = 0
             for name, stride, size in planes:
-                a, b = ours[start : start + size], theirs[start : start + size]
-                if a != b:
-                    i = next(i for i in range(size) if a[i] != b[i])
+                decoded, reference = ours[start : start + size], theirs[start : start + size]
+                if decoded != reference:
+                    i = next(i for i in range(size) if decoded[i] != reference[i])
                     mismatch = (
                         f"frame {frames} plane {name} at ({i % stride}, {i // stride}): "
-                        f"{a[i]} instead of {b[i]}"
+                        f"{decoded[i]} instead of {reference[i]}"
                     )
                     break
                 start += size
@@ -120,8 +120,8 @@ def compare_video(tool, path):
 def block_values(rate_flags):
     rate = rate_flags & 0xFFFF
     channels = 2 if rate_flags & 0x20000000 else 1
-    n = 2048 if rate >= 44100 else 1024 if rate >= 22050 else 512
-    return n * channels * 15 // 16
+    block_size = 2048 if rate >= 44100 else 1024 if rate >= 22050 else 512
+    return block_size * channels * 15 // 16
 
 
 def compare_audio(tool, path):
@@ -141,14 +141,14 @@ def compare_audio(tool, path):
                     done[side] = True
         common = min(len(pending[0]), len(pending[1])) // 4 * 4
         if common:
-            a = array.array("f", pending[0][:common])
-            b = array.array("f", pending[1][:common])
-            for i, (x, y) in enumerate(zip(a, b)):
+            decoded = array.array("f", pending[0][:common])
+            reference = array.array("f", pending[1][:common])
+            for i, (x, y) in enumerate(zip(decoded, reference)):
                 difference = abs(x - y)
                 if difference > worst[0] or difference != difference:
                     worst = (difference, counts[0] + i)
-            counts[0] += len(a)
-            counts[1] += len(b)
+            counts[0] += len(decoded)
+            counts[1] += len(reference)
             pending = [pending[0][common:], pending[1][common:]]
     ours = counts[0] + len(pending[0]) // 4
     theirs = counts[1] + len(pending[1]) // 4

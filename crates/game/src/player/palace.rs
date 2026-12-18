@@ -125,8 +125,8 @@ impl Palace {
 				gs.cities[city].culture_level,
 			);
 			let capital_of = |gs: &GameState| {
-				let c = &gs.cities[city];
-				c.id == crate::state::player(gs, u32::from(c.owner)).capital
+				let city_data = &gs.cities[city];
+				city_data.id == crate::state::player(gs, u32::from(city_data.owner)).capital
 			};
 			let celebrating = gs.cities[city].status & City::CELEBRATING != 0;
 			if capital_of(gs) {
@@ -204,11 +204,11 @@ impl Palace {
 				level_4 += 1;
 			}
 			let mut wonders = 0;
-			for b in 0..gs.scenario.building_count {
-				if !City::has_improvement(gs, city, b, true) {
+			for building_id in 0..gs.scenario.building_count {
+				if !City::has_improvement(gs, city, building_id, true) {
 					continue;
 				}
-				let kind = scenario::building(gs, b).characteristics;
+				let kind = scenario::building(gs, building_id).characteristics;
 				if kind & Building::WONDER == Building::WONDER {
 					wonders += 1;
 					great += 1;
@@ -225,8 +225,8 @@ impl Palace {
 				earn(gs, a);
 			}
 		}
-		let p = &gs.players[player as usize];
-		if cities >= 2 && p.difficulty == 2 {
+		let leader = &gs.players[player as usize];
+		if cities >= 2 && leader.difficulty == 2 {
 			earn(gs, CULTURE_10000);
 		}
 		if great > 10 {
@@ -248,13 +248,16 @@ impl Palace {
 			earn(gs, WORLD_DISCOVERED);
 		}
 
-		for q in 0..Leader::COUNT as i32 {
-			let id = gs.players[q as usize].id;
-			if gs.game.active_players & bit(id) == 0 || q == player || id == 0 {
+		for other in 0..Leader::COUNT as i32 {
+			let id = gs.players[other as usize].id;
+			if gs.game.active_players & bit(id) == 0 || other == player || id == 0 {
 				continue;
 			}
-			let p = &gs.players[player as usize];
-			let (treaty, alliance) = (p.treaties[q as usize], p.alliances[q as usize]);
+			let leader = &gs.players[player as usize];
+			let (treaty, alliance) = (
+				leader.treaties[other as usize],
+				leader.alliances[other as usize],
+			);
 			if treaty & 4 != 0 || treaty & 1 != 0 {
 				earn(gs, AT_PEACE);
 			}
@@ -270,16 +273,16 @@ impl Palace {
 				continue;
 			}
 			let mut held = i32::from(Leader::has_resource(gs, player, g));
-			let p = &gs.players[player as usize];
-			held += i32::from(array_at(p.spare_resources.as_deref(), g).unwrap_or(0));
+			let leader = &gs.players[player as usize];
+			held += i32::from(array_at(leader.spare_resources.as_deref(), g).unwrap_or(0));
 			if Leader::count_resource_exports(gs, player, g) != 0 {
-				for q in 0..Leader::COUNT as i32 {
-					if !game::player_in_game(gs, player_id(gs, q)) {
+				for other in 0..Leader::COUNT as i32 {
+					if !game::player_in_game(gs, player_id(gs, other)) {
 						continue;
 					}
-					let at = (g * 32 + q) * 3;
-					let p = &gs.players[player as usize];
-					if array_at(p.resource_trades.as_deref(), at).unwrap_or(0) != 0 {
+					let at = (g * 32 + other) * 3;
+					let leader = &gs.players[player as usize];
+					if array_at(leader.resource_trades.as_deref(), at).unwrap_or(0) != 0 {
 						held += 1;
 					}
 				}
@@ -323,6 +326,6 @@ impl Palace {
 	}
 }
 
-fn player_id(gs: &GameState, q: i32) -> i32 {
-	player(gs, q as u32).id
+fn player_id(gs: &GameState, other: i32) -> i32 {
+	player(gs, other as u32).id
 }

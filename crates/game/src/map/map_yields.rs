@@ -43,12 +43,12 @@ fn tile_xy(gs: &GameState, x: i32, y: i32) -> &Tile {
 /// asked first, then the terrain's type.
 fn terrain_value(
 	gs: &GameState,
-	t: TileRef,
+	tile: TileRef,
 	plain: fn(&TerrainInfo) -> i32,
 	landmark: fn(&TerrainInfo) -> i32,
 ) -> i32 {
-	let is_landmark = gs.tiles[t].is_landmark() != 0;
-	let r#type = gs.tiles[t].terrain_type();
+	let is_landmark = gs.tiles[tile].is_landmark() != 0;
+	let r#type = gs.tiles[tile].terrain_type();
 	let rec = scenario::terrain(gs, r#type);
 	if is_landmark {
 		landmark(rec)
@@ -62,12 +62,12 @@ fn has_tech(gs: &GameState, player: i32, tech: i32) -> bool {
 }
 
 /// The tile's resource where the player knows its tech, else -1.
-fn resource_seen(gs: &GameState, t: TileRef, player: i32) -> i32 {
-	let resource = gs.tiles[t].resource;
+fn resource_seen(gs: &GameState, tile: TileRef, player: i32) -> i32 {
+	let resource = gs.tiles[tile].resource;
 	if resource == -1 || !has_tech(gs, player, scenario::resource(gs, resource).required_tech) {
 		return -1;
 	}
-	gs.tiles[t].resource
+	gs.tiles[tile].resource
 }
 
 /// The player's civilization's trait, through its record's vtable.
@@ -121,24 +121,24 @@ fn golden_age(gs: &GameState, player: i32) -> bool {
 /// which builds_for_mobilization gives; the shields ask it here, holding the
 /// game's state only for reading.
 fn mobilization_build(gs: &GameState, city: CityRef) -> bool {
-	let c = &gs.cities[city];
-	if gs.players[usize::from(c.owner)].mobilized != 1 {
+	let city_data = &gs.cities[city];
+	if gs.players[usize::from(city_data.owner)].mobilized != 1 {
 		return false;
 	}
-	if c.order.r#type != ORDER_UNIT {
+	if city_data.order.r#type != ORDER_UNIT {
 		return false;
 	}
-	let t = scenario::unit_type(gs, c.order.id);
-	if t.capacity > 0
-		&& !t.has_ability(UnitPrototype::CARRIES_ONLY_AIRCRAFT as i32)
-		&& !t.has_ability(UnitPrototype::CARRIES_ONLY_TACTICAL_MISSILES as i32)
+	let prototype = scenario::unit_type(gs, city_data.order.id);
+	if prototype.capacity > 0
+		&& !prototype.has_ability(UnitPrototype::CARRIES_ONLY_AIRCRAFT as i32)
+		&& !prototype.has_ability(UnitPrototype::CARRIES_ONLY_TACTICAL_MISSILES as i32)
 	{
 		return false;
 	}
-	if t.attack > 0 || t.defence > 0 || t.bombard_strength > 0 {
+	if prototype.attack > 0 || prototype.defence > 0 || prototype.bombard_strength > 0 {
 		return true;
 	}
-	t.has_ability(UnitPrototype::NUCLEAR as i32)
+	prototype.has_ability(UnitPrototype::NUCLEAR as i32)
 }
 
 impl City {

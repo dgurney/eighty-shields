@@ -164,51 +164,53 @@ impl GovernmentType {
 	/// them fit; what is left otherwise is read as the fields after them, as
 	/// in the original.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		let _ = r.field_of(&mut self.is_default)
-			&& r.field_of(&mut self.is_transition)
-			&& r.field_of(&mut self.requires_maintenance)
-			&& r.field_of(&mut self.legacy_flag)
-			&& r.field_of(&mut self.tile_penalty)
-			&& r.field_of(&mut self.trade_bonus);
-		r.field_of(&mut self.name);
-		r.field_of(&mut self.civilopedia);
-		r.field_of(&mut self.ruler_titles);
-		if r.field_of(&mut self.corruption)
-			&& r.field_of(&mut self.immune_to)
-			&& r.field_of(&mut self.diplomat_level)
-			&& r.field_of(&mut self.spy_level)
-			&& r.left() >= 4
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		let _ = reader.field_of(&mut self.is_default)
+			&& reader.field_of(&mut self.is_transition)
+			&& reader.field_of(&mut self.requires_maintenance)
+			&& reader.field_of(&mut self.legacy_flag)
+			&& reader.field_of(&mut self.tile_penalty)
+			&& reader.field_of(&mut self.trade_bonus);
+		reader.field_of(&mut self.name);
+		reader.field_of(&mut self.civilopedia);
+		reader.field_of(&mut self.ruler_titles);
+		if reader.field_of(&mut self.corruption)
+			&& reader.field_of(&mut self.immune_to)
+			&& reader.field_of(&mut self.diplomat_level)
+			&& reader.field_of(&mut self.spy_level)
+			&& reader.left() >= 4
 		{
-			r.read_of(&mut self.relation_count);
+			reader.read_of(&mut self.relation_count);
 			self.set_relations(self.relation_count as u32);
 		}
 		if self.relation_count != 0
 			&& let Some(relations) = self.relations.as_mut()
 		{
-			r.items(&mut relations[..]);
+			reader.items(&mut relations[..]);
 		}
-		let _ = r.field_of(&mut self.hurrying)
-			&& r.field_of(&mut self.assimilation)
-			&& r.field_of(&mut self.draft_limit)
-			&& r.field_of(&mut self.military_police_limit)
-			&& r.field_of(&mut self.ruler_title_pairs)
-			&& r.field_of(&mut self.required_tech)
-			&& r.field_of(&mut self.rate_cap)
-			&& r.field_of(&mut self.worker_rate);
-		r.field_of(&mut self.legacy_values);
-		r.span(
+		let _ = reader.field_of(&mut self.hurrying)
+			&& reader.field_of(&mut self.assimilation)
+			&& reader.field_of(&mut self.draft_limit)
+			&& reader.field_of(&mut self.military_police_limit)
+			&& reader.field_of(&mut self.ruler_title_pairs)
+			&& reader.field_of(&mut self.required_tech)
+			&& reader.field_of(&mut self.rate_cap)
+			&& reader.field_of(&mut self.worker_rate);
+		reader.field_of(&mut self.legacy_values);
+		reader.span(
 			&mut *self,
 			original_offset!(GovernmentType, "free_units"),
 			0x14,
 		);
-		if r.field_of(&mut self.war_weariness) && r.field_of(&mut self.xenophobic) && r.left() >= 4
+		if reader.field_of(&mut self.war_weariness)
+			&& reader.field_of(&mut self.xenophobic)
+			&& reader.left() >= 4
 		{
-			r.read_of(&mut self.force_resettlement);
+			reader.read_of(&mut self.force_resettlement);
 		}
-		self.unread = r.left();
-		r.finish();
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
@@ -217,42 +219,42 @@ impl GovernmentType {
 	/// without an array is written without relations, which the reader would
 	/// then read from the fields after it.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.is_default);
-		w.one_field(&self.is_transition);
-		w.one_field(&self.requires_maintenance);
-		w.one_field(&self.legacy_flag);
-		w.one_field(&self.tile_penalty);
-		w.one_field(&self.trade_bonus);
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia);
-		w.one_field(&self.ruler_titles);
-		w.one_field(&self.corruption);
-		w.one_field(&self.immune_to);
-		w.one_field(&self.diplomat_level);
-		w.one_field(&self.spy_level);
-		w.one_field(&self.relation_count);
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.is_default);
+		writer.one_field(&self.is_transition);
+		writer.one_field(&self.requires_maintenance);
+		writer.one_field(&self.legacy_flag);
+		writer.one_field(&self.tile_penalty);
+		writer.one_field(&self.trade_bonus);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia);
+		writer.one_field(&self.ruler_titles);
+		writer.one_field(&self.corruption);
+		writer.one_field(&self.immune_to);
+		writer.one_field(&self.diplomat_level);
+		writer.one_field(&self.spy_level);
+		writer.one_field(&self.relation_count);
 		let n = self.relation_count as u32;
 		if n != 0
 			&& let Some(relations) = self.relations.as_deref()
 		{
 			// The count's relations, as far as the array has them.
-			w.items(&relations[..(n as usize).min(relations.len())]);
+			writer.items(&relations[..(n as usize).min(relations.len())]);
 		}
-		w.one_field(&self.hurrying);
-		w.one_field(&self.assimilation);
-		w.one_field(&self.draft_limit);
-		w.one_field(&self.military_police_limit);
-		w.one_field(&self.ruler_title_pairs);
-		w.one_field(&self.required_tech);
-		w.one_field(&self.rate_cap);
-		w.one_field(&self.worker_rate);
-		w.one_field(&self.legacy_values);
-		w.span(self, original_offset!(GovernmentType, "free_units"), 0x14);
-		w.one_field(&self.war_weariness);
-		w.one_field(&self.xenophobic);
-		w.one_field(&self.force_resettlement);
-		w.finish();
+		writer.one_field(&self.hurrying);
+		writer.one_field(&self.assimilation);
+		writer.one_field(&self.draft_limit);
+		writer.one_field(&self.military_police_limit);
+		writer.one_field(&self.ruler_title_pairs);
+		writer.one_field(&self.required_tech);
+		writer.one_field(&self.rate_cap);
+		writer.one_field(&self.worker_rate);
+		writer.one_field(&self.legacy_values);
+		writer.span(self, original_offset!(GovernmentType, "free_units"), 0x14);
+		writer.one_field(&self.war_weariness);
+		writer.one_field(&self.xenophobic);
+		writer.one_field(&self.force_resettlement);
+		writer.finish();
 	}
 }
 

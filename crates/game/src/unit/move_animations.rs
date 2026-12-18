@@ -25,30 +25,30 @@ fn facing(gs: &GameState, dx: i32, dy: i32) -> i32 {
 	direction(gs, dx, dy)
 }
 
-fn is_army(gs: &GameState, u: UnitRef) -> bool {
-	let r#type = gs.units[u].r#type;
+fn is_army(gs: &GameState, unit: UnitRef) -> bool {
+	let r#type = gs.units[unit].r#type;
 	scenario::unit_type(gs, r#type).has_ability(UnitPrototype::ARMY as i32)
 }
 
 /// Its animator's list of the units whose moves it animates: in it, the
 /// unit's `moving` set.
-fn start_moving(cx: &mut Cx<'_>, u: UnitRef) {
-	if cx.gs.units[u].moving == 0 {
-		cx.ui.add_moving(u);
+fn start_moving(cx: &mut Cx<'_>, unit: UnitRef) {
+	if cx.gs.units[unit].moving == 0 {
+		cx.ui.add_moving(unit);
 	}
-	cx.gs.units[u].moving = 1;
+	cx.gs.units[unit].moving = 1;
 }
-fn stop_moving(cx: &mut Cx<'_>, u: UnitRef) {
-	if cx.gs.units[u].moving != 0 {
-		cx.ui.drop_moving(u);
+fn stop_moving(cx: &mut Cx<'_>, unit: UnitRef) {
+	if cx.gs.units[unit].moving != 0 {
+		cx.ui.drop_moving(unit);
 	}
-	cx.gs.units[u].moving = 0;
+	cx.gs.units[unit].moving = 0;
 }
 
 /// The unit that holds a unit's animation: the unit itself, which its
 /// spawn and a load's placement set.
-fn holder_of(gs: &GameState, u: UnitRef) -> UnitRef {
-	gs.units[u]
+fn holder_of(gs: &GameState, unit: UnitRef) -> UnitRef {
+	gs.units[unit]
 		.animation
 		.object
 		.and_then(AnimationObject::handle::<Unit>)
@@ -65,8 +65,7 @@ impl Unit {
 	/// shown steps take to present. Then the unit is put at (x, y) and the
 	/// animator run once.
 	pub fn draw_slide(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, steps: i32, mut ms: i32) {
-		let u = unit;
-		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		let (from_x, from_y) = (pixel_x(ux), pixel_y(uy));
 		let (to_x, to_y) = (pixel_x(x), pixel_y(y));
 		let (dx, dy) = (to_x - from_x, to_y - from_y);
@@ -76,22 +75,22 @@ impl Unit {
 			ms /= 10;
 		}
 		let frequency = civ3_core::timer::frequency();
-		start_moving(cx, u);
+		start_moving(cx, unit);
 		let direction = facing(cx.gs, x - ux, y - uy);
-		let a = &mut cx.gs.units[u].animation;
-		a.status.set_required_animation(Animation::IDLE);
-		a.status.required_direction = direction;
+		let animation = &mut cx.gs.units[unit].animation;
+		animation.status.set_required_animation(Animation::IDLE);
+		animation.status.required_direction = direction;
 		let start = civ3_core::timer::counter();
 		if steps > 1 {
 			let (step_x, step_y) = (dx / steps, dy / steps);
 			let (mut px, mut py, mut due) = (step_x + from_x, step_y + from_y, ms);
 			for _ in 1..steps {
 				let now = civ3_core::timer::counter();
-				let a = &mut cx.gs.units[u].animation;
-				a.set_current_xy(px, py);
-				a.set_requested_xy(px, py);
-				let top = cx.gs.units[u].army_top_defender;
-				if is_army(cx.gs, u) && top != -1 {
+				let animation = &mut cx.gs.units[unit].animation;
+				animation.set_current_xy(px, py);
+				animation.set_requested_xy(px, py);
+				let top = cx.gs.units[unit].army_top_defender;
+				if is_army(cx.gs, unit) && top != -1 {
 					// The original takes the defender's animation at 0x27c
 					// of whatever the list gives; with none it writes near
 					// null. A defender no longer in the list is left where
@@ -112,10 +111,10 @@ impl Unit {
 				due += ms;
 			}
 		}
-		stop_moving(cx, u);
-		let a = &mut cx.gs.units[u].animation;
-		a.set_current_xy(to_x, to_y);
-		a.set_requested_xy(to_x, to_y);
+		stop_moving(cx, unit);
+		let animation = &mut cx.gs.units[unit].animation;
+		animation.set_current_xy(to_x, to_y);
+		animation.set_requested_xy(to_x, to_y);
 		cx.ui.set_animating(true);
 		cx.ui.run_animations(cx.gs, cx.es);
 		cx.ui.set_animating(false);
@@ -139,9 +138,8 @@ impl Unit {
 		follow: u8,
 		fast: u8,
 	) {
-		let u = unit;
 		let mut direction = direction;
-		if cx.gs.units[u].stack_move != 0 && cx.gs.units[u].protectors.any_valid() {
+		if cx.gs.units[unit].stack_move != 0 && cx.gs.units[unit].protectors.any_valid() {
 			return;
 		}
 		if direction >= 9 {
@@ -152,22 +150,22 @@ impl Unit {
 		let (to_x, real_x) = across(map.wrap_x(offset_x + x), x, map.width);
 		let (to_y, real_y) = across(map.wrap_y(offset_y + y), y, map.height);
 		if follow == 0 {
-			Unit::draw_slide(cx, u, to_x, to_y, 9, if fast != 0 { 50 } else { 100 });
+			Unit::draw_slide(cx, unit, to_x, to_y, 9, if fast != 0 { 50 } else { 100 });
 		} else {
-			start_moving(cx, u);
+			start_moving(cx, unit);
 			let (px, py) = (pixel_x(to_x), pixel_y(to_y));
-			cx.gs.units[u].animation.set_requested_xy(px, py);
+			cx.gs.units[unit].animation.set_requested_xy(px, py);
 			let (dx, dy) = (to_x - x, to_y - y);
 			let facing_now = facing(cx.gs, dx, dy);
-			cx.gs.units[u].animation.status.required_direction = facing_now;
-			if is_army(cx.gs, u) {
-				let top = cx.gs.units[u].army_top_defender;
+			cx.gs.units[unit].animation.status.required_direction = facing_now;
+			if is_army(cx.gs, unit) {
+				let top = cx.gs.units[unit].army_top_defender;
 				if let Some(top) = find_unit(cx.gs, top) {
 					let facing_top = facing(cx.gs, dx, dy);
-					let t = &mut cx.gs.units[top].animation;
-					t.set_requested_xy(px, py);
-					t.status.required_direction = facing_top;
-					t.status.set_required_animation(Animation::RUN);
+					let animation = &mut cx.gs.units[top].animation;
+					animation.set_requested_xy(px, py);
+					animation.status.required_direction = facing_top;
+					animation.status.set_required_animation(Animation::RUN);
 				}
 			}
 			let mut turns = 0;
@@ -177,13 +175,13 @@ impl Unit {
 				}
 				turns += 1;
 				cx.ui.collect_units(cx.gs, cx.es);
-				let holder = holder_of(cx.gs, u);
+				let holder = holder_of(cx.gs, unit);
 				if cx.gs.units[holder].has_animation_focus == 0 && is_multiplayer(cx.gs) {
 					stop_moving(cx, holder);
-					cx.gs.units[u].animation.status.set_done();
+					cx.gs.units[unit].animation.status.set_done();
 				}
 				cx.ui.end_moves(cx.gs, cx.es);
-				if !cx.gs.units[u].animation.status.is_done() {
+				if !cx.gs.units[unit].animation.status.is_done() {
 					cx.ui.update_animations(cx.gs, cx.es);
 					if is_multiplayer(cx.gs) {
 						cx.ui.pump_mouse_step(cx.gs, cx.es);
@@ -196,15 +194,15 @@ impl Unit {
 		let Some((px, py)) = landing(real_x, real_y, to_x, to_y) else {
 			return;
 		};
-		let a = &mut cx.gs.units[u].animation;
-		a.set_requested_xy(px, py);
-		a.set_current_xy(px, py);
-		if is_army(cx.gs, u) {
-			let top = cx.gs.units[u].army_top_defender;
+		let anim = &mut cx.gs.units[unit].animation;
+		anim.set_requested_xy(px, py);
+		anim.set_current_xy(px, py);
+		if is_army(cx.gs, unit) {
+			let top = cx.gs.units[unit].army_top_defender;
 			if let Some(top) = find_unit(cx.gs, top) {
-				let t = &mut cx.gs.units[top].animation;
-				t.set_current_xy(px, py);
-				t.set_requested_xy(px, py);
+				let animation = &mut cx.gs.units[top].animation;
+				animation.set_current_xy(px, py);
+				animation.set_requested_xy(px, py);
 			}
 		}
 	}
@@ -230,10 +228,9 @@ impl Unit {
 		follow: bool,
 		other_follow: bool,
 	) {
-		let u = unit;
 		// The neighbour's offsets, where the original has them, as their
 		// addresses are passed on: x in the slot of the unit's direction.
-		if cx.gs.units[u].stack_move != 0 && cx.gs.units[u].protectors.any_valid() {
+		if cx.gs.units[unit].stack_move != 0 && cx.gs.units[unit].protectors.any_valid() {
 			return;
 		}
 		let map = &cx.gs.scenario.map;
@@ -248,21 +245,21 @@ impl Unit {
 		let mut landed = None;
 		let mut other_landed = None;
 		if follow {
-			start_moving(cx, u);
+			start_moving(cx, unit);
 			let (to_x, real_x) = across(to_x, x, width);
 			let (to_y, real_y) = across(to_y, y, height);
-			let a = &mut cx.gs.units[u].animation;
-			a.set_requested_xy(pixel_x(to_x), pixel_y(to_y));
-			a.status.required_direction = direction;
+			let animation = &mut cx.gs.units[unit].animation;
+			animation.set_requested_xy(pixel_x(to_x), pixel_y(to_y));
+			animation.status.required_direction = direction;
 			landed = landing(real_x, real_y, to_x, to_y);
 		}
 		if other_follow && let Some(other) = other {
 			start_moving(cx, other);
 			let (to_x, real_x) = across(other_to_x, other_x, width);
 			let (to_y, real_y) = across(other_to_y, other_y, height);
-			let a = &mut cx.gs.units[other].animation;
-			a.set_requested_xy(pixel_x(to_x), pixel_y(to_y));
-			a.status.required_direction = other_direction;
+			let animation = &mut cx.gs.units[other].animation;
+			animation.set_requested_xy(pixel_x(to_x), pixel_y(to_y));
+			animation.status.required_direction = other_direction;
 			other_landed = landing(real_x, real_y, to_x, to_y);
 		}
 		let mut turns = 0;
@@ -274,7 +271,7 @@ impl Unit {
 			if is_multiplayer(cx.gs) {
 				cx.ui.pump_keyboard(cx.gs, cx.es);
 				cx.ui.pump_mouse(cx.gs, cx.es);
-				let holder = holder_of(cx.gs, u);
+				let holder = holder_of(cx.gs, unit);
 				let dead = |gs: &GameState| {
 					(Unit::max_hit_points(gs, holder) as u32)
 						.wrapping_sub(gs.units[holder].damage as u32) as i32
@@ -283,13 +280,13 @@ impl Unit {
 				let h = &cx.gs.units[holder];
 				if h.has_animation_focus == 0 || (h.in_battle_animation != 0 && dead(cx.gs)) {
 					stop_moving(cx, holder);
-					cx.gs.units[u].animation.status.set_done();
+					cx.gs.units[unit].animation.status.set_done();
 				}
 			}
 			turns += 1;
 		}
 		// Each one put at the real tile after a step across the seam.
-		settle(cx.gs, u, landed);
+		settle(cx.gs, unit, landed);
 		if let Some(other) = other {
 			settle(cx.gs, other, other_landed);
 		}
@@ -324,11 +321,11 @@ fn landing(real_x: Option<i32>, real_y: Option<i32>, to_x: i32, to_y: i32) -> Op
 	))
 }
 
-fn settle(gs: &mut GameState, w: UnitRef, landed: Option<(i32, i32)>) {
+fn settle(gs: &mut GameState, unit: UnitRef, landed: Option<(i32, i32)>) {
 	if let Some((px, py)) = landed {
-		let a = &mut gs.units[w].animation;
-		a.set_requested_xy(px, py);
-		a.set_current_xy(px, py);
+		let animation = &mut gs.units[unit].animation;
+		animation.set_requested_xy(px, py);
+		animation.set_current_xy(px, py);
 	}
 }
 

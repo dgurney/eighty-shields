@@ -136,17 +136,17 @@ impl Reindex<'_> {
 
 	pub fn apply(&self, data: &mut Biq, include: impl Fn(Tag) -> bool) -> Result<()> {
 		if self.target == b"RACE" && include(b"PRTO") {
-			for i in 0..data.rows(b"PRTO").len() {
-				let old = availability(data, i);
+			for rows in 0..data.rows(b"PRTO").len() {
+				let old = availability(data, rows);
 				let next = self.set(old)?;
 				if old != next {
-					set_availability(data, i, next);
+					set_availability(data, rows, next);
 				}
 			}
 			if data.has(b"XCIV") {
-				let r = data.edit(b"XCIV", 0);
-				let old = number(r, 4) as u32;
-				put(r, 4, (self.set(u64::from(old) << 32)? >> 32) as i32);
+				let edit = data.edit(b"XCIV", 0);
+				let old = number(edit, 4) as u32;
+				put(edit, 4, (self.set(u64::from(old) << 32)? >> 32) as i32);
 			}
 		}
 		for source in self.sources() {
@@ -160,11 +160,11 @@ impl Reindex<'_> {
 		Ok(())
 	}
 
-	fn record(&self, source: Tag, r: &mut Rc<Vec<u8>>) -> Result<()> {
+	fn record(&self, source: Tag, record: &mut Rc<Vec<u8>>) -> Result<()> {
 		let mut fields = Vec::new();
 		match (source, self.target) {
 			(b"GAME", b"RACE") => {
-				let old = playables(r);
+				let old = playables(record);
 				let mut next: Vec<(i32, i32)> = Vec::new();
 				for &(civ, alliance) in &old {
 					let mapped = self.lookup(civ)?;
@@ -188,12 +188,12 @@ impl Reindex<'_> {
 						!next.is_empty(),
 						"Choose another playable civilization first."
 					);
-					set_playables(Rc::make_mut(r), &next);
+					set_playables(Rc::make_mut(record), &next);
 				}
 			}
 			(b"LEAD", b"RACE") => {
-				let p = leader_tail(r) + 16;
-				let old = number(r, p);
+				let p = leader_tail(record) + 16;
+				let old = number(record, p);
 				let new = if old == self.ids.len() as i32 {
 					-2
 				} else {
@@ -201,7 +201,7 @@ impl Reindex<'_> {
 				};
 				if new != old {
 					put(
-						Rc::make_mut(r).as_mut_slice(),
+						Rc::make_mut(record).as_mut_slice(),
 						p,
 						if new < 0 && old >= 0 && new != -2 {
 							-3
@@ -211,11 +211,11 @@ impl Reindex<'_> {
 					);
 				}
 			}
-			(b"LEAD", b"GOVT") => fields.push(leader_tail(r) + 12),
-			(b"LEAD", b"DIFF") => fields.push(leader_tail(r)),
-			(b"LEAD", b"TECH") => self.list(r, after(r, 48, 8) + 4)?,
+			(b"LEAD", b"GOVT") => fields.push(leader_tail(record) + 12),
+			(b"LEAD", b"DIFF") => fields.push(leader_tail(record)),
+			(b"LEAD", b"TECH") => self.list(record, after(record, 48, 8) + 4)?,
 			(b"LEAD", b"PRTO") => {
-				let old = start_units(r);
+				let old = start_units(record);
 				let mut next: Vec<(i32, i32)> = Vec::new();
 				for &(id, n) in &old {
 					let new = self.lookup(id)?;
@@ -225,34 +225,38 @@ impl Reindex<'_> {
 					next.push((new, n));
 				}
 				if next != old {
-					set_start_units(Rc::make_mut(r), &next);
+					set_start_units(Rc::make_mut(record), &next);
 				}
 			}
-			(b"UNIT", b"RACE") if number(r, 32) == 2 => self.word(r, 40, true)?,
-			(b"CITY", b"RACE") if number(r, 26) == 2 => self.word(r, after(r, 30, 4) + 4, true)?,
-			(b"CLNY" | b"SLOC", b"RACE") if number(r, 0) == 2 => self.word(r, 4, true)?,
-			(b"CITY", b"BLDG") => self.list(r, 30)?,
-			(b"UNIT", b"PRTO") => self.word(r, 44, true)?,
-			(b"RULE", b"PRTO") => {
-				fields.extend(category::default_units(r).map(|(_, at, _)| at));
+			(b"UNIT", b"RACE") if number(record, 32) == 2 => self.word(record, 40, true)?,
+			(b"CITY", b"RACE") if number(record, 26) == 2 => {
+				self.word(record, after(record, 30, 4) + 4, true)?
 			}
-			(b"RULE", b"DIFF") => self.word(r, rules_tail(r) + 56, true)?,
-			(b"RULE", b"GOOD") => fields.push(rules_tail(r) + 76),
+			(b"CLNY" | b"SLOC", b"RACE") if number(record, 0) == 2 => self.word(record, 4, true)?,
+			(b"CITY", b"BLDG") => self.list(record, 30)?,
+			(b"UNIT", b"PRTO") => self.word(record, 44, true)?,
+			(b"RULE", b"PRTO") => {
+				fields.extend(category::default_units(record).map(|(_, at, _)| at));
+			}
+			(b"RULE", b"DIFF") => self.word(record, rules_tail(record) + 56, true)?,
+			(b"RULE", b"GOOD") => fields.push(rules_tail(record) + 76),
 			(b"BLDG", b"BLDG") => fields.extend([128, 132, 136, 140]),
 			(b"BLDG", b"PRTO") => {
-				self.word(r, 260, number(r, 232) & (1 << 30) != 0)?;
+				self.word(record, 260, number(record, 232) & (1 << 30) != 0)?;
 			}
 			(b"BLDG", b"GOVT") => fields.push(208),
 			(b"BLDG", b"TECH") => fields.extend([216, 220]),
 			(b"BLDG", b"GOOD") => fields.extend([224, 228]),
-			(b"RACE", b"GOVT") => fields.extend([20, 24].map(|p| p + race_head(r) + 2288)),
-			(b"RACE", b"PRTO") => fields.push(race_head(r) + 2288 + 72),
-			(b"RACE", b"TECH") => fields.extend([36, 40, 44, 48].map(|p| p + race_head(r) + 2288)),
+			(b"RACE", b"GOVT") => fields.extend([20, 24].map(|p| p + race_head(record) + 2288)),
+			(b"RACE", b"PRTO") => fields.push(race_head(record) + 2288 + 72),
+			(b"RACE", b"TECH") => {
+				fields.extend([36, 40, 44, 48].map(|p| p + race_head(record) + 2288))
+			}
 			(b"CTZN", b"TECH") => fields.push(100),
 			(b"GOOD", b"TECH") => fields.push(72),
-			(b"GOVT", b"TECH") => fields.push(after(r, 392, 12) + 20),
+			(b"GOVT", b"TECH") => fields.push(after(record, 392, 12) + 20),
 			(b"GOVT", b"GOVT") => {
-				let end = after(r, 392, 12);
+				let end = after(record, 392, 12);
 				let mut rows = vec![0; self.count * 12];
 				for (i, p) in (396..end).step_by(12).enumerate() {
 					let Some(&j) = self.ids.get(i) else {
@@ -260,39 +264,41 @@ impl Reindex<'_> {
 					};
 					if j >= 0 {
 						let j = j as usize * 12;
-						rows[j..j + 12].copy_from_slice(&r[p..p + 12]);
+						rows[j..j + 12].copy_from_slice(&record[p..p + 12]);
 					}
 				}
-				let row = Rc::make_mut(r);
+				let row = Rc::make_mut(record);
 				put(row, 392, self.count as i32);
 				row.splice(396..end, rows);
 			}
 			(b"PRTO", b"TECH") => fields.push(112),
 			(b"PRTO", b"GOOD") => fields.extend([120, 124, 128]),
 			(b"PRTO", b"PRTO") => {
-				let a = after(r, 218, 4);
-				self.list(r, a + 8)?;
-				self.word(r, a, number(r, 168) & (1 << 18) != 0)?;
-				self.list(r, 218)?;
-				self.word(r, 156, true)?;
+				let a = after(record, 218, 4);
+				self.list(record, a + 8)?;
+				self.word(record, a, number(record, 168) & (1 << 18) != 0)?;
+				self.list(record, 218)?;
+				self.word(record, 156, true)?;
 				fields.push(116);
 			}
-			(b"PRTO", b"BLDG") => self.list(r, after(r, after(r, 218, 4) + 8, 4) + 4)?,
+			(b"PRTO", b"BLDG") => {
+				self.list(record, after(record, after(record, 218, 4) + 8, 4) + 4)?
+			}
 			(b"TECH", b"TECH") => fields.extend([84, 88, 92, 96]),
 			(b"TFRM", b"TECH") => fields.push(68),
 			(b"TFRM", b"GOOD") => fields.extend([72, 76]),
 			(b"TILE", b"GOOD") => fields.push(2),
-			(b"TILE", b"RACE") if r[1] >= 34 => {
-				let old = (r[1] - 33) as i32;
+			(b"TILE", b"RACE") if record[1] >= 34 => {
+				let old = (record[1] - 33) as i32;
 				let new = self.lookup(old)?;
 				if old != new {
-					Rc::make_mut(r)[1] = if new < 0 { 0 } else { (new + 33) as u8 };
+					Rc::make_mut(record)[1] = if new < 0 { 0 } else { (new + 33) as u8 };
 				}
 			}
-			(b"WCHR", b"WSIZ") => return self.word(r, 48, true),
+			(b"WCHR", b"WSIZ") => return self.word(record, 48, true),
 			(b"WMAP", b"GOOD") => {
 				let mut counts = vec![0; self.count];
-				for (i, v) in array(r, 0).into_iter().enumerate() {
+				for (i, v) in array(record, 0).into_iter().enumerate() {
 					if v != 0 {
 						let j = self.lookup(i as i32)?;
 						if j >= 0 {
@@ -300,33 +306,33 @@ impl Reindex<'_> {
 						}
 					}
 				}
-				set_array(Rc::make_mut(r), 0, &counts);
+				set_array(Rc::make_mut(record), 0, &counts);
 			}
 			(b"TERR", b"GOOD") => {
-				let count = number(r, 0) as usize;
+				let count = number(record, 0) as usize;
 				let mut bits = vec![0u8; self.count.div_ceil(8)];
 				// Padding survives until a new resource takes its place. A removed
 				// permission must never become padding and reappear on a later add.
 				let used = count.max(self.count);
 				if count.div_ceil(8) == bits.len() && !used.is_multiple_of(8) {
-					bits[used / 8] = r[4 + used / 8] & (u8::MAX << (used % 8));
+					bits[used / 8] = record[4 + used / 8] & (u8::MAX << (used % 8));
 				}
 				for i in 0..count {
-					if r[4 + i / 8] & (1 << (i % 8)) != 0 {
+					if record[4 + i / 8] & (1 << (i % 8)) != 0 {
 						let j = self.lookup(i as i32)?;
 						if j >= 0 {
 							bits[j as usize / 8] |= 1 << (j % 8);
 						}
 					}
 				}
-				let row = Rc::make_mut(r);
+				let row = Rc::make_mut(record);
 				row.splice(4..4 + count.div_ceil(8), bits);
 				put(row, 0, self.count as i32);
 			}
 			_ => return Ok(()),
 		}
 		for p in fields {
-			self.word(r, p, false)?;
+			self.word(record, p, false)?;
 		}
 		Ok(())
 	}
@@ -353,12 +359,12 @@ pub fn references(data: &Biq, target: Tag, id: usize) -> Result<Vec<(Tag, Vec<us
 	let mut groups = Vec::new();
 	for source in map.sources() {
 		let mut group = BTreeSet::new();
-		for (i, row) in data.rows(source).iter().enumerate() {
-			if source == target && map.ids[i] < 0 {
+		for (rows, row) in data.rows(source).iter().enumerate() {
+			if source == target && map.ids[rows] < 0 {
 				continue;
 			}
 			if source == b"PRTO" && target == b"RACE" {
-				map.set(availability(data, i))?;
+				map.set(availability(data, rows))?;
 			} else if source == b"GOVT" && target == b"GOVT" {
 				// Every government has a column for the others' modifiers.
 				found.set(true);
@@ -367,7 +373,7 @@ pub fn references(data: &Biq, target: Tag, id: usize) -> Result<Vec<(Tag, Vec<us
 			}
 			if found.take() {
 				let base = (source == b"PRTO").then(|| number(row, 156));
-				group.insert(base.and_then(|n| usize::try_from(n).ok()).unwrap_or(i));
+				group.insert(base.and_then(|n| usize::try_from(n).ok()).unwrap_or(rows));
 			}
 		}
 		if !group.is_empty() {
@@ -425,19 +431,19 @@ pub fn move_advance(data: &mut Biq, id: usize, era: i32) -> Vec<String> {
 	let (keys, _) = dependencies(tag).unwrap();
 	put(data.edit(tag, id), 68, era);
 	let mut changes = Vec::new();
-	for i in 0..data.rows(tag).len() {
+	for rows in 0..data.rows(tag).len() {
 		for &at in keys {
-			let row = data.row(tag, i);
+			let row = data.row(tag, rows);
 			let p = number(row, at);
-			if p < 0 || (i != id && p as usize != id) {
+			if p < 0 || (rows != id && p as usize != id) {
 				continue;
 			}
 			let parent = data.row(tag, p as usize);
 			if !era_allows(number(row, 68), number(parent, 68)) {
-				let name = crate::catalog::record_name(tag, i, row);
+				let name = crate::catalog::record_name(tag, rows, row);
 				let dependency = crate::catalog::record_name(tag, p as usize, parent);
 				changes.push(format!("{name} would no longer require {dependency}."));
-				put(data.edit(tag, i), at, -1);
+				put(data.edit(tag, rows), at, -1);
 			}
 		}
 	}
@@ -448,11 +454,11 @@ pub fn check_advance_replacement(data: &Biq, id: usize, replacement: usize) -> R
 	let tag = b"TECH";
 	let (keys, _) = dependencies(tag).unwrap();
 	let next = data.row(tag, replacement);
-	for (i, r) in data.rows(tag).iter().enumerate() {
-		if keys.iter().any(|&at| number(r, at) == id as i32)
-			&& !era_allows(number(r, 68), number(next, 68))
+	for (i, rows) in data.rows(tag).iter().enumerate() {
+		if keys.iter().any(|&at| number(rows, at) == id as i32)
+			&& !era_allows(number(rows, 68), number(next, 68))
 		{
-			let name = crate::catalog::record_name(tag, i, r);
+			let name = crate::catalog::record_name(tag, i, rows);
 			let other = crate::catalog::record_name(tag, replacement, next);
 			bail!(
 				"{name} cannot require {other}. Choose an advance in the same era or one with no era."

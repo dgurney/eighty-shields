@@ -69,7 +69,7 @@ impl Element for Labels {
 		&mut self,
 		_: Option<&GlobalElementId>,
 		_: Option<&InspectorElementId>,
-		w: &mut Window,
+		window: &mut Window,
 		cx: &mut App,
 	) -> (LayoutId, Vec<LayoutId>) {
 		self.0
@@ -77,7 +77,7 @@ impl Element for Labels {
 		let children: Vec<_> = self
 			.0
 			.iter_mut()
-			.map(|c| c.element.request_layout(w, cx))
+			.map(|c| c.element.request_layout(window, cx))
 			.collect();
 		let style = Style {
 			position: Position::Absolute,
@@ -85,7 +85,7 @@ impl Element for Labels {
 			..Default::default()
 		};
 		(
-			w.request_layout(style, children.iter().copied(), cx),
+			window.request_layout(style, children.iter().copied(), cx),
 			children,
 		)
 	}
@@ -95,7 +95,7 @@ impl Element for Labels {
 		_: Option<&InspectorElementId>,
 		bounds: Bounds<Pixels>,
 		ids: &mut Vec<LayoutId>,
-		w: &mut Window,
+		window: &mut Window,
 		cx: &mut App,
 	) -> Vec<usize> {
 		let area = bounds.inset(px(3.));
@@ -104,7 +104,7 @@ impl Element for Labels {
 		let mut bands =
 			vec![Vec::<Bounds<Pixels>>::new(); (f32::from(bounds.size.height) / 32.) as usize + 1];
 		for (i, c) in self.0.iter_mut().enumerate() {
-			let measured = w.layout_bounds(ids[i]);
+			let measured = window.layout_bounds(ids[i]);
 			let Some(target) = place(
 				area,
 				bounds.origin + c.at,
@@ -122,7 +122,7 @@ impl Element for Labels {
 			for row in rows {
 				row.push(target);
 			}
-			w.with_element_offset(target.origin - measured.origin, |w| {
+			window.with_element_offset(target.origin - measured.origin, |w| {
 				c.element.prepaint(w, cx)
 			});
 			visible.push(i);
@@ -136,11 +136,11 @@ impl Element for Labels {
 		_: Bounds<Pixels>,
 		_: &mut Vec<LayoutId>,
 		visible: &mut Vec<usize>,
-		w: &mut Window,
+		window: &mut Window,
 		cx: &mut App,
 	) {
 		for &i in visible.iter() {
-			self.0[i].element.paint(w, cx);
+			self.0[i].element.paint(window, cx);
 		}
 	}
 }

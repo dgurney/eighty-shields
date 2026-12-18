@@ -204,8 +204,8 @@ pub fn align_clipping(source: &Biq, target: &Catalog<'_>) -> Result<Biq> {
 }
 
 fn version(data: &Biq) -> (i32, i32) {
-	let r = data.row(b"VER#", 0);
-	(number(r, 8), number(r, 12))
+	let row = data.row(b"VER#", 0);
+	(number(row, 8), number(row, 12))
 }
 fn all_playable(data: &Biq) -> bool {
 	let list = playables(data.row(b"GAME", 0));
@@ -347,9 +347,9 @@ impl Import<'_> {
 		}
 		if (chosen(b"LEAD") || chosen(b"WMAP")) && draft.has(b"LEAD") && draft.has(b"WMAP") {
 			let count = draft.rows(b"LEAD").len();
-			let m = draft.edit(b"WMAP", 0);
-			let at = after(m, 0, 4) + 12;
-			put(m, at, count as i32);
+			let edit = draft.edit(b"WMAP", 0);
+			let at = after(edit, 0, 4) + 12;
+			put(edit, at, count as i32);
 		}
 		if chosen(b"WMAP") != chosen(b"SLOC") && draft.has(b"WMAP") {
 			layout::sync_starts(&mut draft);

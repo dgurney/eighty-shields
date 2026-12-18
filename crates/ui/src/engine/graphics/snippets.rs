@@ -708,13 +708,13 @@ mod tests {
 		];
 		let fill = |k: usize| 0x80 + k as u8;
 		for (text, unit, month, week, year, appended, head) in cases {
-			let mut d = GameDate::new(&gs, BlockOwner::Frame, 0);
-			for (k, byte) in d.text.data_mut().iter_mut().enumerate() {
+			let mut date = GameDate::new(&gs, BlockOwner::Frame, 0);
+			for (k, byte) in date.text.data_mut().iter_mut().enumerate() {
 				*byte = fill(k);
 			}
-			d.text.data_mut()[..text.len()].copy_from_slice(text);
-			d.text.data_mut()[text.len()] = 0;
-			(d.unit, d.month, d.week, d.year) = (unit, month, week, year);
+			date.text.data_mut()[..text.len()].copy_from_slice(text);
+			date.text.data_mut()[text.len()] = 0;
+			(date.unit, date.month, date.week, date.year) = (unit, month, week, year);
 			let mut out = [0u8; 0x100];
 			out[0] = b'<';
 			say_date(
@@ -724,14 +724,14 @@ mod tests {
 					ui: &mut *ui,
 				},
 				&mut out,
-				&mut d,
+				&mut date,
 			);
 			let mut want: Vec<u8> = (0..head.len() / 2)
 				.map(|k| u8::from_str_radix(&head[2 * k..2 * k + 2], 16).unwrap())
 				.collect();
 			want.extend((want.len()..0x40).map(fill));
 			assert_eq!(until_nul(&out), [&b"<"[..], appended].concat());
-			assert_eq!(d.text.data()[..], want[..], "{}", escaped(text));
+			assert_eq!(date.text.data()[..], want[..], "{}", escaped(text));
 		}
 	}
 

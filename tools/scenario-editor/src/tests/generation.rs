@@ -145,9 +145,9 @@ fn distribution_only_changes_the_selected_feature() {
 		let changed = generation::redistribute(&root, &map, what, 2468, 5).unwrap();
 		assert_ne!(map.rows(b"TILE"), changed.rows(b"TILE"), "{what:?}");
 		let mut control: Biq = changed.clone();
-		let m = changed.row(b"WMAP", 0);
-		let t = after(m, 0, 4);
-		assert_eq!(number(m, t + 156), 12345);
+		let row_data = changed.row(b"WMAP", 0);
+		let t = after(row_data, 0, 4);
+		assert_eq!(number(row_data, t + 156), 12345);
 		if what == Distribution::Resources {
 			let mut recount = changed.clone();
 			layout::count_resources(&mut recount, view.defaults.rows(b"GOOD").len()).unwrap();
@@ -165,10 +165,10 @@ fn distribution_only_changes_the_selected_feature() {
 			control.copy_section(&map, b"WMAP");
 		}
 		for (i, before) in map.rows(b"TILE").iter().enumerate() {
-			let r = control.edit(b"TILE", i);
+			let edit = control.edit(b"TILE", i);
 			let restored =
-				(number(r, offset) as u32 & !mask) | (number(before, offset) as u32 & mask);
-			put(r, offset, restored as i32);
+				(number(edit, offset) as u32 & !mask) | (number(before, offset) as u32 & mask);
+			put(edit, offset, restored as i32);
 		}
 		assert_eq!(control.bytes(), map.bytes());
 		view.apply(&root, changed).unwrap();
@@ -251,14 +251,14 @@ fn crop_translates_objects_and_repairs_indices() {
 			let (x, y) = layout::position(tag, row);
 			grid.index(x - left, y - top).map(|_| (x - left, y - top))
 		});
-		for (i, row) in result.rows(tag).iter().enumerate() {
+		for (rows, row) in result.rows(tag).iter().enumerate() {
 			let (x, y) = layout::position(tag, row);
 			assert_eq!(expected.next(), Some((x, y)));
 			if matches!(tag, b"CITY" | b"CLNY") {
 				let tile = result.row(b"TILE", grid.index(x, y).unwrap());
 				assert_eq!(
 					layout::short(tile, if tag == b"CITY" { 16 } else { 18 }),
-					i as i16
+					rows as i16
 				);
 			}
 		}

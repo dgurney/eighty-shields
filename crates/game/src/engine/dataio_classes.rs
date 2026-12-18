@@ -39,11 +39,11 @@ impl Espionage {
 	/// espionage_vtable's slot 0x14, pure in the base; the diplomat's and
 	/// the spy's classes give it.
 	pub fn is_available(gs: &GameState, player: i32, slot: i32) -> u8 {
-		let p = &gs.players[player as usize];
+		let leader = &gs.players[player as usize];
 		let record = if slot == 0 {
-			&p.diplomat_espionage
+			&leader.diplomat_espionage
 		} else {
-			&p.spy_espionage
+			&leader.spy_espionage
 		};
 		let table = record.io.vtable;
 		let can = if table == vtable!(DIPLOMAT_VTABLE) {

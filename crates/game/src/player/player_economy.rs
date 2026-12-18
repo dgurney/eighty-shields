@@ -94,20 +94,21 @@ fn support_of(gs: &GameState, player: i32, gov: i32) -> Support {
 
 /// The units a government supports for free, with an AI's of its
 /// difficulty.
-fn free_units(gs: &GameState, p: i32, gov: i32) -> i32 {
-	let id = id_of(gs, p);
+fn free_units(gs: &GameState, player: i32, gov: i32) -> i32 {
+	let id = id_of(gs, player);
 	let mut free = support_of(gs, id, gov).free;
 	if !game::player_is_human(gs, id) {
 		let d = scenario::difficulty(gs, gs.game.difficulty);
-		free += d.bonus_per_city * gs.players[p as usize].city_count + d.additional_free_support;
+		free +=
+			d.bonus_per_city * gs.players[player as usize].city_count + d.additional_free_support;
 	}
 	free
 }
 
 /// Its units that pay no maintenance: of another race than its own, or of a
 /// type that needs no support.
-fn free_of_maintenance(gs: &GameState, p: i32) -> i32 {
-	let (id, race) = (id_of(gs, p), gs.players[p as usize].race);
+fn free_of_maintenance(gs: &GameState, player: i32) -> i32 {
+	let (id, race) = (id_of(gs, player), gs.players[player as usize].race);
 	units(gs)
 		.filter(|u| {
 			u.owner == id
@@ -118,13 +119,13 @@ fn free_of_maintenance(gs: &GameState, p: i32) -> i32 {
 
 /// The gold of a turn that units beyond those supported cost, none if they
 /// cost nothing.
-fn unit_costs(gs: &GameState, p: i32, gov: i32) -> i32 {
-	let pl = &gs.players[p as usize];
+fn unit_costs(gs: &GameState, player: i32, gov: i32) -> i32 {
+	let pl = &gs.players[player as usize];
 	if pl.city_count == 0 {
 		return 0;
 	}
 	let cost = support_of(gs, pl.id, gov).cost;
-	((pl.unit_count - free_units(gs, p, gov) - free_of_maintenance(gs, p)) * cost).max(0)
+	((pl.unit_count - free_units(gs, player, gov) - free_of_maintenance(gs, player)) * cost).max(0)
 }
 
 // The parts of a turn's money that several functions inline: its cities'
@@ -153,17 +154,17 @@ fn upkeep(gs: &GameState, id: i32, gov: i32) -> i32 {
 	sum_cities(gs, id, |c| c.upkeep)
 }
 
-fn paid_to_others(gs: &GameState, p: i32) -> i32 {
-	let paid = &gs.players[p as usize].gold_per_turn_paid;
+fn paid_to_others(gs: &GameState, player_slot: i32) -> i32 {
+	let paid = &gs.players[player_slot as usize].gold_per_turn_paid;
 	(1..Leader::COUNT)
 		.filter(|&q| gs.game.active_players & bit(player(gs, q).id) != 0)
 		.map(|q| paid[q as usize])
 		.sum()
 }
 
-/// What the players in the game pay `p`, by their deals.
-fn paid_to(gs: &GameState, p: i32) -> i32 {
-	let id = id_of(gs, p);
+/// What the players in the game pay `player_slot`, by their deals.
+fn paid_to(gs: &GameState, player_slot: i32) -> i32 {
+	let id = id_of(gs, player_slot);
 	(1..Leader::COUNT)
 		.map(|q| player(gs, q))
 		.filter(|other| gs.game.active_players & bit(other.id) != 0)
@@ -197,18 +198,18 @@ impl Leader {
 			let order = gs.cities[city].order;
 			let flagged = order.r#type == ORDER_IMPROVEMENT
 				&& scenario::building(gs, order.id).flags & Building::CAPITALIZATION != 0;
-			let c = &mut gs.cities[city];
-			c.status = if flagged {
-				c.status | STATUS_CAPITALIZING
+			let city_data = &mut gs.cities[city];
+			city_data.status = if flagged {
+				city_data.status | STATUS_CAPITALIZING
 			} else {
-				c.status & !STATUS_CAPITALIZING
+				city_data.status & !STATUS_CAPITALIZING
 			};
 			let bulbs = gs.players[player as usize].research_bulbs;
 			gs.players[player as usize].research_bulbs =
 				City::commerce_benefit(gs, city, TradeBenefit::Science, false) + bulbs;
 			let income = City::commerce_benefit(gs, city, TradeBenefit::Tax, false);
-			let p = &mut gs.players[player as usize];
-			p.set_treasury(income + p.treasury());
+			let leader = &mut gs.players[player as usize];
+			leader.set_treasury(income + leader.treasury());
 		}
 	}
 
@@ -304,11 +305,11 @@ impl Leader {
 		let id = id_of(gs, player);
 		each_city(gs, id, |gs, city| {
 			gs.cities[city].upkeep = 0;
-			for b in 0..gs.scenario.building_count {
-				if City::has_improvement(gs, city, b, false)
-					&& !City::improvement_obsolete(gs, city, b)
+			for building_id in 0..gs.scenario.building_count {
+				if City::has_improvement(gs, city, building_id, false)
+					&& !City::improvement_obsolete(gs, city, building_id)
 				{
-					let cost = City::improvement_maintenance(gs, city, b);
+					let cost = City::improvement_maintenance(gs, city, building_id);
 					gs.cities[city].upkeep += cost;
 				}
 			}
@@ -340,24 +341,24 @@ impl Leader {
 	/// the order tax, science, luxury, each to the cap, a tenth at a time
 	/// with the cities recomputed.
 	pub fn rate_upkeep(gs: &mut GameState, player: i32) {
-		let p = player as usize;
-		let cap = scenario::government(gs, gs.players[p].government).rate_cap;
+		let player_index = player as usize;
+		let cap = scenario::government(gs, gs.players[player_index].government).rate_cap;
 		let rates: [fn(&mut Leader) -> &mut i32; 3] = [
 			|pl| &mut pl.luxury_rate,
 			|pl| &mut pl.science_rate,
 			|pl| &mut pl.tax_rate,
 		];
 		for rate_of in rates {
-			let rate = rate_of(&mut gs.players[p]);
+			let rate = rate_of(&mut gs.players[player_index]);
 			if *rate > cap {
 				*rate = cap;
 				Leader::all_base_compute(gs, player);
 			}
 		}
-		let pl = &gs.players[p];
+		let pl = &gs.players[player_index];
 		let sum = pl.luxury_rate + pl.science_rate + pl.tax_rate;
 		for _ in sum..RATES_TOTAL {
-			let pl = &mut gs.players[p];
+			let pl = &mut gs.players[player_index];
 			if pl.tax_rate < cap {
 				pl.tax_rate += 1;
 			} else if pl.science_rate < cap {
@@ -414,15 +415,15 @@ impl Leader {
 
 /// The body of Leader::check_support, with the game's popup.
 fn check_support(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
-	let p = &cx.gs.players[player as usize];
-	let gov = p.government;
-	if p.city_count == 0 {
+	let leader = &cx.gs.players[player as usize];
+	let gov = leader.government;
+	if leader.city_count == 0 {
 		return;
 	}
 	// The cost as units_maintenance has it, from the counts it is made of,
 	// as the original asks for them.
-	let cost = support_of(cx.gs, p.id, gov).cost;
-	let units = p.unit_count;
+	let cost = support_of(cx.gs, leader.id, gov).cost;
+	let units = leader.unit_count;
 	let mut owed = (units
 		- Leader::maintenance_free_units(cx.gs, player)
 		- Leader::units_supported_for_free(cx.gs, player, gov))
@@ -460,8 +461,8 @@ fn check_support(cx: &mut Cx<'_>, popup: &mut Popup, player: i32) {
 			}
 		}
 	}
-	let p = &mut cx.gs.players[player as usize];
-	p.set_treasury(p.gold_key - owed + p.gold_rest);
+	let leader = &mut cx.gs.players[player as usize];
+	leader.set_treasury(leader.gold_key - owed + leader.gold_rest);
 }
 
 /// The treasury's split, which every change of the original's makes

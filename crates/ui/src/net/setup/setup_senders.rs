@@ -93,10 +93,10 @@ impl NetSetupWindow {
 		}
 		let mut message = SetupGameMessage::default();
 		make_message(cx, &mut message);
-		let s = &mut cx.ui.net.mp_setup;
-		s.version_major = *VERSION_MAJOR.get();
-		s.version_minor = VERSION_MINOR;
-		s.version_letter = *VERSION_LETTER.get();
+		let setup = &mut cx.ui.net.mp_setup;
+		setup.version_major = *VERSION_MAJOR.get();
+		setup.version_minor = VERSION_MINOR;
+		setup.version_letter = *VERSION_LETTER.get();
 		crate::mp::mp_lobby::mp_session_describe(cx);
 		message.setup = cx.ui.net.mp_setup.clone();
 		// To every machine, once for each record that has a machine.
@@ -121,13 +121,13 @@ impl NetSetupWindow {
 		let Some(record) = u32::try_from(slot).ok().filter(|&k| k < mp_player::COUNT) else {
 			return;
 		};
-		let r = cx.ui.net.record(record);
+		let player_record = cx.ui.net.record(record);
 		// A machine's record yet to come leaves the lock held, as the
 		// original's return past its leave does (0x0048fc01).
-		if r.id == 0 && r.kind == mp_player::REMOTE {
+		if player_record.id == 0 && player_record.kind == mp_player::REMOTE {
 			return;
 		}
-		message.record = r.clone();
+		message.record = player_record.clone();
 		message.record.slot = slot;
 		for k in 1..=mp_player::MACHINES {
 			if cx.ui.net.record(k).id != 0 {
@@ -197,8 +197,8 @@ impl NetSetupWindow {
 		// The first slot from 2 that no machine holds and nobody plays, or 9.
 		let mut slot = 2;
 		while slot <= mp_player::MACHINES {
-			let r = cx.ui.net.record(slot);
-			if r.kind == mp_player::OPEN && r.id == 0 {
+			let record = cx.ui.net.record(slot);
+			if record.kind == mp_player::OPEN && record.id == 0 {
 				break;
 			}
 			slot += 1;
@@ -258,17 +258,17 @@ impl NetSetupWindow {
 				marker.bottom = 0x23 * own + 0x56 + 0x17;
 			}
 		}
-		let s = session_mut(cx, id);
-		if s.from_save != 0 {
-			s.owes_save_query[slot as usize] = 1;
+		let session_data = session_mut(cx, id);
+		if session_data.from_save != 0 {
+			session_data.owes_save_query[slot as usize] = 1;
 		}
-		if s.sends_scenario != 0 {
-			s.owes_scenario[slot as usize] = 1;
+		if session_data.sends_scenario != 0 {
+			session_data.owes_scenario[slot as usize] = 1;
 		}
 		cx.ui.net.mp_setup.machine_count += 1;
-		let s = session_mut(cx, id);
-		s.owes_record = [1; mp_player::RECORDS as usize];
-		s.hosting = 1;
+		let session_data = session_mut(cx, id);
+		session_data.owes_record = [1; mp_player::RECORDS as usize];
+		session_data.hosting = 1;
 	}
 
 	/// (0x00491be0, mp_session_player_left) A machine of id `player` gone:
@@ -337,9 +337,9 @@ impl NetSetupWindow {
 		if !is_multiplayer_host(cx.gs) {
 			return;
 		}
-		let p = session(cx, id).speed_picker();
+		let session_data = session(cx, id).speed_picker();
 		// The drop list's choices emptied.
-		let list = cx.ui.windows.pickers[p].picker.list_box.id;
+		let list = cx.ui.windows.pickers[session_data].picker.list_box.id;
 		let base = cx.ui.windows.part_mut::<ListBoxBase>(list);
 		base.rows.clear_names(cx.es);
 		base.selected = 0;
@@ -352,7 +352,7 @@ impl NetSetupWindow {
 			let text = label(cx, l);
 			session_mut(cx, id).text.assign(&text);
 			let text = session(cx, id).text.view().to_vec();
-			ComboBox::add_item(cx, p, Some(&text), choice);
+			ComboBox::add_item(cx, session_data, Some(&text), choice);
 			l += 4;
 			choice += 1;
 		}
@@ -360,16 +360,16 @@ impl NetSetupWindow {
 			let text = label(cx, labels::NONE);
 			session_mut(cx, id).text.assign(&text);
 			let text = session(cx, id).text.view().to_vec();
-			ComboBox::add_item(cx, p, Some(&text), choice);
+			ComboBox::add_item(cx, session_data, Some(&text), choice);
 		}
-		ComboBox::init(cx, p, 0x2c, 0x104, 0x111, 0x96, Some(id), 0);
+		ComboBox::init(cx, session_data, 0x2c, 0x104, 0x111, 0x96, Some(id), 0);
 		let font = crate::controls::ui_styles::font_get(cx, 0xe, 0);
-		let field = cx.ui.windows.pickers[p].picker.top_bar.id;
+		let field = cx.ui.windows.pickers[session_data].picker.top_bar.id;
 		crate::advisor_text::set_font(cx, crate::engine::form::SurfaceAt::Form(field), font);
 		// The dword after the picker, of the screen's slot of it.
-		NetSetupComboBox::set_id(&mut cx.ui.windows, p, 2);
+		NetSetupComboBox::set_id(&mut cx.ui.windows, session_data, 2);
 		let timer = cx.ui.net.mp_setup.turn_timer;
-		ComboBox::set_selected_id(cx, p, timer);
-		ComboBox::show(cx, p);
+		ComboBox::set_selected_id(cx, session_data, timer);
+		ComboBox::show(cx, session_data);
 	}
 }

@@ -293,51 +293,51 @@ impl GameRace {
 	/// converted (its flavours were in bits 8 to 14 of the traits), and the
 	/// rest skipped. A format that is not read is 0.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut f = RecordReader::new(file, self.unread);
-		f.read_length();
-		if f.left() >= 4 {
-			read_list_count(&mut f, city_names(self));
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		if reader.left() >= 4 {
+			read_list_count(&mut reader, city_names(self));
 		}
-		read_list(&mut f, city_names(self));
-		if f.left() >= 4 {
-			read_list_count(&mut f, military_leaders(self));
+		read_list(&mut reader, city_names(self));
+		if reader.left() >= 4 {
+			read_list_count(&mut reader, military_leaders(self));
 		}
-		read_list(&mut f, military_leaders(self));
-		f.field_of(&mut self.leader_name);
-		f.field_of(&mut self.leader_title);
-		f.field_of(&mut self.civilopedia);
-		let _ = f.field_of(&mut self.adjective)
-			&& f.field_of(&mut self.name)
-			&& f.field_of(&mut self.noun);
-		let _ =
-			f.field_of(&mut self.forward_animations) && f.field_of(&mut self.reverse_animations);
-		let _ = f.field_of(&mut self.culture_group)
-			&& f.field_of(&mut self.leader_gender)
-			&& f.field_of(&mut self.gender)
-			&& f.field_of(&mut self.aggression)
-			&& f.field_of(&mut self.id)
-			&& f.field_of(&mut self.shunned_government)
-			&& f.field_of(&mut self.favourite_government)
-			&& f.field_of(&mut self.default_colour)
-			&& f.field_of(&mut self.unique_colour);
-		f.field_of(&mut self.free_techs);
-		let format = f.field_of(&mut self.traits)
-			&& f.field_of(&mut self.governor_settings)
-			&& f.field_of(&mut self.build_never)
-			&& f.field_of(&mut self.build_often)
-			&& f.field_of(&mut self.plurality)
-			&& f.field_of(&mut self.king_unit)
-			&& f.field_of(&mut self.flavours)
-			&& f.left() >= 4;
+		read_list(&mut reader, military_leaders(self));
+		reader.field_of(&mut self.leader_name);
+		reader.field_of(&mut self.leader_title);
+		reader.field_of(&mut self.civilopedia);
+		let _ = reader.field_of(&mut self.adjective)
+			&& reader.field_of(&mut self.name)
+			&& reader.field_of(&mut self.noun);
+		let _ = reader.field_of(&mut self.forward_animations)
+			&& reader.field_of(&mut self.reverse_animations);
+		let _ = reader.field_of(&mut self.culture_group)
+			&& reader.field_of(&mut self.leader_gender)
+			&& reader.field_of(&mut self.gender)
+			&& reader.field_of(&mut self.aggression)
+			&& reader.field_of(&mut self.id)
+			&& reader.field_of(&mut self.shunned_government)
+			&& reader.field_of(&mut self.favourite_government)
+			&& reader.field_of(&mut self.default_colour)
+			&& reader.field_of(&mut self.unique_colour);
+		reader.field_of(&mut self.free_techs);
+		let format = reader.field_of(&mut self.traits)
+			&& reader.field_of(&mut self.governor_settings)
+			&& reader.field_of(&mut self.build_never)
+			&& reader.field_of(&mut self.build_often)
+			&& reader.field_of(&mut self.plurality)
+			&& reader.field_of(&mut self.king_unit)
+			&& reader.field_of(&mut self.flavours)
+			&& reader.left() >= 4;
 		if format {
-			f.read_of(&mut self.format);
+			reader.read_of(&mut self.format);
 		} else {
 			self.format = 0;
 		}
-		if f.field_of(&mut self.diplomacy_text) && f.left() >= 4 {
-			read_list_count(&mut f, scientific_leaders(self));
+		if reader.field_of(&mut self.diplomacy_text) && reader.left() >= 4 {
+			read_list_count(&mut reader, scientific_leaders(self));
 		}
-		read_list(&mut f, scientific_leaders(self));
+		read_list(&mut reader, scientific_leaders(self));
 		if self.format == 0 {
 			let old = self.traits & Self::OLD_FLAVOURS;
 			if old != 0 {
@@ -346,8 +346,8 @@ impl GameRace {
 			}
 			self.format = Self::CURRENT_FORMAT;
 		}
-		self.unread = f.left();
-		f.finish();
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// assign(src): src's fields, its texts through its name getters
@@ -438,46 +438,50 @@ impl GameRace {
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order, each list's names after its count.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		write_list(&mut w, self.city_names.as_deref(), self.city_name_count);
+		let mut writer = RecordWriter::new(file);
 		write_list(
-			&mut w,
+			&mut writer,
+			self.city_names.as_deref(),
+			self.city_name_count,
+		);
+		write_list(
+			&mut writer,
 			self.military_leaders.as_deref(),
 			self.military_leader_count,
 		);
-		w.one_field(&self.leader_name);
-		w.one_field(&self.leader_title);
-		w.one_field(&self.civilopedia);
-		w.one_field(&self.adjective);
-		w.one_field(&self.name);
-		w.one_field(&self.noun);
-		w.one_field(&self.forward_animations);
-		w.one_field(&self.reverse_animations);
-		w.one_field(&self.culture_group);
-		w.one_field(&self.leader_gender);
-		w.one_field(&self.gender);
-		w.one_field(&self.aggression);
-		w.one_field(&self.id);
-		w.one_field(&self.shunned_government);
-		w.one_field(&self.favourite_government);
-		w.one_field(&self.default_colour);
-		w.one_field(&self.unique_colour);
-		w.one_field(&self.free_techs);
-		w.one_field(&self.traits);
-		w.one_field(&self.governor_settings);
-		w.one_field(&self.build_never);
-		w.one_field(&self.build_often);
-		w.one_field(&self.plurality);
-		w.one_field(&self.king_unit);
-		w.one_field(&self.flavours);
-		w.one_field(&self.format);
-		w.one_field(&self.diplomacy_text);
+		writer.one_field(&self.leader_name);
+		writer.one_field(&self.leader_title);
+		writer.one_field(&self.civilopedia);
+		writer.one_field(&self.adjective);
+		writer.one_field(&self.name);
+		writer.one_field(&self.noun);
+		writer.one_field(&self.forward_animations);
+		writer.one_field(&self.reverse_animations);
+		writer.one_field(&self.culture_group);
+		writer.one_field(&self.leader_gender);
+		writer.one_field(&self.gender);
+		writer.one_field(&self.aggression);
+		writer.one_field(&self.id);
+		writer.one_field(&self.shunned_government);
+		writer.one_field(&self.favourite_government);
+		writer.one_field(&self.default_colour);
+		writer.one_field(&self.unique_colour);
+		writer.one_field(&self.free_techs);
+		writer.one_field(&self.traits);
+		writer.one_field(&self.governor_settings);
+		writer.one_field(&self.build_never);
+		writer.one_field(&self.build_often);
+		writer.one_field(&self.plurality);
+		writer.one_field(&self.king_unit);
+		writer.one_field(&self.flavours);
+		writer.one_field(&self.format);
+		writer.one_field(&self.diplomacy_text);
 		write_list(
-			&mut w,
+			&mut writer,
 			self.scientific_leaders.as_deref(),
 			self.scientific_leader_count,
 		);
-		w.finish();
+		writer.finish();
 	}
 }
 
@@ -555,27 +559,27 @@ struct NameList<'a, T> {
 	count: &'a mut i32,
 }
 
-fn city_names(r: &mut GameRace) -> NameList<'_, CityName> {
+fn city_names(race: &mut GameRace) -> NameList<'_, CityName> {
 	NameList {
-		names: &mut r.city_names,
-		borrowed: &mut r.city_names_borrowed,
-		count: &mut r.city_name_count,
+		names: &mut race.city_names,
+		borrowed: &mut race.city_names_borrowed,
+		count: &mut race.city_name_count,
 	}
 }
 
-fn military_leaders(r: &mut GameRace) -> NameList<'_, LeaderName> {
+fn military_leaders(race: &mut GameRace) -> NameList<'_, LeaderName> {
 	NameList {
-		names: &mut r.military_leaders,
-		borrowed: &mut r.military_leaders_borrowed,
-		count: &mut r.military_leader_count,
+		names: &mut race.military_leaders,
+		borrowed: &mut race.military_leaders_borrowed,
+		count: &mut race.military_leader_count,
 	}
 }
 
-fn scientific_leaders(r: &mut GameRace) -> NameList<'_, LeaderName> {
+fn scientific_leaders(race: &mut GameRace) -> NameList<'_, LeaderName> {
 	NameList {
-		names: &mut r.scientific_leaders,
-		borrowed: &mut r.scientific_leaders_borrowed,
-		count: &mut r.scientific_leader_count,
+		names: &mut race.scientific_leaders,
+		borrowed: &mut race.scientific_leaders_borrowed,
+		count: &mut race.scientific_leader_count,
 	}
 }
 
@@ -698,35 +702,35 @@ mod tests {
 
 	#[test]
 	fn traits_names_and_aggression() {
-		let mut c = GameRace::new();
-		assert_eq!(c.vtable, vtable!(GAME_RACE_VTABLE));
+		let mut race = GameRace::new();
+		assert_eq!(race.vtable, vtable!(GAME_RACE_VTABLE));
 		assert_eq!(GameRace::new_base().vtable, vtable!(RACE_VTABLE));
-		c.traits = 1 << GameRace::SEAFARING | 1;
-		assert!(c.has_civ_bonus(GameRace::SEAFARING));
+		race.traits = 1 << GameRace::SEAFARING | 1;
+		assert!(race.has_civ_bonus(GameRace::SEAFARING));
 		// The shift's count is taken mod 32.
-		assert!(c.has_civ_bonus(32));
-		assert!(!c.has_civ_bonus(1));
+		assert!(race.has_civ_bonus(32));
+		assert!(!race.has_civ_bonus(1));
 		let mut es = Box::new(EngineState::new());
-		c.name.assign_padded(b"Babylon");
-		(c.gender, c.plurality) = (1, 1);
-		assert_eq!(c.name(&mut es), b"Babylon");
+		race.name.assign_padded(b"Babylon");
+		(race.gender, race.plurality) = (1, 1);
+		assert_eq!(race.name(&mut es), b"Babylon");
 		assert_eq!(
 			(es.text_param_default_gender, es.text_param_default_plural),
 			(1, 1)
 		);
 		let mut gs = GameState::new(&mut es);
 		gs.scenario.difficulty_count = 8;
-		c.aggression = 1;
+		race.aggression = 1;
 		// 1 + 7 / 2 - 8 / 6 = 3, clamped.
 		(gs.game.difficulty, gs.game.aggression) = (7, 2);
-		assert_eq!(c.aggression_level(&gs), 2);
+		assert_eq!(race.aggression_level(&gs), 2);
 		gs.game.difficulty = 0;
-		assert_eq!(c.aggression_level(&gs), 0);
+		assert_eq!(race.aggression_level(&gs), 0);
 		gs.game.aggression = 1;
-		assert_eq!(c.aggression_level(&gs), -1);
+		assert_eq!(race.aggression_level(&gs), -1);
 		gs.game.aggression = 0;
-		assert_eq!(c.aggression_level(&gs), -2);
+		assert_eq!(race.aggression_level(&gs), -2);
 		gs.game.aggression = 4;
-		assert_eq!(c.aggression_level(&gs), 2);
+		assert_eq!(race.aggression_level(&gs), 2);
 	}
 }

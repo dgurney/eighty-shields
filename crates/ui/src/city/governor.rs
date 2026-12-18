@@ -90,8 +90,8 @@ fn temp_text(cx: &mut UiCx<'_>, text: &[u8]) -> Vec<u8> {
 }
 
 /// Whether (x, y) is in the rectangle, its right and bottom edges too.
-fn inside(r: &UiRect, x: i32, y: i32) -> bool {
-	x >= r.left && x <= r.right && y <= r.bottom && y >= r.top
+fn inside(rect: &UiRect, x: i32, y: i32) -> bool {
+	x >= rect.left && x <= rect.right && y <= rect.bottom && y >= rect.top
 }
 
 /// The rows of a picker's drop list, which it holds its choices in without
@@ -158,10 +158,10 @@ fn finish(cx: &mut UiCx<'_>, id: WindowId, apply: bool) {
 fn landmass_of(cx: &UiCx<'_>, city: CityRef) -> i16 {
 	let map = &cx.gs.scenario.map;
 	let half = map.width >> 1;
-	let c = &cx.gs.cities[city];
+	let city_data = &cx.gs.cities[city];
 	let index = ((half as u32)
-		.wrapping_mul(u32::from(c.y as u16))
-		.wrapping_add(u32::from(c.x as u16) >> 1))
+		.wrapping_mul(u32::from(city_data.y as u16))
+		.wrapping_add(u32::from(city_data.x as u16) >> 1))
 		& 0xffff;
 	let tile = map.tile(cx.gs, index as i32);
 	cx.gs.tiles[tile].continent()
@@ -382,20 +382,20 @@ impl Governor {
 
 		// A picker's choices (where it has none yet), each copied to
 		// temp_str as it is added, with their index as the id.
-		let add_choices = |cx: &mut UiCx<'_>, p: ComboBoxRef, lines: &[u32]| {
-			if drop_list_rows(cx, p) != 0 {
+		let add_choices = |cx: &mut UiCx<'_>, combo: ComboBoxRef, lines: &[u32]| {
+			if drop_list_rows(cx, combo) != 0 {
 				return;
 			}
 			for (choice, &line) in lines.iter().enumerate() {
 				let text = governor(cx, id).texts[line as usize].view().to_vec();
 				let text = temp_text(cx, &text);
-				ComboBox::add_item(cx, p, Some(&text), choice as i32);
+				ComboBox::add_item(cx, combo, Some(&text), choice as i32);
 			}
 		};
 		// Its fonts and colours: its field's and its drop list's.
-		let style = |cx: &mut UiCx<'_>, p: ComboBoxRef| {
+		let style = |cx: &mut UiCx<'_>, combo: ComboBoxRef| {
 			let (field, drop) = {
-				let base = &cx.ui.windows.pickers[p].picker;
+				let base = &cx.ui.windows.pickers[combo].picker;
 				(base.top_bar.id, base.list_box.id)
 			};
 			let field_font = font(cx, 0xe);
@@ -482,8 +482,12 @@ impl Governor {
 		let city_id = governor(cx, id).city;
 		let city = find_city(cx.gs, city_id).expect("the governor's city");
 		let (bits, never, often) = {
-			let c = &cx.gs.cities[city];
-			(c.governor, c.build_never, c.build_often)
+			let city_data = &cx.gs.cities[city];
+			(
+				city_data.governor,
+				city_data.build_never,
+				city_data.build_often,
+			)
 		};
 		let g = governor_mut(cx, id);
 		for k in 0..Governor::GENERAL_ROWS as u32 {
@@ -585,8 +589,12 @@ impl Governor {
 		let check = governor(cx, id).defaults_box.id;
 		if cx.ui.windows.part::<ListBoxBase>(check).selected == 1 && player == screen_player(cx) {
 			let (bits, never, often) = {
-				let c = &cx.gs.cities[city];
-				(c.governor, c.build_never, c.build_often)
+				let city_data = &cx.gs.cities[city];
+				(
+					city_data.governor,
+					city_data.build_never,
+					city_data.build_often,
+				)
 			};
 			let defaults = &mut cx.gs.new_game;
 			defaults.governor = bits;

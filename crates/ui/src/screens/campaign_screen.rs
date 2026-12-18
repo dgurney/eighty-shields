@@ -169,15 +169,19 @@ impl CampaignRecordWindow {
 	}
 
 	fn members(cx: &UiCx<'_>, id: WindowId) -> ([civ3_engine::flc::SpriteRef; 4], [WindowId; 3]) {
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		(
 			[
-				s.background.0,
-				s.next_images[0].0,
-				s.next_images[1].0,
-				s.next_images[2].0,
+				screen_data.background.0,
+				screen_data.next_images[0].0,
+				screen_data.next_images[1].0,
+				screen_data.next_images[2].0,
 			],
-			[s.exit_button.id, s.hall_of_fame_button.id, s.next_button.id],
+			[
+				screen_data.exit_button.id,
+				screen_data.hall_of_fame_button.id,
+				screen_data.next_button.id,
+			],
 		)
 	}
 
@@ -370,8 +374,12 @@ impl CampaignRecordWindow {
 		let text = temp(cx);
 		Buffer::draw_text_in_rect(cx, SurfaceAt::Form(id), &text, &mut rect, text.len() as i32);
 		CampaignRecordWindow::draw_table(cx, id);
-		let s = screen(cx, id);
-		let (show_next, hall, exit) = (s.show_next, s.hall_of_fame_button.id, s.exit_button.id);
+		let screen_data = screen(cx, id);
+		let (show_next, hall, exit) = (
+			screen_data.show_next,
+			screen_data.hall_of_fame_button.id,
+			screen_data.exit_button.id,
+		);
 		if show_next != 0 {
 			dispatch::redraw(cx, hall);
 		}

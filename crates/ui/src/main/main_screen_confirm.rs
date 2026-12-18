@@ -37,8 +37,8 @@ mod source_literals {
 const NONE: u32 = 0xffff_ffff;
 
 /// A unit's name, or its type's where it has none.
-pub(crate) fn name_of(gs: &GameState, u: UnitRef) -> Vec<u8> {
-	let unit = &gs.units[u];
+pub(crate) fn name_of(gs: &GameState, unit_ref: UnitRef) -> Vec<u8> {
+	let unit = &gs.units[unit_ref];
 	if unit.name.data()[0] != 0 {
 		unit.name.view().to_vec()
 	} else {
@@ -56,29 +56,29 @@ impl Console {
 	/// The fortification: off the screen the fortify animation (7) queued
 	/// facing 3 where the unit holds its art; on it played, or in a network
 	/// game queued for the other players; then the unit fortified.
-	pub fn fortify(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) {
+	pub fn fortify(cx: &mut UiCx<'_>, id: WindowId, unit: UnitRef) {
 		const FACING: i32 = 3;
-		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		let shown = cx
 			.ui
 			.windows
 			.part::<Console>(id)
 			.tile_on_screen(cx.gs, x, y, 0, 0);
-		let a = &mut cx.gs.units[u].animation;
+		let animation = &mut cx.gs.units[unit].animation;
 		if !shown {
-			if a.holds_art != 0 {
-				a.status.required_direction = FACING;
-				a.status.set_required_animation(Animation::FORTIFY);
+			if animation.holds_art != 0 {
+				animation.status.required_direction = FACING;
+				animation.status.set_required_animation(Animation::FORTIFY);
 			}
-		} else if a.holds_art != 0 {
-			a.status.required_direction = FACING;
+		} else if animation.holds_art != 0 {
+			animation.status.required_direction = FACING;
 			if !is_multiplayer(cx.gs) {
-				cx.gs.units[u].animating_action = 1;
-				ConsoleRender::wait_draw_unit(cx, u, Animation::FORTIFY, 0);
-				cx.gs.units[u].animating_action = 0;
+				cx.gs.units[unit].animating_action = 1;
+				ConsoleRender::wait_draw_unit(cx, unit, Animation::FORTIFY, 0);
+				cx.gs.units[unit].animating_action = 0;
 			} else {
 				// Other players see it via the multiplayer animation queue.
-				let unit_id = cx.gs.units[u].id;
+				let unit_id = cx.gs.units[unit].id;
 				civ3_game::unit::animation_queue::queue_animation(
 					cx.gs,
 					unit_id,
@@ -92,25 +92,25 @@ impl Console {
 				);
 			}
 		}
-		Unit::set_orders(&mut cx.rules(), u, Unit::FORTIFIED);
+		Unit::set_orders(&mut cx.rules(), unit, Unit::FORTIFIED);
 	}
 
 	/// The screen player's confirmation of a disband, on a popup on the
 	/// stack: combat, bombard, and ability-0x10 units ask DISBAND, others
 	/// DISBAND_NONCOM; whether its first choice was taken (0 for another
 	/// player's unit).
-	pub fn confirm_disband(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) -> u8 {
-		if cx.gs.units[u].owner != cx.ui.windows.part::<Console>(id).screen_player {
+	pub fn confirm_disband(cx: &mut UiCx<'_>, id: WindowId, unit: UnitRef) -> u8 {
+		if cx.gs.units[unit].owner != cx.ui.windows.part::<Console>(id).screen_player {
 			return 0;
 		}
 		frame_popup(cx, |cx, popup| {
-			let name = name_of(cx.gs, u);
+			let name = name_of(cx.gs, unit);
 			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
-			let bombard = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_strength > 0;
-			let combat = Unit::attack_strength(cx.gs, u) > 0
-				|| Unit::defence_strength(cx.gs, u) > 0
+			let bombard = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).bombard_strength > 0;
+			let combat = Unit::attack_strength(cx.gs, unit) > 0
+				|| Unit::defence_strength(cx.gs, unit) > 0
 				|| bombard
-				|| Unit::has_ability(cx.gs, u, 0x10);
+				|| Unit::has_ability(cx.gs, unit, 0x10);
 			let key = if combat {
 				source_literals::STR_DISBAND
 			} else {
@@ -124,15 +124,15 @@ impl Console {
 	/// The screen player's confirmation of a sacrifice, with its sounds:
 	/// whether its first choice was taken (false for another player's
 	/// unit).
-	pub fn confirm_sacrifice(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) -> bool {
-		if cx.gs.units[u].owner != cx.ui.windows.part::<Console>(id).screen_player {
+	pub fn confirm_sacrifice(cx: &mut UiCx<'_>, id: WindowId, unit: UnitRef) -> bool {
+		if cx.gs.units[unit].owner != cx.ui.windows.part::<Console>(id).screen_player {
 			return false;
 		}
 		frame_popup(cx, |cx, popup| {
 			play_civ_sound(&mut cx.rules(), 0x31);
-			let name = name_of(cx.gs, u);
+			let name = name_of(cx.gs, unit);
 			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
-			let culture = Unit::sacrifice_value(cx.gs, u);
+			let culture = Unit::sacrifice_value(cx.gs, unit);
 			text_param_int(cx.es, 1, culture);
 			set_text(cx, popup, source_literals::STR_SACRIFICE);
 			let chosen = BasePopup::exec(cx, popup, 0, None) == 0;
@@ -143,17 +143,17 @@ impl Console {
 
 	/// The screen player's confirmation of an upgrade, its type, the type
 	/// it becomes and the cost: 0 where its second choice was taken.
-	pub fn confirm_upgrade(cx: &mut UiCx<'_>, u: UnitRef) -> u8 {
+	pub fn confirm_upgrade(cx: &mut UiCx<'_>, unit: UnitRef) -> u8 {
 		frame_popup(cx, |cx, popup| {
-			let name = scenario::unit_type(cx.gs, cx.gs.units[u].r#type)
+			let name = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type)
 				.name
 				.view()
 				.to_vec();
 			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
-			let to = Unit::upgrade_type(cx.gs, u);
+			let to = Unit::upgrade_type(cx.gs, unit);
 			let to_name = scenario::unit_type(cx.gs, to).name.view().to_vec();
 			text_param_string(cx.es, 1, &to_name, NONE as i32, NONE as i32);
-			let cost = Unit::upgrade_cost(cx.gs, u);
+			let cost = Unit::upgrade_cost(cx.gs, unit);
 			text_param_int(cx.es, 0, cost);
 			set_text(cx, popup, source_literals::STR_UPGRADE);
 			u8::from(BasePopup::exec(cx, popup, 0, None) != 1)

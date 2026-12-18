@@ -350,8 +350,8 @@ fn strip_rpls_prepend(orig: &[u8], resaved: &mut Vec<u8>) -> Result<(), String> 
 /// Mask resources rebuilt by recompute_all_trade (0x0057e450) for active players.
 /// Check the trailing CULT tag to verify the LEAD layout (0x00559040).
 fn clear_lead_resource_arrays(
-	a: &mut [u8],
-	b: &mut [u8],
+	original: &mut [u8],
+	resaved: &mut [u8],
 	recs: &[Record],
 	counts: &BiqCounts,
 	player_bits: u32,
@@ -359,30 +359,30 @@ fn clear_lead_resource_arrays(
 	const LEAD_SIZE: usize = 0x159c;
 	const LANDMASS_COUNT_OFF: usize = 0x19c - 0x1c;
 	const ARRAYS_ALLOCATED_OFF: usize = 0x11b4 - 0x1c;
-	for r in recs {
-		if r.tag != *b"LEAD" || r.size != LEAD_SIZE {
+	for record in recs {
+		if record.tag != *b"LEAD" || record.size != LEAD_SIZE {
 			continue;
 		}
-		let data = r.at + 8;
-		let id_a = i32::from_le_bytes(a[data..data + 4].try_into().unwrap());
-		let id_b = i32::from_le_bytes(b[data..data + 4].try_into().unwrap());
+		let data = record.at + 8;
+		let id_a = i32::from_le_bytes(original[data..data + 4].try_into().unwrap());
+		let id_b = i32::from_le_bytes(resaved[data..data + 4].try_into().unwrap());
 		let lm_a = i32::from_le_bytes(
-			a[data + LANDMASS_COUNT_OFF..data + LANDMASS_COUNT_OFF + 4]
+			original[data + LANDMASS_COUNT_OFF..data + LANDMASS_COUNT_OFF + 4]
 				.try_into()
 				.unwrap(),
 		);
 		let lm_b = i32::from_le_bytes(
-			b[data + LANDMASS_COUNT_OFF..data + LANDMASS_COUNT_OFF + 4]
+			resaved[data + LANDMASS_COUNT_OFF..data + LANDMASS_COUNT_OFF + 4]
 				.try_into()
 				.unwrap(),
 		);
-		let alloc_a = a[data + ARRAYS_ALLOCATED_OFF];
-		let alloc_b = b[data + ARRAYS_ALLOCATED_OFF];
+		let alloc_a = original[data + ARRAYS_ALLOCATED_OFF];
+		let alloc_b = resaved[data + ARRAYS_ALLOCATED_OFF];
 		if id_a != id_b || lm_a != lm_b || alloc_a != alloc_b || lm_a < 0 {
 			continue;
 		}
 		let walk = |buf: &[u8]| -> Option<(usize, usize, usize)> {
-			let mut cur = data + r.size;
+			let mut cur = data + record.size;
 			for _ in 0..32 {
 				if cur + 4 > buf.len() {
 					return None;
@@ -407,17 +407,18 @@ fn clear_lead_resource_arrays(
 			}
 			Some((res_start, res_len, cult))
 		};
-		let (Some((start_a, len_a, cult_a)), Some((start_b, len_b, cult_b))) = (walk(a), walk(b))
+		let (Some((start_a, len_a, cult_a)), Some((start_b, len_b, cult_b))) =
+			(walk(original), walk(resaved))
 		else {
-			return Err(format!("LEAD at {:#x}: post-block truncated", r.at));
+			return Err(format!("LEAD at {:#x}: post-block truncated", record.at));
 		};
 		if cult_a != cult_b
-			|| &a[cult_a..cult_a + 8] != b"CULT\x10\x00\x00\x00"
-			|| &b[cult_b..cult_b + 8] != b"CULT\x10\x00\x00\x00"
+			|| &original[cult_a..cult_a + 8] != b"CULT\x10\x00\x00\x00"
+			|| &resaved[cult_b..cult_b + 8] != b"CULT\x10\x00\x00\x00"
 		{
 			return Err(format!(
 				"LEAD at {:#x}: post-block did not land on CULT(0x10)",
-				r.at
+				record.at
 			));
 		}
 		let active_player = (1..32).contains(&id_a) && (player_bits & (1u32 << (id_a as u32))) != 0;
@@ -432,25 +433,29 @@ fn clear_lead_resource_arrays(
 						continue;
 					}
 					let off = start_a + (g * 32 + other as usize) * 3;
-					a[off..off + 3].fill(0);
-					b[off..off + 3].fill(0);
+					original[off..off + 3].fill(0);
+					resaved[off..off + 3].fill(0);
 				}
-				a[spare_base + g] = 0;
-				b[spare_base + g] = 0;
+				original[spare_base + g] = 0;
+				resaved[spare_base + g] = 0;
 			}
 		}
 	}
 	Ok(())
 }
 
-fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &mut Vec<Record>) -> Result<(), String> {
+fn check_tile_unit_slots(
+	original: &mut [u8],
+	resaved: &mut [u8],
+	recs: &mut Vec<Record>,
+) -> Result<(), String> {
 	// map_world_write (0x005d9410) writes the landmass count, WMAP fields (height at +4,
 	// width at +0x18), and WCHR fields before the TILE records in map order.
 	let Some(world) = recs.iter().find(|r| r.tag == *b"WRLD" && r.size == 0xa4) else {
 		return Err("no WRLD(0xa4) map dimensions found".into());
 	};
-	let width = save::u32_at(a, world.at + 8 + 0x18);
-	let height = save::u32_at(a, world.at + 8 + 4);
+	let width = save::u32_at(original, world.at + 8 + 0x18);
+	let height = save::u32_at(original, world.at + 8 + 4);
 	let half_width = width / 2;
 	let tile_count = half_width
 		.checked_mul(height)
@@ -462,8 +467,8 @@ fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &mut Vec<Record>) -> 
 		.filter(|r| r.tag == *b"UNIT" && r.size == 0x1d8)
 		.enumerate()
 	{
-		let x = save::u32_at(a, r.at + 8 + UNIT_X_OFFSET);
-		let y = save::u32_at(a, r.at + 8 + UNIT_Y_OFFSET);
+		let x = save::u32_at(original, r.at + 8 + UNIT_X_OFFSET);
+		let y = save::u32_at(original, r.at + 8 + UNIT_Y_OFFSET);
 		let index = half_width.wrapping_mul(y).wrapping_add((x & 0xffff) / 2) & 0xffff;
 		let head = expected
 			.get_mut(index as usize)
@@ -487,7 +492,7 @@ fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &mut Vec<Record>) -> 
 		*at = end;
 		Ok(())
 	};
-	expect_record(a, b, &mut at, b"WRLD", 0x34)?;
+	expect_record(original, resaved, &mut at, b"WRLD", 0x34)?;
 	let tile_start = at;
 	// tile_write (0x005d9cf0) writes four fixed saved ranges per tile.
 	const TILE_BLOCKS: [(usize, usize); 4] = [(0, 0x24), (0x2c, 0xc), (0x40, 4), (0x4c, 0x80)];
@@ -495,17 +500,17 @@ fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &mut Vec<Record>) -> 
 	for (index, head) in expected.into_iter().enumerate() {
 		let off = at + 8 + TILE_UNIT_OFFSET;
 		for (_, size) in TILE_BLOCKS {
-			expect_record(a, b, &mut at, b"TILE", size)?;
+			expect_record(original, resaved, &mut at, b"TILE", size)?;
 		}
-		let old = save::u32_at(a, off) as i32;
-		let new = save::u32_at(b, off) as i32;
+		let old = save::u32_at(original, off) as i32;
+		let new = save::u32_at(resaved, off) as i32;
 		if new != head || (old >= 0) != (head >= 0) || old < -1 {
 			return Err(format!(
 				"TILE: tile {index} unit slot {old} became {new}, expected {head}"
 			));
 		}
-		a[off..off + 4].fill(0);
-		b[off..off + 4].fill(0);
+		original[off..off + 4].fill(0);
+		resaved[off..off + 4].fill(0);
 	}
 	// The generic savediff scanner can see a TILE header in a city name.
 	// Only let the unset-byte masks use addresses inside the actual map.
@@ -518,79 +523,81 @@ fn check_tile_unit_slots(a: &mut [u8], b: &mut [u8], recs: &mut Vec<Record>) -> 
 }
 
 fn clear_roundtrip_diffs(
-	a: &mut [u8],
-	b: &mut [u8],
+	original: &mut [u8],
+	resaved: &mut [u8],
 	recs: &[Record],
 	defaults: &BiqCounts,
 ) -> Result<(), String> {
-	if a.len() > HEADER_GUID.1 {
-		a[HEADER_GUID.0..=HEADER_GUID.1].fill(0);
-		b[HEADER_GUID.0..=HEADER_GUID.1].fill(0);
+	if original.len() > HEADER_GUID.1 {
+		original[HEADER_GUID.0..=HEADER_GUID.1].fill(0);
+		resaved[HEADER_GUID.0..=HEADER_GUID.1].fill(0);
 	}
 	let Some(game_rec) = recs.iter().find(|r| r.tag == *b"GAME" && r.size == 0x350) else {
 		return Err("no GAME(0x350) record found".into());
 	};
-	let player_bits_a = save::u32_at(a, game_rec.at + 8 + GAME_PLAYER_BITS_OFFSET);
-	let player_bits_b = save::u32_at(b, game_rec.at + 8 + GAME_PLAYER_BITS_OFFSET);
+	let player_bits_a = save::u32_at(original, game_rec.at + 8 + GAME_PLAYER_BITS_OFFSET);
+	let player_bits_b = save::u32_at(resaved, game_rec.at + 8 + GAME_PLAYER_BITS_OFFSET);
 	let player_bits = if player_bits_a == player_bits_b {
 		player_bits_a
 	} else {
 		0
 	};
-	let counts = counts_for_save(a, recs, defaults);
+	let counts = counts_for_save(original, recs, defaults);
 
 	let selected_b = recs
 		.iter()
-		.filter(|r| r.tag == *b"UNIT" && r.size == 0x1d8 && b[r.at + 8 + UNIT_SELECTED_OFFSET] == 1)
+		.filter(|r| {
+			r.tag == *b"UNIT" && r.size == 0x1d8 && resaved[r.at + 8 + UNIT_SELECTED_OFFSET] == 1
+		})
 		.count();
 
-	for r in recs {
+	for record in recs {
 		if let Some((_, _, ranges)) = ROUNDTRIP_RANGES
 			.iter()
-			.find(|(t, s, _)| **t == r.tag && *s == r.size)
+			.find(|(t, s, _)| **t == record.tag && *s == record.size)
 		{
 			for (lo, hi) in *ranges {
-				a[r.at + 8 + lo..=r.at + 8 + hi].fill(0);
-				b[r.at + 8 + lo..=r.at + 8 + hi].fill(0);
+				original[record.at + 8 + lo..=record.at + 8 + hi].fill(0);
+				resaved[record.at + 8 + lo..=record.at + 8 + hi].fill(0);
 			}
 		}
-		if r.tag == *b"GAME" && r.size == 0x350 {
-			let nonce_off = r.at + 8 + GAME_NONCE_OFFSET;
-			if save::u32_at(a, nonce_off) < GAME_NONCE_BOUND
-				&& save::u32_at(b, nonce_off) < GAME_NONCE_BOUND
+		if record.tag == *b"GAME" && record.size == 0x350 {
+			let nonce_off = record.at + 8 + GAME_NONCE_OFFSET;
+			if save::u32_at(original, nonce_off) < GAME_NONCE_BOUND
+				&& save::u32_at(resaved, nonce_off) < GAME_NONCE_BOUND
 			{
-				a[nonce_off..nonce_off + 4].fill(0);
-				b[nonce_off..nonce_off + 4].fill(0);
+				original[nonce_off..nonce_off + 4].fill(0);
+				resaved[nonce_off..nonce_off + 4].fill(0);
 			}
-			let flags_a = save::u32_at(a, r.at + 8 + GAME_FLAGS_OFFSET);
-			let flags_b = save::u32_at(b, r.at + 8 + GAME_FLAGS_OFFSET);
+			let flags_a = save::u32_at(original, record.at + 8 + GAME_FLAGS_OFFSET);
+			let flags_b = save::u32_at(resaved, record.at + 8 + GAME_FLAGS_OFFSET);
 			if flags_a == flags_b && (flags_a & KEEP_RANDOM_STATE) == 0 {
-				let off = r.at + 8 + GAME_RANDOM_OFFSET;
-				a[off..off + 4].fill(0);
-				b[off..off + 4].fill(0);
+				let off = record.at + 8 + GAME_RANDOM_OFFSET;
+				original[off..off + 4].fill(0);
+				resaved[off..off + 4].fill(0);
 			}
-		} else if r.tag == *b"UNIT" && r.size == 0x1d8 {
-			let off = r.at + 8 + UNIT_SELECTED_OFFSET;
-			if a[off] <= 1 && b[off] <= 1 && selected_b <= 1 {
-				a[off] = 0;
-				b[off] = 0;
+		} else if record.tag == *b"UNIT" && record.size == 0x1d8 {
+			let off = record.at + 8 + UNIT_SELECTED_OFFSET;
+			if original[off] <= 1 && resaved[off] <= 1 && selected_b <= 1 {
+				original[off] = 0;
+				resaved[off] = 0;
 			}
-		} else if r.tag == *b"CTZN" && r.size == 0x12c {
-			let data = r.at + 8;
+		} else if record.tag == *b"CTZN" && record.size == 0x12c {
+			let data = record.at + 8;
 			let kind = data + CITIZEN_WORKER_TYPE_OFFSET;
 			let mood = data + CITIZEN_MOOD_OFFSET;
-			if a[data] == 0
-				&& b[data] == 0
-				&& save::u32_at(a, kind) == counts.default_citizen
-				&& save::u32_at(b, kind) == counts.default_citizen
-				&& save::u32_at(b, mood) <= 2
+			if original[data] == 0
+				&& resaved[data] == 0
+				&& save::u32_at(original, kind) == counts.default_citizen
+				&& save::u32_at(resaved, kind) == counts.default_citizen
+				&& save::u32_at(resaved, mood) <= 2
 			{
-				a[mood..mood + 4].fill(0);
-				b[mood..mood + 4].fill(0);
+				original[mood..mood + 4].fill(0);
+				resaved[mood..mood + 4].fill(0);
 			}
 		}
 	}
-	clear_lead_resource_arrays(a, b, recs, &counts, player_bits)
+	clear_lead_resource_arrays(original, resaved, recs, &counts, player_bits)
 }
 
 /// Compares an original saved game against its immediately resaved copy.
@@ -674,7 +681,7 @@ pub fn run(
 	let defaults = default_biq_counts(&base.game)?;
 	let saves_dir = keep.map_or_else(|| base.work.join("resaved"), Path::to_path_buf);
 	std::fs::create_dir_all(&saves_dir).map_err(|e| format!("{}: {e}", saves_dir.display()))?;
-	let o = Options {
+	let options = Options {
 		keep_saves: Some(saves_dir.clone()),
 		unset: true,
 		..base.clone()
@@ -684,11 +691,11 @@ pub fn run(
 		.map(|(_, s)| Job {
 			exe,
 			session: s,
-			options: &o,
+			options: &options,
 			tag: String::new(),
 		})
 		.collect();
-	let reports = play::all(&jobs, o.jobs);
+	let reports = play::all(&jobs, options.jobs);
 	let mut failed = 0usize;
 	let mut passed = Vec::new();
 	for ((stem, s), r) in chosen.iter().zip(&reports) {

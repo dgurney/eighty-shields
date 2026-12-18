@@ -50,32 +50,32 @@ impl CitizenType {
 
 	/// read(file): the record, and the rest skipped.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		r.field_of(&mut self.is_default);
-		let _ = r.field_of(&mut self.name)
-			&& r.field_of(&mut self.civilopedia)
-			&& r.field_of(&mut self.plural);
-		r.field_of(&mut self.required_tech);
-		r.span(&mut *self, original_offset!(CitizenType, "luxury"), 0xc);
-		let _ = r.field_of(&mut self.corruption) && r.field_of(&mut self.construction);
-		self.unread = r.left();
-		r.finish();
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.is_default);
+		let _ = reader.field_of(&mut self.name)
+			&& reader.field_of(&mut self.civilopedia)
+			&& reader.field_of(&mut self.plural);
+		reader.field_of(&mut self.required_tech);
+		reader.span(&mut *self, original_offset!(CitizenType, "luxury"), 0xc);
+		let _ = reader.field_of(&mut self.corruption) && reader.field_of(&mut self.construction);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order, the rates as one as it reads them.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.is_default);
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia);
-		w.one_field(&self.plural);
-		w.one_field(&self.required_tech);
-		w.span(self, original_offset!(CitizenType, "luxury"), 0xc);
-		w.one_field(&self.corruption);
-		w.one_field(&self.construction);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.is_default);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia);
+		writer.one_field(&self.plural);
+		writer.one_field(&self.required_tech);
+		writer.span(self, original_offset!(CitizenType, "luxury"), 0xc);
+		writer.one_field(&self.corruption);
+		writer.one_field(&self.construction);
+		writer.finish();
 	}
 }
 

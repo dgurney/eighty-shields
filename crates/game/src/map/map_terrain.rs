@@ -63,12 +63,13 @@ fn wrapped(map: &Civ3World, x: i32, y: i32, dx: i32, dy: i32) -> Place {
 
 /// Whether a place is on the map; some of the steps ask it of the low words
 /// of its coordinates.
-fn on_map(map: &Civ3World, p: Place) -> bool {
-	p.x >= 0 && p.x < map.width && p.y >= 0 && p.y < map.height
+fn on_map(map: &Civ3World, place: Place) -> bool {
+	place.x >= 0 && place.x < map.width && place.y >= 0 && place.y < map.height
 }
 
-fn on_map16(map: &Civ3World, p: Place) -> bool {
-	((p.x as u32 & 0xffff) as i32) < map.width && ((p.y as u32 & 0xffff) as i32) < map.height
+fn on_map16(map: &Civ3World, place: Place) -> bool {
+	((place.x as u32 & 0xffff) as i32) < map.width
+		&& ((place.y as u32 & 0xffff) as i32) < map.height
 }
 
 /// The offset of the n-th tile around one (neighbor_offset).
@@ -90,30 +91,30 @@ fn at_index(gs: &GameState, index: u32) -> TileRef {
 	gs.scenario.map.tile_unchecked(index as i32)
 }
 
-fn landmass_of(gs: &GameState, t: TileRef) -> u16 {
-	gs.tiles[t].continent() as u16
+fn landmass_of(gs: &GameState, tile: TileRef) -> u16 {
+	gs.tiles[tile].continent() as u16
 }
 
-fn terrain_of(gs: &GameState, t: TileRef) -> i32 {
-	gs.tiles[t].terrain_type()
+fn terrain_of(gs: &GameState, tile: TileRef) -> i32 {
+	gs.tiles[tile].terrain_type()
 }
 
-fn base_of(gs: &GameState, t: TileRef) -> i32 {
-	gs.tiles[t].base_terrain()
+fn base_of(gs: &GameState, tile: TileRef) -> i32 {
+	gs.tiles[tile].base_terrain()
 }
 
-fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water()
+fn is_water(gs: &GameState, tile: TileRef) -> bool {
+	gs.tiles[tile].is_water()
 }
 
 /// The terrain set at the tile, the map's display told at (x, y), or nothing
 /// for -1.
-fn set_terrain(cx: &mut Cx<'_>, t: TileRef, terrain: i32, x: i32, y: i32) {
-	Tile::change_terrain(cx, t, terrain, x, y);
+fn set_terrain(cx: &mut Cx<'_>, tile: TileRef, terrain: i32, x: i32, y: i32) {
+	Tile::change_terrain(cx, tile, terrain, x, y);
 }
 
-fn set_feature(cx: &mut Cx<'_>, t: TileRef, bits: u32) {
-	Tile::set_flags(cx, t, Tile::FEATURES as i32, bits, -1, -1);
+fn set_feature(cx: &mut Cx<'_>, tile: TileRef, bits: u32) {
+	Tile::set_flags(cx, tile, Tile::FEATURES as i32, bits, -1, -1);
 }
 
 fn hilly(terrain: i32) -> bool {
@@ -271,13 +272,13 @@ impl Civ3World {
 			let index = i & 0xffff;
 			i += 1;
 			let seed = cx.gs.scenario.map.seed as u32;
-			let p = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
+			let coords = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
 			rng.state = seed
 				.wrapping_add(index.wrapping_mul(101))
 				.wrapping_add(0x1d9d3);
 			step(&mut rng, 5);
-			let x16 = (p.x as u32 & 0xffff) as i32;
-			let y16 = (p.y as u32 & 0xffff) as i32;
+			let x16 = (coords.x as u32 & 0xffff) as i32;
+			let y16 = (coords.y as u32 & 0xffff) as i32;
 			let corner =
 				|map: &Civ3World, k: i32| wrapped(map, x16, y16, k / 2 - (k & 1), (k + 1) / 2 - 2);
 			let tile = |gs: &GameState| at_index(gs, index);
@@ -317,8 +318,8 @@ impl Civ3World {
 					continue;
 				}
 
-				let odd = p.y as u32 & 1 != 0;
-				let own = at_xy(cx.gs, p.x, p.y);
+				let odd = coords.y as u32 & 1 != 0;
+				let own = at_xy(cx.gs, coords.x, coords.y);
 				let take = |cx: &mut Cx<'_>, q: Place, matched: bool, message: Option<&[u8]>| {
 					let gs = &*cx.gs;
 					if !on_map(&gs.scenario.map, q) {
@@ -452,8 +453,8 @@ impl Civ3World {
 								}
 								let mut plain = 1u8;
 								for n in 0..9 {
-									let o = offset_of(n);
-									let r = wrapped(map, q.x, q.y, o.x, o.y);
+									let offset = offset_of(n);
+									let r = wrapped(map, q.x, q.y, offset.x, offset.y);
 									if !on_map(map, r) {
 										continue;
 									}
@@ -553,12 +554,12 @@ impl Civ3World {
 			{
 				continue;
 			}
-			let p = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
-			let x16 = (p.x as u32 & 0xffff) as i32;
-			let y16 = (p.y as u32 & 0xffff) as i32;
+			let coords = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
+			let x16 = (coords.x as u32 & 0xffff) as i32;
+			let y16 = (coords.y as u32 & 0xffff) as i32;
 			for n in 1..9 {
-				let o = offset_of(n);
-				let q = wrapped(&cx.gs.scenario.map, x16, y16, o.x, o.y);
+				let offset = offset_of(n);
+				let q = wrapped(&cx.gs.scenario.map, x16, y16, offset.x, offset.y);
 				if !on_map(&cx.gs.scenario.map, q) {
 					continue;
 				}
@@ -615,8 +616,8 @@ impl Civ3World {
 	) {
 		let mut rng = Civ3Random::default();
 		let mut around = [0u16; 4];
-		fn region_index(map: &Civ3World, p: Place) -> usize {
-			map.tile_index(p.x, p.y) as usize
+		fn region_index(map: &Civ3World, place: Place) -> usize {
+			map.tile_index(place.x, place.y) as usize
 		}
 		let region_at = |gs: &GameState, p: Place| -> u16 {
 			let map = &gs.scenario.map;
@@ -698,8 +699,8 @@ impl Civ3World {
 				}
 				before = placed;
 				for n in (0..=1).rev() {
-					let o = offset_of(n);
-					let p = wrapped(&gs.scenario.map, x, y, o.x, o.y);
+					let offset = offset_of(n);
+					let p = wrapped(&gs.scenario.map, x, y, offset.x, offset.y);
 					if !on_map(&gs.scenario.map, p)
 						|| !same_land(gs, Place { x, y }, p)
 						|| region_at(gs, p) != region
@@ -841,9 +842,9 @@ impl Civ3World {
 			let index = u32::from(order[(i & 0xffff) as usize]);
 			i += 1;
 			let map = &cx.gs.scenario.map;
-			let p = map.tile_coords(index as i32, FUNCTION);
-			let x16 = (p.x as u32 & 0xffff) as i32;
-			let y16 = (p.y as u32 & 0xffff) as i32;
+			let coords = map.tile_coords(index as i32, FUNCTION);
+			let x16 = (coords.x as u32 & 0xffff) as i32;
+			let y16 = (coords.y as u32 & 0xffff) as i32;
 			let height = map.height;
 			let mut from_middle = height / 2 - y16;
 			from_middle = if from_middle < 0 {
@@ -854,7 +855,7 @@ impl Civ3World {
 			let latitude = checked_div(from_middle * 180, height, FUNCTION);
 			let v = (noise.at(x16, y16) & 0xff) - 0x80;
 			let mut chill = latitude + v * 30 / 256;
-			if is_water(cx.gs, at_xy(cx.gs, p.x, p.y)) {
+			if is_water(cx.gs, at_xy(cx.gs, coords.x, coords.y)) {
 				continue;
 			}
 
@@ -862,8 +863,8 @@ impl Civ3World {
 			let mut near = 0u8;
 			let mut n = 1u32;
 			while (n as u16) < 25 {
-				let o = offset_of((n & 0xffff) as i32);
-				let q = wrapped(map, x16, y16, o.x, o.y);
+				let offset = offset_of((n & 0xffff) as i32);
+				let q = wrapped(map, x16, y16, offset.x, offset.y);
 				if on_map16(map, q) && is_water(cx.gs, at_xy(cx.gs, q.x, q.y)) {
 					near = if (n as u16) < 9 { 2 } else { 1 };
 					break;
@@ -933,11 +934,14 @@ impl Civ3World {
 			if terrain == Tile::JUNGLE || hilly(terrain) || terrain == Tile::MARSH {
 				continue;
 			}
-			let p = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
-			if is_water(cx.gs, at_xy(cx.gs, p.x, p.y)) {
+			let coords = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
+			if is_water(cx.gs, at_xy(cx.gs, coords.x, coords.y)) {
 				continue;
 			}
-			let mut v = noise.at((p.x as u32 & 0xffff) as i32, (p.y as u32 & 0xffff) as i32) & 0xff;
+			let mut v = noise.at(
+				(coords.x as u32 & 0xffff) as i32,
+				(coords.y as u32 & 0xffff) as i32,
+			) & 0xff;
 			if terrain == Tile::PLAINS {
 				v -= 10;
 			}
@@ -954,17 +958,17 @@ impl Civ3World {
 			if terrain_of(cx.gs, at_index(cx.gs, index)) != Tile::MOUNTAINS {
 				continue;
 			}
-			let p = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
-			let x16 = (p.x as u32 & 0xffff) as i32;
-			let y16 = (p.y as u32 & 0xffff) as i32;
+			let coords = cx.gs.scenario.map.tile_coords(index as i32, FUNCTION);
+			let x16 = (coords.x as u32 & 0xffff) as i32;
+			let y16 = (coords.y as u32 & 0xffff) as i32;
 			let mut chance = 0x32u8;
 			let mut n = 0u32;
 			while (n as u16) < 0x31 {
-				let o = offset_of((n & 0xffff) as i32);
+				let offset = offset_of((n & 0xffff) as i32);
 				let ring = n as u16;
 				n += 1;
 				let map = &cx.gs.scenario.map;
-				let q = wrapped(map, x16, y16, o.x, o.y);
+				let q = wrapped(map, x16, y16, offset.x, offset.y);
 				if !on_map16(map, q) {
 					continue;
 				}
@@ -1042,11 +1046,14 @@ impl Civ3World {
 			let index = i;
 			i += 1;
 			let map = &cx.gs.scenario.map;
-			let p = map.tile_coords(index as i32, "map_make_hills");
-			if terrain_of(cx.gs, at_xy(cx.gs, p.x, p.y)) != Tile::GRASSLAND {
+			let coords = map.tile_coords(index as i32, "map_make_hills");
+			if terrain_of(cx.gs, at_xy(cx.gs, coords.x, coords.y)) != Tile::GRASSLAND {
 				continue;
 			}
-			let v = noise.at((p.x as u32 & 0xffff) as i32, (p.y as u32 & 0xffff) as i32) as u8;
+			let v = noise.at(
+				(coords.x as u32 & 0xffff) as i32,
+				(coords.y as u32 & 0xffff) as i32,
+			) as u8;
 			if v > top {
 				continue;
 			}
@@ -1128,9 +1135,9 @@ impl Civ3World {
 				return false;
 			}
 			let map = &gs.scenario.map;
-			let p = map.tile_coords(index as i32, FUNCTION);
-			let x = (p.x as u32 & 0xffff) as i32;
-			let y = (p.y as u32 & 0xffff) as i32;
+			let coords = map.tile_coords(index as i32, FUNCTION);
+			let x = (coords.x as u32 & 0xffff) as i32;
+			let y = (coords.y as u32 & 0xffff) as i32;
 			let ways: u16 = if edges { 4 } else { 8 };
 			let mut d = draw(rng, u32::from(ways)) as u8;
 			let mut k = 0u32;
@@ -1139,8 +1146,8 @@ impl Civ3World {
 				let q = if edges {
 					wrapped(map, x, y, EDGE_DX[d as usize], EDGE_DY[d as usize])
 				} else {
-					let o = offset_of(i32::from(d) + 1);
-					wrapped(map, x, y, o.x, o.y)
+					let offset = offset_of(i32::from(d) + 1);
+					wrapped(map, x, y, offset.x, offset.y)
 				};
 				k += 1;
 				d = d.wrapping_add(1);
@@ -1148,7 +1155,7 @@ impl Civ3World {
 					continue;
 				}
 				let n = at_xy(gs, q.x, q.y);
-				if landmass_of(gs, at_xy(gs, p.x, p.y)) != landmass_of(gs, n) {
+				if landmass_of(gs, at_xy(gs, coords.x, coords.y)) != landmass_of(gs, n) {
 					continue;
 				}
 				let r = region_of(gs, map.tile_index(q.x, q.y) as u32);
@@ -1183,12 +1190,12 @@ impl Civ3World {
 				.expect("the generation's regions");
 			if regions[land as usize] < 0xffff {
 				let index = at(i);
-				let p = gs.scenario.map.tile_coords(index as i32, FUNCTION);
+				let coords = gs.scenario.map.tile_coords(index as i32, FUNCTION);
 				let region = regions[landmass_at(gs, index & 0xffff) as i16 as usize];
 				Civ3World::grow_region(
 					gs,
-					(p.x as u32 & 0xffff) as i32,
-					(p.y as u32 & 0xffff) as i32,
+					(coords.x as u32 & 0xffff) as i32,
+					(coords.y as u32 & 0xffff) as i32,
 					region,
 					Some(&mut around),
 				);
@@ -1235,9 +1242,9 @@ impl Civ3World {
 			set_terrain(cx, at_xy(cx.gs, x, y), terrain, -1, -1);
 		}
 		for n in 1..9 {
-			let o = offset_of(n);
+			let offset = offset_of(n);
 			let map = &cx.gs.scenario.map;
-			let q = wrapped(map, x, y, o.x, o.y);
+			let q = wrapped(map, x, y, offset.x, offset.y);
 			if !on_map(map, q) {
 				continue;
 			}

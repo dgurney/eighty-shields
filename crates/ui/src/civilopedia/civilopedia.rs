@@ -557,15 +557,15 @@ impl Civilopedia {
 		// Each kind's table of its records' entries, -1 for none.
 		let pedia = form_mut(cx, id);
 		pedia.links[PediaItem::CONCEPT_KIND as usize] = None;
-		let s = &cx.gs.scenario;
-		let goods = s.resource_count;
-		let governments = s.government_count;
-		let buildings = s.building_count;
-		let techs = s.tech_count;
-		let jobs = s.worker_job_count;
-		let terrains = s.terrain_count;
-		let unit_types = s.unit_type_count;
-		let civs = s.civilization_count;
+		let scenario = &cx.gs.scenario;
+		let goods = scenario.resource_count;
+		let governments = scenario.government_count;
+		let buildings = scenario.building_count;
+		let techs = scenario.tech_count;
+		let jobs = scenario.worker_job_count;
+		let terrains = scenario.terrain_count;
+		let unit_types = scenario.unit_type_count;
+		let civs = scenario.civilization_count;
 		let pedia = form_mut(cx, id);
 		let table = |pedia: &mut Civilopedia, kind: i32, n: i32, always: bool| {
 			if n != 0 || always {
@@ -624,11 +624,11 @@ impl Civilopedia {
 			+ keys.len() as i32
 			+ 0x14;
 		let mut entries: Vec<Entry> = Vec::with_capacity(count.max(0) as usize);
-		let add = |cx: &mut UiCx<'_>, entries: &mut Vec<Entry>, e: Entry| {
+		let add = |cx: &mut UiCx<'_>, entries: &mut Vec<Entry>, entry: Entry| {
 			if (entries.len() as i32) < count {
-				entries.push(e);
+				entries.push(entry);
 			} else {
-				Entry::destroy(cx, e);
+				Entry::destroy(cx, entry);
 			}
 		};
 		// A section's head: its name's label, its number (Civilopedia's
@@ -696,8 +696,8 @@ impl Civilopedia {
 			add(cx, entries, e);
 		};
 		for i in 0..techs {
-			let t = scenario::tech(cx.gs, i);
-			let (name, key) = (t.name.view().to_vec(), t.civilopedia.view().to_vec());
+			let tech = scenario::tech(cx.gs, i);
+			let (name, key) = (tech.name.view().to_vec(), tech.civilopedia.view().to_vec());
 			record(cx, &mut entries, name.clone(), &key, &|_| {
 				Entry::PediaTechnology(PediaRecordItem::new(
 					civ3_base::vtable!(PEDIA_TECHNOLOGY_VTABLE),
@@ -709,25 +709,34 @@ impl Civilopedia {
 			});
 		}
 		for i in 0..buildings {
-			let b = scenario::building(cx.gs, i);
-			let (name, key) = (b.name.view().to_vec(), b.civilopedia.view().to_vec());
+			let building = scenario::building(cx.gs, i);
+			let (name, key) = (
+				building.name.view().to_vec(),
+				building.civilopedia.view().to_vec(),
+			);
 			record(cx, &mut entries, name, &key, &|cx| {
 				PediaRecordItem::building(cx, i)
 			});
 		}
 		for i in 0..goods {
-			let g = scenario::resource(cx.gs, i);
-			let (name, key) = (g.name.view().to_vec(), g.civilopedia_entry.view().to_vec());
+			let resource = scenario::resource(cx.gs, i);
+			let (name, key) = (
+				resource.name.view().to_vec(),
+				resource.civilopedia_entry.view().to_vec(),
+			);
 			record(cx, &mut entries, name, &key, &|cx| {
 				PediaRecordItem::good(cx, i)
 			});
 		}
 		for i in 0..unit_types {
-			let t = scenario::unit_type(cx.gs, i);
-			if t.base_type != -1 {
+			let prototype = scenario::unit_type(cx.gs, i);
+			if prototype.base_type != -1 {
 				continue;
 			}
-			let (name, key) = (t.name.view().to_vec(), t.civilopedia_entry.view().to_vec());
+			let (name, key) = (
+				prototype.name.view().to_vec(),
+				prototype.civilopedia_entry.view().to_vec(),
+			);
 			record(cx, &mut entries, name.clone(), &key, &|_| {
 				Entry::PediaUnit(PediaRecordItem::new(
 					civ3_base::vtable!(PEDIA_UNIT_VTABLE),
@@ -828,9 +837,9 @@ impl Civilopedia {
 				kind,
 				PediaItem::GREAT_WONDER | PediaItem::IMPROVEMENT | PediaItem::SMALL_WONDER
 			) {
-				let e = form_mut(cx, id).entry_mut(i).entry_mut();
-				icon(&mut e.large_picture, None);
-				icon(&mut e.small_picture, None);
+				let form_data = form_mut(cx, id).entry_mut(i).entry_mut();
+				icon(&mut form_data.large_picture, None);
+				icon(&mut form_data.small_picture, None);
 				continue;
 			}
 			let key = form(cx, id).entry(i).entry().key.view().to_vec();
@@ -840,9 +849,9 @@ impl Civilopedia {
 			if reader.open(cx.es, Some(&icons_at), Some(&section)) {
 				let large = cx.gs.extra_icon(&section, 0).map(<[u8]>::to_vec);
 				let small = cx.gs.extra_icon(&section, 1).map(<[u8]>::to_vec);
-				let e = form_mut(cx, id).entry_mut(i).entry_mut();
-				icon(&mut e.large_picture, large.as_deref());
-				icon(&mut e.small_picture, small.as_deref());
+				let form_data = form_mut(cx, id).entry_mut(i).entry_mut();
+				icon(&mut form_data.large_picture, large.as_deref());
+				icon(&mut form_data.small_picture, small.as_deref());
 			} else {
 				let large = reader.read_line().map(<[u8]>::to_vec);
 				let e = form_mut(cx, id).entry_mut(i).entry_mut();
@@ -922,7 +931,7 @@ mod tests {
 		let mut name = b"The Great Library".to_vec();
 		drop_article(&mut name);
 		assert_eq!(name, b"GREAT LIBRARY");
-		let order = |a: &Entry, b: &Entry| civilopedia_compare(a, b);
+		let order = |entry: &Entry, b: &Entry| civilopedia_compare(entry, b);
 		assert_eq!(order(&named(b"The Wheel", b"A"), &named(b"wheel", b"A")), 0);
 		assert_eq!(
 			order(&named(b"Wheel", b"KEY_A"), &named(b"wheel", b"key_b")),

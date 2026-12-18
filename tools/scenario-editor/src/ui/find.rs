@@ -213,17 +213,22 @@ impl Editor {
 		}
 	}
 
-	pub(crate) fn find_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
-		let mods = e.keystroke.modifiers;
-		let key = e.keystroke.key.as_str();
+	pub(crate) fn find_key(
+		&mut self,
+		event: &KeyDownEvent,
+		window: &mut Window,
+		cx: &mut Context<Self>,
+	) {
+		let mods = event.keystroke.modifiers;
+		let key = event.keystroke.key.as_str();
 		let finder = self.finder.as_mut().unwrap();
-		let n = finder.matches.len();
+		let match_count = finder.matches.len();
 		let active = self.inputs.active;
 		match key {
 			"escape" => self.act(Action::Dismiss, cx),
 			"f" if mods.secondary(cx) => self.inputs.focus(Field::Name),
 			"tab" => {
-				let stops: &[_] = if n > 0 {
+				let stops: &[_] = if match_count > 0 {
 					&[Field::Name, Field::List, Field::Cancel, Field::Accept]
 				} else {
 					&[Field::Name, Field::Cancel]
@@ -233,7 +238,7 @@ impl Editor {
 			"enter" | "space" if key == "enter" || active != Field::Name => {
 				if active == Field::Cancel {
 					self.act(Action::Dismiss, cx)
-				} else if n > 0 {
+				} else if match_count > 0 {
 					self.act(Action::GoToResult, cx)
 				}
 			}
@@ -247,23 +252,23 @@ impl Editor {
 				if let Some(index) = list_target(
 					key,
 					finder.current,
-					n,
+					match_count,
 					(f32::from(height) / 48.).floor().max(1.) as usize,
 				) {
 					finder.select(index);
 				}
 			}
-			_ => self.input_key(e, w, cx),
+			_ => self.input_key(event, window, cx),
 		}
 		cx.notify();
 	}
 	pub(super) fn find_window(&self, height: f32, cx: &mut Context<Self>) -> Div {
 		let finder = self.finder.as_ref().unwrap();
-		let n = finder.matches.len();
+		let match_count = finder.matches.len();
 		let active = self.inputs.active;
 		let list = uniform_list(
 			"map-results",
-			n,
+			match_count,
 			cx.processor(move |v, range: std::ops::Range<usize>, _, cx| {
 				let finder = v.finder.as_ref().unwrap();
 				let world = v.view.as_ref().unwrap().world.as_ref().unwrap();
@@ -348,12 +353,12 @@ impl Editor {
 					.h(px(rows * 48.))
 					.min_h_0()
 					.pr(px(14.))
-					.when(n == 0, |b| {
+					.when(match_count == 0, |b| {
 						let query = self.inputs.field(Field::Name).text.trim();
 						let world = self.view.as_ref().unwrap().world.as_ref().unwrap();
 						b.child(muted(finder.empty_message(query, world)).p(px(8.)))
 					})
-					.when(n > 0, |b| {
+					.when(match_count > 0, |b| {
 						b.child(list).child(scrollbar("map-results-track", base))
 					}),
 			)
@@ -362,10 +367,10 @@ impl Editor {
 				row()
 					.flex_none()
 					.gap(px(8.))
-					.child(muted(if n == 1 {
+					.child(muted(if match_count == 1 {
 						"1 result".into()
 					} else {
-						format!("{n} results")
+						format!("{match_count} results")
 					}))
 					.child(div().flex_1())
 					.child(
@@ -374,7 +379,7 @@ impl Editor {
 							.child("Cancel"),
 					)
 					.child(
-						if n > 0 {
+						if match_count > 0 {
 							primary(cx, "go", Action::GoToResult)
 								.primary_focus(active == Field::Accept)
 						} else {

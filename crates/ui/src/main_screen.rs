@@ -930,21 +930,25 @@ mod tests {
 		let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
 		let screen = cx.ui.console.id;
 		let gui = cx.ui.game_interface();
-		let s = cx.ui.windows.part::<Console>(screen);
+		let console = cx.ui.windows.part::<Console>(screen);
 		let message = |k: u32| {
 			Console::MAP_MESSAGES_OFFSET + k * ConsoleMessage::SIZE + ConsoleMessage::TIMER_OFFSET
 		};
 		let mut expected: Vec<(WindowId, u32, *const EngineTimer)> = vec![
-			(screen, Console::CLICK_TIMER_OFFSET, &s.click_timer),
-			(screen, Console::HOLD_TIMER_OFFSET, &s.hold_timer),
-			(screen, Console::TURN_TIMER_OFFSET, &s.turn_timer),
-			(screen, message(0), &s.console_messages[0].timer),
-			(screen, message(17), &s.console_messages[17].timer),
-			(screen, message(49), &s.console_messages[49].timer),
+			(screen, Console::CLICK_TIMER_OFFSET, &console.click_timer),
+			(screen, Console::HOLD_TIMER_OFFSET, &console.hold_timer),
+			(screen, Console::TURN_TIMER_OFFSET, &console.turn_timer),
+			(screen, message(0), &console.console_messages[0].timer),
+			(screen, message(17), &console.console_messages[17].timer),
+			(screen, message(49), &console.console_messages[49].timer),
 		];
-		let g = cx.ui.windows.part::<GameInterface>(gui);
-		expected.push((gui, GameInterface::TIMER_OFFSET, &g.timer));
-		expected.push((gui, GameInterface::SECOND_TIMER_OFFSET, &g.second_timer));
+		let interface = cx.ui.windows.part::<GameInterface>(gui);
+		expected.push((gui, GameInterface::TIMER_OFFSET, &interface.timer));
+		expected.push((
+			gui,
+			GameInterface::SECOND_TIMER_OFFSET,
+			&interface.second_timer,
+		));
 		for (window, offset, timer) in expected {
 			let found = TimerAt::Window(window, offset)
 				.timer_mut(cx)

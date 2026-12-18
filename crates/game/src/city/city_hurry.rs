@@ -140,16 +140,20 @@ impl City {
 		if r#type == -1 {
 			return false;
 		}
-		let c = &cx.gs.cities[city];
-		let (owner, x, y) = (i32::from(c.owner), i32::from(c.x), i32::from(c.y));
-		let Some(u) = Leader::spawn_unit(cx, owner, r#type, x, y, -1, -1, 0, 0, -1) else {
+		let city_data = &cx.gs.cities[city];
+		let (owner, x, y) = (
+			i32::from(city_data.owner),
+			i32::from(city_data.x),
+			i32::from(city_data.y),
+		);
+		let Some(unit) = Leader::spawn_unit(cx, owner, r#type, x, y, -1, -1, 0, 0, -1) else {
 			return false;
 		};
-		cx.gs.units[u].experience = 0;
+		cx.gs.units[unit].experience = 0;
 		let penalty = cx.gs.scenario.rules.draft_turn_penalty;
-		let c = &mut cx.gs.cities[city];
-		c.draft_count += 1;
-		c.draft_unhappy_turns += penalty;
+		let city_data = &mut cx.gs.cities[city];
+		city_data.draft_count += 1;
+		city_data.draft_unhappy_turns += penalty;
 		let race = race_of(cx.gs, city);
 		City::decrease_population(cx, city, 1, race, false);
 		cx.ui.city_drafted(cx.gs, cx.es);
@@ -286,9 +290,9 @@ impl City {
 			};
 			finish(cx.gs);
 			let owner = owner_of(cx.gs, city);
-			let p = &mut cx.gs.players[owner as usize];
-			let total = p.gold_rest + p.gold_key - gold;
-			(p.gold_key, p.gold_rest) = split_treasury(total);
+			let leader = &mut cx.gs.players[owner as usize];
+			let total = leader.gold_rest + leader.gold_key - gold;
+			(leader.gold_key, leader.gold_rest) = split_treasury(total);
 		}
 		if on_screen(cx, city) {
 			cx.ui.redraw_map();

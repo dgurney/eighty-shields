@@ -688,8 +688,8 @@ pub mod units {
 	}
 
 	impl Stack<'_> {
-		pub fn first(&mut self, gs: &GameState, t: TileRef) -> i32 {
-			let slot = gs.tiles[t].stack_index();
+		pub fn first(&mut self, gs: &GameState, tile: TileRef) -> i32 {
+			let slot = gs.tiles[tile].stack_index();
 			gs.tile_units.get(slot, self.next)
 		}
 		pub fn after(&mut self, gs: &GameState) -> i32 {

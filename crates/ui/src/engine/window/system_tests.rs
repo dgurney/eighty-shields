@@ -87,11 +87,11 @@ fn print_geometry(cx: &mut UiCx<'_>, names: &Names, id: WindowId, out: &mut Stri
 	let (mut x, mut y) = (300, 200);
 	Window::origin_from_screen(cx, id, &mut x, &mut y);
 	writeln!(out, "{n} origin_from_screen {x} {y}").unwrap();
-	let print_rect = |out: &mut String, what: &str, r: UiRect| {
+	let print_rect = |out: &mut String, what: &str, bounds: UiRect| {
 		writeln!(
 			out,
 			"{n} {what} {} {} {} {}",
-			r.left, r.top, r.right, r.bottom
+			bounds.left, bounds.top, bounds.right, bounds.bottom
 		)
 		.unwrap();
 	};
@@ -132,17 +132,17 @@ fn print_order(cx: &UiCx<'_>, names: &Names, what: &str, out: &mut String) {
 }
 
 fn print_children(cx: &UiCx<'_>, names: &Names, id: WindowId, out: &mut String) {
-	let w = cx.ui.windows.window(id);
+	let window = cx.ui.windows.window(id);
 	write!(out, "{} children", names.of(Some(id))).unwrap();
-	for i in 0..w.descendant_count {
-		let child = w.descendants.as_ref().unwrap()[i as usize];
+	for i in 0..window.descendant_count {
+		let child = window.descendants.as_ref().unwrap()[i as usize];
 		write!(out, " {}", names.of(child)).unwrap();
 	}
-	writeln!(out, " capacity {}", w.descendant_capacity).unwrap();
+	writeln!(out, " capacity {}", window.descendant_capacity).unwrap();
 }
 
 fn print_controls(cx: &UiCx<'_>, names: &Names, id: WindowId, what: &str, out: &mut String) {
-	let c = &cx.ui.windows.window(id).controls;
+	let window = &cx.ui.windows.window(id).controls;
 	let control = |node: Option<crate::control_node::ControlNodeRef>| match node {
 		None => "-",
 		Some(node) => match cx.ui.control_nodes.get(node) {
@@ -154,21 +154,21 @@ fn print_controls(cx: &UiCx<'_>, names: &Names, id: WindowId, what: &str, out: &
 	write!(
 		out,
 		"{what} controls count {} index {} first {} cursor {} circle",
-		c.count,
-		c.index,
-		control(c.first),
-		control(c.cursor)
+		window.count,
+		window.index,
+		control(window.first),
+		control(window.cursor)
 	)
 	.unwrap();
-	if let Some(first) = c.first {
+	if let Some(first) = window.first {
 		let mut n = first;
-		for _ in 0..c.count {
+		for _ in 0..window.count {
 			write!(out, " {}", names.of(cx.ui.control_nodes[n].control)).unwrap();
 			n = cx.ui.control_nodes[n].next.unwrap();
 		}
 		write!(out, " back").unwrap();
 		let mut n = first;
-		for _ in 0..c.count {
+		for _ in 0..window.count {
 			write!(out, " {}", names.of(cx.ui.control_nodes[n].control)).unwrap();
 			n = cx.ui.control_nodes[n].previous.unwrap();
 		}

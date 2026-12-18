@@ -764,29 +764,29 @@ mod tests {
 		let _install = install(tree.root());
 		let mut es = EngineState::new();
 		text_reader_global_construct(&mut es);
-		let mut o = String::new();
+		let mut output = String::new();
 		macro_rules! open {
 			($what:expr, $name:expr, $key:expr) => {{
 				let found = u8::from(text_open(&mut es, Some($name), Some($key)));
-				writeln!(o, "open {}: {found}", $what).unwrap();
+				writeln!(output, "open {}: {found}", $what).unwrap();
 			}};
 		}
 		macro_rules! line {
 			() => {{
 				let line = shown(text_read_line(&mut es));
-				writeln!(o, "line: {line}").unwrap();
+				writeln!(output, "line: {line}").unwrap();
 			}};
 		}
 		macro_rules! field {
 			() => {{
 				let field = shown(text_read_field(&mut es));
-				writeln!(o, "field: {field}").unwrap();
+				writeln!(output, "field: {field}").unwrap();
 			}};
 		}
 		open!("t1 ALPHA", b"t1", b"ALPHA");
 		let (name, path) = (es.text_reader.name, es.text_reader.path);
 		writeln!(
-			o,
+			output,
 			"name: {} path: {}",
 			shown(Some(name.view())),
 			shown(Some(path.view()))
@@ -827,38 +827,44 @@ mod tests {
 			("C:", b"C:\\Civ3\\Conquests\\t2.txt"),
 		] {
 			let found = shown(search_path_find(&mut es, name));
-			writeln!(o, "find {what}: {found}").unwrap();
+			writeln!(output, "find {what}: {found}").unwrap();
 		}
 		open!("t3 K", b"t3", b"K");
-		writeln!(o, "path: {}", shown(Some(es.text_reader.path.view()))).unwrap();
+		writeln!(output, "path: {}", shown(Some(es.text_reader.path.view()))).unwrap();
 		line!();
 		search_path_set_folder(&mut es, None);
 		let found = shown(search_path_find(&mut es, b"t3.txt"));
-		writeln!(o, "find t3 again: {found}").unwrap();
-		writeln!(o, "close: {}", text_close(&mut es)).unwrap();
+		writeln!(output, "find t3 again: {found}").unwrap();
+		writeln!(output, "close: {}", text_close(&mut es)).unwrap();
 
 		let mut file = MappedFile::new();
 		let first = file.open(&mut es.search_paths, b"t2.txt").map(|v| v[0]);
 		writeln!(
-			o,
+			output,
 			"mapped: {:?} size {}",
 			first.map(char::from),
 			file.file_size
 		)
 		.unwrap();
 		file.close();
-		writeln!(o, "closed: {}", file.handle == 0xffff_ffff).unwrap();
+		writeln!(output, "closed: {}", file.handle == 0xffff_ffff).unwrap();
 		writeln!(
-			o,
+			output,
 			"missing: {}",
 			file.open(&mut es.search_paths, b"nothing.bin").is_none()
 		)
 		.unwrap();
 		let made = file.create(b"made.bin", 16).map(|view| view[3] = 7);
-		writeln!(o, "created: {} size {}", made.is_some(), file.file_size).unwrap();
+		writeln!(
+			output,
+			"created: {} size {}",
+			made.is_some(),
+			file.file_size
+		)
+		.unwrap();
 		file.close();
 		let byte = file.open(&mut es.search_paths, b"made.bin").map(|v| v[3]);
-		writeln!(o, "reopened: size {} byte3 {byte:?}", file.file_size).unwrap();
+		writeln!(output, "reopened: size {} byte3 {byte:?}", file.file_size).unwrap();
 		file.close();
 
 		let long_line = String::from_utf8(long.clone()).unwrap();
@@ -878,6 +884,6 @@ mod tests {
 			&long_line[..0x1fe],
 			&long_line[0x1fe..],
 		);
-		assert_eq!(o, expected);
+		assert_eq!(output, expected);
 	}
 }

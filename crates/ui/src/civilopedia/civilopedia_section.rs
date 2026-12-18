@@ -282,16 +282,16 @@ impl PediaMenu {
 			list_set_normal_text_style(cx, list, 0x80000000_u32 as i32, -1, 1, 1);
 			list_set_selected_text_style(cx, list, 0x80000000_u32 as i32, -1, 1, 1);
 			list_set_alternate_text_style(cx, list, 0x80000000_u32 as i32, -1, 1, 1);
-			let b = cx.ui.windows.part_mut::<ListBox>(list);
-			b.selected_frame_width = 0;
-			b.selected_text = 0x80005960_u32 as i32;
-			b.row_color = !0;
-			b.selected_tint_percent = 0;
+			let list_box = cx.ui.windows.part_mut::<ListBox>(list);
+			list_box.selected_frame_width = 0;
+			list_box.selected_text = 0x80005960_u32 as i32;
+			list_box.row_color = !0;
+			list_box.selected_tint_percent = 0;
 			Window::set_margin(cx, list, 0);
 			cx.ui.windows.part_mut::<ListBoxBase>(list).gap = 0;
-			let b = cx.ui.windows.part_mut::<ListBox>(list);
-			b.look |= 1;
-			b.selecting = 1;
+			let list_box = cx.ui.windows.part_mut::<ListBox>(list);
+			list_box.look |= 1;
+			list_box.selecting = 1;
 			ListBox::set_selected_pos(cx, list, -1, 1);
 			cx.ui.windows.part_mut::<ListBox>(list).on_select =
 				Some(ListBoxSelect::PediaMenuChoose);

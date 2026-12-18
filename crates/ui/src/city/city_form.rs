@@ -389,9 +389,9 @@ impl CityManagementWindow {
 		// The food eaten, from the left.
 		{
 			let icon = form(cx, id).icons[CityManagementWindow::FOOD_EATEN_ICON].0;
-			let b = form(cx, id).eaten_box;
+			let form_data = form(cx, id).eaten_box;
 			let (w, ih) = sprite_size(cx, icon);
-			let room = b[2] - b[0];
+			let room = form_data[2] - form_data[0];
 			let n = cx.gs.cities[city].yields[0];
 			let mut step = w;
 			if n > 1 && (n as u32 * w as u32) as i32 > room {
@@ -403,8 +403,8 @@ impl CityManagementWindow {
 					cx,
 					icon,
 					surface_of(id),
-					b[0] + at,
-					((b[3] - b[1]) >> 1) - (ih >> 1) + b[1],
+					form_data[0] + at,
+					((form_data[3] - form_data[1]) >> 1) - (ih >> 1) + form_data[1],
 				);
 				k += 1;
 				at += step;
@@ -413,10 +413,10 @@ impl CityManagementWindow {
 		// The surplus, from the right.
 		{
 			let icon = form(cx, id).icons[CityManagementWindow::FOOD_ICON].0;
-			let b = form(cx, id).surplus_box;
+			let form_data = form(cx, id).surplus_box;
 			let (w, ih) = sprite_size(cx, icon);
-			let y = ((b[3] - b[1]) >> 1) - (ih >> 1) - 1;
-			let room = b[2] - b[0];
+			let y = ((form_data[3] - form_data[1]) >> 1) - (ih >> 1) - 1;
+			let room = form_data[2] - form_data[0];
 			let n = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
 			let mut step = w;
 			if n > 1 && (n as u32 * w as u32) as i32 > room {
@@ -431,7 +431,13 @@ impl CityManagementWindow {
 			}
 			let (mut k, mut at) = (0, 0);
 			while k < cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] {
-				draw_sprite(cx, icon, surface_of(id), b[2] - at - w, b[1] + y);
+				draw_sprite(
+					cx,
+					icon,
+					surface_of(id),
+					form_data[2] - at - w,
+					form_data[1] + y,
+				);
 				k += 1;
 				at += step;
 			}
@@ -451,8 +457,8 @@ impl CityManagementWindow {
 		cx.es.temp_str[0] = 0;
 		let city = shown_city(cx, id);
 		let (r#type, order) = {
-			let o = &cx.gs.cities[city].order;
-			(o.r#type, o.id)
+			let current_order = &cx.gs.cities[city].order;
+			(current_order.r#type, current_order.id)
 		};
 		let owner = i32::from(cx.gs.cities[city].owner);
 		if r#type == City::IMPROVEMENT {
@@ -513,11 +519,11 @@ impl CityManagementWindow {
 		if form(cx, id).is_open != 0 {
 			return;
 		}
-		let f = form_mut(cx, id);
-		f.unused_tooltip_state = 0;
-		f.first_unit_row = 0;
-		f.yields_dirty = 0;
-		f.hover_tile = None;
+		let form_data = form_mut(cx, id);
+		form_data.unused_tooltip_state = 0;
+		form_data.first_unit_row = 0;
+		form_data.yields_dirty = 0;
+		form_data.hover_tile = None;
 		// What the screen restores as it closes.
 		let main = cx.ui.console.id;
 		let gui = cx.ui.windows.part::<Console>(main).game_interface.id;
@@ -530,9 +536,9 @@ impl CityManagementWindow {
 		let b = Window::shown(cx, military) != 0;
 		cx.ui.city_form_shift_held = 0;
 		cx.ui.city_form_kept_military_advisor = u8::from(b);
-		let f = form_mut(cx, id);
-		f.opener = opener;
-		f.city = Some(city);
+		let form_data = form_mut(cx, id);
+		form_data.opener = opener;
+		form_data.city = Some(city);
 		CityManagementWindow::center(cx, id);
 		if cx.gs.cities[city].order.r#type == City::UNIT {
 			CityManagementWindow::load_unit_animation(cx, id);
@@ -573,16 +579,20 @@ impl CityManagementWindow {
 		// pressed, and the sound of the mouse over them, for the player's
 		// city; the first picture alone and no sound for another's.
 		let own = controls_city(cx, city);
-		let f = form(cx, id);
+		let form_data = form(cx, id);
 		let buttons = [
-			(f.next_button.id, f.next_pictures),
-			(f.previous_button.id, f.previous_pictures),
-			(f.hurry_button.id, f.hurry_pictures),
-			(f.governor_button.id, f.governor_pictures),
-			(f.production_button.id, f.production_pictures),
+			(form_data.next_button.id, form_data.next_pictures),
+			(form_data.previous_button.id, form_data.previous_pictures),
+			(form_data.hurry_button.id, form_data.hurry_pictures),
+			(form_data.governor_button.id, form_data.governor_pictures),
+			(
+				form_data.production_button.id,
+				form_data.production_pictures,
+			),
 		];
 		// The strategic resources' button: all three pictures for anyone.
-		let (resources, resources_pictures) = (f.resources_button.id, f.resources_pictures);
+		let (resources, resources_pictures) =
+			(form_data.resources_button.id, form_data.resources_pictures);
 		for (button, pictures) in buttons {
 			let b = cx.ui.windows.part_mut::<FlatButton>(button);
 			for k in 0..3 {
@@ -613,13 +623,13 @@ impl CityManagementWindow {
 	/// the player's choice. It returns 1. The original folds the character's
 	/// case, or the key's for a letter, and then reads neither: the keys are
 	/// told apart by `key` alone.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
-		let mut key = a1 as u32;
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, raw_key: i32) -> u32 {
+		let mut key = raw_key as u32;
 		tooltip_hide(cx);
 		let shift = (key >> 16) & 1 != 0;
 		let ctrl = (key >> 17) & 1 != 0;
 		key &= 0xfffcffff;
-		let k = key as i32;
+		let key_code = key as i32;
 		let city = shown_city(cx, id);
 		let screen = cx
 			.ui
@@ -682,7 +692,7 @@ impl CityManagementWindow {
 			0x25 | 0x64 => CityManagementWindow::previous_city(cx, id),
 			0x70..=0x75 => {
 				tooltip_hide(cx);
-				form_mut(cx, id).opener = k;
+				form_mut(cx, id).opener = key_code;
 				CityManagementWindow::close_city_management(cx, id);
 			}
 			0x27 | 0x66 => CityManagementWindow::next_city(cx, id),
@@ -715,8 +725,8 @@ impl CityManagementWindow {
 					// nine emptied.
 					for n in 0..9usize {
 						let (queued, count) = {
-							let c = &cx.gs.cities[city];
-							(c.queue[n], c.queue_count)
+							let city_data = &cx.gs.cities[city];
+							(city_data.queue[n], city_data.queue_count)
 						};
 						let kept = &mut cx.gs.players[screen as usize].kept_queue[n];
 						if (n as i32) < count {
@@ -781,11 +791,11 @@ impl CityManagementWindow {
 					heads = (if size > 15 { 15 } else { size }) + 1;
 				}
 				let left = x - 25 * heads + 0x200;
-				let b = &mut form_mut(cx, id).citizens_box;
-				b[1] = y + 0x1b1;
-				b[0] = left;
-				b[3] = y + 0x1b1 + 0x32;
-				b[2] = left + 2 * (25 * heads + 50);
+				let form_data = &mut form_mut(cx, id).citizens_box;
+				form_data[1] = y + 0x1b1;
+				form_data[0] = left;
+				form_data[3] = y + 0x1b1 + 0x32;
+				form_data[2] = left + 2 * (25 * heads + 50);
 				dispatch::redraw(cx, id);
 			}
 			0x42 => 'building: {
@@ -836,8 +846,8 @@ impl CityManagementWindow {
 	/// citizens, the one under it highlighted with the tile it works and its
 	/// tip; over the rows of the units in the city, the unit's name as a
 	/// tip. It does nothing to the game.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, raw_x: u32, raw_y: u32) {
+		let (x, y) = (raw_x as i32, raw_y as i32);
 		// The units' walk's next slot, in the y parameter's.
 		let mut next = y;
 		let mut tip = UiRect::default();
@@ -889,7 +899,9 @@ impl CityManagementWindow {
 			}
 		}
 		// Whether the point is in the rectangle, its right and bottom out.
-		let inside = |r: &UiRect| x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+		let inside = |bounds: &UiRect| {
+			x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
+		};
 		if inside(&rect(form(cx, id).culture_box)) {
 			enter(cx, 0xf);
 			return;
@@ -1032,10 +1044,10 @@ impl CityManagementWindow {
 			form_mut(cx, id).yields_dirty = 1;
 			if form(cx, id).tip_shown != 0 {
 				tooltip_hide(cx);
-				let f = form_mut(cx, id);
-				f.unused_tooltip_state = 0;
-				f.tip_shown = 0;
-				f.hover_citizen = -1;
+				let form_data = form_mut(cx, id);
+				form_data.unused_tooltip_state = 0;
+				form_data.tip_shown = 0;
+				form_data.hover_citizen = -1;
 			}
 			dispatch::update(cx, id);
 			return;
@@ -1080,7 +1092,7 @@ impl CityManagementWindow {
 					uid = stack.after(cx.gs);
 				}
 			}
-			if let Some(u) = unit {
+			if let Some(unit_ref) = unit {
 				form_mut(cx, id).tip_shown = 1;
 				let font = font_get(cx, 0xc, 0);
 				let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
@@ -1092,10 +1104,10 @@ impl CityManagementWindow {
 				tip.bottom = y - 20 + 0xc;
 				tip.right = x - 20 + w;
 				Window::invalidate(cx, id, &mut tip);
-				let name = if cx.gs.units[u].name[0] != 0 {
-					cx.gs.units[u].name.view().to_vec()
+				let name = if cx.gs.units[unit_ref].name[0] != 0 {
+					cx.gs.units[unit_ref].name.view().to_vec()
 				} else {
-					scenario::unit_type(cx.gs, cx.gs.units[u].r#type)
+					scenario::unit_type(cx.gs, cx.gs.units[unit_ref].r#type)
 						.name
 						.view()
 						.to_vec()
@@ -1110,16 +1122,16 @@ impl CityManagementWindow {
 		if form(cx, id).yields_dirty != 0 {
 			CityManagementWindow::draw_minimap(cx, id);
 			dispatch::update(cx, id);
-			let f = form_mut(cx, id);
-			f.yields_dirty = 0;
-			f.hover_tile = None;
+			let form_data = form_mut(cx, id);
+			form_data.yields_dirty = 0;
+			form_data.hover_tile = None;
 		}
 		if form(cx, id).tip_shown != 0 {
 			tooltip_hide(cx);
-			let f = form_mut(cx, id);
-			f.unused_tooltip_state = 0;
-			f.tip_shown = 0;
-			f.hover_citizen = -1;
+			let form_data = form_mut(cx, id);
+			form_data.unused_tooltip_state = 0;
+			form_data.tip_shown = 0;
+			form_data.hover_citizen = -1;
 		}
 		if form(cx, id).citizens_due != 0 {
 			let colour = clear_colour(cx, id);
@@ -1274,11 +1286,11 @@ impl CityManagementWindow {
 			// The previous button's three pictures then the next's, in two
 			// columns of three; they run on into the next button's array, as
 			// the original's pointer does.
-			let f = form(cx, id);
-			let sprites: Vec<SpriteRef> = f
+			let form_data = form(cx, id);
+			let sprites: Vec<SpriteRef> = form_data
 				.previous_pictures
 				.iter()
-				.chain(f.next_pictures.iter())
+				.chain(form_data.next_pictures.iter())
 				.map(|s| s.0)
 				.collect();
 			let mut sprite = 0;
@@ -1469,42 +1481,42 @@ impl CityManagementWindow {
 				x += 0x2b;
 			}
 		}
-		let f = form(cx, id);
+		let form_data = form(cx, id);
 		let bars: [(&[u8], usize, SpriteRef); 7] = [
 			(
 				STR_ART_CITY_QUEUEBASE,
 				CityManagementWindow::QUEUEBASE_PATH,
-				f.queue_base.0,
+				form_data.queue_base.0,
 			),
 			(
 				STR_ART_CITY_QUEUE_BOX,
 				CityManagementWindow::QUEUE_BOX_PATH,
-				f.queue_box.0,
+				form_data.queue_box.0,
 			),
 			(
 				STR_ART_CITY_QUEUE_BAR,
 				CityManagementWindow::QUEUE_BAR_PATH,
-				f.queue_bar.0,
+				form_data.queue_bar.0,
 			),
 			(
 				STR_ART_CITY_BOTTOM_BAR,
 				CityManagementWindow::BOTTOM_BAR_PATH,
-				f.bottom_bar.0,
+				form_data.bottom_bar.0,
 			),
 			(
 				STR_ART_CITY_BOTTOM_ALPHA,
 				CityManagementWindow::BOTTOM_ALPHA_PATH,
-				f.bottom_alpha.0,
+				form_data.bottom_alpha.0,
 			),
 			(
 				STR_ART_CITY_TOP_BAR,
 				CityManagementWindow::TOP_BAR_PATH,
-				f.top_bar.0,
+				form_data.top_bar.0,
 			),
 			(
 				STR_ART_CITY_TOP_ALPHA,
 				CityManagementWindow::TOP_ALPHA_PATH,
-				f.top_alpha.0,
+				form_data.top_alpha.0,
 			),
 		];
 		for (file, kept, sprite) in bars {
@@ -1663,8 +1675,12 @@ impl CityManagementWindow {
 		let boxed = |cx: &mut UiCx<'_>, reader: &mut TextReader, k: i32, at: [i32; 4]| {
 			region(cx, reader, k, at[0], at[1], at[2] - at[0], at[3] - at[1]);
 		};
-		let f = form(cx, id);
-		let (eaten, surplus, shields) = (f.eaten_box, f.surplus_box, f.shields_box);
+		let form_data = form(cx, id);
+		let (eaten, surplus, shields) = (
+			form_data.eaten_box,
+			form_data.surplus_box,
+			form_data.shields_box,
+		);
 		boxed(cx, reader, 0, eaten);
 		boxed(cx, reader, 1, surplus);
 		{
@@ -1673,23 +1689,32 @@ impl CityManagementWindow {
 			region(cx, reader, 2, mid, t, r - mid, b - t);
 			region(cx, reader, 3, l, t, ((r - l) / 2 + l) - l, b - t);
 		}
-		let f = form(cx, id);
+		let form_data = form(cx, id);
 		let rows = [
-			f.tax_box,
-			f.science_box,
-			f.luxury_box,
-			f.corruption_box,
-			f.food_box,
-			f.shields_stock_box,
+			form_data.tax_box,
+			form_data.science_box,
+			form_data.luxury_box,
+			form_data.corruption_box,
+			form_data.food_box,
+			form_data.shields_stock_box,
 		];
 		for (k, at) in rows.into_iter().enumerate() {
 			boxed(cx, reader, 4 + k as i32, at);
 		}
-		let f = form(cx, id);
+		let form_data = form(cx, id);
 		let signs = [
-			(f.tax_box, f.icons[CityManagementWindow::TAX_ICON].0),
-			(f.science_box, f.icons[CityManagementWindow::SCIENCE_ICON].0),
-			(f.luxury_box, f.icons[CityManagementWindow::LUXURY_ICON].0),
+			(
+				form_data.tax_box,
+				form_data.icons[CityManagementWindow::TAX_ICON].0,
+			),
+			(
+				form_data.science_box,
+				form_data.icons[CityManagementWindow::SCIENCE_ICON].0,
+			),
+			(
+				form_data.luxury_box,
+				form_data.icons[CityManagementWindow::LUXURY_ICON].0,
+			),
 		];
 		for (k, (at, sign)) in signs.into_iter().enumerate() {
 			let (w, h) = sprite_size(cx, sign);
@@ -2104,11 +2129,11 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		(TradeBenefit::Luxury, 0x5b),
 	];
 	let rate = |cx: &UiCx<'_>, kind: TradeBenefit| {
-		let p = player(cx.gs, owner as u32);
+		let leader = player(cx.gs, owner as u32);
 		match kind {
-			TradeBenefit::Tax => p.tax_rate,
-			TradeBenefit::Science => p.science_rate,
-			TradeBenefit::Luxury => p.luxury_rate,
+			TradeBenefit::Tax => leader.tax_rate,
+			TradeBenefit::Science => leader.science_rate,
+			TradeBenefit::Luxury => leader.luxury_rate,
 		}
 	};
 	let commerce =
@@ -2139,16 +2164,20 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	// it.
 	{
 		let w = sprite_size(cx, icon_of(cx, CityManagementWindow::COMMERCE_ICON)).0;
-		let f = form(cx, id);
+		let form_data = form(cx, id);
 		let rows = [
-			(f.tax_box, TradeBenefit::Tax, CityManagementWindow::TAX_ICON),
 			(
-				f.science_box,
+				form_data.tax_box,
+				TradeBenefit::Tax,
+				CityManagementWindow::TAX_ICON,
+			),
+			(
+				form_data.science_box,
 				TradeBenefit::Science,
 				CityManagementWindow::SCIENCE_ICON,
 			),
 			(
-				f.luxury_box,
+				form_data.luxury_box,
 				TradeBenefit::Luxury,
 				CityManagementWindow::LUXURY_ICON,
 			),
@@ -2325,12 +2354,12 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 			text.len() as i32,
 		);
 	}
-	let f = form(cx, id);
+	let form_data = form(cx, id);
 	for b in [
-		f.production_button.id,
-		f.hurry_button.id,
-		f.governor_button.id,
-		f.draft_button.id,
+		form_data.production_button.id,
+		form_data.hurry_button.id,
+		form_data.governor_button.id,
+		form_data.draft_button.id,
 	] {
 		dispatch::redraw(cx, b);
 	}
@@ -2341,8 +2370,8 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	// The production: its picture, its turns, the buttons and the lists, and
 	// its stock of shields.
 	let (r#type, order) = {
-		let o = &cx.gs.cities[city].order;
-		(o.r#type, o.id)
+		let current_order = &cx.gs.cities[city].order;
+		(current_order.r#type, current_order.id)
 	};
 	let production_button = form(cx, id).production_button.id;
 	CityManagementWindow::draw_production_unit(cx, r#type, order, Some(production_button));
@@ -2373,8 +2402,12 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	} else {
 		dispatch::hide(cx, city_view);
 	}
-	let f = form(cx, id);
-	for b in [f.close_button.id, f.next_button.id, f.previous_button.id] {
+	let form_data = form(cx, id);
+	for b in [
+		form_data.close_button.id,
+		form_data.next_button.id,
+		form_data.previous_button.id,
+	] {
 		dispatch::redraw(cx, b);
 	}
 	// The production list and the queue, virtual bases.
@@ -2552,12 +2585,12 @@ pub fn city_management_draw_improvement_icons(
 			mid,
 		);
 	}
-	let b = scenario::building(cx.gs, building);
+	let improvement = scenario::building(cx.gs, building);
 	let (characteristics, required_government, obsolete_by, happy) = (
-		b.characteristics,
-		b.required_government,
-		b.obsolete_by,
-		b.happy,
+		improvement.characteristics,
+		improvement.required_government,
+		improvement.obsolete_by,
+		improvement.happy,
 	);
 	if characteristics & 4 != 0 {
 		if required_government != -1

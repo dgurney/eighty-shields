@@ -64,7 +64,7 @@ impl Gallery {
 		})
 	}
 	fn read(art: &mut Art<'_>, data: &Biq) -> Self {
-		let mut g = Self {
+		let mut gallery = Self {
 			colors: art.colors(),
 			units: art
 				.sheet(r"Art\Units\units_32.pcx")
@@ -84,7 +84,8 @@ impl Gallery {
 			for line in source.split(|&c| c == b'\n').map(<[u8]>::trim_ascii) {
 				if let Some(key) = line.strip_prefix(b"#") {
 					if i == 0 {
-						g.installed
+						gallery
+							.installed
 							.insert(cp1252::to_utf8(&key.to_ascii_uppercase()));
 					}
 					block = match blocks.entry(key.to_ascii_uppercase()) {
@@ -99,7 +100,7 @@ impl Gallery {
 			}
 		}
 		for (key, lines) in blocks {
-			g.files.insert(
+			gallery.files.insert(
 				cp1252::to_utf8(&key),
 				lines.iter().map(|s| cp1252::to_utf8(s)).collect(),
 			);
@@ -127,7 +128,7 @@ impl Gallery {
 					continue;
 				};
 				if sheet.width() >= 65 && row + 1 < sheet.height() / 33 {
-					g.buildings.insert(
+					gallery.buildings.insert(
 						key,
 						picture(
 							image::imageops::crop_imm(sheet, 33, (row + 1) * 33, 32, 32).to_image(),
@@ -149,7 +150,7 @@ impl Gallery {
 					&& path.to_ascii_lowercase().ends_with(b".pcx")
 					&& let Some(path) = vfs::resolve(Scenario::resolve(&mut art.cx, path, false))
 				{
-					g.portraits.insert(
+					gallery.portraits.insert(
 						cp1252::to_utf8(name),
 						Portrait {
 							path,
@@ -159,7 +160,7 @@ impl Gallery {
 				}
 			}
 		}
-		g
+		gallery
 	}
 	pub fn for_data(root: &Path, data: &Biq, path: &Path) -> Self {
 		Self::load(root, data, path).unwrap_or_else(|e| {

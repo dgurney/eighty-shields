@@ -53,15 +53,15 @@ impl Scenario {
 	/// scenario's temporary files removed, no folder, file, path or rules
 	/// file, every section's array null, and then reset by its set-up.
 	pub fn construct_base(cx: &mut Cx<'_>) {
-		let s = &mut cx.gs.scenario;
-		s.io = DataIOBase::new();
-		s.io.vtable = vtable!(SCENARIO_BASE_VTABLE);
-		s.game_setup = ScenarioGameInfo::new();
-		s.rules = Rules::new();
-		for loaded in s.sections_loaded.iter_mut() {
+		let scenario = &mut cx.gs.scenario;
+		scenario.io = DataIOBase::new();
+		scenario.io.vtable = vtable!(SCENARIO_BASE_VTABLE);
+		scenario.game_setup = ScenarioGameInfo::new();
+		scenario.rules = Rules::new();
+		for loaded in scenario.sections_loaded.iter_mut() {
 			*loaded = 0xffff_ffff;
 		}
-		let version = &mut s.version;
+		let version = &mut scenario.version;
 		version.unread = 0;
 		version.reserved = 0;
 		version.major = 12;
@@ -69,37 +69,37 @@ impl Scenario {
 		version.description.assign_padded(b"");
 		version.set_title(civ3_base::literals::image_strings::ANSI_EMPTY.get());
 		remove_temp_files(cx.es);
-		let s = &mut cx.gs.scenario;
-		s.io.fourcc = civ3_base::fourcc(b"BIC ");
-		s.path_changed = 0;
-		s.loaded_from_stream = 0;
-		s.from_saved_game = 0;
-		s.loaded = 0;
-		s.buildings = None;
-		s.cities = None;
-		s.citizens = None;
-		s.colonies = None;
-		s.cultures = None;
-		s.difficulties = None;
-		s.eras = None;
-		s.espionage = None;
-		s.experience = None;
-		s.resources = None;
-		s.governments = None;
-		s.leaders = None;
-		s.unit_types = None;
-		s.civilizations = None;
-		s.start_locations = None;
-		s.techs = None;
-		s.worker_jobs = None;
-		s.terrains = None;
-		s.units = None;
-		s.world_sizes = None;
-		s.flavors = None;
-		s.path[0] = 0;
-		s.file[0] = 0;
-		s.load_path[0] = 0;
-		s.rules_file[0] = 0;
+		let scenario = &mut cx.gs.scenario;
+		scenario.io.fourcc = civ3_base::fourcc(b"BIC ");
+		scenario.path_changed = 0;
+		scenario.loaded_from_stream = 0;
+		scenario.from_saved_game = 0;
+		scenario.loaded = 0;
+		scenario.buildings = None;
+		scenario.cities = None;
+		scenario.citizens = None;
+		scenario.colonies = None;
+		scenario.cultures = None;
+		scenario.difficulties = None;
+		scenario.eras = None;
+		scenario.espionage = None;
+		scenario.experience = None;
+		scenario.resources = None;
+		scenario.governments = None;
+		scenario.leaders = None;
+		scenario.unit_types = None;
+		scenario.civilizations = None;
+		scenario.start_locations = None;
+		scenario.techs = None;
+		scenario.worker_jobs = None;
+		scenario.terrains = None;
+		scenario.units = None;
+		scenario.world_sizes = None;
+		scenario.flavors = None;
+		scenario.path[0] = 0;
+		scenario.file[0] = 0;
+		scenario.load_path[0] = 0;
+		scenario.rules_file[0] = 0;
 		Scenario::reset(cx);
 	}
 

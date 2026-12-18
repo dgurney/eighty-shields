@@ -84,14 +84,14 @@ impl BiqVersion {
 	/// length again, at its place, as the sum of what fwrite wrote of them
 	/// (writer.rs).
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.unused_word);
-		w.one_field(&self.reserved);
-		w.one_field(&self.major);
-		w.one_field(&self.minor);
-		w.one_field(&self.description);
-		w.one_field(&self.title);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.unused_word);
+		writer.one_field(&self.reserved);
+		writer.one_field(&self.major);
+		writer.one_field(&self.minor);
+		writer.one_field(&self.description);
+		writer.one_field(&self.title);
+		writer.finish();
 	}
 }
 
@@ -243,179 +243,186 @@ impl Scenario {
 	/// Whether the file could be opened. Only the mask's first three words
 	/// are read.
 	pub fn write_file(gs: &mut GameState, path: &[u8], mut mask: [u32; 5]) -> bool {
-		let s = &mut *gs.scenario;
+		let scenario = &mut *gs.scenario;
 		// Without LEAD records or a human player, no LEAD section.
-		if s.leader_count <= 0 || s.first_human_player < 0 {
+		if scenario.leader_count <= 0 || scenario.first_human_player < 0 {
 			mask[2] &= !2u32;
 		}
 		let wanted = |word: usize, bits: u32| mask[word] & bits != 0;
 		let Some(mut file) = fopen(path, STR_WB) else {
 			return false;
 		};
-		let f = &mut file;
-		put(f, Scenario::MAGIC_BICQ);
-		put(f, VERSION_TAG);
-		put(f, 1);
-		(s.version.major, s.version.minor) = if wanted(0, 0x800) && gs.expanded_civs.is_some() {
-			expanded::BIQ_VERSION
-		} else if wanted(0, 0x8000) && s.size_choices() > WorldSize::LEGACY_COUNT {
-			WorldSize::BIQ_VERSION
-		} else {
-			(12, 8)
-		};
-		s.version.write(f);
+		let stream = &mut file;
+		put(stream, Scenario::MAGIC_BICQ);
+		put(stream, VERSION_TAG);
+		put(stream, 1);
+		(scenario.version.major, scenario.version.minor) =
+			if wanted(0, 0x800) && gs.expanded_civs.is_some() {
+				expanded::BIQ_VERSION
+			} else if wanted(0, 0x8000) && scenario.size_choices() > WorldSize::LEGACY_COUNT {
+				WorldSize::BIQ_VERSION
+			} else {
+				(12, 8)
+			};
+		scenario.version.write(stream);
 		// The sections the writer writes itself: the tag, the count and each
 		// record.
 		if wanted(0, 1) {
 			section(
-				f,
+				stream,
 				Building::TAG,
-				s.building_count,
-				s.buildings.as_deref(),
+				scenario.building_count,
+				scenario.buildings.as_deref(),
 				Building::write,
 			);
 		}
 		if wanted(0, 2) {
 			section(
-				f,
+				stream,
 				CitizenType::TAG,
-				s.citizen_count,
-				s.citizens.as_deref(),
+				scenario.citizen_count,
+				scenario.citizens.as_deref(),
 				CitizenType::write,
 			);
 		}
 		if wanted(0, 4) {
 			section(
-				f,
+				stream,
 				CulturalOpinion::TAG,
-				s.culture_count,
-				s.cultures.as_deref(),
+				scenario.culture_count,
+				scenario.cultures.as_deref(),
 				CulturalOpinion::write,
 			);
 		}
 		if wanted(0, 8) {
 			section(
-				f,
+				stream,
 				DifficultyLevel::TAG,
-				s.difficulty_count,
-				s.difficulties.as_deref(),
+				scenario.difficulty_count,
+				scenario.difficulties.as_deref(),
 				DifficultyLevel::write,
 			);
 		}
 		if wanted(0, 0x10) {
-			section(f, Era::TAG, s.era_count, s.eras.as_deref(), Era::write);
+			section(
+				stream,
+				Era::TAG,
+				scenario.era_count,
+				scenario.eras.as_deref(),
+				Era::write,
+			);
 		}
 		if wanted(0, 0x20) {
 			section(
-				f,
+				stream,
 				EspionageMission::TAG,
-				s.espionage_count,
-				s.espionage.as_deref(),
+				scenario.espionage_count,
+				scenario.espionage.as_deref(),
 				EspionageMission::write,
 			);
 		}
 		if wanted(0, 0x40) {
 			section(
-				f,
+				stream,
 				ExperienceLevel::TAG,
-				s.experience_count,
-				s.experience.as_deref(),
+				scenario.experience_count,
+				scenario.experience.as_deref(),
 				ExperienceLevel::write,
 			);
 		}
 		if wanted(0, 0x10000) {
 			// FLAV's object writes its count and records itself.
-			put(f, FLAVORS_TAG);
-			if let Some(flavors) = s.flavors.as_mut() {
-				flavors.write(f);
+			put(stream, FLAVORS_TAG);
+			if let Some(flavors) = scenario.flavors.as_mut() {
+				flavors.write(stream);
 			}
 		}
 		if wanted(0, 0x80) {
 			section(
-				f,
+				stream,
 				Resource::TAG,
-				s.resource_count,
-				s.resources.as_deref(),
+				scenario.resource_count,
+				scenario.resources.as_deref(),
 				Resource::write,
 			);
 		}
 		if wanted(0, 0x100) {
 			section(
-				f,
+				stream,
 				GovernmentType::TAG,
-				s.government_count,
-				s.governments.as_deref(),
+				scenario.government_count,
+				scenario.governments.as_deref(),
 				GovernmentType::write,
 			);
 		}
 		if wanted(0, 0x200) {
-			put(f, Rules::TAG);
-			put(f, 1);
-			s.rules.write(f);
+			put(stream, Rules::TAG);
+			put(stream, 1);
+			scenario.rules.write(stream);
 		}
 		if wanted(0, 0x400) {
 			section(
-				f,
+				stream,
 				UnitPrototype::TAG,
-				s.unit_type_count,
-				s.unit_types.as_deref(),
+				scenario.unit_type_count,
+				scenario.unit_types.as_deref(),
 				UnitPrototype::write,
 			);
 		}
 		// The others by their writers, in this order.
 		if wanted(0, 0x800) {
 			if let Some(extra) = &gs.expanded_civs {
-				put(f, expanded::TAG);
-				put(f, 1);
-				extra.write(f);
+				put(stream, expanded::TAG);
+				put(stream, 1);
+				extra.write(stream);
 			}
-			s.write_civilizations(f);
+			scenario.write_civilizations(stream);
 		}
 		if wanted(0, 0x1000) {
-			s.write_techs(f);
+			scenario.write_techs(stream);
 		}
 		if wanted(0, 0x4000) {
-			s.write_worker_jobs(f);
+			scenario.write_worker_jobs(stream);
 		}
 		if wanted(0, 0x2000) {
-			s.write_terrains(f);
+			scenario.write_terrains(stream);
 		}
 		if wanted(0, 0x8000) {
-			s.write_world_sizes(f);
+			scenario.write_world_sizes(stream);
 		}
 		if wanted(1, 0x80) {
-			Scenario::write_world_characteristics(gs, f);
+			Scenario::write_world_characteristics(gs, stream);
 		}
 		if wanted(1, 0x10) {
-			Scenario::write_world_map(gs, f);
+			Scenario::write_world_map(gs, stream);
 		}
 		if wanted(1, 0x40) {
-			Scenario::write_tiles(gs, f);
+			Scenario::write_tiles(gs, stream);
 		}
 		if wanted(1, 0x20) {
-			Scenario::write_continents(gs, f);
+			Scenario::write_continents(gs, stream);
 		}
-		let s = &mut *gs.scenario;
+		let scenario = &mut *gs.scenario;
 		if wanted(1, 4) {
-			s.write_start_locations(f);
+			scenario.write_start_locations(stream);
 		}
 		if wanted(1, 1) {
-			s.write_cities(f);
+			scenario.write_cities(stream);
 		}
 		if wanted(1, 8) {
-			s.write_units(f);
+			scenario.write_units(stream);
 		}
 		if wanted(1, 2) {
-			s.write_colonies(f);
+			scenario.write_colonies(stream);
 		}
 		if wanted(2, 1) {
-			s.write_game_setup(f);
+			scenario.write_game_setup(stream);
 		}
 		if wanted(2, 2) {
-			s.write_leaders(f);
+			scenario.write_leaders(stream);
 		}
-		fflush(f);
-		s.biq_size = ftell(f) as u32;
+		fflush(stream);
+		scenario.biq_size = ftell(stream) as u32;
 		fclose(file);
 		true
 	}

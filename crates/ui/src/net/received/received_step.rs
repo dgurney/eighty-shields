@@ -29,17 +29,17 @@ fn bit_of(cx: &UiCx<'_>, player: usize) -> u32 {
 
 /// The unit's turn (its vtable's ai_take_turn) and, where it is still on the
 /// map, its turn's start.
-fn unit_turn(cx: &mut UiCx<'_>, u: UnitRef) {
-	Unit::ai_take_turn(&mut cx.rules(), u);
-	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+fn unit_turn(cx: &mut UiCx<'_>, unit: UnitRef) {
+	Unit::ai_take_turn(&mut cx.rules(), unit);
+	let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 	if cx.gs.scenario.map.in_bounds(x, y) {
-		Unit::upkeep(&mut cx.rules(), u);
+		Unit::upkeep(&mut cx.rules(), unit);
 	}
 }
 
 /// Whether the unit is on the map.
-fn on_map(cx: &UiCx<'_>, u: UnitRef) -> bool {
-	let unit = &cx.gs.units[u];
+fn on_map(cx: &UiCx<'_>, unit_ref: UnitRef) -> bool {
+	let unit = &cx.gs.units[unit_ref];
 	cx.gs.scenario.map.in_bounds(unit.x, unit.y)
 }
 
@@ -117,17 +117,17 @@ pub fn receive_faction_upkeep(cx: &mut UiCx<'_>) {
 		while k <= cx.gs.unit_list.last {
 			let at = k;
 			k += 1;
-			let Some(u) = find_unit(cx.gs, at) else {
+			let Some(unit) = find_unit(cx.gs, at) else {
 				continue;
 			};
-			if !on_map(cx, u) {
+			if !on_map(cx, unit) {
 				continue;
 			}
-			let owner = cx.gs.units[u].owner as usize;
+			let owner = cx.gs.units[unit].owner as usize;
 			if cx.gs.game.human_players & bit_of(cx, owner) == 0 {
 				continue;
 			}
-			unit_turn(cx, u);
+			unit_turn(cx, unit);
 		}
 		for p in 0..Leader::COUNT as usize {
 			cx.gs.mp_peer.run_sent[p] = 0;
@@ -142,14 +142,14 @@ pub fn receive_faction_upkeep(cx: &mut UiCx<'_>) {
 		while k <= cx.gs.unit_list.last {
 			let at = k;
 			k += 1;
-			let Some(u) = find_unit(cx.gs, at) else {
+			let Some(unit) = find_unit(cx.gs, at) else {
 				continue;
 			};
-			let owner = cx.gs.units[u].owner as usize;
-			if cx.gs.players[owner].id != 0 || !on_map(cx, u) {
+			let owner = cx.gs.units[unit].owner as usize;
+			if cx.gs.players[owner].id != 0 || !on_map(cx, unit) {
 				continue;
 			}
-			unit_turn(cx, u);
+			unit_turn(cx, unit);
 		}
 		for p in 0..Leader::COUNT as usize {
 			let b = bit_of(cx, p);
@@ -173,17 +173,17 @@ pub fn receive_faction_upkeep(cx: &mut UiCx<'_>) {
 		while k <= cx.gs.unit_list.last {
 			let at = k;
 			k += 1;
-			let Some(u) = find_unit(cx.gs, at) else {
+			let Some(unit) = find_unit(cx.gs, at) else {
 				continue;
 			};
 			if cx.gs.mp_peer.moves_held() {
 				continue;
 			}
-			let used = cx.gs.units[u].moves_used;
-			if Unit::max_move_points(cx.gs, u).wrapping_sub(used) > 0 {
+			let used = cx.gs.units[unit].moves_used;
+			if Unit::max_move_points(cx.gs, unit).wrapping_sub(used) > 0 {
 				continue;
 			}
-			send_unit_upkeep(cx, u, 0);
+			send_unit_upkeep(cx, unit, 0);
 		}
 	}
 	if is_multiplayer_host(cx.gs) {
@@ -270,8 +270,8 @@ pub fn take_occupied_cities(cx: &mut UiCx<'_>) {
 			continue;
 		};
 		let (x, y) = {
-			let c = &cx.gs.cities[city];
-			(i32::from(c.x), i32::from(c.y))
+			let city_data = &cx.gs.cities[city];
+			(i32::from(city_data.x), i32::from(city_data.y))
 		};
 		let map = &cx.gs.scenario.map;
 		if !map.in_bounds(x, y) {
@@ -294,13 +294,13 @@ pub fn take_occupied_cities(cx: &mut UiCx<'_>) {
 		let mut by: Option<UnitRef> = None;
 		let owner = i32::from(cx.gs.cities[city].owner);
 		loop {
-			if let Some(u) = find_unit(cx.gs, id) {
-				let o = cx.gs.units[u].owner;
-				if o == owner {
+			if let Some(unit) = find_unit(cx.gs, id) {
+				let owner_id = cx.gs.units[unit].owner;
+				if owner_id == owner {
 					owners = true;
-				} else if o > 0 {
-					taker = o;
-					by = Some(u);
+				} else if owner_id > 0 {
+					taker = owner_id;
+					by = Some(unit);
 				}
 			}
 			// The chain walked inline, as the original's: a slot outside the

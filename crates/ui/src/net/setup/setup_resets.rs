@@ -47,36 +47,36 @@ impl NetSetupWindow {
 /// difficulty 2 and no machines nor address.
 pub fn game_type_reset(cx: &mut UiCx<'_>, fresh: bool) {
 	let world = cx.gs.scenario.map.world;
-	let s = &mut cx.ui.net.mp_setup;
-	s.game_type = mp_setup::SIMULTANEOUS_MOVES;
-	s.game_kind = 0;
+	let setup = &mut cx.ui.net.mp_setup;
+	setup.game_type = mp_setup::SIMULTANEOUS_MOVES;
+	setup.game_kind = 0;
 	if fresh {
-		s.barbarians = world.barbarian_activity;
-		s.landmass = world.final_landmass;
-		s.ocean_coverage = world.final_ocean_coverage;
-		s.temperature = world.final_temperature;
-		s.age = world.final_age;
-		s.world_size = WorldSize::choice(world.world_size);
-		s.seed = civ3_core::timer::milliseconds();
-		s.difficulty = 2;
+		setup.barbarians = world.barbarian_activity;
+		setup.landmass = world.final_landmass;
+		setup.ocean_coverage = world.final_ocean_coverage;
+		setup.temperature = world.final_temperature;
+		setup.age = world.final_age;
+		setup.world_size = WorldSize::choice(world.world_size);
+		setup.seed = civ3_core::timer::milliseconds();
+		setup.difficulty = 2;
 	}
-	s.version_major = *VERSION_MAJOR.get();
-	s.version_minor = VERSION_MINOR;
-	s.version_letter = *VERSION_LETTER.get();
-	s.time_limit = 0;
-	s.victory_points = 50000;
-	s.turn_limit = 0;
+	setup.version_major = *VERSION_MAJOR.get();
+	setup.version_minor = VERSION_MINOR;
+	setup.version_letter = *VERSION_LETTER.get();
+	setup.time_limit = 0;
+	setup.victory_points = 50000;
+	setup.turn_limit = 0;
 	// Its low byte alone, as the original writes it (0x0048495d).
-	s.ai_patrol = (s.ai_patrol & !0xff) | 1;
-	s.victory = [1, 20000, 100000, 0x42, 0x42, 10, 10, 5, 100, 0x19, 1000];
-	s.gold_for_capture = 0;
-	s.aggression = 2;
-	s.rules_file.assign(STR_CONQUESTS_BIQ);
+	setup.ai_patrol = (setup.ai_patrol & !0xff) | 1;
+	setup.victory = [1, 20000, 100000, 0x42, 0x42, 10, 10, 5, 100, 0x19, 1000];
+	setup.gold_for_capture = 0;
+	setup.aggression = 2;
+	setup.rules_file.assign(STR_CONQUESTS_BIQ);
 	if fresh {
-		s.machine_count = 0;
-		s.session_address.chars[0] = 0;
+		setup.machine_count = 0;
+		setup.session_address.chars[0] = 0;
 	}
-	s.load_path.chars[0] = 0;
-	s.turn_timer = 1;
-	s.rules = 0x481df;
+	setup.load_path.chars[0] = 0;
+	setup.turn_timer = 1;
+	setup.rules = 0x481df;
 }

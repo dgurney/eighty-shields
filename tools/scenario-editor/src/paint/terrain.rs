@@ -87,16 +87,16 @@ pub(super) fn apply_terrain(
 		}
 		for &i in tiles {
 			let (target, style, base) = brush(i);
-			let t = cx.gs.scenario.map.tile_unchecked(i as i32);
+			let tile_ref = cx.gs.scenario.map.tile_unchecked(i as i32);
 			let (x, y) = grid.coords(i);
-			Tile::change_terrain(&mut cx, t, target, x, y);
+			Tile::change_terrain(&mut cx, tile_ref, target, x, y);
 			// A planted forest grows over the existing ground, whereas a
 			// pasted forest brings the terrain that clearing it will reveal.
 			if let Some(base) = base {
-				Tile::set_land_base(&mut cx, t, base);
+				Tile::set_land_base(&mut cx, tile_ref, base);
 			}
-			Tile::base_clear_flags(cx.gs, t, Tile::FEATURES as i32, STYLE);
-			Tile::base_set_flags(cx.gs, t, Tile::FEATURES as i32, KEEP | style);
+			Tile::base_clear_flags(cx.gs, tile_ref, Tile::FEATURES as i32, STYLE);
+			Tile::base_set_flags(cx.gs, tile_ref, Tile::FEATURES as i32, KEEP | style);
 		}
 		Civ3World::fix_world(&mut cx);
 		if scatter {
@@ -116,13 +116,13 @@ pub(super) fn apply_terrain(
 		}
 		let mut art = Tiles::new();
 		for i in affected {
-			let t = &cx.gs.tiles[cx.gs.scenario.map.tile_unchecked(i as i32)];
+			let tile_data = &cx.gs.tiles[cx.gs.scenario.map.tile_unchecked(i as i32)];
 			let before = catalog.data.row(b"TILE", i);
-			let new = (t.terrain_bits() >> 8) as u8;
+			let new = (tile_data.terrain_bits() >> 8) as u8;
 			let old = before[34];
 			let previous = number(before, FEATURES) as u32 & STYLE;
 			let features = if tiles.contains(&i) {
-				t.features() & STYLE
+				tile_data.features() & STYLE
 			} else if old != new {
 				0
 			} else {
@@ -132,12 +132,12 @@ pub(super) fn apply_terrain(
 				continue;
 			}
 			changed.insert(i);
-			let r = edit.data.edit(b"TILE", i);
-			r[34] = new;
-			let flags = number(r, FEATURES) as u32;
-			put(r, FEATURES, (flags & !STYLE | features) as i32);
-			if old >> 4 == Tile::VOLCANO as u8 && old != new && r.len() >= 45 {
-				put(r, 41, 0);
+			let edit_box = edit.data.edit(b"TILE", i);
+			edit_box[34] = new;
+			let flags = number(edit_box, FEATURES) as u32;
+			put(edit_box, FEATURES, (flags & !STYLE | features) as i32);
+			if old >> 4 == Tile::VOLCANO as u8 && old != new && edit_box.len() >= 45 {
+				put(edit_box, 41, 0);
 			}
 			let is_water = new >> 4 >= Tile::COAST as u8;
 			if is_water && old >> 4 < Tile::COAST as u8 {
@@ -195,28 +195,30 @@ pub(super) fn apply_terrain(
 		!object.fits_terrain(updated, i)
 	})?;
 	for &i in &changed {
-		let r = edit.data.row(b"TILE", i);
-		let id = number(r, 2);
-		let terrain = catalog.source(b"TERR").row(b"TERR", (r[34] >> 4) as usize);
+		let row_data = edit.data.row(b"TILE", i);
+		let id = number(row_data, 2);
+		let terrain = catalog
+			.source(b"TERR")
+			.row(b"TERR", (row_data[34] >> 4) as usize);
 		if id >= 0 && !allowed(terrain, id) {
 			edit.losses.resources += 1;
 			put(edit.data.edit(b"TILE", i), 2, -1);
 		}
-		for o in Overlay::ALL {
-			if (o.flag().is_some() || o == Overlay::Ruins)
-				&& o.present(edit.data.row(b"TILE", i))
+		for overlay in Overlay::ALL {
+			if (overlay.flag().is_some() || overlay == Overlay::Ruins)
+				&& overlay.present(edit.data.row(b"TILE", i))
 				&& validate_feature(
 					&Catalog {
 						data: &edit.data,
 						defaults: catalog.defaults,
 					},
 					i,
-					o,
+					overlay,
 				)
 				.is_err()
 			{
 				edit.losses.overlays += 1;
-				set_overlay(edit.data.edit(b"TILE", i), o, false, 0);
+				set_overlay(edit.data.edit(b"TILE", i), overlay, false, 0);
 			}
 		}
 	}

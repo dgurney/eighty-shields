@@ -53,16 +53,18 @@ impl NetSetupWindow {
 	/// (0x00496610) Every machine's setup received, not in a scenario or a
 	/// loaded game, nor within 7 s of Launch (MP_NO_EXIT where `tell`).
 	pub fn can_exit(cx: &mut UiCx<'_>, id: WindowId, tell: u8) -> u8 {
-		let s = session(cx, id);
+		let session_data = session(cx, id);
 		let mut ok = true;
 		let mut k = 2;
 		while k <= 8 && ok {
-			if s.ready[k] == 0 && (s.from_save != 0 || s.sends_scenario != 0) {
+			if session_data.ready[k] == 0
+				&& (session_data.from_save != 0 || session_data.sends_scenario != 0)
+			{
 				ok = false;
 			}
 			k += 1;
 		}
-		if launch_timed_out(s) {
+		if launch_timed_out(session_data) {
 			ok = false;
 		} else if ok {
 			return 1;
@@ -79,8 +81,8 @@ impl NetSetupWindow {
 			return true;
 		}
 		for k in 1..=8 {
-			let r = cx.ui.net.record(k);
-			if r.kind == mp_player::REMOTE && r.ready == 0 {
+			let record = cx.ui.net.record(k);
+			if record.kind == mp_player::REMOTE && record.ready == 0 {
 				if tell != 0 {
 					refuse(cx, STR_MP_NOT_EVERYONE_READY);
 				}
@@ -111,11 +113,11 @@ impl NetSetupWindow {
 		}
 		let mut taken = 0u32;
 		for k in 1..=8 {
-			let r = cx.ui.net.record(k);
-			if r.kind != mp_player::REMOTE && r.kind != mp_player::AI {
+			let record = cx.ui.net.record(k);
+			if record.kind != mp_player::REMOTE && record.kind != mp_player::AI {
 				continue;
 			}
-			let p = r.player;
+			let p = record.player;
 			let bit = 1u32 << (p as u32 & 31);
 			if p > 0 && taken & bit != 0 {
 				refuse(cx, STR_MP_TWO_PLAYERS_WITH_SAME_NUMBER);
@@ -179,8 +181,8 @@ impl NetSetupWindow {
 			if k == local {
 				continue;
 			}
-			let r = cx.ui.net.record(k as u32);
-			if r.id != 0 || r.kind == mp_player::REMOTE {
+			let record = cx.ui.net.record(k as u32);
+			if record.id != 0 || record.kind == mp_player::REMOTE {
 				refuse_on(cx, popup, STR_MP_OTHER_PLAYERS_CONNECTED);
 				return false;
 			}

@@ -171,14 +171,14 @@ pub fn alliance_name(cx: &UiCx<'_>, alliance: i32) -> Vec<u8> {
 /// set outside a network game (the original's inlined game_has_debug_bit,
 /// which asks is_multiplayer again and clears the network's bits), or once
 /// the game is over, else the screen's player and those it has met.
-pub fn shown(cx: &mut UiCx<'_>, id: WindowId, p: i32) -> bool {
+pub fn shown(cx: &mut UiCx<'_>, id: WindowId, player: i32) -> bool {
 	if !is_multiplayer(cx.gs) && Game::has_debug_bit(cx.gs, DEBUG_SEE_ALL) {
 		return true;
 	}
 	let sp = cx.ui.screen_player();
 	cx.ui.windows.part::<HistographView>(id).game_over != 0
-		|| p == sp
-		|| cx.gs.players[sp as usize].contact[p as usize] & 1 != 0
+		|| player == sp
+		|| cx.gs.players[sp as usize].contact[player as usize] & 1 != 0
 }
 
 /// A label's text, as the text buffer's check_ptr gives it (the buffer's

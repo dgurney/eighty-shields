@@ -35,9 +35,9 @@ fn convert_installed_older_scenarios() {
 			for (r, old) in converted.rows(b"LEAD").iter().zip(source.rows(b"LEAD")) {
 				assert_eq!(number(r, 4), number(old, 4));
 			}
-			for (r, old) in converted.rows(b"TILE").iter().zip(source.rows(b"TILE")) {
-				assert_eq!(&r[1..6], &old[1..6]);
-				assert_eq!(&r[16..20], &old[16..20]);
+			for (rows, old) in converted.rows(b"TILE").iter().zip(source.rows(b"TILE")) {
+				assert_eq!(&rows[1..6], &old[1..6]);
+				assert_eq!(&rows[16..20], &old[16..20]);
 			}
 			let bytes = converted.bytes();
 			assert_eq!(&bytes[..4], b"BICX");

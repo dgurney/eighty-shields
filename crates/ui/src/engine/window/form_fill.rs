@@ -16,11 +16,11 @@ const THROUGH_PARENT: u32 = 0x80000;
 /// The form's parent that it draws into: one of a drawing surface (slot
 /// 0x120, which a plain window answers false), for a form of flag 0x80000.
 fn drawing_parent(cx: &mut UiCx<'_>, id: WindowId) -> Option<WindowId> {
-	let w = cx.ui.windows.window(id);
-	if w.flags & THROUGH_PARENT == 0 {
+	let window = cx.ui.windows.window(id);
+	if window.flags & THROUGH_PARENT == 0 {
 		return None;
 	}
-	let parent = w.parent?;
+	let parent = window.parent?;
 	dispatch::is_graphic_window(cx, parent).then_some(parent)
 }
 
@@ -33,9 +33,9 @@ impl GraphicWindow {
 				s.fill_rect(calls.es(), Some(&area), colour)
 			});
 		};
-		let w = cx.ui.windows.window(id);
-		let x = area.left as u32 + w.left as u32 + w.area_left as u32;
-		let y = area.top as u32 + w.top as u32 + w.area_top as u32;
+		let window = cx.ui.windows.window(id);
+		let x = area.left as u32 + window.left as u32 + window.area_left as u32;
+		let y = area.top as u32 + window.top as u32 + window.area_top as u32;
 		let a = *area;
 		cx.with_surfaces(SurfaceAt::Form(parent), surface, |calls, parent, s| {
 			parent.copy_area(
@@ -64,9 +64,9 @@ impl GraphicWindow {
 			cx.with_surface(surface, |calls, s| s.clear(calls.es(), colour));
 			return 0;
 		};
-		let w = cx.ui.windows.window(id);
-		let x = w.area_left as u32 + w.left as u32;
-		let y = w.area_top as u32 + w.top as u32;
+		let window = cx.ui.windows.window(id);
+		let x = window.area_left as u32 + window.left as u32;
+		let y = window.area_top as u32 + window.top as u32;
 		let height = surface_height(cx, surface);
 		let width = surface_width(cx, surface);
 		cx.with_surfaces(SurfaceAt::Form(parent), surface, |calls, parent, s| {

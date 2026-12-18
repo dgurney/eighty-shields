@@ -407,8 +407,8 @@ impl Editor {
 		cx: &mut Context<Self>,
 	) {
 		let items = self.menu_items(menu);
-		let n = items.len();
-		let last = n - 1;
+		let item_count = items.len();
+		let last = item_count - 1;
 		let current = item.map(|i| items[i].2);
 		let (start, back) = match key {
 			"left" if let Menu::Submenu(sub) = menu => {
@@ -436,15 +436,15 @@ impl Editor {
 				}
 				return;
 			}
-			"up" => (item.map_or(last, |i| (i + last) % n), true),
-			"down" => (item.map_or(0, |i| (i + 1) % n), false),
+			"up" => (item.map_or(last, |i| (i + last) % item_count), true),
+			"down" => (item.map_or(0, |i| (i + 1) % item_count), false),
 			"home" => (0, false),
 			"end" => (last, true),
 			"pageup" => (item.unwrap_or(last).saturating_sub(10), true),
 			"pagedown" => ((item.unwrap_or(0) + 10).min(last), false),
 			_ if key.chars().count() == 1 => {
-				let start = item.map_or(0, |i| (i + 1) % n);
-				let found = next_enabled(n, start, false, |i| {
+				let start = item.map_or(0, |i| (i + 1) % item_count);
+				let found = next_enabled(item_count, start, false, |i| {
 					let (label, _, action) = items[i];
 					self.enabled(action)
 						&& self
@@ -457,7 +457,7 @@ impl Editor {
 			}
 			_ => return,
 		};
-		let next = next_enabled(n, start, back, |i| self.enabled(items[i].2));
+		let next = next_enabled(item_count, start, back, |i| self.enabled(items[i].2));
 		self.show_menu(menu, next, cx);
 		if !matches!(menu, Menu::Submenu(_))
 			&& let Some(i) = next

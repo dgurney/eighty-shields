@@ -94,12 +94,12 @@ fn edit_group_adds() {
 	use crate::list_box::ListBoxBase;
 	use std::fmt::Write as _;
 
-	fn show(cx: &mut UiCx<'_>, id: WindowId, what: &str, result: u32, o: &mut String) {
+	fn show(cx: &mut UiCx<'_>, id: WindowId, what: &str, result: u32, output: &mut String) {
 		let state = EditGroupState::of(&cx.ui.windows, id);
 		let selected_color = state.selected_color;
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		write!(
-			o,
+			output,
 			"{what} -> {result}: rows {} index {} selected_color {selected_color}:",
 			rows.list.count, rows.list.index
 		)
@@ -108,7 +108,7 @@ fn edit_group_adds() {
 			rows.seek(cx.es, k);
 			let item = rows.list.current(&cx.es.name_nodes).unwrap();
 			write!(
-				o,
+				output,
 				" {}={}/{}",
 				rows.cursor_id(cx.es),
 				String::from_utf8_lossy(rows.cursor_name(cx.es).unwrap()),
@@ -116,15 +116,15 @@ fn edit_group_adds() {
 			)
 			.unwrap();
 		}
-		write!(o, " |").unwrap();
+		write!(output, " |").unwrap();
 		let state = EditGroupState::of(&cx.ui.windows, id);
 		for k in 0..10 {
 			let label = state.default_text[k]
 				.as_deref()
 				.map_or("-".to_string(), |l| String::from_utf8_lossy(l).into_owned());
-			write!(o, " {label}:{}", state.limits[k]).unwrap();
+			write!(output, " {label}:{}", state.limits[k]).unwrap();
 		}
-		writeln!(o).unwrap();
+		writeln!(output).unwrap();
 	}
 
 	let mut es = Box::new(EngineState::new());
@@ -132,23 +132,23 @@ fn edit_group_adds() {
 	let mut ui = Box::new(InterfaceState::new(&mut es));
 	let id = ui.windows.make::<EditGroup>(&mut es).id;
 	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
-	let o = &mut String::new();
+	let output = &mut String::new();
 	EditGroup::construct(cx, id);
-	show(cx, id, "made", 0, o);
+	show(cx, id, "made", 0, output);
 	let r = EditGroupState::add_edit(cx, id, Some(b"Name"), Some(b"Caesar"), 20);
-	show(cx, id, "add", r, o);
+	show(cx, id, "add", r, output);
 	let r = EditGroupState::add_edit(cx, id, Some(b"Leader"), None, 7);
-	show(cx, id, "add", r, o);
+	show(cx, id, "add", r, output);
 	let r = EditGroupState::add_edit(cx, id, Some(b"Title"), Some(b"Emperor"), 12);
-	show(cx, id, "add", r, o);
+	show(cx, id, "add", r, output);
 	for _ in 0..8 {
 		let r = EditGroupState::add_edit(cx, id, Some(b"x"), Some(b"y"), 3);
-		show(cx, id, "fill", r, o);
+		show(cx, id, "fill", r, output);
 	}
 	cx.ui.edit_group_default_selected_color = 0xff00;
 	EditGroupState::close(cx, id);
-	show(cx, id, "reset", 0, o);
+	show(cx, id, "reset", 0, output);
 	let r = EditGroupState::add_edit(cx, id, Some(b"Again"), Some(b"z"), 9);
-	show(cx, id, "add after reset", r, o);
-	assert_eq!(*o, include_str!("expected_group.txt"));
+	show(cx, id, "add after reset", r, output);
+	assert_eq!(*output, include_str!("expected_group.txt"));
 }

@@ -87,8 +87,8 @@ fn race_of(gs: &GameState, player: i32) -> i32 {
 }
 
 /// The art a unit's animation holds, which every unit placed has.
-fn unit_art_of(gs: &GameState, u: UnitRef) -> UnitTypeArtRef {
-	gs.units[u]
+fn unit_art_of(gs: &GameState, unit: UnitRef) -> UnitTypeArtRef {
+	gs.units[unit]
 		.animation
 		.art()
 		.expect("a placed unit's animation has its art")
@@ -227,22 +227,22 @@ impl UnitArtRules for UnitArt {
 
 	fn set_worker_animation(cx: &mut Cx<'_>, unit: UnitRef, job: u32) {
 		let kind = worker_kind(job);
-		let u = &mut cx.gs.units[unit];
-		let a = &mut u.animation;
-		if a.status.current_animation == kind {
+		let unit_data = &mut cx.gs.units[unit];
+		let animation = &mut unit_data.animation;
+		if animation.status.current_animation == kind {
 			return;
 		}
-		if u.has_animation_focus != 0 {
-			a.status.set_required_animation(kind);
+		if unit_data.has_animation_focus != 0 {
+			animation.status.set_required_animation(kind);
 			return;
 		}
-		a.status.current_animation = kind;
-		let info = a.info.expect("a unit's animation has its art");
+		animation.status.current_animation = kind;
+		let info = animation.info.expect("a unit's animation has its art");
 		let frames = cx.es.unit_type_arts[info].anim_length(kind);
 		let r = cx.es.rand.rand() as i32;
-		let a = &mut cx.gs.units[unit].animation;
-		a.frame = civ3_base::x86::checked_rem(r, frames, "UnitArt::set_worker_animation");
-		a.status.set_required_animation(0);
+		let animation = &mut cx.gs.units[unit].animation;
+		animation.frame = civ3_base::x86::checked_rem(r, frames, "UnitArt::set_worker_animation");
+		animation.status.set_required_animation(0);
 	}
 
 	fn clear_worker_animation(gs: &mut GameState, unit: UnitRef) {
@@ -315,35 +315,35 @@ impl UnitArtRules for UnitArt {
 /// queued where their kind is held.
 pub fn update_ai_fortification(cx: &mut Cx<'_>, player: i32) {
 	for id in 0..=cx.gs.unit_list.last {
-		let Some(u) = find_unit(cx.gs, id) else {
+		let Some(unit) = find_unit(cx.gs, id) else {
 			continue;
 		};
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		if owner == cx.ui.screen_player() || owner != player {
 			continue;
 		}
-		if cx.gs.units[u].orders != Unit::FORTIFIED {
+		if cx.gs.units[unit].orders != Unit::FORTIFIED {
 			continue;
 		}
-		let art = unit_art_of(cx.gs, u);
+		let art = unit_art_of(cx.gs, unit);
 		if cx.es.unit_type_arts[art].anim_exists(Animation::FORTIFY as u32) == 0 {
 			continue;
 		}
-		let held = cx.gs.units[u].has_animation_focus != 0;
-		let a = &mut cx.gs.units[u].animation;
-		if a.status.current_animation == Animation::FORTIFY {
+		let held = cx.gs.units[unit].has_animation_focus != 0;
+		let animation = &mut cx.gs.units[unit].animation;
+		if animation.status.current_animation == Animation::FORTIFY {
 			continue;
 		}
 		if held {
-			a.status.required_direction = 3;
-			a.status.set_required_animation(Animation::FORTIFY);
+			animation.status.required_direction = 3;
+			animation.status.set_required_animation(Animation::FORTIFY);
 			continue;
 		}
-		a.status.current_direction = 3;
-		a.status.current_animation = Animation::FORTIFY;
-		let info = a.info.expect("a unit's animation has its art");
-		a.frame = cx.es.unit_type_arts[info].anim_length(Animation::FORTIFY) - 1;
-		a.status.set_required_animation(0);
+		animation.status.current_direction = 3;
+		animation.status.current_animation = Animation::FORTIFY;
+		let info = animation.info.expect("a unit's animation has its art");
+		animation.frame = cx.es.unit_type_arts[info].anim_length(Animation::FORTIFY) - 1;
+		animation.status.set_required_animation(0);
 	}
 }
 
@@ -355,27 +355,27 @@ pub fn update_ai_fortification(cx: &mut Cx<'_>, player: i32) {
 pub fn clear_ai_fortification(cx: &mut Cx<'_>, player: i32) {
 	let mut queued = false;
 	for id in 0..=cx.gs.unit_list.last {
-		let Some(u) = find_unit(cx.gs, id) else {
+		let Some(unit) = find_unit(cx.gs, id) else {
 			continue;
 		};
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		if owner == cx.ui.screen_player() || owner != player {
 			continue;
 		}
-		let held = cx.gs.units[u].has_animation_focus != 0;
-		let a = &mut cx.gs.units[u].animation;
-		if a.status.current_animation != Animation::FORTIFY {
+		let held = cx.gs.units[unit].has_animation_focus != 0;
+		let animation = &mut cx.gs.units[unit].animation;
+		if animation.status.current_animation != Animation::FORTIFY {
 			continue;
 		}
 		if held {
-			a.status.set_required_animation(Animation::IDLE);
+			animation.status.set_required_animation(Animation::IDLE);
 			queued = true;
 			continue;
 		}
-		a.status.current_animation = Animation::IDLE;
-		a.holds_last_frame = 0;
-		a.frame = 1;
-		a.status.set_required_animation(0);
+		animation.status.current_animation = Animation::IDLE;
+		animation.holds_last_frame = 0;
+		animation.frame = 1;
+		animation.status.set_required_animation(0);
 	}
 	if !queued {
 		return;
@@ -391,30 +391,30 @@ pub fn clear_ai_fortification(cx: &mut Cx<'_>, player: i32) {
 /// (bit 12), plays its job's (UnitArt::set_worker_animation).
 pub fn init_unit_animations(cx: &mut Cx<'_>) {
 	for id in 0..=cx.gs.unit_list.last {
-		let Some(u) = find_unit(cx.gs, id) else {
+		let Some(unit) = find_unit(cx.gs, id) else {
 			continue;
 		};
-		let art = unit_art_of(cx.gs, u);
-		if cx.gs.units[u].orders == Unit::FORTIFIED
+		let art = unit_art_of(cx.gs, unit);
+		if cx.gs.units[unit].orders == Unit::FORTIFIED
 			&& cx.es.unit_type_arts[art].anim_exists(Animation::FORTIFY as u32) != 0
-			&& Unit::containing_army(cx.gs, u).is_none()
+			&& Unit::containing_army(cx.gs, unit).is_none()
 		{
-			let a = &mut cx.gs.units[u].animation;
-			a.status.current_animation = Animation::FORTIFY;
-			let info = a.info.expect("a unit's animation has its art");
-			a.frame = cx.es.unit_type_arts[info].anim_length(Animation::FORTIFY) - 1;
-			a.status.set_required_animation(0);
+			let animation = &mut cx.gs.units[unit].animation;
+			animation.status.current_animation = Animation::FORTIFY;
+			let info = animation.info.expect("a unit's animation has its art");
+			animation.frame = cx.es.unit_type_arts[info].anim_length(Animation::FORTIFY) - 1;
+			animation.status.set_required_animation(0);
 			continue;
 		}
-		let job = cx.gs.units[u].job;
+		let job = cx.gs.units[unit].job;
 		if job == -1 {
 			continue;
 		}
-		let r#type = cx.gs.units[u].r#type;
+		let r#type = cx.gs.units[unit].r#type;
 		if scenario::unit_type(cx.gs, r#type).ai_strategies >> 12 & 1 == 0 {
 			continue;
 		}
-		UnitArt::set_worker_animation(cx, u, job as u32);
+		UnitArt::set_worker_animation(cx, unit, job as u32);
 	}
 }
 
@@ -497,11 +497,11 @@ mod tests {
 		out
 	}
 
-	fn assert_loaded(a: &Animation) {
-		assert_eq!(a.art_load_flags, u32::MAX as i32);
-		assert_eq!(a.team_number, 0);
-		assert_eq!(a.holds_art, 1);
-		assert!(a.art().is_some());
+	fn assert_loaded(animation: &Animation) {
+		assert_eq!(animation.art_load_flags, u32::MAX as i32);
+		assert_eq!(animation.team_number, 0);
+		assert_eq!(animation.holds_art, 1);
+		assert!(animation.art().is_some());
 	}
 
 	/// Loads every unit entry from the install's icons file in the first and

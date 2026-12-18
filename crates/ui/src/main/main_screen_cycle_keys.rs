@@ -95,11 +95,11 @@ impl Console {
 				find_city(cx.gs, i)
 			};
 			if let Some(city) = city {
-				let c = &cx.gs.cities[city];
-				if i32::from(c.owner) == screen_player(cx)
-					&& (filter == 0 || (filter == 1 && c.status & 1 != 0))
+				let city_data = &cx.gs.cities[city];
+				if i32::from(city_data.owner) == screen_player(cx)
+					&& (filter == 0 || (filter == 1 && city_data.status & 1 != 0))
 				{
-					let (x, y) = (i32::from(c.x), i32::from(c.y));
+					let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 					Console::center_on(cx, id, x, y, 0, 0);
 					cx.ui.zoom_city = i;
 					cx.ui.windows.part_mut::<Console>(id).render.map_redraw = 1;
@@ -124,18 +124,18 @@ impl Console {
 		let start = cx.gs.units[current].id;
 		let mut i = next_index(start, cx.gs.unit_list.last, back);
 		while i != start {
-			if let Some(u) = find_unit(cx.gs, i)
-				&& cx.gs.units[u].owner == screen_player(cx)
-				&& Unit::can_move(cx.gs, u)
+			if let Some(unit) = find_unit(cx.gs, i)
+				&& cx.gs.units[unit].owner == screen_player(cx)
+				&& Unit::can_move(cx.gs, unit)
 			{
 				let current = screen(cx, id)
 					.current_unit_holder
 					.current_unit
 					.expect("the selected unit");
 				if filter == 0
-					|| (filter == 1 && cx.gs.units[u].r#type == cx.gs.units[current].r#type)
+					|| (filter == 1 && cx.gs.units[unit].r#type == cx.gs.units[current].r#type)
 				{
-					Console::set_active_unit(cx, id, Some(u), 0);
+					Console::set_active_unit(cx, id, Some(unit), 0);
 					return;
 				}
 			}
@@ -143,19 +143,19 @@ impl Console {
 		}
 	}
 
-	/// The group's move of `u` (with Ctrl, `ctrl`: J or X), its command's
+	/// The group's move of `unit` (with Ctrl, `ctrl`: J or X), its command's
 	/// result: an air unit's rebase, else its go-to.
-	pub fn group_move(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef, ctrl: u8) -> u8 {
-		let unit_class = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
-		let s = cx.ui.windows.part_mut::<Console>(id);
-		s.joining = 1;
-		s.joining_ctrl = ctrl;
+	pub fn group_move(cx: &mut UiCx<'_>, id: WindowId, unit: UnitRef, ctrl: u8) -> u8 {
+		let unit_class = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
+		let console = cx.ui.windows.part_mut::<Console>(id);
+		console.joining = 1;
+		console.joining_ctrl = ctrl;
 		let command = if unit_class == UnitPrototype::AIR {
 			UnitPrototype::REBASE_MISSION
 		} else {
 			0x10
 		};
-		let done = Console::issue_command(cx, id, command, Some(u));
+		let done = Console::issue_command(cx, id, command, Some(unit));
 		cx.ui.windows.part_mut::<Console>(id).joining = 0;
 		done
 	}
@@ -188,8 +188,8 @@ impl Console {
 	/// 0x20 and is disallowed in anarchy or when already mobilized.
 	pub fn m_key(cx: &mut UiCx<'_>, id: WindowId) {
 		let player = screen(cx, id).screen_player;
-		let p = &cx.gs.players[player as usize];
-		if p.government == cx.gs.scenario.transition_government || p.mobilized == 1 {
+		let leader = &cx.gs.players[player as usize];
+		if leader.government == cx.gs.scenario.transition_government || leader.mobilized == 1 {
 			return;
 		}
 		if !Leader::has_tech_flag(cx.gs, player, 0x20) {

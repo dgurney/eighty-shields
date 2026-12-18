@@ -146,7 +146,7 @@ impl Renderer {
 
 	fn draw(&self, layout: Layout, width: i32, height: i32) {
 		let renderer = self.renderer.as_ptr();
-		let r = layout.rect(width, height);
+		let rect = layout.rect(width, height);
 		let source = self.texture.unwrap().as_ptr();
 		#[cfg(target_os = "emscripten")]
 		let source = if let Some(target) = self.upscaled {
@@ -161,10 +161,10 @@ impl Renderer {
 			source
 		};
 		let dst = SDL_FRect {
-			x: r.left as f32,
-			y: r.top as f32,
-			w: r.width() as f32,
-			h: r.height() as f32,
+			x: rect.left as f32,
+			y: rect.top as f32,
+			w: rect.width() as f32,
+			h: rect.height() as f32,
 			..SDL_FRect::default()
 		};
 		unsafe {

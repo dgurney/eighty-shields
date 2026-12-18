@@ -151,9 +151,9 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 	let form = cx.ui.city_management.id;
 	let governor = cx.ui.governor.id;
 	{
-		let f = cx.ui.windows.part_mut::<CityManagementWindow>(form);
-		f.section_labels[CityManagementWindow::TURN_LABEL] = Some(b"turn".to_vec());
-		f.section_labels[CityManagementWindow::TURNS_LABEL] = Some(b"turns".to_vec());
+		let city_form = cx.ui.windows.part_mut::<CityManagementWindow>(form);
+		city_form.section_labels[CityManagementWindow::TURN_LABEL] = Some(b"turn".to_vec());
+		city_form.section_labels[CityManagementWindow::TURNS_LABEL] = Some(b"turns".to_vec());
 	}
 	let background = cx
 		.ui
@@ -182,14 +182,19 @@ fn run(cx: &mut UiCx<'_>) -> Vec<Out> {
 					orders.line(line);
 				}
 			};
-			for t in 0..cx.gs.scenario.unit_type_count {
-				if City::can_build_unit(cx.gs, city, t, true, false) {
-					order(&mut cx, format!("u{t}"), t, City::UNIT);
+			for unit_type in 0..cx.gs.scenario.unit_type_count {
+				if City::can_build_unit(cx.gs, city, unit_type, true, false) {
+					order(&mut cx, format!("u{unit_type}"), unit_type, City::UNIT);
 				}
 			}
-			for b in 0..cx.gs.scenario.building_count {
-				if City::can_build_improvement(cx.gs, city, b, false) {
-					order(&mut cx, format!("b{b}"), b, City::IMPROVEMENT);
+			for building_id in 0..cx.gs.scenario.building_count {
+				if City::can_build_improvement(cx.gs, city, building_id, false) {
+					order(
+						&mut cx,
+						format!("b{building_id}"),
+						building_id,
+						City::IMPROVEMENT,
+					);
 				}
 			}
 			for k in 0..=cx.gs.cities[city].citizens.last {
@@ -294,17 +299,17 @@ fn cities_state(cx: &UiCx<'_>, out: &mut Out) {
 		let Some(city) = find_city(cx.gs, id) else {
 			continue;
 		};
-		let c = &cx.gs.cities[city];
+		let city_data = &cx.gs.cities[city];
 		let mut line = format!(
 			"c{id} o{} g{} n{} f{} y",
-			c.owner, c.governor, c.build_never, c.build_often
+			city_data.owner, city_data.governor, city_data.build_never, city_data.build_often
 		);
-		for y in c.yields {
+		for y in city_data.yields {
 			line += &format!(" {y}");
 		}
 		line += " z";
-		for k in 0..=c.citizens.last {
-			if let Some(z) = c.citizens.object(k) {
+		for k in 0..=city_data.citizens.last {
+			if let Some(z) = city_data.citizens.object(k) {
 				let z = &cx.gs.citizens[z];
 				line += &format!(" {k}:{}/{}/{}", z.worker_type, z.tile, z.mood);
 			}
@@ -373,8 +378,12 @@ fn draw(cx: &mut UiCx<'_>, save: &str, slot: i32) -> Option<String> {
 	let stocks = pixels_digest(cx, at);
 	clear(cx);
 	let (x, y, owner) = {
-		let c = &cx.gs.cities[city];
-		(i32::from(c.x), i32::from(c.y), i32::from(c.owner))
+		let city_data = &cx.gs.cities[city];
+		(
+			i32::from(city_data.x),
+			i32::from(city_data.y),
+			i32::from(city_data.owner),
+		)
 	};
 	for (k, (dx, dy)) in YIELD_TILES.into_iter().enumerate() {
 		let (tx, ty) = (x + dx, y + dy);
@@ -388,8 +397,8 @@ fn draw(cx: &mut UiCx<'_>, save: &str, slot: i32) -> Option<String> {
 	let yields = pixels_digest(cx, at);
 	clear(cx);
 	let (r#type, id) = {
-		let o = &cx.gs.cities[city].order;
-		(o.r#type, o.id)
+		let order = &cx.gs.cities[city].order;
+		(order.r#type, order.id)
 	};
 	if r#type == City::UNIT {
 		CityManagementWindow::load_unit_animation(cx, form);

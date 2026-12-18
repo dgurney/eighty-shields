@@ -333,14 +333,14 @@ impl Entry {
 	/// paragraphs, or its description's where its second page is shown and
 	/// it has one.
 	pub fn concept_display(cx: &mut UiCx<'_>, place: i32) {
-		let p = Page::new(cx);
-		p.head(cx, place, GREEN, 0x43);
-		p.plain_blue_links(cx);
-		p.read_texts(cx, place);
+		let page = Page::new(cx);
+		page.head(cx, place, GREEN, 0x43);
+		page.plain_blue_links(cx);
+		page.read_texts(cx, place);
 		if Page::describes(cx, place) {
-			p.more_paragraphs(cx, place, 0x36);
+			page.more_paragraphs(cx, place, 0x36);
 		} else {
-			p.text_paragraphs(cx, place, false, 0x36);
+			page.text_paragraphs(cx, place, false, 0x36);
 		}
 	}
 
@@ -377,16 +377,16 @@ impl Entry {
 	/// The invalid entry's page (0x004d6e50): no picture, its name two
 	/// pixels higher, and both its texts, one under the other.
 	pub fn invalid_display(cx: &mut UiCx<'_>, place: i32) {
-		let p = Page::new(cx);
-		p.bar(cx, place);
-		p.title(cx, place, GREEN, 0x41);
-		p.plain_blue_links(cx);
-		p.read_texts(cx, place);
+		let page = Page::new(cx);
+		page.bar(cx, place);
+		page.title(cx, place, GREEN, 0x41);
+		page.plain_blue_links(cx);
+		page.read_texts(cx, place);
 		let (lines, count) = {
 			let e = entry(cx, place);
 			(e.lines.clone(), e.line_count)
 		};
-		let mut y = p.paragraphs_from(cx, lines.as_deref(), count, 0x36, 0x77, false);
+		let mut y = page.paragraphs_from(cx, lines.as_deref(), count, 0x36, 0x77, false);
 		if entry(cx, place).line_count != 0 {
 			y += 0x14;
 		}
@@ -394,7 +394,7 @@ impl Entry {
 			let e = entry(cx, place);
 			(e.more_lines.clone(), e.more_count)
 		};
-		p.paragraphs_from(cx, more.as_deref(), more_count, 0x36, y, false);
+		page.paragraphs_from(cx, more.as_deref(), more_count, 0x36, y, false);
 	}
 
 	/// Its pictures (0x004d7110, 0x004d7150): a black square of the

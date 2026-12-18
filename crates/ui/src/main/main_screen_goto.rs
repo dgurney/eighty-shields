@@ -87,14 +87,18 @@ impl Console {
 	/// path.
 	pub fn draw_goto_path(cx: &mut UiCx<'_>, id: WindowId, to_x: i32, to_y: i32) -> i32 {
 		let mut cost = -1;
-		let s = screen(cx, id);
-		if to_x == s.drag[0] && to_y == s.drag[1] {
+		let screen_data = screen(cx, id);
+		if to_x == screen_data.drag[0] && to_y == screen_data.drag[1] {
 			return -1;
 		}
-		let Some(current) = s.current_unit_holder.current_unit else {
+		let Some(current) = screen_data.current_unit_holder.current_unit else {
 			return -1;
 		};
-		let (from_x, from_y, player) = (s.drag[0], s.drag[1], s.screen_player);
+		let (from_x, from_y, player) = (
+			screen_data.drag[0],
+			screen_data.drag[1],
+			screen_data.screen_player,
+		);
 		let first = PathManager::compute_path(
 			&mut cx.rules(),
 			from_x,
@@ -122,15 +126,17 @@ impl Console {
 			let (dx, dy) = neighbor_offset(step);
 			let map = &cx.gs.scenario.map;
 			let (nx, ny) = (map.wrap_x(x + dx), map.wrap_y(y + dy));
-			let s = screen(cx, id);
-			if s.tile_on_screen(cx.gs, x, y, 0, 0) || s.tile_on_screen(cx.gs, nx, ny, 0, 0) {
+			let screen_data = screen(cx, id);
+			if screen_data.tile_on_screen(cx.gs, x, y, 0, 0)
+				|| screen_data.tile_on_screen(cx.gs, nx, ny, 0, 0)
+			{
 				let (px1, py1) = Console::tile_to_point(cx, id, x, y);
 				let (px2, py2) = Console::tile_to_point(cx, id, nx, ny);
 				draw_step(cx, id, px1, py1, px2, py2);
 			}
 			(x, y) = (nx, ny);
-			let s = screen(cx, id);
-			if nx == s.drag[0] && ny == s.drag[1] {
+			let screen_data = screen(cx, id);
+			if nx == screen_data.drag[0] && ny == screen_data.drag[1] {
 				return cost;
 			}
 		}
@@ -204,9 +210,9 @@ impl Console {
 		if cost < 0 {
 			return;
 		}
-		let s = screen(cx, id);
-		let (drag_x, drag_y) = (s.drag[2], s.drag[3]);
-		let u = s
+		let screen_data = screen(cx, id);
+		let (drag_x, drag_y) = (screen_data.drag[2], screen_data.drag[3]);
+		let u = screen_data
 			.current_unit_holder
 			.current_unit
 			.expect("the selected unit, whose path was drawn");

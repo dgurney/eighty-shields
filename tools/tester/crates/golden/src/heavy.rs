@@ -186,14 +186,14 @@ fn write_whole(path: &Path, text: &str) -> std::io::Result<()> {
 	std::fs::rename(&tmp, path)
 }
 
-fn register(dir: &Path, e: &Entry) {
+fn register(dir: &Path, entry: &Entry) {
 	use std::os::unix::fs::DirBuilderExt;
 	std::fs::DirBuilder::new()
 		.recursive(true)
 		.mode(0o700)
 		.create(dir)
 		.expect("cannot make the heavy lock's register");
-	write_whole(&dir.join(e.pid.to_string()), &e.text())
+	write_whole(&dir.join(entry.pid.to_string()), &entry.text())
 		.expect("cannot write to the heavy lock's register");
 }
 
@@ -1260,7 +1260,7 @@ mod tests {
 
 	#[test]
 	fn a_run_ends_only_when_a_limit_holds_for_every_recent_sample() {
-		let l = Limits {
+		let limits = Limits {
 			memory_floor_kib: 3_000_000,
 			pressure: 40.0,
 			disk_floor_kib: 0,
@@ -1269,16 +1269,16 @@ mod tests {
 			available_kib: Some(available),
 			pressure: Some(pressure),
 		};
-		assert_eq!(verdict(&l, &[s(1, 90.0), s(1, 90.0)]), None);
+		assert_eq!(verdict(&limits, &[s(1, 90.0), s(1, 90.0)]), None);
 		assert_eq!(
 			verdict(
-				&l,
+				&limits,
 				&[s(2_000_000, 0.0), s(5_000_000, 0.0), s(2_000_000, 0.0)]
 			),
 			None
 		);
 		let low = verdict(
-			&l,
+			&limits,
 			&[
 				s(9_000_000, 0.0),
 				s(2_900_000, 0.0),
@@ -1292,14 +1292,14 @@ mod tests {
 			"{low}"
 		);
 		let pressed = verdict(
-			&l,
+			&limits,
 			&[s(9_000_000, 41.0), s(9_000_000, 60.0), s(9_000_000, 70.5)],
 		)
 		.unwrap();
 		assert!(pressed.contains("41.0, 60.0, 70.5 %"), "{pressed}");
 		assert_eq!(
 			verdict(
-				&l,
+				&limits,
 				&[s(9_000_000, 41.0), s(9_000_000, 30.0), s(9_000_000, 70.5)]
 			),
 			None
@@ -1309,7 +1309,7 @@ mod tests {
 			available_kib: None,
 			pressure: None,
 		};
-		assert_eq!(verdict(&l, &[unread; 3]), None);
+		assert_eq!(verdict(&limits, &[unread; 3]), None);
 		let off = Limits {
 			memory_floor_kib: 0,
 			pressure: 0.0,

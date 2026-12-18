@@ -66,8 +66,13 @@ pub(crate) fn onto_grid(x: i32, y: i32) -> (i32, i32) {
 /// The map's place on the screen (map_screen_rect, the map renderer's
 /// area): left, top, right and bottom.
 fn map_rect(gs: &GameState) -> (i32, i32, i32, i32) {
-	let r = &gs.scenario.map.renderer;
-	(r.area_left, r.area_top, r.area_right, r.area_bottom)
+	let renderer = &gs.scenario.map.renderer;
+	(
+		renderer.area_left,
+		renderer.area_top,
+		renderer.area_right,
+		renderer.area_bottom,
+	)
 }
 
 impl Console {
@@ -118,8 +123,14 @@ impl Console {
 
 	/// Whether the unit's tile is shown, `margin` tiles inside the tiles
 	/// shown.
-	pub fn unit_on_screen(&self, gs: &GameState, u: UnitRef, margin_x: i32, margin_y: i32) -> bool {
-		let (x, y) = (gs.units[u].x, gs.units[u].y);
+	pub fn unit_on_screen(
+		&self,
+		gs: &GameState,
+		unit: UnitRef,
+		margin_x: i32,
+		margin_y: i32,
+	) -> bool {
+		let (x, y) = (gs.units[unit].x, gs.units[unit].y);
 		self.tile_on_screen(gs, x, y, margin_x, margin_y)
 	}
 
@@ -129,9 +140,9 @@ impl Console {
 	pub fn pixel_to_tile(cx: &mut UiCx<'_>, id: WindowId, sx: i32, sy: i32) -> (i32, i32, bool) {
 		let hh = tile_height(cx.gs) / 2;
 		let hw = tile_width(cx.gs) / 2;
-		let s = screen(cx, id);
-		let px = (s.scroll_x + sx) * hh;
-		let py = (s.scroll_y + sy) * hw;
+		let screen_data = screen(cx, id);
+		let px = (screen_data.scroll_x + sx) * hh;
+		let py = (screen_data.scroll_y + sy) * hw;
 		let cell = 2 * hw * hh;
 		let mid = cell / 2;
 		let mut a = mid - py + px;
@@ -198,10 +209,10 @@ impl Console {
 		let map = &cx.gs.scenario.map;
 		let (left, top, right, bottom) = map_rect(cx.gs);
 		let (wraps, map_w, map_h) = (map.wrap_flags, map.width, map.height);
-		let s = screen_mut(cx, id);
-		let (old_x, old_y) = (s.scroll_x, s.scroll_y);
-		s.scroll_x = px;
-		s.scroll_y = py;
+		let screen = screen_mut(cx, id);
+		let (old_x, old_y) = (screen.scroll_x, screen.scroll_y);
+		screen.scroll_x = px;
+		screen.scroll_y = py;
 		// The map's size in pixels.
 		let map_width = (tw / 2) * map_w;
 		let map_height = (th / 2) * map_h;
@@ -212,46 +223,46 @@ impl Console {
 		if !city_open {
 			if wraps & Civ3World::WRAPS_X == 0 {
 				let last = left - right + map_width;
-				s.scroll_x = s.scroll_x.min(last).max(tw / 2);
-			} else if s.scroll_x < 0 {
-				s.scroll_x += map_width;
-			} else if s.scroll_x > map_width {
-				s.scroll_x -= map_width;
+				screen.scroll_x = screen.scroll_x.min(last).max(tw / 2);
+			} else if screen.scroll_x < 0 {
+				screen.scroll_x += map_width;
+			} else if screen.scroll_x > map_width {
+				screen.scroll_x -= map_width;
 			}
-			let y = s.scroll_y;
+			let y = screen.scroll_y;
 			if wraps & Civ3World::WRAPS_Y != 0 {
 				if y < 0 {
-					s.scroll_y = y + map_height;
+					screen.scroll_y = y + map_height;
 				} else if y > map_height {
-					s.scroll_y = y - map_height;
+					screen.scroll_y = y - map_height;
 				}
 			} else if wraps & 4 != 0 {
 				let last = th / 2 - view_height + map_height;
-				s.scroll_y = y.min(last).max(0);
+				screen.scroll_y = y.min(last).max(0);
 			} else {
 				let last = map_height - view_height;
-				s.scroll_y = y.min(last).max(th / 2);
+				screen.scroll_y = y.min(last).max(th / 2);
 			}
 		}
-		if force == 0 && old_x == s.scroll_x && old_y == s.scroll_y {
+		if force == 0 && old_x == screen.scroll_x && old_y == screen.scroll_y {
 			return;
 		}
 		// The tiles shown, one more around, and the map to be drawn anew.
-		let (x, y) = (s.scroll_x, s.scroll_y);
-		s.screen_tile_left = (left + x) / (tw / 2) - 1;
-		s.screen_tile_right = (right + x) / (tw / 2) + 1;
-		s.render.map_redraw = 1;
-		s.screen_tile_top = (top + y) / (th / 2) - 1;
-		s.screen_tile_bottom = (bottom + y) / (th / 2) + 1;
+		let (x, y) = (screen.scroll_x, screen.scroll_y);
+		screen.screen_tile_left = (left + x) / (tw / 2) - 1;
+		screen.screen_tile_right = (right + x) / (tw / 2) + 1;
+		screen.render.map_redraw = 1;
+		screen.screen_tile_top = (top + y) / (th / 2) - 1;
+		screen.screen_tile_bottom = (bottom + y) / (th / 2) + 1;
 	}
 
 	/// A scroll's step at the scroll speed and zoom, its width and height:
 	/// a whole tile, half or a quarter, the speed kept from 0 to 2.
 	pub fn tile_size(cx: &mut UiCx<'_>, id: WindowId) -> (i32, i32) {
 		let (tw, th) = (tile_width(cx.gs), tile_height(cx.gs));
-		let s = screen_mut(cx, id);
-		let speed = s.scroll_speed.clamp(0, 2);
-		s.scroll_speed = speed;
+		let screen = screen_mut(cx, id);
+		let speed = screen.scroll_speed.clamp(0, 2);
+		screen.scroll_speed = speed;
 		let shift = 2 - speed;
 		(tw >> shift, th >> shift)
 	}
@@ -259,10 +270,10 @@ impl Console {
 	/// The turn skipped of each of `player`'s units.
 	pub fn skip_units(cx: &mut UiCx<'_>, player: i32) {
 		for unit_id in 0..=cx.gs.unit_list.last {
-			if let Some(u) = find_unit(cx.gs, unit_id)
-				&& cx.gs.units[u].owner == player
+			if let Some(unit) = find_unit(cx.gs, unit_id)
+				&& cx.gs.units[unit].owner == player
 			{
-				Unit::skip_turn(cx.gs, u);
+				Unit::skip_turn(cx.gs, unit);
 			}
 		}
 	}
@@ -290,13 +301,13 @@ impl Console {
 	/// Clear the selection cycle and each unit's membership flag.
 	pub fn reset_units(cx: &mut UiCx<'_>, id: WindowId) {
 		for unit_id in 0..=cx.gs.unit_list.last {
-			if let Some(u) = find_unit(cx.gs, unit_id) {
-				cx.gs.units[u].in_selection_cycle = 0;
+			if let Some(unit) = find_unit(cx.gs, unit_id) {
+				cx.gs.units[unit].in_selection_cycle = 0;
 			}
 		}
-		let s = screen_mut(cx, id);
-		s.cycle_cursor = None;
-		s.clear_selectable();
+		let screen = screen_mut(cx, id);
+		screen.cycle_cursor = None;
+		screen.clear_selectable();
 	}
 
 	/// The preferences screen run (PreferencesWindow::run_prefs) and the
@@ -346,8 +357,8 @@ impl Console {
 		if (down - 0x10..down).contains(&py) {
 			y += h / (down - py) * 2;
 		}
-		let s = screen(cx, id);
-		if x != s.scroll_x || y != s.scroll_y {
+		let screen_data = screen(cx, id);
+		if x != screen_data.scroll_x || y != screen_data.scroll_y {
 			Console::set_scroll_position(cx, id, x, y, 0);
 		}
 	}
@@ -361,9 +372,12 @@ impl Console {
 	pub fn mp_tick(cx: &mut UiCx<'_>, id: WindowId) {
 		let frequency = civ3_core::timer::frequency();
 		cx.ui.input_tick_now = civ3_core::timer::counter();
-		let s = screen(cx, id);
-		if s.turn_waiting != 0 && s.current_unit_holder.current_unit.is_none() && !modal_open(cx) {
-			let gui = s.game_interface.id;
+		let screen_data = screen(cx, id);
+		if screen_data.turn_waiting != 0
+			&& screen_data.current_unit_holder.current_unit.is_none()
+			&& !modal_open(cx)
+		{
+			let gui = screen_data.game_interface.id;
 			blink_tick(cx, frequency, gui);
 		}
 		civ3_game::audio_policy::auto_update_build_music(&mut cx.rules());
@@ -400,8 +414,8 @@ fn blink_tick(cx: &mut UiCx<'_>, frequency: i64, gui: WindowId) {
 	if elapsed >= half {
 		dispatch::redraw(cx, gui);
 		let screen = cx.ui.console.id;
-		let s = screen_mut(cx, screen);
-		s.blink = i32::from(s.blink == 0);
+		let screen_data = screen_mut(cx, screen);
+		screen_data.blink = i32::from(screen_data.blink == 0);
 		cx.ui.input_blink_since = civ3_core::timer::counter();
 	}
 }
@@ -426,9 +440,9 @@ pub fn input_tick(cx: &mut UiCx<'_>) {
 	let screen = cx.ui.console.id;
 	let waiting =
 		|cx: &UiCx<'_>| cx.ui.windows.part::<Console>(screen).turn_waiting != 0 && !modal_open(cx);
-	let s = cx.ui.windows.part::<Console>(screen);
-	if waiting(cx) && s.current_unit_holder.current_unit.is_none() {
-		let gui = s.game_interface.id;
+	let console = cx.ui.windows.part::<Console>(screen);
+	if waiting(cx) && console.current_unit_holder.current_unit.is_none() {
+		let gui = console.game_interface.id;
 		blink_tick(cx, frequency, gui);
 	}
 	civ3_game::audio_policy::auto_update_build_music(&mut cx.rules());

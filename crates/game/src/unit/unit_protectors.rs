@@ -117,12 +117,12 @@ impl IdList {
 	pub fn record_size(gs: &mut GameState, unit: UnitRef) -> u32 {
 		let e = &mut gs.units[unit].protectors;
 		set_block_at(&mut e.io, protector_ids_place(unit), &ID_LIST_BLOCK);
-		let n = e.io.block_record_size();
+		let record_size = e.io.block_record_size();
 		let count = e.count;
 		if count > 0 {
-			n.wrapping_add(4u32.wrapping_mul(count as u32))
+			record_size.wrapping_add(4u32.wrapping_mul(count as u32))
 		} else {
-			n
+			record_size
 		}
 	}
 
@@ -193,19 +193,19 @@ impl Unit {
 	/// DataIO's. The unit's own destructor is the base's.
 	pub fn destruct_base(cx: &mut Cx<'_>, unit: UnitRef) {
 		{
-			let u = &mut cx.gs.units[unit];
-			u.io.vtable = civ3_base::vtable!(UNIT_BASE_VTABLE);
-			u.item_vtable = crate::list_classes::UNIT_BASE_ITEM_VTABLE;
+			let unit_data = &mut cx.gs.units[unit];
+			unit_data.io.vtable = civ3_base::vtable!(UNIT_BASE_VTABLE);
+			unit_data.item_vtable = crate::list_classes::UNIT_BASE_ITEM_VTABLE;
 		}
 		cx.ui.forget_unit(cx.gs, unit);
 		let Cx { gs, es, .. } = cx;
 		UnitArt::release_animation(es, &mut gs.units[unit].animation);
 		gs.units[unit].animating_action = 0;
 		gs.units[unit].animation.destruct(es);
-		let u = &mut gs.units[unit];
-		u.protectors.delete_this();
-		u.item_vtable = TRASH_ITEM_VTABLE;
-		destruct_dataio(&mut u.io);
+		let unit_data = &mut gs.units[unit];
+		unit_data.protectors.delete_this();
+		unit_data.item_vtable = TRASH_ITEM_VTABLE;
+		destruct_dataio(&mut unit_data.io);
 	}
 
 	/// The base item vtable's slot 0, for the list item's place in the unit:
@@ -244,28 +244,28 @@ impl Unit {
 		}
 		let gs = &*cx.gs;
 		let map = &gs.scenario.map;
-		let u = &gs.units[unit];
+		let unit_data = &gs.units[unit];
 		let added = find_unit(gs, id);
 		let new_distance = match added {
-			Some(a) => map.distance(gs.units[a].x, gs.units[a].y, u.x, u.y),
+			Some(a) => map.distance(gs.units[a].x, gs.units[a].y, unit_data.x, unit_data.y),
 			None => NO_DISTANCE,
 		};
 		let (mut farthest, mut farthest_distance, mut protectors) = (None, 0i32, 0i32);
-		for (i, &other) in u.protectors.ids.items().iter().enumerate() {
+		for (i, &other) in unit_data.protectors.ids.items().iter().enumerate() {
 			if other == FREE_SLOT {
 				continue;
 			}
-			let Some(v) = find_unit(gs, other) else {
+			let Some(other_unit) = find_unit(gs, other) else {
 				continue;
 			};
-			let v = &gs.units[v];
+			let v = &gs.units[other_unit];
 			protectors += 1;
-			let mut dx = wrapping_abs((v.x as u32).wrapping_sub(u.x as u32) as i32);
+			let mut dx = wrapping_abs((v.x as u32).wrapping_sub(unit_data.x as u32) as i32);
 			if map.wrap_flags & Civ3World::WRAPS_X != 0 && dx > map.width / 2 {
 				dx = (map.width as u32).wrapping_sub(dx as u32) as i32;
 			}
 			dx = wrapping_abs(dx);
-			let dy = wrapping_abs(map.distance_y(v.y, u.y));
+			let dy = wrapping_abs(map.distance_y(v.y, unit_data.y));
 			let longer = dx.max(dy);
 			let shorter = dx.min(dy);
 			let half = ((((dy as u32).wrapping_add(dx as u32) as i32 / 2) as u32)

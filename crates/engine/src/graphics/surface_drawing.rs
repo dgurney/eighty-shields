@@ -243,11 +243,11 @@ impl Buffer {
 	pub fn draw_box_rect(
 		&mut self,
 		es: &mut EngineState,
-		r: Option<&Clip>,
+		clip: Option<&Clip>,
 		light: u32,
 		dark: u32,
 	) -> u32 {
-		let Some(r) = r else {
+		let Some(r) = clip else {
 			return 3;
 		};
 		self.draw_box(
@@ -277,8 +277,13 @@ impl Buffer {
 		self.dotted_vline(es, right, y + 1, bottom, color);
 	}
 
-	pub fn dotted_box_rect(&mut self, es: &mut EngineState, r: Option<&Clip>, colour: u32) -> u32 {
-		let Some(r) = r else {
+	pub fn dotted_box_rect(
+		&mut self,
+		es: &mut EngineState,
+		clip: Option<&Clip>,
+		colour: u32,
+	) -> u32 {
+		let Some(r) = clip else {
 			return 0x10;
 		};
 		self.dotted_box(

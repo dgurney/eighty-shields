@@ -87,18 +87,18 @@ impl Leader {
 	/// Its at_war byte toward the unit's owner, or toward the barbarians for
 	/// a unit of hidden nationality where it is a civilization other than the
 	/// owner.
-	pub fn at_war_with_unit(gs: &GameState, player: i32, u: UnitRef) -> u8 {
-		let p = &gs.players[player as usize];
-		let id = p.id;
-		let owner = gs.units[u].owner;
-		if Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
+	pub fn at_war_with_unit(gs: &GameState, player: i32, unit: UnitRef) -> u8 {
+		let leader = &gs.players[player as usize];
+		let id = leader.id;
+		let owner = gs.units[unit].owner;
+		if Unit::has_ability(gs, unit, UnitPrototype::HIDDEN_NATIONALITY as i32)
 			&& id != -1
 			&& id != 0
 			&& id != owner
 		{
-			return p.at_war[0];
+			return leader.at_war[0];
 		}
-		p.at_war[owner as usize]
+		leader.at_war[owner as usize]
 	}
 
 	/// The capital set, or none; with one, the trade network's resources
@@ -111,19 +111,19 @@ impl Leader {
 		};
 		cx.gs.players[player as usize].capital = cx.gs.cities[city].id;
 		PathManager::recompute_all_trade(cx, false);
-		for q in 1..Leader::COUNT as i32 {
-			let p = &cx.gs.players[player as usize];
-			if q == p.id {
+		for other in 1..Leader::COUNT as i32 {
+			let leader = &cx.gs.players[player as usize];
+			if other == leader.id {
 				continue;
 			}
-			if !game::player_in_game(cx.gs, id_of(cx.gs, q)) {
+			if !game::player_in_game(cx.gs, id_of(cx.gs, other)) {
 				continue;
 			}
-			let p = &cx.gs.players[player as usize];
-			if p.embassy[q as usize] != 0 || p.spy[q as usize] != 0 {
-				let c = &cx.gs.cities[city];
-				let (x, y) = (i32::from(c.x), i32::from(c.y));
-				Leader::reveal_tile(cx, q, x, y);
+			let leader = &cx.gs.players[player as usize];
+			if leader.embassy[other as usize] != 0 || leader.spy[other as usize] != 0 {
+				let city_data = &cx.gs.cities[city];
+				let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
+				Leader::reveal_tile(cx, other, x, y);
 			}
 		}
 	}
@@ -136,26 +136,27 @@ impl Leader {
 		let id = id_of(gs, player);
 		let mut best = 0;
 		let mut best_type = -1;
-		for t in 0..gs.scenario.unit_type_count {
-			if scenario::unit_type(gs, t).unit_class != UnitPrototype::LAND
-				|| !Leader::can_build_unit(gs, player, t, false)
+		for unit_type in 0..gs.scenario.unit_type_count {
+			if scenario::unit_type(gs, unit_type).unit_class != UnitPrototype::LAND
+				|| !Leader::can_build_unit(gs, player, unit_type, false)
 			{
 				continue;
 			}
 			let has_one = (0..=gs.unit_list.last)
 				.filter_map(|i| find_unit(gs, i))
-				.any(|u| gs.units[u].r#type == t && gs.units[u].owner == id);
+				.any(|u| gs.units[u].r#type == unit_type && gs.units[u].owner == id);
 			if !has_one {
 				continue;
 			}
-			let r = scenario::unit_type(gs, t);
-			let mut score = r.attack * 3 + r.defence * 2 + r.bombard_strength;
+			let prototype = scenario::unit_type(gs, unit_type);
+			let mut score =
+				prototype.attack * 3 + prototype.defence * 2 + prototype.bombard_strength;
 			if score > 0 {
-				score += r.movement * 2;
+				score += prototype.movement * 2;
 			}
 			if score > best {
 				best = score;
-				best_type = t;
+				best_type = unit_type;
 			}
 		}
 		best_type
@@ -172,10 +173,10 @@ impl Leader {
 		(0..=gs.unit_list.last)
 			.filter_map(|i| find_unit(gs, i))
 			.filter(|&u| {
-				let u = &gs.units[u];
-				u.owner == id
-					&& scenario::unit_type(gs, u.r#type).ai_strategies & bit(strategy) != 0
-					&& i32::from(gs.tiles[map::tile_at(gs, u.x, u.y)].continent()) == landmass
+				let unit = &gs.units[u];
+				unit.owner == id
+					&& scenario::unit_type(gs, unit.r#type).ai_strategies & bit(strategy) != 0
+					&& i32::from(gs.tiles[map::tile_at(gs, unit.x, unit.y)].continent()) == landmass
 			})
 			.count() as i32
 	}
@@ -185,17 +186,17 @@ impl Leader {
 	pub fn ai_pick_tech_to_steal(gs: &mut GameState, player: i32, other: i32) -> i32 {
 		let mut best = 0;
 		let mut best_tech = -1;
-		for t in 0..gs.scenario.tech_count {
-			if !Leader::tech_available(gs, player, t) {
+		for tech in 0..gs.scenario.tech_count {
+			if !Leader::tech_available(gs, player, tech) {
 				continue;
 			}
-			if !Leader::has_tech(gs, other, t) {
+			if !Leader::has_tech(gs, other, tech) {
 				continue;
 			}
-			let v = Leader::ai_tech_value(gs, player, t, false, false);
+			let v = Leader::ai_tech_value(gs, player, tech, false, false);
 			if v > best {
 				best = v;
-				best_tech = t;
+				best_tech = tech;
 			}
 		}
 		best_tech
@@ -246,11 +247,11 @@ impl Leader {
 			if landmass != -1 && on != landmass {
 				continue;
 			}
-			let p = gs.scenario.map.tile_coords(i, "Leader::city_for_message");
+			let coords = gs.scenario.map.tile_coords(i, "Leader::city_for_message");
 			let city = nearest_city(
 				gs,
-				p.x & 0xFFFF,
-				p.y & 0xFFFF,
+				coords.x & 0xFFFF,
+				coords.y & 0xFFFF,
 				id,
 				on,
 				NONE as i32,
@@ -280,17 +281,17 @@ impl Leader {
 			let Some(city) = find_city(gs, i) else {
 				continue;
 			};
-			let c = &gs.cities[city];
-			if i32::from(c.owner) != target {
+			let city_data = &gs.cities[city];
+			if i32::from(city_data.owner) != target {
 				continue;
 			}
-			let mut v = c.shields;
-			if c.order.r#type == ORDER_IMPROVEMENT {
-				let b = scenario::building(gs, c.order.id);
-				if b.spaceship_part != -1 {
+			let mut v = city_data.shields;
+			if city_data.order.r#type == ORDER_IMPROVEMENT {
+				let building = scenario::building(gs, city_data.order.id);
+				if building.spaceship_part != -1 {
 					v <<= 4;
 				}
-				if b.characteristics & Building::WONDER != 0 {
+				if building.characteristics & Building::WONDER != 0 {
 					v <<= 2;
 				}
 			}
@@ -326,8 +327,12 @@ impl Leader {
 			}
 			let ours = City::count_citizens_of_race(gs, city, race);
 			let (size, x, y) = {
-				let c = &gs.cities[city];
-				(c.population.size, i32::from(c.x), i32::from(c.y))
+				let city_data = &gs.cities[city];
+				(
+					city_data.population.size,
+					i32::from(city_data.x),
+					i32::from(city_data.y),
+				)
 			};
 			nearest_city(gs, x, y, id, NONE as i32, NONE as i32, NONE as i32, None);
 			let mut v = checked_div(
@@ -345,8 +350,8 @@ impl Leader {
 			} else if units >= 4 {
 				v /= 2;
 			}
-			let c = &gs.cities[city];
-			if c.id == player_of(gs, i32::from(c.owner)).capital {
+			let city_data = &gs.cities[city];
+			if city_data.id == player_of(gs, i32::from(city_data.owner)).capital {
 				v /= 2;
 			}
 			if City::count_improvements_with_flag(gs, city, Building::RESISTS_PROPAGANDA) != 0 {

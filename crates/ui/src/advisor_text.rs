@@ -55,7 +55,7 @@ pub fn style_black(cx: &mut UiCx<'_>, surface: SurfaceAt) {
 	style(cx, surface, BLACK);
 }
 
-pub fn set_font(cx: &mut UiCx<'_>, surface: SurfaceAt, f: Option<FontRef>) {
+pub fn set_font(cx: &mut UiCx<'_>, surface: SurfaceAt, font: Option<FontRef>) {
 	let es: &civ3_engine::state::EngineState = cx.es;
 	match surface {
 		SurfaceAt::Form(form) => {
@@ -63,25 +63,33 @@ pub fn set_font(cx: &mut UiCx<'_>, surface: SurfaceAt, f: Option<FontRef>) {
 				.windows
 				.part_mut::<crate::engine::form::GraphicWindow>(form)
 				.surface
-				.set_font(es, f, None, None, None);
+				.set_font(es, font, None, None, None);
 		}
 		SurfaceAt::Engine(at) => {
 			let mut lent = std::mem::take(&mut cx.es.surfaces[at]);
-			lent.set_font(cx.es, f, None, None, None);
+			lent.set_font(cx.es, font, None, None, None);
 			cx.es.surfaces[at] = lent;
 		}
 	}
 }
 
-pub fn draw_temp_at(cx: &mut UiCx<'_>, surface: SurfaceAt, f: Option<FontRef>, x: i32, y: i32) {
+pub fn draw_temp_at(cx: &mut UiCx<'_>, surface: SurfaceAt, font: Option<FontRef>, x: i32, y: i32) {
 	let text = temp(cx);
-	Buffer::draw_text_at(cx, surface, f, &text, x as u32, y as u32, text.len() as i32);
+	Buffer::draw_text_at(
+		cx,
+		surface,
+		font,
+		&text,
+		x as u32,
+		y as u32,
+		text.len() as i32,
+	);
 }
 
 pub fn draw_temp_centered(
 	cx: &mut UiCx<'_>,
 	surface: SurfaceAt,
-	f: Option<FontRef>,
+	font: Option<FontRef>,
 	x: i32,
 	y: i32,
 	width: i32,
@@ -90,7 +98,7 @@ pub fn draw_temp_centered(
 	Buffer::draw_text_centered_in(
 		cx,
 		surface,
-		f,
+		font,
 		&text,
 		x as u32,
 		y as u32,
@@ -99,11 +107,11 @@ pub fn draw_temp_centered(
 	);
 }
 
-/// The temporary text cut to fit `width` in `f`, by the original's step of
+/// The temporary text cut to fit `width` in `font`, by the original's step of
 /// four bytes: its fourth byte from the end ended and "..." appended, until
 /// it fits.
-pub fn fit_by_font(cx: &mut UiCx<'_>, f: Option<FontRef>, width: i32) {
-	while font_text_width(cx, f, &temp(cx)) > width {
+pub fn fit_by_font(cx: &mut UiCx<'_>, font: Option<FontRef>, width: i32) {
+	while font_text_width(cx, font, &temp(cx)) > width {
 		let size = cx.es.temp_str.size();
 		cx.es.temp_str.data_mut()[size - 4] = 0;
 		temp_append(cx, b"...");

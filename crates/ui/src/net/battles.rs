@@ -75,22 +75,22 @@ messages! {
 const MOST_POINTS: i32 = 9999;
 
 /// The unit's hit points left, unclamped.
-fn hit_points(cx: &UiCx<'_>, u: UnitRef) -> i32 {
-	Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage
+fn hit_points(cx: &UiCx<'_>, unit: UnitRef) -> i32 {
+	Unit::max_hit_points(cx.gs, unit) - cx.gs.units[unit].damage
 }
 
 /// The other unit of the unit's network battle (unit_opponent, inlined).
-fn opponent(cx: &UiCx<'_>, u: UnitRef) -> Option<UnitRef> {
-	find_unit(cx.gs, cx.gs.units[u].battle.enemy_id)
+fn opponent(cx: &UiCx<'_>, unit: UnitRef) -> Option<UnitRef> {
+	find_unit(cx.gs, cx.gs.units[unit].battle.enemy_id)
 }
 
 /// The end of the unit's part in its battle (unit_opponent_set's none).
-fn forget_opponent(cx: &mut UiCx<'_>, u: UnitRef) {
-	cx.gs.units[u].battle.enemy_id = -1;
+fn forget_opponent(cx: &mut UiCx<'_>, unit: UnitRef) {
+	cx.gs.units[unit].battle.enemy_id = -1;
 }
 
-fn queue_idle(cx: &mut UiCx<'_>, u: UnitRef) {
-	cx.gs.units[u]
+fn queue_idle(cx: &mut UiCx<'_>, unit: UnitRef) {
+	cx.gs.units[unit]
 		.animation
 		.status
 		.set_required_animation(Animation::IDLE);
@@ -152,53 +152,53 @@ fn select_none(cx: &mut UiCx<'_>) {
 /// such message goes through mp_send_to_all of the network object, its
 /// second through the inlined test, which are the same.
 fn send_death(cx: &mut UiCx<'_>, id: i32) {
-	let Some(v) = find_unit(cx.gs, id) else {
+	let Some(unit) = find_unit(cx.gs, id) else {
 		return;
 	};
-	let owner = cx.gs.units[v].owner;
+	let owner = cx.gs.units[unit].owner;
 	if owner != screen_player(cx) && (!is_multiplayer_host(cx.gs) || human(cx, owner)) {
 		return;
 	}
-	let mut m = made::<KillUnitMessage>(cx, MessageKind::KillUnit);
-	m.unit = id;
-	m.player = 0;
-	m.count_loss = 0;
-	m.lose_aircraft_passengers = 0;
-	m.keep_landmass = 0;
-	m.keep_landmass_too = 0;
-	send_message_to_all(cx, &mut m);
+	let mut message = made::<KillUnitMessage>(cx, MessageKind::KillUnit);
+	message.unit = id;
+	message.player = 0;
+	message.count_loss = 0;
+	message.lose_aircraft_passengers = 0;
+	message.keep_landmass = 0;
+	message.keep_landmass_too = 0;
+	send_message_to_all(cx, &mut message);
 }
 
-/// The battle of the waiting attacker `u`, where it may be fought this
-/// round. Whether its tiles were marked.
-fn fight_one(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
-	if clamp_int(hit_points(cx, u), 0, MOST_POINTS) == 0 {
+/// Fight the queued attack if both tiles are available this round.
+/// Returns whether the tiles were marked.
+fn fight_one(cx: &mut UiCx<'_>, attacker: UnitRef) -> bool {
+	if clamp_int(hit_points(cx, attacker), 0, MOST_POINTS) == 0 {
 		return false;
 	}
-	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (x, y) = (cx.gs.units[attacker].x, cx.gs.units[attacker].y);
 	if cx.gs.scenario.map.in_bounds(x, y)
-		&& let Some(o) = opponent(cx, u)
+		&& let Some(opponent) = opponent(cx, attacker)
 	{
-		let (ox, oy) = (cx.gs.units[o].x, cx.gs.units[o].y);
+		let (ox, oy) = (cx.gs.units[opponent].x, cx.gs.units[opponent].y);
 		if !cx.gs.scenario.map.in_bounds(ox, oy) {
 			return false;
 		}
 	}
 	cx.gs.mp_peer.fighting = 1;
 	let mut target = DestinationInfo::default();
-	let direction = cx.gs.units[u].battle.attack_direction;
-	Unit::destination_info_toward(cx.gs, u, direction, &mut target);
-	if Some(u) == current_unit(cx) {
+	let direction = cx.gs.units[attacker].battle.attack_direction;
+	Unit::destination_info_toward(cx.gs, attacker, direction, &mut target);
+	if Some(attacker) == current_unit(cx) {
 		select_none(cx);
 	}
 	let current = current_unit(cx);
-	if opponent(cx, u) == current {
+	if opponent(cx, attacker) == current {
 		select_none(cx);
 	}
 	if cx.gs.mp_peer.battle_tiles.is_none() {
 		return false;
 	}
-	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (x, y) = (cx.gs.units[attacker].x, cx.gs.units[attacker].y);
 	let at = battle_tile(cx, x, y);
 	if battle_tile_marked(cx, at) {
 		return false;
@@ -209,19 +209,19 @@ fn fight_one(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
 	}
 	mark_battle_tile(cx, at);
 	mark_battle_tile(cx, toward);
-	let direction = cx.gs.units[u].battle.attack_direction;
-	if !BattleManager::attack(&mut cx.rules(), u, direction, None) {
+	let direction = cx.gs.units[attacker].battle.attack_direction;
+	if !BattleManager::attack(&mut cx.rules(), attacker, direction, None) {
 		return true;
 	}
-	queue_idle(cx, u);
-	if let Some(o) = opponent(cx, u) {
-		queue_idle(cx, o);
+	queue_idle(cx, attacker);
+	if let Some(opponent) = opponent(cx, attacker) {
+		queue_idle(cx, opponent);
 	}
-	let won = Unit::after_win(&mut cx.rules(), u, target.x, target.y, target.holder);
+	let won = Unit::after_win(&mut cx.rules(), attacker, target.x, target.y, target.holder);
 	if won == 2 {
 		// The unit stays where it fought from, on the map, and the tile it
 		// won toward is another: the host moves it in.
-		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (x, y) = (cx.gs.units[attacker].x, cx.gs.units[attacker].y);
 		let map = &cx.gs.scenario.map;
 		if x >= 0 && x < map.width && y >= 0 && y < map.height && (x != target.x || y != target.y) {
 			if let Some(city) = civ3_game::map::map::city_at(cx.gs, target.x, target.y) {
@@ -231,91 +231,95 @@ fn fight_one(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
 				}
 			}
 			if is_multiplayer_host(cx.gs) {
-				let direction = cx.gs.units[u].battle.attack_direction;
-				let used = cx.gs.units[u].moves_used;
-				if clamp_int(Unit::max_move_points(cx.gs, u) - used, 0, MOST_POINTS) != 0 {
+				let direction = cx.gs.units[attacker].battle.attack_direction;
+				let used = cx.gs.units[attacker].moves_used;
+				if clamp_int(
+					Unit::max_move_points(cx.gs, attacker) - used,
+					0,
+					MOST_POINTS,
+				) != 0
+				{
 					let mut go = true;
 					// Into a tile of a player at peace, only with the war
 					// confirmed.
-					if Unit::can_move_unit(&mut cx.rules(), u, direction, false) == 9 {
+					if Unit::can_move_unit(&mut cx.rules(), attacker, direction, false) == 9 {
 						let mut there = DestinationInfo::default();
-						Unit::destination_info_toward(cx.gs, u, direction, &mut there);
-						go = Unit::act_of_aggression(&mut cx.rules(), u, there.holder, true);
+						Unit::destination_info_toward(cx.gs, attacker, direction, &mut there);
+						go = Unit::act_of_aggression(&mut cx.rules(), attacker, there.holder, true);
 					}
 					if go {
 						let player = screen_player(cx);
-						let mut m =
+						let mut message =
 							made::<MoveIgnoreBlitzMessage>(cx, MessageKind::MoveIgnoreBlitz);
-						let unit = &cx.gs.units[u];
-						m.player = player;
-						m.unit = unit.id;
-						m.direction = direction;
-						m.x = unit.x;
-						m.y = unit.y;
-						send_message_to_all(cx, &mut m);
+						let unit = &cx.gs.units[attacker];
+						message.player = player;
+						message.unit = unit.id;
+						message.direction = direction;
+						message.x = unit.x;
+						message.y = unit.y;
+						send_message_to_all(cx, &mut message);
 					}
 				}
 			}
 		}
 	} else if won == 3 {
 		let rate = cx.gs.scenario.rules.road_movement_rate;
-		cx.gs.units[u].moves_used += rate as u32 as i32;
+		cx.gs.units[attacker].moves_used += rate as u32 as i32;
 	}
-	if let Some(o) = opponent(cx, u) {
-		queue_idle(cx, o);
-		forget_opponent(cx, o);
+	if let Some(opponent) = opponent(cx, attacker) {
+		queue_idle(cx, opponent);
+		forget_opponent(cx, opponent);
 	}
-	if let Some(o) = opponent(cx, u) {
-		Unit::set_network_ready(cx.gs, o, true);
+	if let Some(opponent) = opponent(cx, attacker) {
+		Unit::set_network_ready(cx.gs, opponent, true);
 	}
-	queue_idle(cx, u);
-	forget_opponent(cx, u);
-	Unit::set_network_ready(cx.gs, u, true);
+	queue_idle(cx, attacker);
+	forget_opponent(cx, attacker);
+	Unit::set_network_ready(cx.gs, attacker, true);
 	true
 }
 
-/// Whether the attack of `u` is over: the unit ready or dead, or its
-/// opponent so.
-fn attack_over(cx: &UiCx<'_>, u: UnitRef) -> bool {
-	if cx.gs.units[u].network_ready != 0 || hit_points(cx, u) <= 0 {
+/// An attack ends when either unit is ready or dead.
+fn attack_over(cx: &UiCx<'_>, attacker: UnitRef) -> bool {
+	if cx.gs.units[attacker].network_ready != 0 || hit_points(cx, attacker) <= 0 {
 		return true;
 	}
-	let Some(o) = opponent(cx, u) else {
+	let Some(opponent) = opponent(cx, attacker) else {
 		return false;
 	};
-	cx.gs.units[o].network_ready != 0 || hit_points(cx, o) <= 0
+	cx.gs.units[opponent].network_ready != 0 || hit_points(cx, opponent) <= 0
 }
 
-/// The end of the over attack of `u`: both units out of the battle and
-/// ready, the living sent as moved, the dead as despawned.
-fn end_attack(cx: &mut UiCx<'_>, u: UnitRef) {
-	let o = opponent(cx, u);
-	if let Some(o) = o {
-		forget_opponent(cx, o);
-		Unit::set_network_ready(cx.gs, o, true);
+/// Release both units from battle and report survivors as moved and dead
+/// units as despawned.
+fn end_attack(cx: &mut UiCx<'_>, attacker: UnitRef) {
+	let opponent = opponent(cx, attacker);
+	if let Some(opponent) = opponent {
+		forget_opponent(cx, opponent);
+		Unit::set_network_ready(cx.gs, opponent, true);
 	}
-	forget_opponent(cx, u);
-	Unit::set_network_ready(cx.gs, u, true);
-	if hit_points(cx, u) > 0 {
-		crate::net::senders::send_unit_upkeep(cx, u, 0);
-		forget_opponent(cx, u);
-		Unit::set_network_ready(cx.gs, u, true);
+	forget_opponent(cx, attacker);
+	Unit::set_network_ready(cx.gs, attacker, true);
+	if hit_points(cx, attacker) > 0 {
+		crate::net::senders::send_unit_upkeep(cx, attacker, 0);
+		forget_opponent(cx, attacker);
+		Unit::set_network_ready(cx.gs, attacker, true);
 	}
-	if let Some(o) = o
-		&& hit_points(cx, o) > 0
+	if let Some(opponent) = opponent
+		&& hit_points(cx, opponent) > 0
 	{
-		crate::net::senders::send_unit_upkeep(cx, o, 0);
-		forget_opponent(cx, o);
-		Unit::set_network_ready(cx.gs, o, true);
+		crate::net::senders::send_unit_upkeep(cx, opponent, 0);
+		forget_opponent(cx, opponent);
+		Unit::set_network_ready(cx.gs, opponent, true);
 	}
-	if hit_points(cx, u) <= 0 {
-		let id = cx.gs.units[u].id;
+	if hit_points(cx, attacker) <= 0 {
+		let id = cx.gs.units[attacker].id;
 		send_death(cx, id);
 	}
-	if let Some(o) = o
-		&& hit_points(cx, o) <= 0
+	if let Some(opponent) = opponent
+		&& hit_points(cx, opponent) <= 0
 	{
-		let id = cx.gs.units[o].id;
+		let id = cx.gs.units[opponent].id;
 		send_death(cx, id);
 	}
 }
@@ -370,8 +374,8 @@ pub fn fight_attacks(cx: &mut UiCx<'_>, again: bool) -> bool {
 	let mut at = cx.gs.mp_peer.attacks.first;
 	while let Some(node) = at {
 		let id = cx.gs.mp_peer.attacks.nodes[node].id;
-		if let Some(u) = find_unit(cx.gs, id)
-			&& fight_one(cx, u)
+		if let Some(unit) = find_unit(cx.gs, id)
+			&& fight_one(cx, unit)
 		{
 			fought = true;
 		}
@@ -382,15 +386,15 @@ pub fn fight_attacks(cx: &mut UiCx<'_>, again: bool) -> bool {
 	let mut at = cx.gs.mp_peer.attacks.first;
 	while let Some(node) = at {
 		let id = cx.gs.mp_peer.attacks.nodes[node].id;
-		let u = find_unit(cx.gs, id);
-		if let Some(u) = u
-			&& !attack_over(cx, u)
+		let unit = find_unit(cx.gs, id);
+		if let Some(unit) = unit
+			&& !attack_over(cx, unit)
 		{
 			at = cx.gs.mp_peer.attacks.nodes[node].next;
 			continue;
 		}
-		if let Some(u) = u {
-			end_attack(cx, u);
+		if let Some(unit) = unit {
+			end_attack(cx, unit);
 		}
 		at = cx.gs.mp_peer.attacks.nodes.get(node).and_then(|n| n.next);
 		if cx.gs.mp_peer.attacks.nodes.get(node).is_some() {
@@ -499,14 +503,14 @@ messages! {
 /// A death's message (0x0047aa60, inlined) of the unit, sent through
 /// mp_send_to_all.
 fn send_kill_unit(cx: &mut UiCx<'_>, id: i32, player: i32, lose_aircraft_passengers: u8) {
-	let mut m = made::<KillUnitMessage>(cx, MessageKind::KillUnit);
-	m.unit = id;
-	m.player = player;
-	m.count_loss = 0;
-	m.lose_aircraft_passengers = lose_aircraft_passengers;
-	m.keep_landmass = 0;
-	m.keep_landmass_too = 0;
-	send_message_to_all(cx, &mut m);
+	let mut message = made::<KillUnitMessage>(cx, MessageKind::KillUnit);
+	message.unit = id;
+	message.player = player;
+	message.count_loss = 0;
+	message.lose_aircraft_passengers = lose_aircraft_passengers;
+	message.keep_landmass = 0;
+	message.keep_landmass_too = 0;
+	send_message_to_all(cx, &mut message);
 }
 
 fn window_open(cx: &mut UiCx<'_>, window: civ3_engine::regions::WindowId) -> bool {
@@ -520,8 +524,8 @@ fn direction_of(cx: &UiCx<'_>, dx: i32, dy: i32) -> i32 {
 
 /// Whether this machine plays the unit's owner: it is the screen player,
 /// or on the host an AI's (the human bit first, as the original tests it).
-fn plays(cx: &UiCx<'_>, u: UnitRef) -> bool {
-	let owner = cx.gs.units[u].owner;
+fn plays(cx: &UiCx<'_>, unit: UnitRef) -> bool {
+	let owner = cx.gs.units[unit].owner;
 	owner == screen_player(cx) || (!human(cx, owner) && is_multiplayer_host(cx.gs))
 }
 
@@ -543,93 +547,96 @@ fn unit(cx: &UiCx<'_>, id: i32) -> Option<UnitRef> {
 }
 
 impl Walk {
-	fn set_other(&mut self, o: Option<UnitRef>) {
-		self.other = o;
+	fn set_other(&mut self, other_unit: Option<UnitRef>) {
+		self.other = other_unit;
 		self.other_set = true;
 	}
 
-	fn clear(cx: &mut UiCx<'_>, a: usize) {
-		let q = queues(cx);
-		q.unit[a] = -1;
-		q.kind[a] = 0;
-		q.player[a] = -1;
-		q.played[a] = 0;
-		q.reset_or_interceptor_won[a] = 0;
-		q.action[a] = -1;
-		q.by[a] = -1;
-		q.facing[a] = -1;
-		q.auto_bombard[a] = 0;
-		q.time[a] = 0;
-		q.started[a] = 0;
+	fn clear(cx: &mut UiCx<'_>, slot: usize) {
+		let queue = queues(cx);
+		queue.unit[slot] = -1;
+		queue.kind[slot] = 0;
+		queue.player[slot] = -1;
+		queue.played[slot] = 0;
+		queue.reset_or_interceptor_won[slot] = 0;
+		queue.action[slot] = -1;
+		queue.by[slot] = -1;
+		queue.facing[slot] = -1;
+		queue.auto_bombard[slot] = 0;
+		queue.time[slot] = 0;
+		queue.started[slot] = 0;
 	}
 
-	fn clear_move(cx: &mut UiCx<'_>, m: usize) {
-		let q = queues(cx);
-		q.move_unit[m] = -1;
-		q.move_x[m] = -1;
-		q.move_y[m] = -1;
-		q.move_step[m] = 0;
-		q.move_follow[m] = 0;
-		q.move_fast[m] = 0;
-		q.move_done[m] = 0;
-		q.move_time[m] = 0;
-		q.move_started[m] = 0;
+	fn clear_move(cx: &mut UiCx<'_>, slot: usize) {
+		let queue = queues(cx);
+		queue.move_unit[slot] = -1;
+		queue.move_x[slot] = -1;
+		queue.move_y[slot] = -1;
+		queue.move_step[slot] = 0;
+		queue.move_follow[slot] = 0;
+		queue.move_fast[slot] = 0;
+		queue.move_done[slot] = 0;
+		queue.move_time[slot] = 0;
+		queue.move_started[slot] = 0;
 	}
 
-	/// The animation entry `a`: played once, its unit's first.
-	fn play(&mut self, cx: &mut UiCx<'_>, a: usize) {
-		let q = queues(cx);
-		let id = q.unit[a];
-		if id == -1 || q.played[a] != 0 {
+	/// The animation entry `slot`: played once, its unit's first.
+	fn play(&mut self, cx: &mut UiCx<'_>, slot: usize) {
+		let queue = queues(cx);
+		let id = queue.unit[slot];
+		if id == -1 || queue.played[slot] != 0 {
 			return;
 		}
-		if q.unit[..a].contains(&id) {
+		if queue.unit[..slot].contains(&id) {
 			return;
 		}
-		let u = unit(cx, id);
-		queues(cx).started[a] = 1;
-		if let Some(u) = u {
-			let kind = queues(cx).kind[a];
+		let unit_ref = unit(cx, id);
+		queues(cx).started[slot] = 1;
+		if let Some(unit_ref) = unit_ref {
+			let kind = queues(cx).kind[slot];
 			if kind == Animation::BUILD || kind == Animation::FORTIFY {
 				cx.ui.animator_mut().animating = 1;
-				cx.gs.units[u].animating_action = 1;
+				cx.gs.units[unit_ref].animating_action = 1;
 			}
-			queues(cx).played[a] = 1;
-			let action = queues(cx).action[a];
+			queues(cx).played[slot] = 1;
+			let action = queues(cx).action[slot];
 			let attack_like = matches!(action, 1 | 3 | 4 | 5 | 9 | 6 | 7 | 8);
 			let (city_form, advisors) = (cx.ui.city_management.id, cx.ui.advisors.id);
 			if attack_like {
 				if !window_open(cx, city_form)
 					&& !window_open(cx, advisors)
-					&& !Unit::has_ability(cx.gs, u, UnitPrototype::NUCLEAR as i32)
-					&& !Unit::has_ability(cx.gs, u, UnitPrototype::CRUISE_MISSILE as i32)
+					&& !Unit::has_ability(cx.gs, unit_ref, UnitPrototype::NUCLEAR as i32)
+					&& !Unit::has_ability(cx.gs, unit_ref, UnitPrototype::CRUISE_MISSILE as i32)
 				{
-					cx.gs.units[u].animating_action = 1;
-					let (by, facing) = (queues(cx).by[a], queues(cx).facing[a]);
+					cx.gs.units[unit_ref].animating_action = 1;
+					let (by, facing) = (queues(cx).by[slot], queues(cx).facing[slot]);
 					match action {
 						1 => {
-							let (dx, dy) = (by - cx.gs.units[u].x, facing - cx.gs.units[u].y);
+							let (dx, dy) = (
+								by - cx.gs.units[unit_ref].x,
+								facing - cx.gs.units[unit_ref].y,
+							);
 							let direction = direction_of(cx, dx, dy);
-							Unit::draw_artillery_attack(&mut cx.rules(), u, direction);
-							cx.gs.units[u].animating_action = 0;
+							Unit::draw_artillery_attack(&mut cx.rules(), unit_ref, direction);
+							cx.gs.units[unit_ref].animating_action = 0;
 						}
 						3 => {
-							let o = unit(cx, by);
-							self.set_other(o);
-							if let Some(o) = o {
-								let dx = cx.gs.units[o].x - cx.gs.units[u].x;
-								let dy = cx.gs.units[o].y - cx.gs.units[u].y;
+							let attacker = unit(cx, by);
+							self.set_other(attacker);
+							if let Some(attacker) = attacker {
+								let dx = cx.gs.units[attacker].x - cx.gs.units[unit_ref].x;
+								let dy = cx.gs.units[attacker].y - cx.gs.units[unit_ref].y;
 								let direction = direction_of(cx, dx, dy);
-								Unit::draw_artillery_attack(&mut cx.rules(), u, direction);
+								Unit::draw_artillery_attack(&mut cx.rules(), unit_ref, direction);
 							}
-							cx.gs.units[u].animating_action = 0;
+							cx.gs.units[unit_ref].animating_action = 0;
 						}
 						4 => {
-							Unit::draw_artillery_attack(&mut cx.rules(), u, FACING_DOWN);
-							cx.gs.units[u].animating_action = 0;
+							Unit::draw_artillery_attack(&mut cx.rules(), unit_ref, FACING_DOWN);
+							cx.gs.units[unit_ref].animating_action = 0;
 						}
 						5 | 9 => {
-							if cx.gs.units[u].owner == screen_player(cx) {
+							if cx.gs.units[unit_ref].owner == screen_player(cx) {
 								let key = if action == 5 {
 									literals::STR_AIR_SAM_INTERCEPTED
 								} else {
@@ -640,129 +647,137 @@ impl Walk {
 							}
 						}
 						6 => {
-							let bomber = queues(cx).bomber[a];
+							let bomber = queues(cx).bomber[slot];
 							self.set_other(unit(cx, bomber));
 						}
 						_ => {}
 					}
 				}
 			} else if !window_open(cx, city_form) && !window_open(cx, advisors) {
-				let kind = queues(cx).kind[a];
-				ConsoleRender::wait_draw_unit(cx, u, kind, 0);
+				let kind = queues(cx).kind[slot];
+				ConsoleRender::wait_draw_unit(cx, unit_ref, kind, 0);
 			}
-			self.after(cx, a, u);
+			self.after(cx, slot, unit_ref);
 		}
-		Walk::clear(cx, a);
+		Walk::clear(cx, slot);
 	}
 
 	/// An animation's end: the unit's drawing back, a fortifying's run, and
 	/// what the other machines are sent, where this one plays the unit.
-	fn after(&mut self, cx: &mut UiCx<'_>, a: usize, u: UnitRef) {
-		let q = queues(cx);
-		let (kind, action) = (q.kind[a], q.action[a]);
+	fn after(&mut self, cx: &mut UiCx<'_>, slot: usize, unit_ref: UnitRef) {
+		let queue = queues(cx);
+		let (kind, action) = (queue.kind[slot], queue.action[slot]);
 		if kind == Animation::BUILD || kind == Animation::FORTIFY || action == 1 {
-			cx.gs.units[u].animating_action = 0;
+			cx.gs.units[unit_ref].animating_action = 0;
 			cx.ui.animator_mut().animating = 0;
 		}
-		let q = queues(cx);
-		if q.reset_or_interceptor_won[a] != 0 && q.kind[a] != Animation::BUILD && q.action[a] != 6 {
-			queue_idle(cx, u);
+		let queue = queues(cx);
+		if queue.reset_or_interceptor_won[slot] != 0
+			&& queue.kind[slot] != Animation::BUILD
+			&& queue.action[slot] != 6
+		{
+			queue_idle(cx, unit_ref);
 			ConsoleRender::update_states(cx);
 			cx.ui.animator_mut().animating = 0;
 		}
-		if queues(cx).player[a] != -1 && plays(cx, u) {
-			let (player, id) = (queues(cx).player[a], cx.gs.units[u].id);
-			if let Some(v) = unit(cx, id) {
-				let owner = cx.gs.units[v].owner;
+		if queues(cx).player[slot] != -1 && plays(cx, unit_ref) {
+			let (player, id) = (queues(cx).player[slot], cx.gs.units[unit_ref].id);
+			if let Some(queued_unit) = unit(cx, id) {
+				let owner = cx.gs.units[queued_unit].owner;
 				let ai = || !civ3_game::player::Leader::is_human(cx.gs, owner);
 				if owner == screen_player(cx) || (is_multiplayer_host(cx.gs) && ai()) {
 					send_kill_unit(cx, id, player, 0);
 				}
 			}
 		}
-		if queues(cx).unit[a] == -1 || !plays(cx, u) {
+		if queues(cx).unit[slot] == -1 || !plays(cx, unit_ref) {
 			return;
 		}
-		let (by, facing) = (queues(cx).by[a], queues(cx).facing[a]);
-		match queues(cx).action[a] {
+		let (by, facing) = (queues(cx).by[slot], queues(cx).facing[slot]);
+		match queues(cx).action[slot] {
 			0 => {
 				if cx.gs.mp_peer.turn_slices_since_reset > 3 {
-					crate::net::senders::send_build_city(cx, Some(u));
+					crate::net::senders::send_build_city(cx, Some(unit_ref));
 				} else {
-					queue_idle(cx, u);
+					queue_idle(cx, unit_ref);
 				}
 			}
 			1 => {
-				let id = cx.gs.units[u].id;
+				let id = cx.gs.units[unit_ref].id;
 				// The unit looked up by its id twice, as the original reads
 				// its place through the list each time.
-				let looked = unit(cx, id).unwrap_or(u);
+				let looked = unit(cx, id).unwrap_or(unit_ref);
 				let (x, y) = (cx.gs.units[looked].x, cx.gs.units[looked].y);
-				let auto_bombard = queues(cx).auto_bombard[a];
-				let mut m = made::<OrderMessage>(cx, MessageKind::Bombard);
-				m.unit = id;
-				m.target_x = by;
-				m.target_y = facing;
-				m.auto_bombard = auto_bombard;
-				m.x = x;
-				m.y = y;
-				send_message_to_all(cx, &mut m);
+				let auto_bombard = queues(cx).auto_bombard[slot];
+				let mut message = made::<OrderMessage>(cx, MessageKind::Bombard);
+				message.unit = id;
+				message.target_x = by;
+				message.target_y = facing;
+				message.auto_bombard = auto_bombard;
+				message.x = x;
+				message.y = y;
+				send_message_to_all(cx, &mut message);
 			}
 			2 => {
-				let Some(o) = unit(cx, by) else {
+				let Some(moving_unit) = unit(cx, by) else {
 					return;
 				};
 				let direction = facing;
-				let used = cx.gs.units[o].moves_used;
-				if clamp_int(Unit::max_move_points(cx.gs, o) - used, 0, MOST_POINTS) == 0 {
+				let used = cx.gs.units[moving_unit].moves_used;
+				if clamp_int(
+					Unit::max_move_points(cx.gs, moving_unit) - used,
+					0,
+					MOST_POINTS,
+				) == 0
+				{
 					return;
 				}
-				if Unit::can_move_unit(&mut cx.rules(), o, direction, false) == 9 {
+				if Unit::can_move_unit(&mut cx.rules(), moving_unit, direction, false) == 9 {
 					let mut there = DestinationInfo::default();
-					Unit::destination_info_toward(cx.gs, o, direction, &mut there);
-					if !Unit::act_of_aggression(&mut cx.rules(), o, there.holder, true) {
+					Unit::destination_info_toward(cx.gs, moving_unit, direction, &mut there);
+					if !Unit::act_of_aggression(&mut cx.rules(), moving_unit, there.holder, true) {
 						return;
 					}
 				}
 				let player = screen_player(cx);
-				let mut m = made::<MoveIgnoreBlitzMessage>(cx, MessageKind::MoveIgnoreBlitz);
-				let other = &cx.gs.units[o];
-				m.player = player;
-				m.unit = other.id;
-				m.direction = direction;
-				m.x = other.x;
-				m.y = other.y;
-				send_message_to_all(cx, &mut m);
+				let mut message = made::<MoveIgnoreBlitzMessage>(cx, MessageKind::MoveIgnoreBlitz);
+				let other = &cx.gs.units[moving_unit];
+				message.player = player;
+				message.unit = other.id;
+				message.direction = direction;
+				message.x = other.x;
+				message.y = other.y;
+				send_message_to_all(cx, &mut message);
 			}
 			3 => {
-				let o = unit(cx, by);
-				self.set_other(o);
-				let Some(o) = o else {
+				let attacker = unit(cx, by);
+				self.set_other(attacker);
+				let Some(attacker) = attacker else {
 					return;
 				};
-				if hit_points(cx, u) <= 0 || hit_points(cx, o) <= 0 {
+				if hit_points(cx, unit_ref) <= 0 || hit_points(cx, attacker) <= 0 {
 					return;
 				}
-				let mut m = made::<PairMessage>(cx, MessageKind::BombardDefend);
-				m.bombarder = cx.gs.units[u].id;
-				m.attacker = cx.gs.units[o].id;
-				send_message_to_all(cx, &mut m);
+				let mut message = made::<PairMessage>(cx, MessageKind::BombardDefend);
+				message.bombarder = cx.gs.units[unit_ref].id;
+				message.attacker = cx.gs.units[attacker].id;
+				send_message_to_all(cx, &mut message);
 			}
 			4 => {
 				let player = screen_player(cx);
-				let mut m = made::<CommandMessage>(cx, MessageKind::UnitAction);
-				let unit = &cx.gs.units[u];
-				m.player = player;
-				m.unit = unit.id;
-				m.command = UnitPrototype::PILLAGE_ACTION;
-				m.x = unit.x;
-				m.y = unit.y;
-				send_message_to_all(cx, &mut m);
+				let mut message = made::<CommandMessage>(cx, MessageKind::UnitAction);
+				let unit = &cx.gs.units[unit_ref];
+				message.player = player;
+				message.unit = unit.id;
+				message.command = UnitPrototype::PILLAGE_ACTION;
+				message.x = unit.x;
+				message.y = unit.y;
+				send_message_to_all(cx, &mut message);
 			}
 			5 | 9 => {
-				let id = cx.gs.units[u].id;
-				if let Some(v) = unit(cx, id) {
-					let owner = cx.gs.units[v].owner;
+				let id = cx.gs.units[unit_ref].id;
+				if let Some(queued_unit) = unit(cx, id) {
+					let owner = cx.gs.units[queued_unit].owner;
 					if owner == screen_player(cx)
 						|| (is_multiplayer_host(cx.gs) && !human(cx, owner))
 					{
@@ -779,57 +794,66 @@ impl Walk {
 				// and the original's read at its 0x20 faults; this sends -1
 				// instead.
 				let bomber_id = if self.other_set {
-					self.other.map_or(-1, |o| cx.gs.units[o].id)
+					self.other
+						.map_or(-1, |bomber_unit| cx.gs.units[bomber_unit].id)
 				} else {
-					let bomber = queues(cx).bomber[a];
+					let bomber = queues(cx).bomber[slot];
 					let own = unit(cx, bomber);
-					own.map_or(-1, |o| cx.gs.units[o].id)
+					own.map_or(-1, |bomber_unit| cx.gs.units[bomber_unit].id)
 				};
-				let interceptor_won = queues(cx).reset_or_interceptor_won[a];
-				let mut m = made::<AirAttackMessage>(cx, MessageKind::AirAttack);
-				m.interceptor = cx.gs.units[u].id;
-				m.bomber = bomber_id;
-				m.x = by;
-				m.y = facing;
-				m.interceptor_won = interceptor_won;
-				send_message_to_all(cx, &mut m);
+				let interceptor_won = queues(cx).reset_or_interceptor_won[slot];
+				let mut message = made::<AirAttackMessage>(cx, MessageKind::AirAttack);
+				message.interceptor = cx.gs.units[unit_ref].id;
+				message.bomber = bomber_id;
+				message.x = by;
+				message.y = facing;
+				message.interceptor_won = interceptor_won;
+				send_message_to_all(cx, &mut message);
 			}
 			7 | 8 => {
-				let action = queues(cx).action[a];
-				let mut m = made::<AirdropMessage>(cx, MessageKind::Airdrop);
-				m.unit = cx.gs.units[u].id;
-				m.x = by;
-				m.y = facing;
-				m.passengers = u8::from(action == 7);
-				send_message_to_all(cx, &mut m);
+				let action = queues(cx).action[slot];
+				let mut message = made::<AirdropMessage>(cx, MessageKind::Airdrop);
+				message.unit = cx.gs.units[unit_ref].id;
+				message.x = by;
+				message.y = facing;
+				message.passengers = u8::from(action == 7);
+				send_message_to_all(cx, &mut message);
 			}
 			_ => {}
 		}
 	}
 
-	/// The move entry `m`: played once, its unit put at the tile it moves
+	/// The move entry `slot`: played once, its unit put at the tile it moves
 	/// to.
-	fn move_entry(cx: &mut UiCx<'_>, m: usize) {
-		let q = queues(cx);
-		let id = q.move_unit[m];
-		if id == -1 || q.move_done[m] != 0 {
+	fn move_entry(cx: &mut UiCx<'_>, slot: usize) {
+		let queue = queues(cx);
+		let id = queue.move_unit[slot];
+		if id == -1 || queue.move_done[slot] != 0 {
 			return;
 		}
-		if q.move_unit[..m].contains(&id) {
+		if queue.move_unit[..slot].contains(&id) {
 			return;
 		}
-		let u = unit(cx, id);
-		queues(cx).move_started[m] = 1;
-		if let Some(u) = u {
-			let q = queues(cx);
-			q.move_done[m] = 1;
-			let (x, y, step) = (q.move_x[m], q.move_y[m], q.move_step[m]);
-			let (follow, fast) = (q.move_follow[m], q.move_fast[m]);
+		let unit_ref = unit(cx, id);
+		queues(cx).move_started[slot] = 1;
+		if let Some(unit_ref) = unit_ref {
+			let queue = queues(cx);
+			queue.move_done[slot] = 1;
+			let (x, y, step) = (
+				queue.move_x[slot],
+				queue.move_y[slot],
+				queue.move_step[slot],
+			);
+			let (follow, fast) = (queue.move_follow[slot], queue.move_fast[slot]);
 			// The original passes the queued bytes as full stack words.
-			Unit::draw_move(&mut cx.rules(), u, x, y, step, follow, fast);
-			if queues(cx).move_unit[m] != -1 {
-				let q = queues(cx);
-				let (move_x, move_y, step) = (q.move_x[m], q.move_y[m], q.move_step[m]);
+			Unit::draw_move(&mut cx.rules(), unit_ref, x, y, step, follow, fast);
+			if queues(cx).move_unit[slot] != -1 {
+				let queue = queues(cx);
+				let (move_x, move_y, step) = (
+					queue.move_x[slot],
+					queue.move_y[slot],
+					queue.move_step[slot],
+				);
 				let (dx, dy) = civ3_game::map::map::neighbor_offset(step);
 				let map = &cx.gs.scenario.map;
 				let mut x = (move_x as u32).wrapping_add(dx as u32) as i32;
@@ -850,11 +874,11 @@ impl Walk {
 				}
 				let py = ((y as u32) << 6) as i32 / 2;
 				let px = ((x as u32) << 7) as i32 / 2;
-				let animation = &mut cx.gs.units[u].animation;
+				let animation = &mut cx.gs.units[unit_ref].animation;
 				animation.set_current_xy(px, py);
 				animation.set_requested_xy(px, py);
-				if Unit::has_ability(cx.gs, u, UnitPrototype::ARMY as i32) {
-					let top = cx.gs.units[u].army_top_defender;
+				if Unit::has_ability(cx.gs, unit_ref, UnitPrototype::ARMY as i32) {
+					let top = cx.gs.units[unit_ref].army_top_defender;
 					if top != -1
 						&& let Some(d) = unit(cx, top)
 					{
@@ -864,16 +888,16 @@ impl Walk {
 				}
 			}
 		}
-		Walk::clear_move(cx, m);
-		let Some(u) = u else {
+		Walk::clear_move(cx, slot);
+		let Some(unit_ref) = unit_ref else {
 			return;
 		};
-		let uid = cx.gs.units[u].id;
-		let q = queues(cx);
-		if q.move_unit.contains(&uid) || q.unit.contains(&uid) {
+		let uid = cx.gs.units[unit_ref].id;
+		let queue = queues(cx);
+		if queue.move_unit.contains(&uid) || queue.unit.contains(&uid) {
 			return;
 		}
-		let unit = &cx.gs.units[u];
+		let unit = &cx.gs.units[unit_ref];
 		let an = &unit.animation;
 		let centred = an.status.current_x == ((unit.x as u32) << 7) as i32 / 2 + 0x40
 			&& an.status.current_y == ((unit.y as u32) << 6) as i32 / 2 + 0x20;
@@ -882,7 +906,7 @@ impl Walk {
 				&& an.status.required_animation != 0)
 		{
 			let (x, y) = (unit.x, unit.y);
-			Unit::draw_slide(&mut cx.rules(), u, x, y, 1, 1);
+			Unit::draw_slide(&mut cx.rules(), unit_ref, x, y, 1, 1);
 		}
 	}
 }
@@ -905,42 +929,43 @@ pub fn do_animations(cx: &mut UiCx<'_>) {
 	if !modal(cx) {
 		Console::edge_scroll(cx, screen);
 	}
-	let mut w = Walk::default();
-	let q = queues(cx);
-	let (mut last_move, mut last) = (0usize, 0usize);
+	let mut walk = Walk::default();
+	let queue = queues(cx);
+	let (mut last_move, mut last_animation) = (0usize, 0usize);
 	for i in 0..QUEUE_ENTRIES {
-		if q.move_time[i] != 0 {
+		if queue.move_time[i] != 0 {
 			last_move = i;
 		}
-		if q.time[i] != 0 {
-			last = i;
+		if queue.time[i] != 0 {
+			last_animation = i;
 		}
 	}
-	let (mut a, mut m) = (0usize, 0usize);
-	q.moves_changed = 0;
+	let (mut animation_slot, mut move_slot) = (0usize, 0usize);
+	queue.moves_changed = 0;
 	loop {
-		if m >= QUEUE_ENTRIES || (m > last_move && a > last) {
+		if move_slot >= QUEUE_ENTRIES || (move_slot > last_move && animation_slot > last_animation)
+		{
 			break;
 		}
-		let q = queues(cx);
-		let move_time = q.move_time[m];
+		let queue = queues(cx);
+		let move_time = queue.move_time[move_slot];
 		// An animation past the last plays no more: its time is read as
 		// none, as the walk's own end test would end it first.
-		let time = q.time.get(a).copied().unwrap_or(0);
-		if a > last || (time >= move_time && move_time != 0) {
-			Walk::move_entry(cx, m);
-			m += 1;
+		let time = queue.time.get(animation_slot).copied().unwrap_or(0);
+		if animation_slot > last_animation || (time >= move_time && move_time != 0) {
+			Walk::move_entry(cx, move_slot);
+			move_slot += 1;
 		} else {
-			w.play(cx, a);
-			a += 1;
+			walk.play(cx, animation_slot);
+			animation_slot += 1;
 		}
 		if queues(cx).moves_changed != 0 {
-			a = 0;
-			m = 0;
+			animation_slot = 0;
+			move_slot = 0;
 			queues(cx).moves_changed = 0;
 			continue;
 		}
-		if a >= QUEUE_ENTRIES {
+		if animation_slot >= QUEUE_ENTRIES {
 			break;
 		}
 	}

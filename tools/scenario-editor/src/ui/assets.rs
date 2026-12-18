@@ -62,10 +62,15 @@ impl Editor {
 		let finding = self.assets.take().unwrap().findings.swap_remove(index);
 		self.edit_asset_rule(finding);
 	}
-	pub(crate) fn assets_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+	pub(crate) fn assets_key(
+		&mut self,
+		event: &KeyDownEvent,
+		window: &mut Window,
+		cx: &mut Context<Self>,
+	) {
 		let report = self.assets.as_mut().unwrap();
-		let mods = e.keystroke.modifiers;
-		let key = e.keystroke.key.as_str();
+		let mods = event.keystroke.modifiers;
+		let key = event.keystroke.key.as_str();
 		let matches = report.matches(&self.inputs);
 		let n = matches.len();
 		let active = self.inputs.active;
@@ -113,7 +118,7 @@ impl Editor {
 					report.select(i);
 				}
 			}
-			_ => self.input_key(e, w, cx),
+			_ => self.input_key(event, window, cx),
 		}
 		cx.notify();
 	}

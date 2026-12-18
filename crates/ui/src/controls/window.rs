@@ -36,18 +36,18 @@ fn focused(cx: &UiCx<'_>, list: &ControlList) -> Option<WindowId> {
 /// focused control given the focus, its rectangle invalidated, its sound of
 /// opening played, and the capture taken again where it holds it.
 pub fn window_show(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
-	let w = &cx.ui.windows[id].window;
-	if w.style & Window::OPEN_STYLE != 0 {
+	let window = &cx.ui.windows[id].window;
+	if window.style & Window::OPEN_STYLE != 0 {
 		return;
 	}
-	if w.style & Window::MADE == 0 {
+	if window.style & Window::MADE == 0 {
 		return;
 	}
 	dispatch::on_show(cx, id);
-	let w = &mut cx.ui.windows[id].window;
-	w.state |= Window::OPENED;
-	let keeps_hover = w.flags & Window::KEEPS_HOVER != 0;
-	w.style |= Window::OPEN_STYLE;
+	let window = &mut cx.ui.windows[id].window;
+	window.state |= Window::OPENED;
+	let keeps_hover = window.flags & Window::KEEPS_HOVER != 0;
+	window.style |= Window::OPEN_STYLE;
 	if !keeps_hover {
 		cx.ui.window_system.internal_capture = None;
 		cx.ui.window_system.nc_internal_capture = None;
@@ -57,10 +57,10 @@ pub fn window_show(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
 	}
 	window_manager::windows_update(cx);
 	if how & Window::NO_FIT == 0 {
-		let w = &cx.ui.windows[id].window;
+		let window = &cx.ui.windows[id].window;
 		let (width, height) = (
-			(w.area_right - w.area_left) as u32,
-			(w.area_bottom - w.area_top) as u32,
+			(window.area_right - window.area_left) as u32,
+			(window.area_bottom - window.area_top) as u32,
 		);
 		Window::fit(cx, id, width, height);
 	}
@@ -78,12 +78,17 @@ pub fn window_show(cx: &mut UiCx<'_>, id: WindowId, how: u32) {
 	}
 	// The rectangle it covers, from its own corner: on the screen for a
 	// child, else the one it is made with.
-	let w = &cx.ui.windows[id].window;
-	let child = w.style & Window::CHILD != 0;
+	let window = &cx.ui.windows[id].window;
+	let child = window.style & Window::CHILD != 0;
 	let (l, t, r, b) = if child {
-		(w.left, w.top, w.right, w.bottom)
+		(window.left, window.top, window.right, window.bottom)
 	} else {
-		(w.area_left, w.area_top, w.area_right, w.area_bottom)
+		(
+			window.area_left,
+			window.area_top,
+			window.area_right,
+			window.area_bottom,
+		)
 	};
 	let mut rect = UiRect {
 		left: 0,

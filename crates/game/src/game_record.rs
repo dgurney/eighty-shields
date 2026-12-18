@@ -185,11 +185,11 @@ impl PlagueInfo {
 		let at = original_offset!(Game, "plague");
 		let p = &mut gs.game.plague;
 		p.io.set_block_in(game_owner(), at, &PLAGUE_VERSION);
-		let mut n = p.io.block_record_size();
+		let mut record_size = p.io.block_record_size();
 		p.io.set_block_in(game_owner(), at, &PLAGUE_FIELDS);
-		n += p.io.block_record_size();
-		n += p.start.io.block_record_size();
-		n + p.checked.io.block_record_size()
+		record_size += p.io.block_record_size();
+		record_size += p.start.io.block_record_size();
+		record_size + p.checked.io.block_record_size()
 	}
 }
 
@@ -219,37 +219,37 @@ impl Game {
 		let techs = (gs.scenario.tech_count as u32).wrapping_mul(4);
 		let units = (unit_type_count(gs) as u32).wrapping_mul(4);
 		let buildings = gs.scenario.building_count as u32;
-		let g = &mut gs.game;
-		let mut io = g.io;
-		let mut at = write_saved_record_in(&mut io, game_owner(), 0, &*g, &GAME_BLOCK, bytes);
-		g.io = io;
-		if let Some(a) = &g.cities_per_continent {
-			put_ints(bytes, &mut at, a, (g.continent_count as u32) << 2);
+		let game = &mut gs.game;
+		let mut io = game.io;
+		let mut at = write_saved_record_in(&mut io, game_owner(), 0, &*game, &GAME_BLOCK, bytes);
+		game.io = io;
+		if let Some(a) = &game.cities_per_continent {
+			put_ints(bytes, &mut at, a, (game.continent_count as u32) << 2);
 		}
-		if let Some(a) = &g.players_with_tech {
+		if let Some(a) = &game.players_with_tech {
 			put_ints(bytes, &mut at, a, techs);
 		}
-		if let Some(a) = &g.wonder_cities {
+		if let Some(a) = &game.wonder_cities {
 			put_ints(bytes, &mut at, a, buildings.wrapping_mul(4));
 		}
-		if let Some(a) = &g.wonders_built {
+		if let Some(a) = &game.wonders_built {
 			let n = buildings as usize;
 			bytes[at as usize..at as usize + n].copy_from_slice(&a[..n]);
 			at += buildings;
 		}
-		if let Some(a) = &g.building_governor_flags {
+		if let Some(a) = &game.building_governor_flags {
 			put_ints(bytes, &mut at, a, buildings.wrapping_mul(4));
 		}
-		if let Some(a) = &g.building_governor_flags_often {
+		if let Some(a) = &game.building_governor_flags_often {
 			put_ints(bytes, &mut at, a, buildings.wrapping_mul(4));
 		}
-		if let Some(a) = &g.unit_governor_flags {
+		if let Some(a) = &game.unit_governor_flags {
 			put_ints(bytes, &mut at, a, units);
 		}
-		if let Some(a) = &g.unit_governor_flags_often {
+		if let Some(a) = &game.unit_governor_flags_often {
 			put_ints(bytes, &mut at, a, units);
 		}
-		if let Some(a) = &g.tech_governor_flags {
+		if let Some(a) = &game.tech_governor_flags {
 			put_ints(bytes, &mut at, a, techs);
 		}
 		at += DataIO::write(&mut DateAt::Game, cx, &mut bytes[at as usize..]);
@@ -270,23 +270,23 @@ impl Game {
 		gs.game.victory_location_count = 0;
 		gs.game.record_version = 0;
 		let major = gs.save_major;
-		let g = &mut gs.game;
-		let mut io = g.io;
+		let game = &mut gs.game;
+		let mut io = game.io;
 		let mut at = if major < FIRST_MAJOR_WITH_VERSION {
-			let at = read_saved_record_in(&mut io, game_owner(), 0, g, &SHORT_GAME_BLOCK, bytes);
+			let at = read_saved_record_in(&mut io, game_owner(), 0, game, &SHORT_GAME_BLOCK, bytes);
 			let block = io.size as u32;
 			if major < FIRST_MAJOR_WITH_CLEARED_BLOCK && at < block {
 				// The object's bytes from save_id on cleared, by their
 				// offsets, which the block's save list keeps.
 				let first = SHORT_GAME_BLOCK.first + at;
 				let zeros = vec![0u8; (block - at) as usize];
-				load_range(g, first, first + (block - at), &zeros);
+				load_range(game, first, first + (block - at), &zeros);
 			}
 			at
 		} else {
-			read_saved_record_in(&mut io, game_owner(), 0, g, &GAME_BLOCK, bytes)
+			read_saved_record_in(&mut io, game_owner(), 0, game, &GAME_BLOCK, bytes)
 		};
-		g.io = io;
+		game.io = io;
 
 		let continents = gs.game.continent_count;
 		gs.game.cities_per_continent = None;
@@ -390,45 +390,45 @@ impl Game {
 	/// count where both they and their count are there.
 	pub fn record_size(gs: &mut GameState) -> u32 {
 		gs.game.io.set_block_in(game_owner(), 0, &GAME_BLOCK);
-		let mut n = gs.game.io.block_record_size();
+		let mut record_size = gs.game.io.block_record_size();
 		let techs = gs.scenario.tech_count as u32;
 		let buildings = gs.scenario.building_count as u32;
 		let units = unit_type_count(gs) as u32;
-		let g = &gs.game;
-		if g.continent_count != 0 && g.cities_per_continent.is_some() {
-			n = n.wrapping_add((g.continent_count as u32).wrapping_mul(4));
+		let game = &gs.game;
+		if game.continent_count != 0 && game.cities_per_continent.is_some() {
+			record_size = record_size.wrapping_add((game.continent_count as u32).wrapping_mul(4));
 		}
-		if techs != 0 && g.players_with_tech.is_some() {
-			n = n.wrapping_add(techs.wrapping_mul(4));
+		if techs != 0 && game.players_with_tech.is_some() {
+			record_size = record_size.wrapping_add(techs.wrapping_mul(4));
 		}
 		if buildings != 0 {
-			if g.wonder_cities.is_some() {
-				n = n.wrapping_add(buildings.wrapping_mul(4));
+			if game.wonder_cities.is_some() {
+				record_size = record_size.wrapping_add(buildings.wrapping_mul(4));
 			}
-			if g.wonders_built.is_some() {
-				n = n.wrapping_add(buildings);
+			if game.wonders_built.is_some() {
+				record_size = record_size.wrapping_add(buildings);
 			}
-			if g.building_governor_flags.is_some() {
-				n = n.wrapping_add(buildings.wrapping_mul(4));
+			if game.building_governor_flags.is_some() {
+				record_size = record_size.wrapping_add(buildings.wrapping_mul(4));
 			}
-			if g.building_governor_flags_often.is_some() {
-				n = n.wrapping_add(buildings.wrapping_mul(4));
+			if game.building_governor_flags_often.is_some() {
+				record_size = record_size.wrapping_add(buildings.wrapping_mul(4));
 			}
 		}
 		if units != 0 {
-			if g.unit_governor_flags.is_some() {
-				n = n.wrapping_add(units.wrapping_mul(4));
+			if game.unit_governor_flags.is_some() {
+				record_size = record_size.wrapping_add(units.wrapping_mul(4));
 			}
-			if g.unit_governor_flags_often.is_some() {
-				n = n.wrapping_add(units.wrapping_mul(4));
+			if game.unit_governor_flags_often.is_some() {
+				record_size = record_size.wrapping_add(units.wrapping_mul(4));
 			}
 		}
-		if techs != 0 && g.tech_governor_flags.is_some() {
-			n = n.wrapping_add(techs.wrapping_mul(4));
+		if techs != 0 && game.tech_governor_flags.is_some() {
+			record_size = record_size.wrapping_add(techs.wrapping_mul(4));
 		}
-		n = n.wrapping_add(g.date.io.block_record_size());
-		n = n.wrapping_add(PlagueInfo::record_size(gs));
-		n.wrapping_add(8)
+		record_size = record_size.wrapping_add(game.date.io.block_record_size());
+		record_size = record_size.wrapping_add(PlagueInfo::record_size(gs));
+		record_size.wrapping_add(8)
 	}
 
 	/// The allocations of the record's arrays that its read makes after

@@ -14,21 +14,21 @@ use crate::unit::animation_queue as mp;
 use crate::unit::unit_life::unit_set_moving;
 use crate::unit::{Unit, UnitRef};
 
-fn play(cx: &mut Cx<'_>, u: UnitRef, kind: i32) {
-	cx.ui.play_unit(cx.gs, cx.es, u, kind, false);
+fn play(cx: &mut Cx<'_>, unit: UnitRef, kind: i32) {
+	cx.ui.play_unit(cx.gs, cx.es, unit, kind, false);
 }
 
-fn complete(gs: &GameState, u: UnitRef) -> bool {
-	gs.units[u].animation.status.is_done()
+fn complete(gs: &GameState, unit: UnitRef) -> bool {
+	gs.units[unit].animation.status.is_done()
 }
 
-fn type_has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
-	scenario::unit_type(gs, gs.units[u].r#type).has_ability(ability as i32)
+fn type_has(gs: &GameState, unit: UnitRef, ability: u32) -> bool {
+	scenario::unit_type(gs, gs.units[unit].r#type).has_ability(ability as i32)
 }
 
 /// A unit's art has the animation of a kind.
-pub(crate) fn art_has(cx: &Cx<'_>, u: UnitRef, kind: i32) -> bool {
-	let art = cx.gs.units[u]
+pub(crate) fn art_has(cx: &Cx<'_>, unit: UnitRef, kind: i32) -> bool {
+	let art = cx.gs.units[unit]
 		.animation
 		.info
 		.expect("a unit on the map holds its art");
@@ -44,9 +44,9 @@ fn pixel_y(y: i32) -> i32 {
 	(((y as u32) << 6) as i32) / 2
 }
 
-fn queue_fortify(gs: &mut GameState, u: UnitRef, return_to_idle: u8) {
+fn queue_fortify(gs: &mut GameState, unit: UnitRef, return_to_idle: u8) {
 	let now = civ3_core::timer::milliseconds();
-	let id = gs.units[u].id;
+	let id = gs.units[unit].id;
 	mp::queue_animation(
 		gs,
 		id,
@@ -69,7 +69,7 @@ impl BattleManager {
 		second: Option<UnitRef>,
 		direction: i32,
 	) {
-		let ship = |gs: &GameState, u: UnitRef| class_of(gs, u) == UnitPrototype::SEA;
+		let ship = |gs: &GameState, unit: UnitRef| class_of(gs, unit) == UnitPrototype::SEA;
 		let wrapped = |d: i32, by: i32, back: i32| if d + by <= 8 { d + by } else { d + back };
 		let first_to = if ship(cx.gs, first) {
 			wrapped(direction, 6, -2)
@@ -109,13 +109,13 @@ impl BattleManager {
 		);
 		// A step of a unit's facing from where its animation plays, round 1
 		// to 8.
-		let turn = |gs: &mut GameState, u: UnitRef, to: i32, up: bool| {
-			let a = &mut gs.units[u].animation;
-			let from = a.status.current_direction;
+		let turn = |gs: &mut GameState, unit: UnitRef, to: i32, up: bool| {
+			let animation = &mut gs.units[unit].animation;
+			let from = animation.status.current_direction;
 			if from == to {
 				return;
 			}
-			a.status.required_direction = if up {
+			animation.status.required_direction = if up {
 				if from + 1 > 8 { from + 1 - 8 } else { from + 1 }
 			} else if from - 1 == 0 {
 				8
@@ -138,8 +138,11 @@ impl BattleManager {
 	/// fortifying where it may (0x004a4ee0).
 	pub fn prepare_ranged_units_attack(cx: &mut Cx<'_>, attacker: UnitRef, defender: UnitRef) {
 		let (attack_direction, defence_direction) = {
-			let f = &cx.gs.scenario.battle_manager;
-			(f.attack_direction, f.defence_direction)
+			let battle_manager = &cx.gs.scenario.battle_manager;
+			(
+				battle_manager.attack_direction,
+				battle_manager.defence_direction,
+			)
 		};
 		if type_has(cx.gs, attacker, UnitPrototype::ROTATE_BEFORE_ATTACK) {
 			if type_has(cx.gs, defender, UnitPrototype::ROTATE_BEFORE_ATTACK) {
@@ -180,17 +183,21 @@ impl BattleManager {
 	/// (0x004a4be0).
 	pub fn advance_attacker(cx: &mut Cx<'_>, attacker: UnitRef, defender: UnitRef) {
 		let (attack_direction, ax, ay) = {
-			let f = &cx.gs.scenario.battle_manager;
-			(f.attack_direction, f.attacker_x, f.attacker_y)
+			let battle_manager = &cx.gs.scenario.battle_manager;
+			(
+				battle_manager.attack_direction,
+				battle_manager.attacker_x,
+				battle_manager.attacker_y,
+			)
 		};
 		let (dx, dy) = neighbor_offset(attack_direction);
 		let x = (pixel_x(ax) + pixel_x(ax + dx)) / 2;
 		let y = (pixel_y(ay) + pixel_y(ay + dy)) / 2;
 		{
-			let a = &mut cx.gs.units[attacker].animation;
-			a.set_requested_xy(x, y);
-			a.status.set_required_animation(Animation::IDLE);
-			a.status.required_direction = attack_direction;
+			let animation = &mut cx.gs.units[attacker].animation;
+			animation.set_requested_xy(x, y);
+			animation.status.set_required_animation(Animation::IDLE);
+			animation.status.required_direction = attack_direction;
 		}
 		if !BattleManager::shows_battle(cx, attacker, defender, true) {
 			cx.gs.units[attacker].animation.set_current_xy(x, y);
@@ -234,8 +241,11 @@ impl BattleManager {
 			BattleManager::prepare_ranged_units_attack(cx, attacker, defender);
 			cx.gs.scenario.battle_manager.attacker_advanced = 0;
 		} else {
-			let f = &cx.gs.scenario.battle_manager;
-			let (attack_direction, defence_direction) = (f.attack_direction, f.defence_direction);
+			let battle_manager = &cx.gs.scenario.battle_manager;
+			let (attack_direction, defence_direction) = (
+				battle_manager.attack_direction,
+				battle_manager.defence_direction,
+			);
 			cx.gs.units[attacker].animation.status.required_direction = attack_direction;
 			cx.gs.units[defender].animation.status.required_direction = defence_direction;
 			BattleManager::advance_attacker(cx, attacker, defender);
@@ -244,8 +254,8 @@ impl BattleManager {
 		if !BattleManager::shows_battle(cx, attacker, defender, true) {
 			return;
 		}
-		let fighting = |gs: &GameState, u: UnitRef| {
-			let kind = gs.units[u].animation.status.current_animation;
+		let fighting = |gs: &GameState, unit: UnitRef| {
+			let kind = gs.units[unit].animation.status.current_animation;
 			kind == 3 || kind == 4 || kind == 5
 		};
 		if !fighting(cx.gs, defender) {
@@ -270,32 +280,32 @@ impl BattleManager {
 	}
 
 	/// The attacker walked back to its own tile (0x004a4b30).
-	pub fn withdraw_attacker(cx: &mut Cx<'_>, u: UnitRef) {
+	pub fn withdraw_attacker(cx: &mut Cx<'_>, unit: UnitRef) {
 		let (x, y, defence_direction, defender) = {
-			let f = &cx.gs.scenario.battle_manager;
+			let battle_manager = &cx.gs.scenario.battle_manager;
 			(
-				pixel_x(f.attacker_x),
-				pixel_y(f.attacker_y),
-				f.defence_direction,
-				f.defender,
+				pixel_x(battle_manager.attacker_x),
+				pixel_y(battle_manager.attacker_y),
+				battle_manager.defence_direction,
+				battle_manager.defender,
 			)
 		};
 		{
-			let a = &mut cx.gs.units[u].animation;
-			a.set_requested_xy(x, y);
-			a.status.required_direction = defence_direction;
+			let animation = &mut cx.gs.units[unit].animation;
+			animation.set_requested_xy(x, y);
+			animation.status.required_direction = defence_direction;
 		}
-		if !shows_battle_of(cx, Some(u), defender, true) {
-			cx.gs.units[u].animation.set_current_xy(x, y);
+		if !shows_battle_of(cx, Some(unit), defender, true) {
+			cx.gs.units[unit].animation.set_current_xy(x, y);
 			cx.ui.run_animations(cx.gs, cx.es);
 			return;
 		}
-		cx.gs.units[u]
+		cx.gs.units[unit]
 			.animation
 			.status
 			.set_required_animation(Animation::IDLE);
-		unit_set_moving(cx, u, 1);
-		while !complete(cx.gs, u) {
+		unit_set_moving(cx, unit, 1);
+		while !complete(cx.gs, unit) {
 			cx.ui.run_animations(cx.gs, cx.es);
 			is_multiplayer(cx.gs);
 		}
@@ -306,31 +316,30 @@ impl Unit {
 	/// A bombarder's attack facing a direction, and the unit's readiness in a
 	/// network game, which queues a fortified unit's fortifying (0x005c8180).
 	pub fn draw_artillery_attack(cx: &mut Cx<'_>, unit: UnitRef, direction: i32) {
-		let u = unit;
-		if cx.gs.units[u].animation.show_attack_once(cx.es) {
+		if cx.gs.units[unit].animation.show_attack_once(cx.es) {
 			return;
 		}
 		cx.ui.set_animating(true);
-		let army = Unit::army_type(cx.gs, u);
+		let army = Unit::army_type(cx.gs, unit);
 		let rotates = |gs: &GameState, t: i32| {
 			scenario::unit_type(gs, t).has_ability(UnitPrototype::ROTATE_BEFORE_ATTACK as i32)
 		};
-		let own = cx.gs.units[u].r#type;
+		let own = cx.gs.units[unit].r#type;
 		let turns = if army != -1 {
 			rotates(cx.gs, own) || rotates(cx.gs, army)
 		} else {
 			rotates(cx.gs, own)
 		};
 		if turns {
-			BattleManager::prepare_turning_units(cx, u, None, direction);
+			BattleManager::prepare_turning_units(cx, unit, None, direction);
 		} else {
-			cx.gs.units[u].animation.status.required_direction = direction;
+			cx.gs.units[unit].animation.status.required_direction = direction;
 		}
-		if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class != UnitPrototype::SEA {
-			play(cx, u, Animation::FORTIFY);
+		if scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class != UnitPrototype::SEA {
+			play(cx, unit, Animation::FORTIFY);
 		}
-		play(cx, u, Animation::ATTACK);
-		cx.gs.units[u]
+		play(cx, unit, Animation::ATTACK);
+		cx.gs.units[unit]
 			.animation
 			.status
 			.set_required_animation(Animation::IDLE);

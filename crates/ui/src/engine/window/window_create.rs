@@ -41,37 +41,37 @@ fn make_scroll_bar(cx: &mut UiCx<'_>) -> WindowId {
 }
 
 /// The window's outer rectangle (`left`..`bottom`).
-fn outer(w: &Window) -> UiRect {
+fn outer(window: &Window) -> UiRect {
 	UiRect {
-		left: w.left,
-		top: w.top,
-		right: w.right,
-		bottom: w.bottom,
+		left: window.left,
+		top: window.top,
+		right: window.right,
+		bottom: window.bottom,
 	}
 }
 
-fn set_outer(w: &mut Window, r: UiRect) {
-	w.left = r.left;
-	w.top = r.top;
-	w.right = r.right;
-	w.bottom = r.bottom;
+fn set_outer(window: &mut Window, rect: UiRect) {
+	window.left = rect.left;
+	window.top = rect.top;
+	window.right = rect.right;
+	window.bottom = rect.bottom;
 }
 
 /// The window's client rectangle (`area_left`..`area_bottom`).
-fn area(w: &Window) -> UiRect {
+fn area(window: &Window) -> UiRect {
 	UiRect {
-		left: w.area_left,
-		top: w.area_top,
-		right: w.area_right,
-		bottom: w.area_bottom,
+		left: window.area_left,
+		top: window.area_top,
+		right: window.area_right,
+		bottom: window.area_bottom,
 	}
 }
 
-fn set_area(w: &mut Window, r: UiRect) {
-	w.area_left = r.left;
-	w.area_top = r.top;
-	w.area_right = r.right;
-	w.area_bottom = r.bottom;
+fn set_area(window: &mut Window, rect: UiRect) {
+	window.area_left = rect.left;
+	window.area_top = rect.top;
+	window.area_right = rect.right;
+	window.area_bottom = rect.bottom;
 }
 
 impl Window {
@@ -128,8 +128,9 @@ impl Window {
 		if x < 0 {
 			x = match (parent, screen) {
 				(Some(parent), _) => {
-					let p = cx.ui.windows.window(parent);
-					(x as u32 + (p.area_right as u32 - p.area_left as u32 - width as u32)) as i32
+					let window = cx.ui.windows.window(parent);
+					(x as u32 + (window.area_right as u32 - window.area_left as u32 - width as u32))
+						as i32
 				}
 				(None, Some((screen_width, _))) => {
 					(x as u32 + (screen_width - width as u32)) as i32
@@ -140,8 +141,10 @@ impl Window {
 		if y < 0 {
 			y = match (parent, screen) {
 				(Some(parent), _) => {
-					let p = cx.ui.windows.window(parent);
-					(y as u32 + (p.area_bottom as u32 - p.area_top as u32 - height as u32)) as i32
+					let window = cx.ui.windows.window(parent);
+					(y as u32
+						+ (window.area_bottom as u32 - window.area_top as u32 - height as u32))
+						as i32
 				}
 				(None, Some((_, screen_height))) => {
 					(y as u32 + (screen_height - height as u32)) as i32
@@ -186,23 +189,23 @@ impl Window {
 		}
 		let right = (x as u32 + width as u32) as i32;
 		let bottom = (y as u32 + height as u32) as i32;
-		let r = UiRect {
+		let rect = UiRect {
 			left: x,
 			top: y,
 			right,
 			bottom,
 		};
-		set_area(w, r);
+		set_area(w, rect);
 		if w.style & Window::CHILD != 0 {
-			set_outer(w, r);
+			set_outer(w, rect);
 			if w.flags & 0x800 == 0 {
 				let mut a = area(cx.ui.windows.window(id));
 				Window::inner_rect(cx, id, &mut a);
 				set_area(cx.ui.windows.window_mut(id), a);
 			} else {
-				let mut o = outer(cx.ui.windows.window(id));
-				Window::outer_rect(cx, id, &mut o);
-				set_outer(cx.ui.windows.window_mut(id), o);
+				let mut outer_rect = outer(cx.ui.windows.window(id));
+				Window::outer_rect(cx, id, &mut outer_rect);
+				set_outer(cx.ui.windows.window_mut(id), outer_rect);
 			}
 		}
 		let w = cx.ui.windows.window_mut(id);

@@ -116,10 +116,10 @@ fn draw_texts(cx: &mut UiCx<'_>, id: WindowId, title: &mut UiRect) {
 /// rectangle's top left.
 fn draw_button(cx: &mut UiCx<'_>, id: WindowId, pictures: u32, rect: u32, state: u32) {
 	let (sprite, r) = {
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		(
-			s.buttons[(pictures + state) as usize].0,
-			s.rects[rect as usize],
+			screen_data.buttons[(pictures + state) as usize].0,
+			screen_data.rects[rect as usize],
 		)
 	};
 	draw_sprite(
@@ -380,9 +380,14 @@ impl ReplayScreen {
 					let e = &cx.gs.replay_entries[entry];
 					(i32::from(e.x as u16), i32::from(e.y as u16))
 				};
-				let v = &screen(cx, id).view;
-				let (vw, vh, aspect, box_w, box_h) =
-					(v.width, v.height, v.aspect, v.box_width, v.box_height);
+				let screen_data = &screen(cx, id).view;
+				let (vw, vh, aspect, box_w, box_h) = (
+					screen_data.width,
+					screen_data.height,
+					screen_data.aspect,
+					screen_data.box_width,
+					screen_data.box_height,
+				);
 				let (px, py) =
 					civ3_game::map::map::minimap_place(cx.gs, ex, ey, vw, vh).unwrap_or((0, 0));
 				// The view's picture is centred in its box across or down, as

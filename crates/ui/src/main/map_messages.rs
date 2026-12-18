@@ -171,12 +171,12 @@ impl ConsoleMessage {
 		let (x0, y0) = (message(cx, screen, index).x, message(cx, screen, index).y);
 		if !is_multiplayer(cx.gs) {
 			// The map brought to the tile where it is off the screen.
-			let s = cx.ui.windows.part::<Console>(main);
-			if !s.tile_on_screen(cx.gs, x0, y0, 4, 6) {
+			let console = cx.ui.windows.part::<Console>(main);
+			if !console.tile_on_screen(cx.gs, x0, y0, 4, 6) {
 				cx.ui.windows.part_mut::<Console>(main).blink = 0;
 				Console::center_on(cx, main, x0, y0, 0, 0);
 				game_prepare_screens(cx);
-			} else if s.turn_waiting == 0 {
+			} else if console.turn_waiting == 0 {
 				// The animator draws no frame while the turn does not wait
 				// for orders unless the map is to be drawn anew, which only
 				// the move to the tile asks for. Without this, a message

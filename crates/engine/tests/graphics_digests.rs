@@ -317,9 +317,14 @@ fn flc_frames() {
 				all = fnv1a64(&one.to_le_bytes(), all);
 			}
 		}
-		let s = &es.flcs[flc].player.sprite;
+		let sprite_data = &es.flcs[flc].player.sprite;
 		assert_eq!(
-			(s.origin_x, s.origin_y, s.width, s.height),
+			(
+				sprite_data.origin_x,
+				sprite_data.origin_y,
+				sprite_data.width,
+				sprite_data.height
+			),
 			placed,
 			"{name}'s sprite"
 		);
@@ -360,8 +365,8 @@ fn blank(es: &mut EngineState, width: u32, height: u32, bits: u32) -> Buffer {
 	}
 }
 
-fn pixels_digest(es: &mut EngineState, s: &Buffer, bits: u32) -> u64 {
-	let graphics = s.jgl_buffer.unwrap();
+fn pixels_digest(es: &mut EngineState, buffer: &Buffer, bits: u32) -> u64 {
+	let graphics = buffer.jgl_buffer.unwrap();
 	let j = &mut es.jgl_state.surfaces[graphics];
 	let at = j.get_data_8().unwrap().0 as usize;
 	let n = (j.pitch() * j.height() * bits / 8) as usize;

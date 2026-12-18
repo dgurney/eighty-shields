@@ -1128,16 +1128,16 @@ impl HallOfFame {
 		// Both lists emptied, each node deleted through its vtable.
 		empty_list(cx, id, ListAt::Scores);
 		empty_list(cx, id, ListAt::Shown);
-		let Some(mut f) = fopen(STR_HIGH_SCORES, STR_READ) else {
+		let Some(mut file) = fopen(STR_HIGH_SCORES, STR_READ) else {
 			return;
 		};
-		if at_eof(&f) {
-			leave_open(f);
+		if at_eof(&file) {
+			leave_open(file);
 			return;
 		}
 		loop {
 			read_score(
-				&mut f,
+				&mut file,
 				&mut name_storage,
 				[
 					&mut race,
@@ -1168,11 +1168,11 @@ impl HallOfFame {
 			entry.victory = victory;
 			entry.won = won;
 			HighScoreList::insert(cx, id, ListAt::Scores, &entry);
-			if at_eof(&f) {
+			if at_eof(&file) {
 				break;
 			}
 		}
-		leave_open(f);
+		leave_open(file);
 	}
 }
 

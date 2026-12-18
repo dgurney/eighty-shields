@@ -1922,10 +1922,10 @@ mod tests {
 		}
 	}
 
-	fn show(o: &mut String, when: &str, es: &EngineState, sound: SoundRef) {
+	fn show(output: &mut String, when: &str, es: &EngineState, sound: SoundRef) {
 		let s = es.sounds[sound].proxy();
 		writeln!(
-			o,
+			output,
 			"{when}: flags {} wave_flags {} type {} volume {} pan {} pitch {} channel {} length {} loop {} inner {} prev {} next {} fade {}",
 			hex(s.flags),
 			hex(s.wave_flags),
@@ -1944,10 +1944,10 @@ mod tests {
 		.unwrap();
 	}
 
-	fn show_channel(o: &mut String, when: &str, es: &EngineState, k: usize) {
+	fn show_channel(output: &mut String, when: &str, es: &EngineState, k: usize) {
 		let c = &es.wave_device.channels[k];
 		writeln!(
-			o,
+			output,
 			"{when}: channel {k} enabled {} paused {} volume {} count {}",
 			c.enabled, c.paused, c.volume, c.count
 		)
@@ -1974,142 +1974,152 @@ mod tests {
 		let tree = Tree::new(&[("s.wav", &wave_file())]);
 		let _install = install(tree.root());
 		let mut es = EngineState::new();
-		let mut o = String::new();
+		let mut output = String::new();
 		let wave_manager = SoundDevicePlace::Wave;
 		sound_wave_static_initialize(&mut es);
 		sound_midi_static_initialize(&mut es);
 		sound_input_static_initialize(&mut es);
-		writeln!(o, "version before: {}", hex(sound_version(&mut es))).unwrap();
+		writeln!(output, "version before: {}", hex(sound_version(&mut es))).unwrap();
 		let opened = sound_open_device(&mut es, 0);
 		let version = sound_version(&mut es);
 		writeln!(
-			o,
+			output,
 			"open: {opened} version {version:#x} wave device {} midi {}",
 			es.wave_device.device.0 as i32, es.midi_device.device.0 as i32
 		)
 		.unwrap();
 		let wave = es.sounds.insert(Sound::Proxy(Wave::new()));
-		show(&mut o, "wave new", &es, wave);
+		show(&mut output, "wave new", &es, wave);
 		writeln!(
-			o,
+			output,
 			"open wave: {}",
 			Wave::open_wave_file(&mut es, wave, Some(b"s.wav"), 0)
 		)
 		.unwrap();
-		show(&mut o, "wave opened", &es, wave);
+		show(&mut output, "wave opened", &es, wave);
 		writeln!(
-			o,
+			output,
 			"mixer_add: {}",
 			SoundDevice::mixer_add(&mut es, wave_manager, 1, Some(wave))
 		)
 		.unwrap();
-		show(&mut o, "wave added", &es, wave);
-		show_channel(&mut o, "added", &es, 1);
+		show(&mut output, "wave added", &es, wave);
+		show_channel(&mut output, "added", &es, 1);
 		writeln!(
-			o,
+			output,
 			"set volume: {}",
 			SoundDevice::mixer_set_volume(&mut es, wave_manager, 1, 64)
 		)
 		.unwrap();
-		show(&mut o, "wave volume", &es, wave);
+		show(&mut output, "wave volume", &es, wave);
 		let pan = SoundProxy::set_pan(&mut es, wave, 200);
 		SoundProxy::set_pitch(&mut es, wave, -5000i32 as u32);
-		writeln!(o, "set pan: {pan}").unwrap();
+		writeln!(output, "set pan: {pan}").unwrap();
 		let play = Sound::play(&mut es, wave);
 		let playing = Sound::is_playing(&mut es, wave);
 		let looping = Sound::is_looping(&mut es, wave);
 		let loaded = SoundProxy::is_loaded(&mut es, wave);
 		writeln!(
-			o,
+			output,
 			"play: {play} playing {playing} looping {looping} loaded {loaded}"
 		)
 		.unwrap();
-		writeln!(o, "fade out: {}", SoundProxy::fade_out(&mut es, wave, 500)).unwrap();
+		writeln!(
+			output,
+			"fade out: {}",
+			SoundProxy::fade_out(&mut es, wave, 500)
+		)
+		.unwrap();
 		let pause = SoundDevice::mixer_pause(&mut es, wave_manager, 1);
 		let paused = SoundDevice::mixer_paused(&mut es, wave_manager, 1);
-		writeln!(o, "pause: {pause} paused {}", u8::from(paused)).unwrap();
-		writeln!(o, "play paused: {}", Sound::play(&mut es, wave)).unwrap();
+		writeln!(output, "pause: {pause} paused {}", u8::from(paused)).unwrap();
+		writeln!(output, "play paused: {}", Sound::play(&mut es, wave)).unwrap();
 		writeln!(
-			o,
+			output,
 			"unpause: {}",
 			SoundDevice::mixer_unpause(&mut es, wave_manager, 1)
 		)
 		.unwrap();
 		let disable = SoundDevice::mixer_disable(&mut es, wave_manager, 1);
 		let disabled = SoundDevice::mixer_disabled(&mut es, wave_manager, 1);
-		writeln!(o, "disable: {disable} disabled {}", u8::from(disabled)).unwrap();
-		show(&mut o, "wave disabled", &es, wave);
+		writeln!(output, "disable: {disable} disabled {}", u8::from(disabled)).unwrap();
+		show(&mut output, "wave disabled", &es, wave);
 		writeln!(
-			o,
+			output,
 			"enable: {}",
 			SoundDevice::mixer_enable(&mut es, wave_manager, 1)
 		)
 		.unwrap();
-		show(&mut o, "wave enabled", &es, wave);
+		show(&mut output, "wave enabled", &es, wave);
 		let music = sound_object_create(&mut es, None, 8);
-		writeln!(o, "music: {}", u8::from(music.is_ok())).unwrap();
+		writeln!(output, "music: {}", u8::from(music.is_ok())).unwrap();
 		let music = music.unwrap();
 		let first = SoundPlaylist::add(&mut es, music, b"s.wav");
 		let second = SoundPlaylist::add(&mut es, music, b"s.wav");
-		writeln!(o, "add: {first} {second}").unwrap();
-		writeln!(o, "type: {}", Sound::sound_type(&mut es, music)).unwrap();
+		writeln!(output, "add: {first} {second}").unwrap();
+		writeln!(output, "type: {}", Sound::sound_type(&mut es, music)).unwrap();
 		writeln!(
-			o,
+			output,
 			"music mixer_add: {}",
 			SoundDevice::mixer_add(&mut es, wave_manager, 0, Some(music))
 		)
 		.unwrap();
-		show(&mut o, "music", &es, music);
+		show(&mut output, "music", &es, music);
 		let queued = SoundPlaylist::queue_track(&mut es, music, 0);
 		let busy = SoundPlaylist::is_busy(&mut es, music);
-		writeln!(o, "queue: {queued} busy {busy}").unwrap();
+		writeln!(output, "queue: {queued} busy {busy}").unwrap();
 		writeln!(
-			o,
+			output,
 			"music volume: {}",
 			SoundDevice::mixer_set_volume(&mut es, wave_manager, 0, 100)
 		)
 		.unwrap();
-		show(&mut o, "music volume", &es, music);
+		show(&mut output, "music volume", &es, music);
 		SoundPlaylist::clear(&mut es, music);
 		writeln!(
-			o,
+			output,
 			"remove: {}",
 			SoundDevice::mixer_remove(&mut es, wave_manager, Some(music))
 		)
 		.unwrap();
 		writeln!(
-			o,
+			output,
 			"delete music: {}",
 			SoundProxy::delete_object(&mut es, music)
 		)
 		.unwrap();
 		Sound::delete(&mut es, wave);
-		show_channel(&mut o, "deleted", &es, 1);
+		show_channel(&mut output, "deleted", &es, 1);
 		let stream = es.sounds.insert(Sound::Proxy(Midi::new()));
-		show(&mut o, "stream new", &es, stream);
+		show(&mut output, "stream new", &es, stream);
 		writeln!(
-			o,
+			output,
 			"stream load: {}",
 			SoundProxy::load(&mut es, stream, b"s.wav")
 		)
 		.unwrap();
-		show(&mut o, "stream loaded", &es, stream);
+		show(&mut output, "stream loaded", &es, stream);
 		let play = Sound::play(&mut es, stream);
 		let volume = Sound::set_volume(&mut es, stream, 90);
-		writeln!(o, "stream play: {play} volume {volume}").unwrap();
-		show(&mut o, "stream volume", &es, stream);
-		writeln!(o, "stream unload: {}", Sound::unload(&mut es, stream)).unwrap();
-		show(&mut o, "stream unloaded", &es, stream);
+		writeln!(output, "stream play: {play} volume {volume}").unwrap();
+		show(&mut output, "stream volume", &es, stream);
+		writeln!(output, "stream unload: {}", Sound::unload(&mut es, stream)).unwrap();
+		show(&mut output, "stream unloaded", &es, stream);
 		writeln!(
-			o,
+			output,
 			"stream reload: {}",
 			SoundProxy::load(&mut es, stream, b"s.wav")
 		)
 		.unwrap();
-		writeln!(o, "shutdown: {}", u8::from(sound_shutdown(&mut es))).unwrap();
-		show(&mut o, "stream shut", &es, stream);
-		writeln!(o, "shutdown again: {}", u8::from(sound_shutdown(&mut es))).unwrap();
-		assert_eq!(o, EXPECTED);
+		writeln!(output, "shutdown: {}", u8::from(sound_shutdown(&mut es))).unwrap();
+		show(&mut output, "stream shut", &es, stream);
+		writeln!(
+			output,
+			"shutdown again: {}",
+			u8::from(sound_shutdown(&mut es))
+		)
+		.unwrap();
+		assert_eq!(output, EXPECTED);
 	}
 
 	/// Expected output trace for the deterministic audio test.

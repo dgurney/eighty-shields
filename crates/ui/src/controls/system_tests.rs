@@ -73,19 +73,19 @@ fn digest(cx: &UiCx<'_>, id: WindowId) -> String {
 }
 
 fn window(cx: &UiCx<'_>, id: WindowId) -> String {
-	let w = cx.ui.windows.window(id);
+	let window = cx.ui.windows.window(id);
 	format!(
 		"rect {} {} {} {} area {} {} {} {} flags {:#x} style {:#x}",
-		w.left,
-		w.top,
-		w.right,
-		w.bottom,
-		w.area_left,
-		w.area_top,
-		w.area_right,
-		w.area_bottom,
-		w.flags,
-		w.style
+		window.left,
+		window.top,
+		window.right,
+		window.bottom,
+		window.area_left,
+		window.area_top,
+		window.area_right,
+		window.area_bottom,
+		window.flags,
+		window.style
 	)
 }
 
@@ -120,17 +120,17 @@ fn control(cx: &UiCx<'_>, id: WindowId) -> String {
 }
 
 fn field(cx: &UiCx<'_>, id: WindowId) -> String {
-	let f = cx.ui.windows.part::<EditBox>(id);
+	let edit = cx.ui.windows.part::<EditBox>(id);
 	format!(
 		"text {} caret {} selection {} first {} changed {} length {} modifiers {} flags {}",
-		text(&f.text),
-		f.caret,
-		f.selection,
-		f.first_shown,
-		f.changed,
-		f.length,
-		f.modifiers,
-		f.flags
+		text(&edit.text),
+		edit.caret,
+		edit.selection,
+		edit.first_shown,
+		edit.changed,
+		edit.length,
+		edit.modifiers,
+		edit.flags
 	)
 }
 
@@ -151,7 +151,7 @@ fn marks(cx: &mut UiCx<'_>, id: WindowId) -> String {
 
 fn menu(cx: &UiCx<'_>, id: WindowId) -> String {
 	let m = cx.ui.windows.part::<PullDown>(id);
-	let mut o = format!(
+	let mut output = format!(
 		"count {} text_width {} row_height {} chosen {} rows {} dirty {} scale {} {} {}",
 		m.count,
 		m.text_width,
@@ -170,7 +170,7 @@ fn menu(cx: &UiCx<'_>, id: WindowId) -> String {
 		};
 		let after = text(&item.after_bar);
 		write!(
-			o,
+			output,
 			" [{} {} {} {:#x} {} {}]",
 			item.id,
 			text(&item.text),
@@ -181,7 +181,7 @@ fn menu(cx: &UiCx<'_>, id: WindowId) -> String {
 		)
 		.unwrap();
 	}
-	o
+	output
 }
 
 /// The menu's poll: its geometry and pixels as it runs, Down twice, then

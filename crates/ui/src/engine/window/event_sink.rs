@@ -482,24 +482,24 @@ impl Window {
 		if dx == 0 && dy == 0 {
 			return 0;
 		}
-		let w = cx.ui.windows.window(id);
-		let (mut wmin, mut hmin) = (w.minimum_frame_width, w.minimum_frame_height);
+		let window = cx.ui.windows.window(id);
+		let (mut wmin, mut hmin) = (window.minimum_frame_width, window.minimum_frame_height);
 		Window::outer_size(cx, id, &mut wmin, &mut hmin);
 		let invalidated = |cx: &mut UiCx<'_>| {
-			let w = cx.ui.windows.window(id);
+			let window = cx.ui.windows.window(id);
 			let mut rect = if framed {
 				UiRect {
 					left: 0,
 					top: 0,
-					right: w.right - w.left,
-					bottom: w.bottom - w.top,
+					right: window.right - window.left,
+					bottom: window.bottom - window.top,
 				}
 			} else {
 				UiRect {
 					left: 0,
 					top: 0,
-					right: w.area_right - w.area_left,
-					bottom: w.area_bottom - w.area_top,
+					right: window.area_right - window.area_left,
+					bottom: window.area_bottom - window.area_top,
 				}
 			};
 			if framed {
@@ -518,12 +518,12 @@ impl Window {
 		const T: usize = 1;
 		const R: usize = 2;
 		const B: usize = 3;
-		let read = |w: &Window| [w.left, w.top, w.right, w.bottom];
-		let write = |w: &mut Window, e: [i32; 4]| {
-			w.left = e[L];
-			w.top = e[T];
-			w.right = e[R];
-			w.bottom = e[B];
+		let read = |window: &Window| [window.left, window.top, window.right, window.bottom];
+		let write = |window: &mut Window, e: [i32; 4]| {
+			window.left = e[L];
+			window.top = e[T];
+			window.right = e[R];
+			window.bottom = e[B];
 		};
 		let mut edges = read(cx.ui.windows.window(id));
 		let mut drag_x = cx.ui.window_system.tracking_x;
@@ -721,17 +721,17 @@ pub fn hit_test(cx: &mut UiCx<'_>, screen_x: i32, screen_y: i32) -> u32 {
 	let bounds = JglSystem::window_rect().unwrap_or_default();
 	let x = screen_x - bounds.left;
 	let y = screen_y - bounds.top;
-	let w = cx.ui.windows.window(host);
-	let edge = w.frame_top / 2;
-	let caption = if w.flags & 0x10 != 0 {
-		w.frame_width
+	let window = cx.ui.windows.window(host);
+	let edge = window.frame_top / 2;
+	let caption = if window.flags & 0x10 != 0 {
+		window.frame_width
 	} else {
-		w.frame_top
+		window.frame_top
 	};
-	if w.flags & 0x400 == 0 {
+	if window.flags & 0x400 == 0 {
 		return if y < caption { 2 } else { 1 };
 	}
-	let last_y = w.bottom - w.top - edge - 1;
+	let last_y = window.bottom - window.top - edge - 1;
 	if x < edge {
 		return if y < edge {
 			13
@@ -741,7 +741,7 @@ pub fn hit_test(cx: &mut UiCx<'_>, screen_x: i32, screen_y: i32) -> u32 {
 			16
 		};
 	}
-	if x > w.right - w.left - edge - 1 {
+	if x > window.right - window.left - edge - 1 {
 		return if y < edge {
 			14
 		} else if y <= last_y {
@@ -788,15 +788,15 @@ pub fn map_pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) -> u32 {
 	}
 	let screen = cx.ui.console.id;
 	let (old_x, old_y) = {
-		let s = cx.ui.windows.part::<Console>(screen);
-		(s.scroll_x, s.scroll_y)
+		let console = cx.ui.windows.part::<Console>(screen);
+		(console.scroll_x, console.scroll_y)
 	};
 	Console::set_scroll_position(cx, screen, old_x + dx, old_y + dy, 0);
 	let (moved, idle_animator) = {
-		let s = cx.ui.windows.part::<Console>(screen);
+		let console = cx.ui.windows.part::<Console>(screen);
 		(
-			s.scroll_x != old_x || s.scroll_y != old_y,
-			s.render.moving_count <= 0 && s.render.animating == 0,
+			console.scroll_x != old_x || console.scroll_y != old_y,
+			console.render.moving_count <= 0 && console.render.animating == 0,
 		)
 	};
 	if moved && idle_animator {
@@ -811,8 +811,8 @@ pub fn map_zoom(cx: &mut UiCx<'_>, zoom_in: bool) -> u32 {
 	}
 	let screen = cx.ui.console.id;
 	let idle_animator = {
-		let s = cx.ui.windows.part::<Console>(screen);
-		s.render.moving_count <= 0 && s.render.animating == 0
+		let console = cx.ui.windows.part::<Console>(screen);
+		console.render.moving_count <= 0 && console.render.animating == 0
 	};
 	if !idle_animator {
 		return 0;

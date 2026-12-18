@@ -304,9 +304,9 @@ pub trait Interface: Network + Any {
 	/// Whether the main screen shows a tile, a unit, within a margin of
 	/// tiles.
 	fn tile_on_screen(&self, gs: &GameState, x: i32, y: i32, margin_x: i32, margin_y: i32) -> bool;
-	fn unit_on_screen(&self, gs: &GameState, u: UnitRef, margin_x: i32, margin_y: i32) -> bool;
-	/// Whether the screen player would see `u` at (x, y).
-	fn watches(&self, gs: &GameState, x: i32, y: i32, u: UnitRef) -> bool;
+	fn unit_on_screen(&self, gs: &GameState, unit: UnitRef, margin_x: i32, margin_y: i32) -> bool;
+	/// Whether the screen player would see `unit` at (x, y).
+	fn watches(&self, gs: &GameState, x: i32, y: i32, unit: UnitRef) -> bool;
 	fn screen_tiles(&self) -> ScreenTiles;
 	fn selected_unit(&self) -> Option<UnitRef>;
 	fn shown(&self, screen: Screen) -> bool;
@@ -495,7 +495,7 @@ pub trait Interface: Network + Any {
 		their_offers: Option<&mut OfferList>,
 	);
 	/// Asks a name of a leader or unit.
-	fn name_unit(&mut self, gs: &mut GameState, es: &mut EngineState, u: UnitRef, leader: bool);
+	fn name_unit(&mut self, gs: &mut GameState, es: &mut EngineState, unit: UnitRef, leader: bool);
 	fn confirm_population_unit(
 		&mut self,
 		gs: &mut GameState,
@@ -717,16 +717,16 @@ pub trait Interface: Network + Any {
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
-		u: UnitRef,
+		unit: UnitRef,
 		kind: i32,
 		pump: bool,
 	);
 	fn run_animations(&mut self, gs: &mut GameState, es: &mut EngineState);
 	fn wait(&mut self, gs: &mut GameState, es: &mut EngineState, ms: i32, pump: bool);
 	fn collect_units(&mut self, gs: &mut GameState, es: &mut EngineState);
-	fn add_moving(&mut self, u: UnitRef) -> i32;
-	fn drop_moving(&mut self, u: UnitRef);
-	fn forget_unit(&mut self, gs: &mut GameState, u: UnitRef);
+	fn add_moving(&mut self, unit: UnitRef) -> i32;
+	fn drop_moving(&mut self, unit: UnitRef);
+	fn forget_unit(&mut self, gs: &mut GameState, unit: UnitRef);
 	fn set_animating(&mut self, on: bool);
 	fn animating(&self) -> bool;
 	fn show_battle(&mut self, on: bool);
@@ -735,7 +735,7 @@ pub trait Interface: Network + Any {
 	fn end_shown_battle(&mut self);
 	/// The units and effects that a strike's animation draws, and their
 	/// lists emptied.
-	fn add_battle_unit(&mut self, u: UnitRef);
+	fn add_battle_unit(&mut self, unit: UnitRef);
 	fn add_battle_effect(&mut self, effect: AnimationRef);
 	fn clear_battle_units(&mut self);
 	fn clear_battle_effects(&mut self);

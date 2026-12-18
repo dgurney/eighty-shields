@@ -261,11 +261,16 @@ impl Editor {
 		self.inputs = guide.inputs;
 		self.popup = guide.previous;
 	}
-	pub(crate) fn help_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
+	pub(crate) fn help_key(
+		&mut self,
+		event: &KeyDownEvent,
+		window: &mut Window,
+		cx: &mut Context<Self>,
+	) {
 		let guide = self.guide.as_mut().unwrap();
-		let key = e.keystroke.key.as_str();
+		let key = event.keystroke.key.as_str();
 		let active = self.inputs.active;
-		let mods = e.keystroke.modifiers;
+		let mods = event.keystroke.modifiers;
 		let n = guide.matches.len();
 		match key {
 			"escape" => self.act(Action::Dismiss, cx),
@@ -301,7 +306,7 @@ impl Editor {
 					guide.select(i);
 				}
 			}
-			_ => self.input_key(e, w, cx),
+			_ => self.input_key(event, window, cx),
 		}
 		cx.notify();
 	}

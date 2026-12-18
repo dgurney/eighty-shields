@@ -104,34 +104,34 @@ fn run_grid(h: &mut Harness, popup: WindowId, city: CityRef, me: i32, steps: &st
 /// and forward it to the grid's left or right double-click handler. Both
 /// callbacks (+0xd4 and +0xd8) are unset here. Only the second press of
 /// each button completes a pair.
-fn test_resource_grid_double_click(h: &mut Harness) {
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	let me = screen_player(h);
+fn test_resource_grid_double_click(harness: &mut Harness) {
+	harness.load_save("saves/benchmark_civ3complete.SAV");
+	let me = screen_player(harness);
 	let mut city = None;
 	let mut most = 0;
-	for id in 0..=h.gs.city_list.last {
-		let Some(at) = find_city(&h.gs, id) else {
+	for id in 0..=harness.gs.city_list.last {
+		let Some(at) = find_city(&harness.gs, id) else {
 			continue;
 		};
-		if u32::from(h.gs.cities[at].owner) != me as u32 {
+		if u32::from(harness.gs.cities[at].owner) != me as u32 {
 			continue;
 		}
-		let n = strategic_count(h, at);
+		let n = strategic_count(harness, at);
 		if n > most {
 			most = n;
 			city = Some(at);
 		}
 	}
-	h.require(
+	harness.require(
 		most >= 2,
 		"A city of the player's has two strategic resources or more",
 	);
 	let city = city.unwrap();
-	let popup = popup_form(&mut h.ui_cx());
-	let opened = run_grid(h, popup, city, me, "key RETURN");
-	h.check_in("choice_grid_layout", "0x00614e20", "opened", opened);
-	let choices = BasePopup::choices(&h.ui_cx(), popup);
-	let second = SpriteBoxState::of(&h.ui.windows, choices)
+	let popup = popup_form(&mut harness.ui_cx());
+	let opened = run_grid(harness, popup, city, me, "key RETURN");
+	harness.check_in("choice_grid_layout", "0x00614e20", "opened", opened);
+	let choices = BasePopup::choices(&harness.ui_cx(), popup);
+	let second = SpriteBoxState::of(&harness.ui.windows, choices)
 		.regions
 		.entries
 		.as_ref()
@@ -141,31 +141,31 @@ fn test_resource_grid_double_click(h: &mut Harness) {
 		(second.left + second.right) / 2,
 		(second.top + second.bottom) / 2,
 	);
-	Window::to_screen(&mut h.ui_cx(), choices, &mut sx, &mut sy);
+	Window::to_screen(&mut harness.ui_cx(), choices, &mut sx, &mut sy);
 	let at = format!("{sx} {sy}");
 	let left = run_grid(
-		h,
+		harness,
 		popup,
 		city,
 		me,
 		&format!("click {at}; click {at}; key RETURN"),
 	)
 	.add("at", &at);
-	h.check("left_double_click_second", left);
+	harness.check("left_double_click_second", left);
 	let right = run_grid(
-		h,
+		harness,
 		popup,
 		city,
 		me,
 		&format!("click {at} right; click {at} right; key RETURN"),
 	);
-	h.check_in(
+	harness.check_in(
 		"choice_grid_right_double_click",
 		"0x00615780",
 		"right_double_click_second",
 		right,
 	);
-	BasePopup::reset_popup(&mut h.ui_cx(), popup);
+	BasePopup::reset_popup(&mut harness.ui_cx(), popup);
 }
 
 /// A city's disease (city_disease, 0x004b45a0) where the screen's player
@@ -175,53 +175,54 @@ fn test_resource_grid_double_click(h: &mut Harness) {
 /// (recovery and founding), so a diseased city's is 3. The player's
 /// largest city, diseased, loses a citizen and shows it with no terrain
 /// (call 0x004b463b, the label "Terrain"), then draws its recovery.
-fn test_disease_popup(h: &mut Harness) {
-	let diseased = |h: &mut Harness, name: &str, steps: &str| {
-		h.load_save("saves/benchmark_civ3complete.SAV");
-		let me = screen_player(h);
+fn test_disease_popup(harness: &mut Harness) {
+	let diseased = |harness: &mut Harness, name: &str, steps: &str| {
+		harness.load_save("saves/benchmark_civ3complete.SAV");
+		let me = screen_player(harness);
 		let mut city: Option<CityRef> = None;
-		for id in 0..=h.gs.city_list.last {
-			let Some(at) = find_city(&h.gs, id) else {
+		for id in 0..=harness.gs.city_list.last {
+			let Some(at) = find_city(&harness.gs, id) else {
 				continue;
 			};
-			if u32::from(h.gs.cities[at].owner) != me as u32 {
+			if u32::from(harness.gs.cities[at].owner) != me as u32 {
 				continue;
 			}
-			if city.is_none_or(|c| h.gs.cities[at].population.size > h.gs.cities[c].population.size)
-			{
+			if city.is_none_or(|c| {
+				harness.gs.cities[at].population.size > harness.gs.cities[c].population.size
+			}) {
 				city = Some(at);
 			}
 		}
-		h.require(
-			city.is_some_and(|c| h.gs.cities[c].population.size > 1),
+		harness.require(
+			city.is_some_and(|c| harness.gs.cities[c].population.size > 1),
 			"The player has a city of more than one citizen",
 		);
 		let city = city.unwrap();
-		h.gs.cities[city].diseased = 1;
-		h.gs.cities[city].disease_kind = 3;
-		h.gs.players[me as usize].flags &= !0x10u32;
-		h.gs.zoom_to_city = 0;
-		h.set_game_rng(0x2468);
-		h.set_crt_rng(0x2468);
-		let size = h.gs.cities[city].population.size;
-		h.queue_input(steps);
-		City::disease_check(&mut h.cx(), city);
-		let c = &h.gs.cities[city];
-		let me = screen_player(h);
-		let r = Record::new()
-			.add("city", c.id)
+		harness.gs.cities[city].diseased = 1;
+		harness.gs.cities[city].disease_kind = 3;
+		harness.gs.players[me as usize].flags &= !0x10u32;
+		harness.gs.zoom_to_city = 0;
+		harness.set_game_rng(0x2468);
+		harness.set_crt_rng(0x2468);
+		let size = harness.gs.cities[city].population.size;
+		harness.queue_input(steps);
+		City::disease_check(&mut harness.cx(), city);
+		let city_data = &harness.gs.cities[city];
+		let me = screen_player(harness);
+		let record = Record::new()
+			.add("city", city_data.id)
 			.add("seed", 0x2468u32)
 			.add("size_before", size)
-			.add("size", c.population.size)
-			.add("diseased", c.diseased)
-			.add("kind", c.disease_kind)
-			.hex("flags", h.gs.players[me as usize].flags)
-			.add("zoom", h.gs.zoom_to_city)
-			.hex("rng", h.game_rng())
-			.hex("crt_rng", h.crt_rng());
-		h.check(name, r);
+			.add("size", city_data.population.size)
+			.add("diseased", city_data.diseased)
+			.add("kind", city_data.disease_kind)
+			.hex("flags", harness.gs.players[me as usize].flags)
+			.add("zoom", harness.gs.zoom_to_city)
+			.hex("rng", harness.game_rng())
+			.hex("crt_rng", harness.crt_rng());
+		harness.check(name, record);
 	};
-	diseased(h, "diseased_ok", "key RETURN");
+	diseased(harness, "diseased_ok", "key RETURN");
 }
 
 /// The main screen's mode ended (Console::end_mode, 0x004df5d0), as a
@@ -231,42 +232,42 @@ fn test_disease_popup(h: &mut Harness) {
 /// and its target; from the bombardment's (0xf, Console::auto_bombard
 /// 0x004d9620, of a unit that bombards within a range) it also hides the
 /// range and refreshes the map.
-fn test_end_mode(h: &mut Harness) {
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	let main = h.ui.console.id;
+fn test_end_mode(harness: &mut Harness) {
+	harness.load_save("saves/benchmark_civ3complete.SAV");
+	let main = harness.ui.console.id;
 	let record = |h: &Harness, result: i32| {
-		let s = h.ui.windows.part::<Console>(main);
+		let console = h.ui.windows.part::<Console>(main);
 		Record::new()
 			.add("result", result)
-			.add("mode", s.mode)
-			.add("invalid_target_cursor", s.invalid_target_cursor)
-			.add("target", s.mode_range)
+			.add("mode", console.mode)
+			.add("invalid_target_cursor", console.invalid_target_cursor)
+			.add("target", console.mode_range)
 			.add("range_shown", h.gs.scenario.map.renderer.range_shown)
 	};
-	let ended = Console::end_mode(&mut h.ui_cx(), main);
-	h.check("no_mode", record(h, ended));
-	Console::set_mode(&mut h.ui_cx(), main, 0xa, -1);
-	h.check("rebase_mode_entered", record(h, 0));
-	let ended = Console::end_mode(&mut h.ui_cx(), main);
-	h.check("rebase_mode", record(h, ended));
-	let me = screen_player(h);
+	let ended = Console::end_mode(&mut harness.ui_cx(), main);
+	harness.check("no_mode", record(harness, ended));
+	Console::set_mode(&mut harness.ui_cx(), main, 0xa, -1);
+	harness.check("rebase_mode_entered", record(harness, 0));
+	let ended = Console::end_mode(&mut harness.ui_cx(), main);
+	harness.check("rebase_mode", record(harness, ended));
+	let me = screen_player(harness);
 	let mut id = 0;
-	while id <= h.gs.unit_list.last && h.ui.windows.part::<Console>(main).mode != 0xf {
-		if let Some(u) = find_unit(&h.gs, id) {
-			let unit = &h.gs.units[u];
-			if unit.owner == me && scenario::unit_type(&h.gs, unit.r#type).bombard_range > 0 {
-				Console::auto_bombard(&mut h.ui_cx(), main, u);
+	while id <= harness.gs.unit_list.last && harness.ui.windows.part::<Console>(main).mode != 0xf {
+		if let Some(unit_ref) = find_unit(&harness.gs, id) {
+			let unit = &harness.gs.units[unit_ref];
+			if unit.owner == me && scenario::unit_type(&harness.gs, unit.r#type).bombard_range > 0 {
+				Console::auto_bombard(&mut harness.ui_cx(), main, unit_ref);
 			}
 		}
 		id += 1;
 	}
-	h.require(
-		h.ui.windows.part::<Console>(main).mode == 0xf,
+	harness.require(
+		harness.ui.windows.part::<Console>(main).mode == 0xf,
 		"A unit of the player's can bombard",
 	);
-	h.check("bombard_mode_entered", record(h, 0));
-	let ended = Console::end_mode(&mut h.ui_cx(), main);
-	h.check("bombard_mode", record(h, ended));
+	harness.check("bombard_mode_entered", record(harness, 0));
+	let ended = Console::end_mode(&mut harness.ui_cx(), main);
+	harness.check("bombard_mode", record(harness, ended));
 }
 
 pub const TESTS: &[TestEntry] = &[

@@ -100,23 +100,27 @@ impl City {
 		for i in 1..=AREA_TILES {
 			let (dx, dy) = neighbor_offset((i + start) % AREA_TILES + 1);
 			let gs = &*cx.gs;
-			let m = &gs.scenario.map;
-			let c = &gs.cities[city];
-			let x = m.wrap_x(i32::from(c.x) + dx);
-			let y = m.wrap_y(i32::from(c.y) + dy);
-			if !m.in_bounds(x, y) {
+			let map = &gs.scenario.map;
+			let city_data = &gs.cities[city];
+			let x = map.wrap_x(i32::from(city_data.x) + dx);
+			let y = map.wrap_y(i32::from(city_data.y) + dy);
+			if !map.in_bounds(x, y) {
 				continue;
 			}
-			let tile = m.tile_at(gs, x, y);
-			if i32::from(gs.tiles[tile].city_area) != c.id || gs.tiles[tile].is_water() {
+			let tile = map.tile_at(gs, x, y);
+			if i32::from(gs.tiles[tile].city_area) != city_data.id || gs.tiles[tile].is_water() {
 				continue;
 			}
 			Tile::set_flags(cx, tile, Tile::OVERLAYS as i32, Tile::POLLUTION, x, y);
-			let c = &cx.gs.cities[city];
-			if i32::from(c.owner) != cx.ui.screen_player() {
+			let city_data = &cx.gs.cities[city];
+			if i32::from(city_data.owner) != cx.ui.screen_player() {
 				return;
 			}
-			let (city_x, city_y, name) = (i32::from(c.x), i32::from(c.y), c.name.view().to_vec());
+			let (city_x, city_y, name) = (
+				i32::from(city_data.x),
+				i32::from(city_data.y),
+				city_data.name.view().to_vec(),
+			);
 			text_param_string(cx.es, 0, &name, -1, -1);
 			cx.ui
 				.map_message(cx.gs, cx.es, city_x, city_y, STR_POLLUTION, MESSAGE_PAUSE);

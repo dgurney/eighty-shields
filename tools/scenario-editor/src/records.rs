@@ -157,15 +157,17 @@ fn append(
 				.iter()
 				.rposition(|r| number(r, 156) < 0)
 				.map_or(0, |i| i + 1);
-			let n = data.rows(tag).len();
+			let rows = data.rows(tag).len();
 			data.rows_mut(tag).insert(id, row.into());
 			roster::insert_unit(data, id, high);
-			if id < n {
-				let ids = (0..n).map(|i| (i + usize::from(i >= id)) as i32).collect();
+			if id < rows {
+				let ids = (0..rows)
+					.map(|i| (i + usize::from(i >= id)) as i32)
+					.collect();
 				Reindex {
 					target: tag,
 					ids,
-					count: n + 1,
+					count: rows + 1,
 					unmatched: Unmatched::Reject,
 				}
 				.apply(data, |_| true)?;
@@ -307,13 +309,13 @@ fn check_capitals(data: &Biq, old: usize, new: usize) -> Result<()> {
 
 pub fn delete(data: &mut Biq, tag: Tag, id: usize, replacement: Option<usize>) -> Result<()> {
 	ensure!(can_delete(tag, id), "This entry is required by the game.");
-	let n = data.rows(tag).len();
+	let rows = data.rows(tag).len();
 	ensure!(
-		n > if tag == b"RACE" { 2 } else { 1 },
+		rows > if tag == b"RACE" { 2 } else { 1 },
 		"Keep at least one entry."
 	);
 	ensure!(
-		replacement.is_none_or(|i| i < n && i != id && (tag != b"RACE" || i > 0)),
+		replacement.is_none_or(|i| i < rows && i != id && (tag != b"RACE" || i > 0)),
 		"Choose a different entry."
 	);
 	if let Some(next) = replacement {
@@ -459,48 +461,48 @@ pub fn set_strategies(data: &mut Biq, id: usize, roles: u32) -> Result<()> {
 }
 
 pub fn validate_record(data: &Biq, tag: Tag, id: usize) -> Result<()> {
-	let r = data.row(tag, id);
+	let row = data.row(tag, id);
 	if tag != b"RULE" {
-		let (at, len) = names(tag, r);
+		let (at, len) = names(tag, row);
 		ensure!(
-			!crate::catalog::string(r, at, len).trim().is_empty(),
+			!crate::catalog::string(row, at, len).trim().is_empty(),
 			"Enter a name."
 		);
 	}
 	match tag {
 		b"RULE" => {
-			let t = after(r, 96, 4);
-			let u = after(r, t + 160, 64);
+			let t = after(row, 96, 4);
+			let u = after(row, t + 160, 64);
 			ensure!(
-				number(r, t + 144) < number(r, t + 148),
+				number(row, t + 144) < number(row, t + 148),
 				"The maximum town size must be smaller than the maximum city size."
 			);
 			ensure!(
-				number(r, u + 20) <= number(r, u + 16),
+				number(row, u + 20) <= number(row, u + 16),
 				"Minimum research time cannot exceed the maximum."
 			);
 		}
 		b"RACE" => {
-			let t = race_head(r) + 2288;
+			let t = race_head(row) + 2288;
 			ensure!(
-				number(r, t + 60) & number(r, t + 64) == 0,
+				number(row, t + 60) & number(row, t + 64) == 0,
 				"A governor cannot both favor and avoid the same item. Check Build often and Never build."
 			);
 		}
 		b"WSIZ" => ensure!(
-			number(r, 76) % 2 == 0 && number(r, 64) % 2 == 0,
+			number(row, 76) % 2 == 0 && number(row, 64) % 2 == 0,
 			"Map dimensions must both be even."
 		),
 		b"BLDG" => {
 			ensure!(
-				number(r, 232) & (1 << 30) == 0 || number(r, 260) >= 0,
+				number(row, 232) & (1 << 30) == 0 || number(row, 260) >= 0,
 				"Choose a unit to produce."
 			);
 		}
 		b"PRTO" => {
-			let a = after(r, 218, 4);
+			let a = after(row, 218, 4);
 			ensure!(
-				number(r, 168) & (1 << 18) == 0 || number(r, a) >= 0,
+				number(row, 168) & (1 << 18) == 0 || number(row, a) >= 0,
 				"Choose which unit results from enslavement."
 			);
 		}
@@ -531,12 +533,12 @@ fn refresh_walls(before: &Biq, data: &mut Biq) {
 }
 
 fn sizes(data: &Biq) -> [i32; 3] {
-	let r = data.row(b"RULE", 0);
-	let t = after(r, 96, 4);
+	let row = data.row(b"RULE", 0);
+	let t = after(row, 96, 4);
 	[
-		number(r, t + 144),
-		number(r, t + 148),
-		number(r, after(r, t + 160, 64) + 4),
+		number(row, t + 144),
+		number(row, t + 148),
+		number(row, after(row, t + 160, 64) + 4),
 	]
 }
 

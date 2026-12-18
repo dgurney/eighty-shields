@@ -38,30 +38,30 @@ fn array<T: Debug>(
 	}
 }
 
-fn record_lines(lines: &mut Vec<String>, case: &str, index: u32, r: &PlayerData) {
+fn record_lines(lines: &mut Vec<String>, case: &str, index: u32, player: &PlayerData) {
 	lines.push(format!(
 		"{case} record[{index}] id={} gender={} slot={} ready={} reserved={} civ={} player={} kind={} repeat_unit_production={}",
-		r.id,
-		r.gender,
-		r.slot,
-		r.ready,
-		r.reserved,
-		r.civ,
-		r.player,
-		r.kind,
-		r.repeat_unit_production
+		player.id,
+		player.gender,
+		player.slot,
+		player.ready,
+		player.reserved,
+		player.civ,
+		player.player,
+		player.kind,
+		player.repeat_unit_production
 	));
 	array(
 		lines,
 		case,
 		&format!("record[{index}].name"),
-		r.name.chars.iter().copied(),
+		player.name.chars.iter().copied(),
 	);
 	array(
 		lines,
 		case,
 		&format!("record[{index}].formal_name"),
-		r.formal_name.chars.iter().copied(),
+		player.formal_name.chars.iter().copied(),
 	);
 }
 
@@ -123,55 +123,55 @@ fn setup_lines(lines: &mut Vec<String>, case: &str, s: &SessionData) {
 }
 
 fn mp_lines(lines: &mut Vec<String>, case: &str, cx: &UiCx<'_>) {
-	let m = &cx.gs.mp_peer;
+	let peer = &cx.gs.mp_peer;
 	lines.push(format!(
 		"{case} turn_slice={} turn_slice_ms={} turn_slices_between_faction_upkeep={} end_turn_slice={} elimination_slice={}",
-		m.turn_slice, m.turn_slice_ms, m.turn_slices_between_faction_upkeep, m.end_turn_slice, m.elimination_slice
+		peer.turn_slice, peer.turn_slice_ms, peer.turn_slices_between_faction_upkeep, peer.end_turn_slice, peer.elimination_slice
 	));
 	lines.push(format!(
 		"{case} use_network_player_id={} game_type={} turn_timer={} we_have_not_accepted={} they_have_not_accepted={} pending_deal.message={} pending_deal.civ={}",
-		m.use_network_player_id,
-		m.game_type,
-		m.turn_timer,
-		m.we_have_not_accepted,
-		m.they_have_not_accepted,
-		m.pending_deal.message,
-		m.pending_deal.civ
+		peer.use_network_player_id,
+		peer.game_type,
+		peer.turn_timer,
+		peer.we_have_not_accepted,
+		peer.they_have_not_accepted,
+		peer.pending_deal.message,
+		peer.pending_deal.civ
 	));
-	array(lines, case, "pauses", m.pauses);
-	array(lines, case, "checked_in", m.checked_in.iter().copied());
-	array(lines, case, "draws", m.draws.iter().copied());
+	array(lines, case, "pauses", peer.pauses);
+	array(lines, case, "checked_in", peer.checked_in.iter().copied());
+	array(lines, case, "draws", peer.draws.iter().copied());
 	array(
 		lines,
 		case,
 		"checked_in_at",
-		m.checked_in_at.iter().copied(),
+		peer.checked_in_at.iter().copied(),
 	);
-	array(lines, case, "draw_kept", m.draw_kept.iter().copied());
-	array(lines, case, "meetings.kinds", m.meetings.kinds);
+	array(lines, case, "draw_kept", peer.draw_kept.iter().copied());
+	array(lines, case, "meetings.kinds", peer.meetings.kinds);
 	array(
 		lines,
 		case,
 		"meetings.asked",
-		m.meetings.asked.iter().copied(),
+		peer.meetings.asked.iter().copied(),
 	);
-	array(lines, case, "turn_done", m.turn_done);
-	array(lines, case, "player_marks", m.player_marks);
-	array(lines, case, "audience_wait", m.audience_wait);
-	array(lines, case, "un_votes", m.un_votes);
-	array(lines, case, "run_sent", m.run_sent);
+	array(lines, case, "turn_done", peer.turn_done);
+	array(lines, case, "player_marks", peer.player_marks);
+	array(lines, case, "audience_wait", peer.audience_wait);
+	array(lines, case, "un_votes", peer.un_votes);
+	array(lines, case, "run_sent", peer.run_sent);
 	array(
 		lines,
 		case,
 		"mp_tech_flags",
 		cx.ui.net.mp_tech_flags.iter().copied(),
 	);
-	array(lines, case, "city_flags", m.city_flags.iter().copied());
+	array(lines, case, "city_flags", peer.city_flags.iter().copied());
 	array(
 		lines,
 		case,
 		"animation_queues.unit",
-		m.animation_queues.unit.iter().take(16).copied(),
+		peer.animation_queues.unit.iter().take(16).copied(),
 	);
 	array(
 		lines,
@@ -320,20 +320,20 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		m.items[(250 + i) % 256] = i as i32 + 1;
 	}
 	received_deals::receive_tech_queue_change(cx, &m);
-	let p = &cx.gs.players[screen as usize];
+	let leader = &cx.gs.players[screen as usize];
 	lines.push(format!(
 		"receive_goals research={} research_bulbs={} start={} count={} changed={}",
-		p.research,
-		p.research_bulbs,
-		p.research_goals.start,
-		p.research_goals.count,
-		p.research_goals.changed
+		leader.research,
+		leader.research_bulbs,
+		leader.research_goals.start,
+		leader.research_goals.count,
+		leader.research_goals.changed
 	));
 	array(
 		&mut lines,
 		"receive_goals",
 		"research_goals.items",
-		p.research_goals.items.iter().copied(),
+		leader.research_goals.items.iter().copied(),
 	);
 
 	let m = SetFlagsMessage {
@@ -342,10 +342,10 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		..Default::default()
 	};
 	received_players::receive_set_flags(cx, &m);
-	let u = civ3_game::state::find_unit(cx.gs, unit_id).expect("the unit");
+	let unit_ref = civ3_game::state::find_unit(cx.gs, unit_id).expect("the unit");
 	lines.push(format!(
 		"receive_unit_status status={:#x}",
-		cx.gs.units[u].status
+		cx.gs.units[unit_ref].status
 	));
 
 	let m = AbandonCityMessage {
@@ -376,13 +376,13 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	);
 
 	{
-		let m = &mut cx.gs.mp_peer;
-		m.turn_slice = 77;
-		m.turn_slice_ms = 300;
-		m.checked_in[5] = 1;
-		m.draws[7] = 3;
-		m.audience_wait[3] = 9;
-		m.meetings.kinds[9] = 0x1234;
+		let peer = &mut cx.gs.mp_peer;
+		peer.turn_slice = 77;
+		peer.turn_slice_ms = 300;
+		peer.checked_in[5] = 1;
+		peer.draws[7] = 3;
+		peer.audience_wait[3] = 9;
+		peer.meetings.kinds[9] = 0x1234;
 	}
 	cx.ui.net.mp_tech_flags[4] = 1;
 	crate::net::resynch::mp_restart(cx);

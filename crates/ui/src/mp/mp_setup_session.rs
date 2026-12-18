@@ -56,30 +56,30 @@ impl NetSetupWindow {
 	/// then its vtables.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		GraphicWindow::construct(cx, id);
-		let s = session(cx, id).clone_members();
-		for sprite in s.limits_sprites {
+		let session_data = session(cx, id).clone_members();
+		for sprite in session_data.limits_sprites {
 			construct_sprite(cx, sprite);
 		}
-		FlatButton::construct(cx, s.limits_button);
-		for picker in s.settings {
+		FlatButton::construct(cx, session_data.limits_button);
+		for picker in session_data.settings {
 			NetSetupComboBox::construct(cx, picker);
 		}
-		FlatButton::construct(cx, s.close_button);
-		for sprite in s.sprites {
+		FlatButton::construct(cx, session_data.close_button);
+		for sprite in session_data.sprites {
 			construct_sprite(cx, sprite);
 		}
 		cx.engine(|calls, ui| {
 			ui.windows.part_mut::<NetSetupWindow>(id).unused_buffer = Buffer::new(calls);
 		});
-		for button in s.ready_buttons {
+		for button in session_data.ready_buttons {
 			FlatButton::construct(cx, button);
 		}
-		for picker in s.civs.into_iter().chain(s.players) {
+		for picker in session_data.civs.into_iter().chain(session_data.players) {
 			NetSetupComboBox::construct(cx, picker);
 		}
-		EditBox::construct(cx, s.chat_field);
-		ScrollBar::construct(cx, s.messages_bar);
-		ScrollBar::construct(cx, s.rules_bar);
+		EditBox::construct(cx, session_data.chat_field);
+		ScrollBar::construct(cx, session_data.messages_bar);
+		ScrollBar::construct(cx, session_data.rules_bar);
 		vtables(cx, id);
 	}
 
@@ -87,28 +87,33 @@ impl NetSetupWindow {
 	/// back.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		vtables(cx, id);
-		let s = session(cx, id).clone_members();
-		ScrollBar::destruct(cx, s.rules_bar);
-		ScrollBar::destruct(cx, s.messages_bar);
-		EditBox::destruct(cx, s.chat_field);
-		for picker in s.civs.into_iter().chain(s.players).rev() {
+		let session_data = session(cx, id).clone_members();
+		ScrollBar::destruct(cx, session_data.rules_bar);
+		ScrollBar::destruct(cx, session_data.messages_bar);
+		EditBox::destruct(cx, session_data.chat_field);
+		for picker in session_data
+			.civs
+			.into_iter()
+			.chain(session_data.players)
+			.rev()
+		{
 			NetSetupComboBox::destruct(cx, picker);
 		}
-		for button in s.ready_buttons.into_iter().rev() {
+		for button in session_data.ready_buttons.into_iter().rev() {
 			FlatButton::destruct(cx, button);
 		}
 		let mut surface = std::mem::take(&mut session(cx, id).unused_buffer);
 		surface.destruct(cx);
 		session(cx, id).unused_buffer = surface;
-		for sprite in s.sprites.into_iter().rev() {
+		for sprite in session_data.sprites.into_iter().rev() {
 			destruct_sprite(cx, sprite);
 		}
-		FlatButton::destruct(cx, s.close_button);
-		for picker in s.settings.into_iter().rev() {
+		FlatButton::destruct(cx, session_data.close_button);
+		for picker in session_data.settings.into_iter().rev() {
 			NetSetupComboBox::destruct(cx, picker);
 		}
-		FlatButton::destruct(cx, s.limits_button);
-		for sprite in s.limits_sprites.into_iter().rev() {
+		FlatButton::destruct(cx, session_data.limits_button);
+		for sprite in session_data.limits_sprites.into_iter().rev() {
 			destruct_sprite(cx, sprite);
 		}
 		GraphicWindow::destruct(cx, id);
@@ -231,12 +236,12 @@ pub fn fix_player_numbers(cx: &mut UiCx<'_>) {
 			cx.gs.scenario.swap_players(pa, pb);
 			swap(cx, a, b);
 			if !leaders(cx) {
-				let r = record(cx, a);
-				r.player = a;
-				r.slot = a;
-				let r = record(cx, b);
-				r.player = b;
-				r.slot = b;
+				let player_record = record(cx, a);
+				player_record.player = a;
+				player_record.slot = a;
+				let player_record = record(cx, b);
+				player_record.player = b;
+				player_record.slot = b;
 			}
 		}
 	} else if !from_save(cx) {
@@ -294,8 +299,8 @@ pub fn fix_player_numbers(cx: &mut UiCx<'_>) {
 			let mut placed = true;
 			for i in 1..=mp_player::MACHINES as i32 {
 				let (player, id) = {
-					let r = record(cx, i);
-					(r.player, r.id)
+					let player_record = record(cx, i);
+					(player_record.player, player_record.id)
 				};
 				if player == i || id == 0 {
 					continue;

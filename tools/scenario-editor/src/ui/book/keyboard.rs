@@ -195,9 +195,9 @@ impl Book {
 }
 
 impl Editor {
-	fn picker_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
-		let key = e.keystroke.key.as_str();
-		let mods = e.keystroke.modifiers;
+	fn picker_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+		let key = event.keystroke.key.as_str();
+		let mods = event.keystroke.modifiers;
 		let ctrl = mods.secondary(cx);
 		let book = self.book.as_mut().unwrap();
 		let inputs = &mut self.inputs;
@@ -225,7 +225,7 @@ impl Editor {
 			"tab" if book.combo().is_some() => {
 				book.close_picker(inputs, true);
 				book.tab(self.view.as_ref().unwrap(), &self.root, inputs, mods.shift);
-				w.notify_text_selection_changed(&self.focus);
+				window.notify_text_selection_changed(&self.focus);
 				cx.notify();
 				return;
 			}
@@ -249,7 +249,7 @@ impl Editor {
 				return;
 			}
 			"enter" | "space" if key == "enter" || !search || empty && many => {
-				w.prevent_default();
+				window.prevent_default();
 				cx.stop_propagation();
 				if key == "space" && search && many && !book.matching(inputs).is_empty() {
 					inputs.focus(Field::List);
@@ -284,15 +284,20 @@ impl Editor {
 				return;
 			}
 			_ => {
-				self.input_key(e, w, cx);
+				self.input_key(event, window, cx);
 				return;
 			}
 		};
 		self.act(Action::Book(command), cx);
 	}
-	pub(crate) fn book_key(&mut self, e: &KeyDownEvent, w: &mut Window, cx: &mut Context<Self>) {
-		let key = e.keystroke.key.as_str();
-		let mods = e.keystroke.modifiers;
+	pub(crate) fn book_key(
+		&mut self,
+		event: &KeyDownEvent,
+		window: &mut Window,
+		cx: &mut Context<Self>,
+	) {
+		let key = event.keystroke.key.as_str();
+		let mods = event.keystroke.modifiers;
 		let ctrl = mods.secondary(cx);
 		let book = self.book.as_mut().unwrap();
 		let inputs = &mut self.inputs;
@@ -321,7 +326,7 @@ impl Editor {
 						}
 					}
 					_ => {
-						self.input_key(e, w, cx);
+						self.input_key(event, window, cx);
 						return;
 					}
 				}
@@ -337,7 +342,7 @@ impl Editor {
 				return;
 			}
 		} else if book.picker.is_some() {
-			self.picker_key(e, w, cx);
+			self.picker_key(event, window, cx);
 			return;
 		} else if key == "escape" {
 			if !inputs.field(Field::Name).text.is_empty()
@@ -398,7 +403,7 @@ impl Editor {
 			Command::Next
 		} else if key == "tab" {
 			book.tab(self.view.as_ref().unwrap(), &self.root, inputs, mods.shift);
-			w.notify_text_selection_changed(&self.focus);
+			window.notify_text_selection_changed(&self.focus);
 			cx.notify();
 			return;
 		} else if !mods.modified()
@@ -466,7 +471,7 @@ impl Editor {
 					Command::Ok
 				}
 				_ => {
-					self.input_key(e, w, cx);
+					self.input_key(event, window, cx);
 					return;
 				}
 			}
@@ -481,7 +486,7 @@ impl Editor {
 				_ => return,
 			}
 		} else {
-			self.input_key(e, w, cx);
+			self.input_key(event, window, cx);
 			return;
 		};
 		self.act(Action::Book(cmd), cx);

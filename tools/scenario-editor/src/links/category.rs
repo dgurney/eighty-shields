@@ -159,15 +159,15 @@ fn resource(data: &mut Biq, id: usize, kind: i32) -> Vec<String> {
 	}
 	for (tag, positions) in REQUIREMENTS {
 		let mut names = Vec::new();
-		for i in 0..data.rows(tag).len() {
+		for rows in 0..data.rows(tag).len() {
 			for &at in positions {
-				let r = data.row(tag, i);
-				if number(r, at) == id as i32 {
-					let name = record_name(tag, i, r);
+				let row_data = data.row(tag, rows);
+				if number(row_data, at) == id as i32 {
+					let name = record_name(tag, rows, row_data);
 					if !names.contains(&name) {
 						names.push(name);
 					}
-					put(data.edit(tag, i), at, -1);
+					put(data.edit(tag, rows), at, -1);
 				}
 			}
 		}
@@ -189,18 +189,18 @@ fn unit(data: &mut Biq, id: usize, class: i32) -> Result<Vec<String>> {
 		put(data.edit(b"PRTO", i), 152, class);
 	}
 	let mut upgrades = Vec::new();
-	for i in 0..data.rows(b"PRTO").len() {
-		let row = data.row(b"PRTO", i);
+	for rows in 0..data.rows(b"PRTO").len() {
+		let row = data.row(b"PRTO", rows);
 		let to = number(row, 116);
 		if to >= 0
-			&& (affected(i as i32) || affected(to))
+			&& (affected(rows as i32) || affected(to))
 			&& number(row, 152) != number(data.row(b"PRTO", to as usize), 152)
 		{
-			let from = record_name(b"PRTO", i, row);
+			let from = record_name(b"PRTO", rows, row);
 			if !upgrades.contains(&from) {
 				upgrades.push(from);
 			}
-			put(data.edit(b"PRTO", i), 116, -1);
+			put(data.edit(b"PRTO", rows), 116, -1);
 		}
 	}
 	if !upgrades.is_empty() {
@@ -217,13 +217,13 @@ fn unit(data: &mut Biq, id: usize, class: i32) -> Result<Vec<String>> {
 	}
 	if class != Unit::LAND {
 		let mut players = Vec::new();
-		for i in 0..data.rows(b"LEAD").len() {
-			let mut entries = start_units(data.row(b"LEAD", i));
+		for rows in 0..data.rows(b"LEAD").len() {
+			let mut entries = start_units(data.row(b"LEAD", rows));
 			let n = entries.len();
 			entries.retain(|&(k, _)| !affected(k));
 			if n != entries.len() {
-				set_start_units(data.edit(b"LEAD", i), &entries);
-				players.push((i + 1).to_string());
+				set_start_units(data.edit(b"LEAD", rows), &entries);
+				players.push((rows + 1).to_string());
 			}
 		}
 		if !players.is_empty() {
@@ -240,7 +240,7 @@ fn unit(data: &mut Biq, id: usize, class: i32) -> Result<Vec<String>> {
 		}
 	}
 	let mut removed = Vec::new();
-	for (i, row) in data.rows(b"UNIT").iter().enumerate() {
+	for (rows, row) in data.rows(b"UNIT").iter().enumerate() {
 		if affected(number(row, 44)) {
 			let tile = layout::tile_of(data, b"UNIT", row).unwrap();
 			if objects::check_unit_site(data, tile, class).is_err() {
@@ -249,9 +249,9 @@ fn unit(data: &mut Biq, id: usize, class: i32) -> Result<Vec<String>> {
 					data,
 					defaults: data,
 				};
-				let placed = objects::unit_name(&catalog, i);
+				let placed = objects::unit_name(&catalog, rows);
 				changes.push(format!("Remove {placed} at ({x}, {y})."));
-				removed.push(i);
+				removed.push(rows);
 			}
 		}
 	}
@@ -280,7 +280,7 @@ pub fn check_import(data: &Biq, chosen: impl Fn(Tag) -> bool) -> Result<()> {
 		if chosen(tag) == chosen(b"GOOD") {
 			continue;
 		}
-		for (i, row) in data.rows(tag).iter().enumerate() {
+		for (rows, row) in data.rows(tag).iter().enumerate() {
 			for &at in positions {
 				let k = number(row, at);
 				if k >= 0 {
@@ -288,7 +288,7 @@ pub fn check_import(data: &Biq, chosen: impl Fn(Tag) -> bool) -> Result<()> {
 					ensure!(
 						trades(good),
 						"{} requires {}, which would be a bonus resource. Import the related rules together or change the requirement first.",
-						record_name(tag, i, row),
+						record_name(tag, rows, row),
 						record_name(b"GOOD", k as usize, good)
 					);
 				}
@@ -307,9 +307,9 @@ pub fn check_import(data: &Biq, chosen: impl Fn(Tag) -> bool) -> Result<()> {
 	}
 	let unit = |k: i32| data.row(b"PRTO", k as usize);
 	if chosen(b"RULE") != chosen(b"PRTO") {
-		let r = data.row(b"RULE", 0);
-		for (label, at, class) in default_units(r) {
-			let k = number(r, at);
+		let row_data = data.row(b"RULE", 0);
+		for (label, at, class) in default_units(row_data) {
+			let k = number(row_data, at);
 			ensure!(
 				k < 0 || class.is_none_or(|c| number(unit(k), 152) == c),
 				"“{label}” would have the wrong unit class. Import General settings and Units together."

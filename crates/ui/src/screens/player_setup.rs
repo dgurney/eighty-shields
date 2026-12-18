@@ -98,27 +98,27 @@ pub(crate) fn picker(cx: &UiCx<'_>, id: WindowId, k: i32) -> ComboBoxRef {
 }
 
 /// A player setup picker's own fields.
-pub(crate) fn picker_fields<'a>(cx: &'a UiCx<'_>, p: ComboBoxRef) -> &'a PlayerSetupComboBox {
-	match &cx.ui.windows.pickers[p].class {
+pub(crate) fn picker_fields<'a>(cx: &'a UiCx<'_>, combo: ComboBoxRef) -> &'a PlayerSetupComboBox {
+	match &cx.ui.windows.pickers[combo].class {
 		ComboBoxClass::PlayerSetupComboBox(own) => own,
-		_ => panic!("{p:?} is no player setup picker"),
+		_ => panic!("{combo:?} is no player setup picker"),
 	}
 }
 
 pub(crate) fn picker_fields_mut<'a>(
 	cx: &'a mut UiCx<'_>,
-	p: ComboBoxRef,
+	combo: ComboBoxRef,
 ) -> &'a mut PlayerSetupComboBox {
-	match &mut cx.ui.windows.pickers[p].class {
+	match &mut cx.ui.windows.pickers[combo].class {
 		ComboBoxClass::PlayerSetupComboBox(own) => own,
-		_ => panic!("{p:?} is no player setup picker"),
+		_ => panic!("{combo:?} is no player setup picker"),
 	}
 }
 
 /// The fonts of a picker's drop list and field: the 14's.
-pub(crate) fn picker_fonts(cx: &mut UiCx<'_>, p: ComboBoxRef) {
+pub(crate) fn picker_fonts(cx: &mut UiCx<'_>, combo: ComboBoxRef) {
 	let (drop, field) = {
-		let base = &cx.ui.windows.pickers[p].picker;
+		let base = &cx.ui.windows.pickers[combo].picker;
 		(base.list_box.id, base.top_bar.id)
 	};
 	let list_font = font_get(cx, 0xe, 0);
@@ -609,9 +609,9 @@ impl PlayerSetup {
 			rules_of.capture_special_unit_vp,
 			rules_of.gold_for_capture,
 		];
-		let s = setup_mut(cx, id);
-		s.rules = rules;
-		s.victory = victory;
+		let setup = setup_mut(cx, id);
+		setup.rules = rules;
+		setup.victory = victory;
 	}
 
 	/// The other players' pickers made, in columns of up to eight, each

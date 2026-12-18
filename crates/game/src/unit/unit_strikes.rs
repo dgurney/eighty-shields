@@ -22,10 +22,10 @@ fn human(gs: &GameState, owner: i32) -> bool {
 	let id = player(gs, owner as u32).id as u32;
 	gs.game.human_players & 1u32 << (id & 31) != 0
 }
-fn target_player(gs: &GameState, u: UnitRef, x: i32, y: i32) -> i32 {
+fn target_player(gs: &GameState, unit: UnitRef, x: i32, y: i32) -> i32 {
 	let owner = city_owner_at(gs, x, y);
 	if owner == -1 {
-		return occupier_at(gs, x, y, gs.units[u].owner, false);
+		return occupier_at(gs, x, y, gs.units[unit].owner, false);
 	}
 	owner
 }
@@ -34,8 +34,8 @@ fn territory(gs: &GameState, x: i32, y: i32) -> i32 {
 }
 /// The neighbour index of (x, y) from the unit, within its type's range:
 /// its operational range for an aircraft, else its bombard range.
-fn strike_direction(gs: &GameState, u: UnitRef, x: i32, y: i32) -> i32 {
-	let unit = &gs.units[u];
+fn strike_direction(gs: &GameState, unit_ref: UnitRef, x: i32, y: i32) -> i32 {
+	let unit = &gs.units[unit_ref];
 	let r#type = scenario::unit_type(gs, unit.r#type);
 	let range = if r#type.unit_class == UnitPrototype::AIR {
 		r#type.operational_range
@@ -162,11 +162,11 @@ impl Unit {
 			{
 				cx.ui.show_tile(cx.gs, cx.es, x, y);
 				cx.gs.units[unit].animating_action = 1;
-				let u = &cx.gs.units[unit];
+				let unit_data = &cx.gs.units[unit];
 				let facing = map_queries::direction(
 					cx.gs,
-					(x as u32).wrapping_sub(u.x as u32) as i32,
-					(y as u32).wrapping_sub(u.y as u32) as i32,
+					(x as u32).wrapping_sub(unit_data.x as u32) as i32,
+					(y as u32).wrapping_sub(unit_data.y as u32) as i32,
 				) as u32;
 				Unit::draw_artillery_attack(cx, unit, facing as i32);
 				cx.gs.units[unit].animating_action = 0;
@@ -196,9 +196,9 @@ impl Unit {
 			BattleManager::artillery_attack(cx, unit, direction, -500, -500);
 		}
 		let road = cx.gs.scenario.rules.road_movement_rate;
-		let u = &mut cx.gs.units[unit];
-		u.status |= 4;
-		u.moves_used = (u.moves_used as u32).wrapping_add(road as u32) as i32;
+		let unit_data = &mut cx.gs.units[unit];
+		unit_data.status |= 4;
+		unit_data.moves_used = (unit_data.moves_used as u32).wrapping_add(road as u32) as i32;
 	}
 
 	pub fn cruise_missile(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {

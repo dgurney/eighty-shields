@@ -165,27 +165,27 @@ fn edit_all_rules_and_load_them_in_game() {
 	);
 	with_game(&root, |session| {
 		load_in_game(session, &path);
-		let s = &session.gs.scenario;
-		assert_eq!(s.rules.road_movement_rate, 9);
-		assert_eq!(s.rules.spaceship_part_count, 12);
-		assert_eq!(s.citizens.as_ref().unwrap()[1].tax, 4);
-		assert_eq!(s.cultures.as_ref().unwrap()[0].ratio_percent, 350);
-		let d = &s.difficulties.as_ref().unwrap()[1];
+		let scenario = &session.gs.scenario;
+		assert_eq!(scenario.rules.road_movement_rate, 9);
+		assert_eq!(scenario.rules.spaceship_part_count, 12);
+		assert_eq!(scenario.citizens.as_ref().unwrap()[1].tax, 4);
+		assert_eq!(scenario.cultures.as_ref().unwrap()[0].ratio_percent, 350);
+		let d = &scenario.difficulties.as_ref().unwrap()[1];
 		assert_eq!((d.bonus_per_city, d.ai_trade_rate), (7, 173));
-		assert_eq!(s.eras.as_ref().unwrap()[0].wise_men_name_count, 4);
-		let mission = &s.espionage.as_ref().unwrap()[1];
+		assert_eq!(scenario.eras.as_ref().unwrap()[0].wise_men_name_count, 4);
+		let mission = &scenario.espionage.as_ref().unwrap()[1];
 		assert_eq!((mission.performed_by, mission.base_cost), (1, 718));
-		assert_eq!(s.experience.as_ref().unwrap()[2].base_hit_points, 6);
-		let flavor = &s.flavors.as_ref().unwrap().flavors.first[0];
+		assert_eq!(scenario.experience.as_ref().unwrap()[2].base_hit_points, 6);
+		let flavor = &scenario.flavors.as_ref().unwrap().flavors.first[0];
 		assert_eq!(flavor.name.view(), b"Militant");
 		assert_eq!(flavor.relations.first.as_ref().unwrap()[1], 81);
-		let resource = &s.resources.as_ref().unwrap()[0];
+		let resource = &scenario.resources.as_ref().unwrap()[0];
 		assert_eq!((resource.r#type, resource.commerce), (1, 5));
-		let g = &s.governments.as_ref().unwrap()[2];
+		let g = &scenario.governments.as_ref().unwrap()[2];
 		assert_eq!((g.worker_rate, g.force_resettlement), (5, 1));
 		assert_eq!(g.relations.as_ref().unwrap()[4].resistance_modifier, 19);
 		assert_eq!(g.ruler_titles[0][1].view(), b"Lady");
-		let race = &s.civilizations.as_ref().unwrap()[1];
+		let race = &scenario.civilizations.as_ref().unwrap()[1];
 		assert_eq!(
 			(
 				race.city_name_count,
@@ -206,12 +206,12 @@ fn edit_all_rules_and_load_them_in_game() {
 			),
 			(24, 79, 67, 16386, 64)
 		);
-		let tech = &s.techs.as_ref().unwrap()[0];
+		let tech = &scenario.techs.as_ref().unwrap()[0];
 		assert_eq!(
 			(tech.cost, tech.flags, tech.prerequisites[0], tech.flavours),
 			(49, 4, 2, 48)
 		);
-		let building = &s.buildings.as_ref().unwrap()[2];
+		let building = &scenario.buildings.as_ref().unwrap()[2];
 		assert_eq!(
 			(
 				building.cost,
@@ -222,7 +222,7 @@ fn edit_all_rules_and_load_them_in_game() {
 			(55, 4, 6, 9)
 		);
 		assert_ne!(building.wonder_flags & (1 << 17), 0);
-		let t = &s.terrains.as_ref().unwrap()[0];
+		let t = &scenario.terrains.as_ref().unwrap()[0];
 		assert_eq!(
 			(
 				t.food,
@@ -233,7 +233,7 @@ fn edit_all_rules_and_load_them_in_game() {
 			(4, 7, 1, true)
 		);
 		assert_eq!(t.resource_bits.as_ref().unwrap()[..2], [18, 32]);
-		let u = &s.unit_types.as_ref().unwrap()[1];
+		let u = &scenario.unit_types.as_ref().unwrap()[1];
 		assert_eq!(
 			(
 				u.shield_cost,
@@ -253,9 +253,9 @@ fn edit_all_rules_and_load_them_in_game() {
 		);
 		assert_eq!(u.available_to, 0x80001002);
 		assert_eq!(u.ignore_movement_cost[7], 1);
-		let job = &s.worker_jobs.as_ref().unwrap()[0];
+		let job = &scenario.worker_jobs.as_ref().unwrap()[0];
 		assert_eq!((job.turns, job.required_resources[1]), (8, 5));
-		let world = &s.world_sizes.as_ref().unwrap()[0];
+		let world = &scenario.world_sizes.as_ref().unwrap()[0];
 		assert_eq!((world.width, world.height), (86, 82));
 	});
 }

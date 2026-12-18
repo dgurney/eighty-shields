@@ -208,8 +208,8 @@ impl MainMenu {
 			5 => {
 				let zoomed = &mut cx.gs.scenario.map_zoomed;
 				*zoomed = u8::from(*zoomed == 0);
-				let s = cx.ui.windows.part::<Console>(screen);
-				let (x, y) = (s.scroll_x, s.scroll_y);
+				let console = cx.ui.windows.part::<Console>(screen);
+				let (x, y) = (console.scroll_x, console.scroll_y);
 				Console::set_scroll_position(cx, screen, x, y, 1);
 				0
 			}

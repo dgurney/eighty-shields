@@ -295,8 +295,13 @@ impl ComboBox {
 			let p = base(cx, picker);
 			(p.top_bar.id, p.button.id, p.flags & ComboBox::CENTRED != 0)
 		};
-		let w = cx.ui.windows.window(field);
-		let (left, top, right, bottom) = (w.area_left, w.area_top, w.area_right, w.area_bottom);
+		let window = cx.ui.windows.window(field);
+		let (left, top, right, bottom) = (
+			window.area_left,
+			window.area_top,
+			window.area_right,
+			window.area_bottom,
+		);
 		// The button's jgl surface's rectangle (its slot 0xd4); a button
 		// without one, which the original reads at address 0, takes none of
 		// the field's width.
@@ -454,8 +459,8 @@ impl ComboBox {
 			)
 		};
 		// The caller passes the point at -4 and -8 through window_to_screen.
-		let f = cx.ui.windows.window(field);
-		let (mut left, mut bottom) = (f.area_left, f.area_bottom);
+		let window_data = cx.ui.windows.window(field);
+		let (mut left, mut bottom) = (window_data.area_left, window_data.area_bottom);
 		if flags & ComboBox::WITH_POPUP != 0 {
 			// Its creation gives it its window before it places it.
 			if let Some(window) = window {
@@ -883,10 +888,10 @@ impl ComboBoxTopBar {
 		if base(cx, owner).flags & ComboBox::DRAWS_BACKGROUND == 0 {
 			return Word::Object(owner.cast());
 		}
-		let w = cx.ui.windows.window(id);
-		if w.cursor_handle.is_none()
-			&& w.cursor_image.is_none()
-			&& w.system_cursor == Window::HAND_CURSOR as u32
+		let window = cx.ui.windows.window(id);
+		if window.cursor_handle.is_none()
+			&& window.cursor_image.is_none()
+			&& window.system_cursor == Window::HAND_CURSOR as u32
 		{
 			return Word::Integer(0);
 		}

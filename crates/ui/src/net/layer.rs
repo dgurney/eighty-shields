@@ -531,20 +531,20 @@ impl Listener for UiCx<'_> {
 
 /// DPNMSG_CREATE_PLAYER (0x0049b8b0): the host's and this machine's ids
 /// noted, and the player added to the staging screen's records.
-fn on_create_player(cx: &mut UiCx<'_>, p: Player) {
-	let Some(info) = civ3_net::player_info(p) else {
-		cx.ui.net.session.contexts.insert(p, 0);
+fn on_create_player(cx: &mut UiCx<'_>, player: Player) {
+	let Some(info) = civ3_net::player_info(player) else {
+		cx.ui.net.session.contexts.insert(player, 0);
 		return;
 	};
 	if info.host {
-		cx.ui.net.mp_host_id = p;
+		cx.ui.net.mp_host_id = player;
 	}
 	if info.local {
-		cx.ui.net.mp_local_id = p;
+		cx.ui.net.mp_local_id = player;
 	}
 	let name = text(&info.name);
 	let session = cx.ui.net_setup_window.id;
-	NetSetupWindow::add_player(cx, session, &name, p);
+	NetSetupWindow::add_player(cx, session, &name, player);
 	// The name's first four bytes, zeros after its end: the original copies
 	// the name with its NUL into its frame (0x0049b934..0x0049b948), so
 	// only a name of fewer than three characters leaves trailing stack
@@ -553,43 +553,43 @@ fn on_create_player(cx: &mut UiCx<'_>, p: Player) {
 	for (k, &c) in name.iter().take(4).enumerate() {
 		context |= u32::from(c) << (8 * k);
 	}
-	cx.ui.net.session.contexts.insert(p, context);
+	cx.ui.net.session.contexts.insert(player, context);
 }
 
 /// DPNMSG_DESTROY_PLAYER (0x0049bb40): the player's name, id and
 /// DirectPlay's reason in the first free of the setup's slots, whose name
 /// and id the poll's departures take; nothing reads the reason (stored at
 /// 0x0047b34f).
-fn on_destroy_player(cx: &mut UiCx<'_>, p: Player, reason: Reason) {
-	if let Some(info) = civ3_net::player_info(p) {
+fn on_destroy_player(cx: &mut UiCx<'_>, player: Player, reason: Reason) {
+	if let Some(info) = civ3_net::player_info(player) {
 		let name = text(&info.name);
-		slot_add(cx, &name, p, destroy_reason(reason));
+		slot_add(cx, &name, player, destroy_reason(reason));
 	}
-	cx.ui.net.session.contexts.remove(&p);
+	cx.ui.net.session.contexts.remove(&player);
 }
 
 // Only the transport identifies the sender. Check before queueing because
 // the host can change while a command waits for its turn slice.
-fn accepts_message(cx: &UiCx<'_>, p: Player, data: &[u8]) -> bool {
+fn accepts_message(cx: &UiCx<'_>, sender: Player, data: &[u8]) -> bool {
 	use MessageKind::*;
 	use civ3_game::net::mp_player;
 	use civ3_game::object_lifetimes::save_load;
 
 	let net = &cx.ui.net;
 	let head = read_head(data);
-	if p == 0 || data.len() < HEAD_SIZE as usize || head.size as usize != data.len() {
+	if sender == 0 || data.len() < HEAD_SIZE as usize || head.size as usize != data.len() {
 		return false;
 	}
 	let Some(kind) = crate::net::poll::message_kind(head.kind) else {
 		return false;
 	};
-	if p == net.mp_host_id {
+	if sender == net.mp_host_id {
 		return true;
 	}
 	// A client sends its setup slot before launch and its screen player
 	// afterwards. The setup puts the records in player order at launch.
 	let from = head.from;
-	if !(1..mp_player::ALL as i32).contains(&from) || net.id_of(from) != p {
+	if !(1..mp_player::ALL as i32).contains(&from) || net.id_of(from) != sender {
 		return false;
 	}
 	// Several messages repeat the acting player in their first body word.
@@ -600,12 +600,12 @@ fn accepts_message(cx: &UiCx<'_>, p: Player, data: &[u8]) -> bool {
 		| FactionUpkeep | CityUpkeep | TurnSlices | UpdateFlags => false,
 		SetupPlayer => {
 			let record = SetupPlayerMessage::from_bytes(data).record;
-			record.slot == from && record.id == p && record.kind == mp_player::REMOTE
+			record.slot == from && record.id == sender && record.kind == mp_player::REMOTE
 		}
 		Go | EndTurn | SaveReply => net.mp_local_id == net.mp_host_id && player == from,
 		// A local wait dialog can time out another player before the
 		// transport reports the disconnect, including the previous host.
-		DropPlayer | EliminatePlayer => p == net.mp_local_id || player == from,
+		DropPlayer | EliminatePlayer => sender == net.mp_local_id || player == from,
 		SetupLeave | SetupReady | TurnDone | Dialog | Pause | ContactCiv | CastDiploVote
 		| MoveAutomatedUnits | TaxChange | SetResearching | TechQueueChange | UnitUpkeep
 		| AiAction | BuildCity | MoveUnit | MoveIgnoreBlitz | UnitAction | GoTo
@@ -618,11 +618,11 @@ fn accepts_message(cx: &UiCx<'_>, p: Player, data: &[u8]) -> bool {
 
 /// DPNMSG_RECEIVE (0x0049bc35): the message's head given its sender, its
 /// buffer's handle and its sender's context, and the message queued.
-fn on_receive(cx: &mut UiCx<'_>, p: Player, mut block: Vec<u8>) {
+fn on_receive(cx: &mut UiCx<'_>, player: Player, mut block: Vec<u8>) {
 	let q = &cx.ui.net.mp_received;
 	if q.messages.len() >= civ3_net::MAX_QUEUED_MESSAGES
 		|| q.bytes + block.len() > civ3_net::MAX_QUEUED_BYTES
-		|| !accepts_message(cx, p, &block)
+		|| !accepts_message(cx, player, &block)
 	{
 		return;
 	}
@@ -630,8 +630,8 @@ fn on_receive(cx: &mut UiCx<'_>, p: Player, mut block: Vec<u8>) {
 	let handle = session.next_buffer;
 	session.next_buffer = handle.wrapping_add(1);
 	session.buffers.insert(handle);
-	let context = *session.contexts.entry(p).or_insert(0);
-	civ3_base::raw::store(&mut block, 0x1c, p);
+	let context = *session.contexts.entry(player).or_insert(0);
+	civ3_base::raw::store(&mut block, 0x1c, player);
 	civ3_base::raw::store(&mut block, 0x20, handle);
 	civ3_base::raw::store(&mut block, 0x24, context);
 	crate::net::layer_state::push_received(cx, block);
@@ -715,19 +715,19 @@ pub fn host_begin(cx: &mut UiCx<'_>, guid: Option<&[u8; 16]>) {
 	if civ3_net::start() != Status::Ok {
 		return;
 	}
-	let s = &mut cx.ui.net.session;
-	s.started = true;
-	s.description = Description {
+	let session = &mut cx.ui.net.session;
+	session.started = true;
+	session.description = Description {
 		migrate_host: true,
 		..Description::default()
 	};
 	if let Some(guid) = guid {
-		s.description.application = *guid;
+		session.description.application = *guid;
 	}
-	s.description.max_players = 8;
+	session.description.max_players = 8;
 	// The default name is DirectPlay's wide string of ASCII.
 	let default_name = &STR_MP_DEFAULT_SESSION;
-	s.description.name = default_name[..default_name.len() - 1]
+	session.description.name = default_name[..default_name.len() - 1]
 		.iter()
 		.map(|&c| c as u8)
 		.collect();
@@ -780,9 +780,9 @@ pub fn close(cx: &mut UiCx<'_>) -> u32 {
 		received_drop_front(cx);
 	}
 	// The peer's release, with the buffers of the messages that came.
-	let s = &mut cx.ui.net.session;
-	s.host_address = None;
-	s.buffers.clear();
+	let session = &mut cx.ui.net.session;
+	session.host_address = None;
+	session.buffers.clear();
 	set_state(cx, LayerState::LayerNone);
 	let net = &mut cx.ui.net;
 	net.mp_host_id = 0;
@@ -961,12 +961,12 @@ pub fn send(cx: &mut UiCx<'_>, head: &mut MessageHead, body: &[u8]) {
 /// (0x0049b260, free_message) The received message's buffer given
 /// back to the layer (DirectPlay's ReturnBuffer of the handle at its 0x20).
 pub fn free_message(cx: &mut UiCx<'_>, message: &[u8]) -> u32 {
-	let s = &mut cx.ui.net.session;
-	if !s.started {
+	let session = &mut cx.ui.net.session;
+	if !session.started {
 		return hr::UNINITIALIZED;
 	}
 	let handle: u32 = civ3_game::object_lifetimes::save_load(message, 0x20);
-	if !s.buffers.remove(&handle) {
+	if !session.buffers.remove(&handle) {
 		return hr::INVALID_HANDLE;
 	}
 	0

@@ -250,9 +250,9 @@ impl Editor {
 			_ => unreachable!(),
 		}
 	}
-	pub(crate) fn import_key(&mut self, e: &KeyDownEvent, cx: &mut Context<Self>) {
-		let key = e.keystroke.key.as_str();
-		let mods = e.keystroke.modifiers;
+	pub(crate) fn import_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+		let key = event.keystroke.key.as_str();
+		let mods = event.keystroke.modifiers;
 		let pane = self.import.as_mut().unwrap();
 		if let Some(review) = &pane.review {
 			if matches!(key, "pageup" | "pagedown") {
@@ -556,16 +556,16 @@ impl Editor {
 fn toggling_a_partial_group_completes_it_and_select_all_has_no_duplicates() {
 	let view = ScenarioView::fresh(&crate::tests::install(), true).unwrap();
 	let mut dialog = ImportDialog::new(String::new(), view.defaults);
-	let i = dialog
+	let dialog_data = dialog
 		.items
 		.iter()
 		.position(|c| c.group && c.tags.len() > 1)
 		.unwrap();
-	dialog.toggle(i + 1);
+	dialog.toggle(dialog_data + 1);
 	assert_eq!(dialog.selected.len(), 1);
-	dialog.toggle(i);
-	assert_eq!(dialog.selected, dialog.items[i].tags);
-	dialog.toggle(i);
+	dialog.toggle(dialog_data);
+	assert_eq!(dialog.selected, dialog.items[dialog_data].tags);
+	dialog.toggle(dialog_data);
 	assert!(dialog.selected.is_empty());
 	dialog.select_all(true);
 	dialog.select_all(true);

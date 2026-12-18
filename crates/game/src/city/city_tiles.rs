@@ -24,9 +24,12 @@ fn default_citizen(gs: &GameState) -> i32 {
 /// wrap_x and wrap_y.
 fn around(gs: &GameState, n: i32, city: CityRef) -> (i32, i32) {
 	let (dx, dy) = neighbor_offset(n);
-	let m = &gs.scenario.map;
-	let c = &gs.cities[city];
-	(m.wrap_x(i32::from(c.x) + dx), m.wrap_y(i32::from(c.y) + dy))
+	let map = &gs.scenario.map;
+	let city_data = &gs.cities[city];
+	(
+		map.wrap_x(i32::from(city_data.x) + dx),
+		map.wrap_y(i32::from(city_data.y) + dy),
+	)
 }
 
 /// Its tiles' yields with those of (x, y) added or taken.
@@ -40,9 +43,9 @@ fn add_yields(gs: &mut GameState, city: CityRef, x: i32, y: i32, add: bool) {
 
 /// A specialist made a worker of the scenario's default citizen, its tile
 /// none, and the city's count of specialists one less, at least 0.
-fn unspecialize(gs: &mut GameState, city: CityRef, z: CitizenRef) {
+fn unspecialize(gs: &mut GameState, city: CityRef, citizen: CitizenRef) {
 	let worker = default_citizen(gs);
-	let c = &mut gs.citizens[z];
+	let c = &mut gs.citizens[citizen];
 	c.worker_type = worker;
 	c.tile = 0;
 	let p = &mut gs.cities[city].population;
@@ -53,16 +56,17 @@ fn unspecialize(gs: &mut GameState, city: CityRef, z: CitizenRef) {
 /// citizen of those that do not resist, which the original counts inline.
 pub(crate) fn eat(gs: &mut GameState, city: CityRef) {
 	let per = gs.scenario.rules.food_per_citizen;
-	let c = &gs.cities[city];
-	let eaten = if c.status & City::CIVIL_DISORDER != 0 {
-		c.tile_yields[0]
+	let city_data = &gs.cities[city];
+	let eaten = if city_data.status & City::CIVIL_DISORDER != 0 {
+		city_data.tile_yields[0]
 	} else {
-		let eating = c.population.size - City::num_resisters(gs, city, -1);
+		let eating = city_data.population.size - City::num_resisters(gs, city, -1);
 		(eating as u32).wrapping_mul(per as u32) as i32
 	};
-	let c = &mut gs.cities[city];
-	c.yields[City::FOOD_EATEN as usize] = eaten;
-	c.yields[City::FOOD_SURPLUS as usize] = c.tile_yields[0] - c.yields[City::FOOD_EATEN as usize];
+	let city_data = &mut gs.cities[city];
+	city_data.yields[City::FOOD_EATEN as usize] = eaten;
+	city_data.yields[City::FOOD_SURPLUS as usize] =
+		city_data.tile_yields[0] - city_data.yields[City::FOOD_EATEN as usize];
 }
 
 /// The food it eats and its yields anew.
@@ -197,10 +201,10 @@ impl City {
 	pub fn promote_to_specialist(
 		gs: &mut GameState,
 		city: CityRef,
-		z: Option<CitizenRef>,
+		citizen: Option<CitizenRef>,
 		mut kind: i32,
 	) -> bool {
-		let Some(z) = z else {
+		let Some(z) = citizen else {
 			return false;
 		};
 		if gs.citizens[z].status != 0 || Citizen::is_specialist(gs, z) {

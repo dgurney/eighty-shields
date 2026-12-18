@@ -112,7 +112,7 @@ const TERRAIN_COLORS: [u32; 14] = [
 /// clamped to a byte. The pixels go one after another from the image's
 /// first; a point off the map writes none. 0.
 pub fn minimap_draw(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32, height: i32) {
-	let d = (width as u32).wrapping_mul(height as u32).wrapping_mul(2);
+	let denominator = (width as u32).wrapping_mul(height as u32).wrapping_mul(2);
 	let image = surface.get(cx).jgl_buffer;
 	let mut pixel = image.map(|jgl| {
 		cx.es.jgl_state.surfaces[jgl]
@@ -138,7 +138,7 @@ pub fn minimap_draw(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32, height: i
 			}
 			let (mut tx, mut ty, mut rem_x, mut rem_y) =
 				(tx as u32, ty as u32, rem_x as u32, rem_y as u32);
-			let half = d >> 1;
+			let half = denominator >> 1;
 			if rem_x < half {
 				tx = tx.wrapping_sub(1);
 				ty = ty.wrapping_add(1);
@@ -182,14 +182,14 @@ pub fn minimap_draw(cx: &mut UiCx<'_>, surface: SurfaceAt, width: i32, height: i
 					let wx = if right != 0 {
 						rem_x
 					} else {
-						d.wrapping_sub(rem_x)
+						denominator.wrapping_sub(rem_x)
 					};
 					let wy = if below != 0 {
 						rem_y
 					} else {
-						d.wrapping_sub(rem_y)
+						denominator.wrapping_sub(rem_y)
 					};
-					v.wrapping_mul(wx) / d * wy / d
+					v.wrapping_mul(wx) / denominator * wy / denominator
 				};
 				red = red.wrapping_add(share(color_red_byte(color as i32) & 0xff));
 				green = green.wrapping_add(share(color_green_byte(color as i32) & 0xff));

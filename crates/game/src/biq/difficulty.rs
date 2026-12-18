@@ -49,47 +49,47 @@ impl DifficultyLevel {
 
 	/// The name, then the rest as one group.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		r.field_of(&mut self.name);
-		let _ = r.field_of(&mut self.content_citizens)
-			&& r.field_of(&mut self.max_government_transition)
-			&& r.field_of(&mut self.ai_defensive_start_units)
-			&& r.field_of(&mut self.ai_offensive_start_units)
-			&& r.field_of(&mut self.extra_start_unit_1)
-			&& r.field_of(&mut self.extra_start_unit_2)
-			&& r.field_of(&mut self.additional_free_support)
-			&& r.field_of(&mut self.bonus_per_city)
-			&& r.field_of(&mut self.barbarian_attack_bonus)
-			&& r.field_of(&mut self.cost_factor)
-			&& r.field_of(&mut self.optimal_cities_percent)
-			&& r.field_of(&mut self.ai_trade_rate)
-			&& r.field_of(&mut self.corruption_percent)
-			&& r.field_of(&mut self.quelled_citizens);
-		self.unread = r.left();
-		r.finish();
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.name);
+		let _ = reader.field_of(&mut self.content_citizens)
+			&& reader.field_of(&mut self.max_government_transition)
+			&& reader.field_of(&mut self.ai_defensive_start_units)
+			&& reader.field_of(&mut self.ai_offensive_start_units)
+			&& reader.field_of(&mut self.extra_start_unit_1)
+			&& reader.field_of(&mut self.extra_start_unit_2)
+			&& reader.field_of(&mut self.additional_free_support)
+			&& reader.field_of(&mut self.bonus_per_city)
+			&& reader.field_of(&mut self.barbarian_attack_bonus)
+			&& reader.field_of(&mut self.cost_factor)
+			&& reader.field_of(&mut self.optimal_cities_percent)
+			&& reader.field_of(&mut self.ai_trade_rate)
+			&& reader.field_of(&mut self.corruption_percent)
+			&& reader.field_of(&mut self.quelled_citizens);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.name);
-		w.one_field(&self.content_citizens);
-		w.one_field(&self.max_government_transition);
-		w.one_field(&self.ai_defensive_start_units);
-		w.one_field(&self.ai_offensive_start_units);
-		w.one_field(&self.extra_start_unit_1);
-		w.one_field(&self.extra_start_unit_2);
-		w.one_field(&self.additional_free_support);
-		w.one_field(&self.bonus_per_city);
-		w.one_field(&self.barbarian_attack_bonus);
-		w.one_field(&self.cost_factor);
-		w.one_field(&self.optimal_cities_percent);
-		w.one_field(&self.ai_trade_rate);
-		w.one_field(&self.corruption_percent);
-		w.one_field(&self.quelled_citizens);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.name);
+		writer.one_field(&self.content_citizens);
+		writer.one_field(&self.max_government_transition);
+		writer.one_field(&self.ai_defensive_start_units);
+		writer.one_field(&self.ai_offensive_start_units);
+		writer.one_field(&self.extra_start_unit_1);
+		writer.one_field(&self.extra_start_unit_2);
+		writer.one_field(&self.additional_free_support);
+		writer.one_field(&self.bonus_per_city);
+		writer.one_field(&self.barbarian_attack_bonus);
+		writer.one_field(&self.cost_factor);
+		writer.one_field(&self.optimal_cities_percent);
+		writer.one_field(&self.ai_trade_rate);
+		writer.one_field(&self.corruption_percent);
+		writer.one_field(&self.quelled_citizens);
+		writer.finish();
 	}
 }
 

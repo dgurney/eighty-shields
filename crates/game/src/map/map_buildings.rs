@@ -76,8 +76,8 @@ fn player_id(gs: &GameState, player: i32) -> i32 {
 	crate::state::player(gs, player as u32).id
 }
 
-fn clear_overlay(cx: &mut Cx<'_>, t: TileRef, bit: u32, x: i32, y: i32) {
-	Tile::clear_flags(cx, t, 0, bit, x, y);
+fn clear_overlay(cx: &mut Cx<'_>, tile: TileRef, bit: u32, x: i32, y: i32) {
+	Tile::clear_flags(cx, tile, 0, bit, x, y);
 }
 
 fn tile_at(gs: &GameState, x: i32, y: i32) -> TileRef {
@@ -85,8 +85,8 @@ fn tile_at(gs: &GameState, x: i32, y: i32) -> TileRef {
 }
 
 /// The building's owner, place and id, as the removals read them.
-fn building_fields(gs: &GameState, b: MapBuildingRef) -> (i32, i32, i32, i32) {
-	let b = &gs.map_buildings[b];
+fn building_fields(gs: &GameState, building: MapBuildingRef) -> (i32, i32, i32, i32) {
+	let b = &gs.map_buildings[building];
 	(
 		i32::from(b.owner()),
 		i32::from(b.x()),
@@ -96,8 +96,8 @@ fn building_fields(gs: &GameState, b: MapBuildingRef) -> (i32, i32, i32, i32) {
 }
 
 /// What the airbase's removal shares with its transfer to player 0.
-fn airbase_gone(cx: &mut Cx<'_>, b: MapBuildingRef, recompute: bool) {
-	let (owner, x, y, id) = building_fields(cx.gs, b);
+fn airbase_gone(cx: &mut Cx<'_>, building: MapBuildingRef, recompute: bool) {
+	let (owner, x, y, id) = building_fields(cx.gs, building);
 	let t = tile_at(cx.gs, x, y);
 	cx.gs.tiles[t].set_satellite_index(-1);
 	player_mut(cx.gs, owner as u32).airbase_count -= 1;
@@ -145,11 +145,11 @@ macro_rules! insert {
 
 /// What the airbase's, radar tower's and outpost's placement share: the
 /// building's place and owner written as dwords.
-fn write_place(b: &mut MapBuilding, id: i32, x: i32, y: i32, owner: i32) {
-	b.id = id;
-	b.x_word = x;
-	b.y_word = y;
-	b.owner_word = owner;
+fn write_place(building: &mut MapBuilding, id: i32, x: i32, y: i32, owner: i32) {
+	building.id = id;
+	building.x_word = x;
+	building.y_word = y;
+	building.owner_word = owner;
 }
 
 /// The tile at (x, y) by the original's inlined look-up, the dummy tile off
@@ -449,8 +449,8 @@ impl MapBuilding {
 					continue;
 				}
 				let gs = &*cx.gs;
-				let t = &gs.tiles[tile_at(gs, nx, ny)];
-				if t.has_radar(0) && gs.tiles[tile_at(gs, nx, ny)].satellite_owner(gs) == owner {
+				let tile = &gs.tiles[tile_at(gs, nx, ny)];
+				if tile.has_radar(0) && gs.tiles[tile_at(gs, nx, ny)].satellite_owner(gs) == owner {
 					covered = true;
 				}
 			}

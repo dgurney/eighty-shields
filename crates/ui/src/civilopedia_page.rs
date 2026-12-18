@@ -487,22 +487,22 @@ pub fn allow_by(cx: &mut UiCx<'_>, self_place: i32, kind: i32, index: i32) {
 
 /// An entry's lines and their arrays freed, its text's then its second
 /// text's.
-pub fn free_texts(e: &mut PediaItem) {
-	e.lines = None;
-	e.more_lines = None;
+pub fn free_texts(item: &mut PediaItem) {
+	item.lines = None;
+	item.more_lines = None;
 }
 /// Its list of what it allows freed.
-pub fn free_allowed(e: &mut PediaItem) {
-	let mut first = e.allowed.take();
+pub fn free_allowed(item: &mut PediaItem) {
+	let mut first = item.allowed.take();
 	while let Some(mut node) = first {
 		first = node.next.take();
 	}
 }
 /// What most entries' destructors free: its texts and its list of what it
 /// allows.
-pub fn free_entry(e: &mut PediaItem) {
-	free_texts(e);
-	free_allowed(e);
+pub fn free_entry(item: &mut PediaItem) {
+	free_texts(item);
+	free_allowed(item);
 }
 
 /// A picture file read whole into `sprite` through `surface`: its height

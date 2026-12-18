@@ -47,10 +47,10 @@ fn player_limit(cx: &UiCx<'_>) -> i32 {
 	if map < civs { map } else { civs }
 }
 
-/// Whether the game's player `p` is in the game and not the barbarians:
+/// Whether the game's player `player_slot` is in the game and not the barbarians:
 /// its id's bit among `in_game`'s. A player past the last is in no game.
-fn in_game_player(cx: &UiCx<'_>, in_game: u32, p: i32) -> bool {
-	let Some(player) = cx.gs.players.get(p as usize) else {
+fn in_game_player(cx: &UiCx<'_>, in_game: u32, player_slot: i32) -> bool {
+	let Some(player) = cx.gs.players.get(player_slot as usize) else {
 		return false;
 	};
 	in_game & (1u32 << (player.id as u32 & 31)) != 0 && player.id != 0
@@ -97,10 +97,10 @@ fn choose_civ(cx: &mut UiCx<'_>, record: u32, picker: Option<ComboBoxRef>, civ: 
 /// which follow the civilizations'; slot 0's, the place before the first,
 /// and those past the players' are none.
 fn own_civ_picker(cx: &mut UiCx<'_>, id: WindowId, local: i32) -> Option<ComboBoxRef> {
-	let s = session(cx, id);
+	let session_data = session(cx, id);
 	match local - 1 {
-		k @ 0..=7 => Some(s.civs[k as usize].picker),
-		k @ 8..=15 => Some(s.players[(k - 8) as usize].picker),
+		k @ 0..=7 => Some(session_data.civs[k as usize].picker),
+		k @ 8..=15 => Some(session_data.players[(k - 8) as usize].picker),
 		_ => None,
 	}
 }
@@ -139,8 +139,9 @@ impl NetSetupWindow {
 			hover(cx, |s| &mut s.ready_hovered, over, true);
 		}
 		let over = {
-			let s = session(cx, id);
-			inside(&s.hit_boxes[Self::LEADER_NAME_BOX], x, y) && s.from_save == 0
+			let session_data = session(cx, id);
+			inside(&session_data.hit_boxes[Self::LEADER_NAME_BOX], x, y)
+				&& session_data.from_save == 0
 		};
 		hover(cx, |s| &mut s.leader_name_hovered, over, true);
 		let local = local_slot(cx);
@@ -185,15 +186,15 @@ impl NetSetupWindow {
 			}
 		}
 		// The game's name, whose change redraws the screen at once.
-		let s = session(cx, id);
-		let over_name = inside(&s.hit_boxes[Self::SESSION_NAME_BOX], x, y);
-		if over_name != (s.session_name_hovered != 0) {
-			s.session_name_hovered = u8::from(over_name);
-			s.redraw = 1;
+		let session_data = session(cx, id);
+		let over_name = inside(&session_data.hit_boxes[Self::SESSION_NAME_BOX], x, y);
+		if over_name != (session_data.session_name_hovered != 0) {
+			session_data.session_name_hovered = u8::from(over_name);
+			session_data.redraw = 1;
 			return;
 		}
 		if changed {
-			s.redraw = 1;
+			session_data.redraw = 1;
 		}
 	}
 
@@ -237,9 +238,9 @@ impl NetSetupWindow {
 					return;
 				}
 				button_hover_sound(cx);
-				let s = session(cx, id);
-				s.hovered_rule = k;
-				s.redraw = 1;
+				let session_data = session(cx, id);
+				session_data.hovered_rule = k;
+				session_data.redraw = 1;
 				return;
 			}
 			// The rule turned on or off.
@@ -291,15 +292,15 @@ impl NetSetupWindow {
 	/// The mouse's leave (0x0048f210): every hover cleared, the screen to be
 	/// drawn again; it leaves 0xffffff00 in eax.
 	pub fn mouse_leave(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
-		let s = session(cx, id);
-		s.redraw = 1;
-		s.hovered_rule = -1;
-		s.hovered_number_row = -1;
-		s.ready_hovered = 0;
-		s.leader_name_hovered = 0;
-		s.own_number_hovered = 0;
-		s.launch_hovered = 0;
-		s.session_name_hovered = 0;
+		let session_data = session(cx, id);
+		session_data.redraw = 1;
+		session_data.hovered_rule = -1;
+		session_data.hovered_number_row = -1;
+		session_data.ready_hovered = 0;
+		session_data.leader_name_hovered = 0;
+		session_data.own_number_hovered = 0;
+		session_data.launch_hovered = 0;
+		session_data.session_name_hovered = 0;
 		0xffffff00
 	}
 
@@ -321,10 +322,10 @@ impl NetSetupWindow {
 	/// The wheel over the rules or the messages (0x00493210).
 	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) {
 		let (rules, messages) = {
-			let s = session(cx, id);
+			let session_data = session(cx, id);
 			(
-				s.hit_boxes[Self::RULES_BOX],
-				s.hit_boxes[Self::MESSAGES_BOX],
+				session_data.hit_boxes[Self::RULES_BOX],
+				session_data.hit_boxes[Self::MESSAGES_BOX],
 			)
 		};
 		if inside(&rules, x, y) {
@@ -343,8 +344,12 @@ impl NetSetupWindow {
 			}
 		} else if inside(&messages, x, y) {
 			let (bar, first, last) = {
-				let s = session(cx, id);
-				(s.messages_bar.id, s.first_message, s.last_message)
+				let session_data = session(cx, id);
+				(
+					session_data.messages_bar.id,
+					session_data.first_message,
+					session_data.last_message,
+				)
 			};
 			let at = cx
 				.ui
@@ -403,8 +408,11 @@ impl NetSetupWindow {
 		// The second button (0x7f0's): the names of this machine's player's
 		// leader, who hosts it.
 		let (name_rect, from_save) = {
-			let s = session(cx, id);
-			(s.hit_boxes[Self::LEADER_NAME_BOX], s.from_save)
+			let session_data = session(cx, id);
+			(
+				session_data.hit_boxes[Self::LEADER_NAME_BOX],
+				session_data.from_save,
+			)
 		};
 		if !own_ready(cx) && inside(&name_rect, x, y) && from_save == 0 {
 			let local = local_slot(cx);
@@ -417,8 +425,8 @@ impl NetSetupWindow {
 		let own_row = session(cx, id).own_row;
 		if !offline(cx) && inside(&own_row, x, y) {
 			let (counting, began) = {
-				let s = session(cx, id);
-				(s.counting_down, s.countdown_began)
+				let session_data = session(cx, id);
+				(session_data.counting_down, session_data.countdown_began)
 			};
 			if counting != 0 && civ3_core::timer::milliseconds().wrapping_sub(began as u32) > 7000 {
 				return;
@@ -461,9 +469,9 @@ impl NetSetupWindow {
 				if r.player >= player_limit_of(cx) {
 					cx.ui.net.record_mut(own).player = 0;
 				}
-				let r = cx.ui.net.record_mut(own);
-				r.player += 1;
-				let player = r.player;
+				let record = cx.ui.net.record_mut(own);
+				record.player += 1;
+				let player = record.player;
 				let civ = leader_civ(cx, player - 1);
 				let local = local_slot(cx);
 				let picker = own_civ_picker(cx, id, local);
@@ -514,8 +522,11 @@ impl NetSetupWindow {
 		}
 		// Launch (0x188's button), where the checks pass.
 		let (launch, counting) = {
-			let s = session(cx, id);
-			(s.hit_boxes[Self::LAUNCH_BOX], s.counting_down)
+			let session_data = session(cx, id);
+			(
+				session_data.hit_boxes[Self::LAUNCH_BOX],
+				session_data.counting_down,
+			)
 		};
 		if inside(&launch, x, y) && counting == 0 {
 			if NetSetupWindow::can_exit(cx, id, 0) == 0
@@ -624,9 +635,11 @@ impl NetSetupWindow {
 	/// machine's records sent, the setup closed, and the players told.
 	fn launch(cx: &mut UiCx<'_>, id: WindowId) {
 		for k in 2..=8 {
-			let s = session(cx, id);
-			if s.owes_scenario[k] != 0
-				|| (s.sends_scenario != 0 && s.joined[k] != 0 && s.ready[k] == 0)
+			let session_data = session(cx, id);
+			if session_data.owes_scenario[k] != 0
+				|| (session_data.sends_scenario != 0
+					&& session_data.joined[k] != 0
+					&& session_data.ready[k] == 0)
 			{
 				let popup = popup_form(cx);
 				let script = cx.ui.script_path.view().to_vec();
@@ -697,9 +710,9 @@ impl NetSetupWindow {
 			NetSetupWindow::add_chat(cx, id, &line, black);
 			session(cx, id).redraw = 1;
 		}
-		let s = session(cx, id);
-		s.counting_down = 1;
-		s.countdown_began = civ3_core::timer::milliseconds() as i32;
+		let session_data = session(cx, id);
+		session_data.counting_down = 1;
+		session_data.countdown_began = civ3_core::timer::milliseconds() as i32;
 	}
 
 	/// The right click (slot 0x80, 0x0048d200): the local player's number,
@@ -824,18 +837,22 @@ impl NetSetupWindow {
 				return;
 			}
 			let k = (button + 1) as usize;
-			let s = session(cx, id);
+			let session_data = session(cx, id);
 			let mut all = true;
 			for m in 2..=8 {
-				if all && s.ready[m] == 0 && (s.from_save != 0 || s.sends_scenario != 0) {
+				if all
+					&& session_data.ready[m] == 0
+					&& (session_data.from_save != 0 || session_data.sends_scenario != 0)
+				{
 					all = false;
 				}
 			}
 			let now = civ3_core::timer::milliseconds;
-			let late = s.counting_down != 0 && now().wrapping_sub(s.countdown_began as u32) > 7000;
-			let player_joined = s.has_joined(k as i32);
-			let joined_at = if k < s.joined_at.len() {
-				s.joined_at[k]
+			let late = session_data.counting_down != 0
+				&& now().wrapping_sub(session_data.countdown_began as u32) > 7000;
+			let player_joined = session_data.has_joined(k as i32);
+			let joined_at = if k < session_data.joined_at.len() {
+				session_data.joined_at[k]
 			} else {
 				0
 			};
@@ -863,8 +880,8 @@ impl NetSetupWindow {
 /// The next player of a loaded game's numbers: one past the last (32) taken
 /// as the first, where the original reads the player past the array and
 /// runs on.
-fn next_player(p: i32) -> i32 {
-	if p >= 32 { 1 } else { p }
+fn next_player(player: i32) -> i32 {
+	if player >= 32 { 1 } else { player }
 }
 
 fn player_limit_of(cx: &UiCx<'_>) -> i32 {
@@ -1041,10 +1058,10 @@ fn limits_body(cx: &mut UiCx<'_>, id: WindowId, entry: WindowId) {
 				None,
 			);
 		}
-		let s = session(cx, id);
-		s.text.data_mut()[0] = 0;
-		write_decimal(s.text.data_mut(), value);
-		let text = s.text.view().to_vec();
+		let session_data = session(cx, id);
+		session_data.text.data_mut()[0] = 0;
+		write_decimal(session_data.text.data_mut(), value);
+		let text = session_data.text.view().to_vec();
 		let name = label(cx, label_offset);
 		let choices = BasePopup::choices(cx, entry);
 		EditGroupState::add_edit(cx, choices, Some(&name), Some(&text), 0x14);

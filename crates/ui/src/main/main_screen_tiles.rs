@@ -42,17 +42,17 @@ mod tests {
 		let mut es = Box::new(EngineState::new());
 		let mut ui = Box::new(InterfaceState::new(&mut es));
 		let id = ui.console.id;
-		let s = ui.windows.part_mut::<Console>(id);
-		s.dirty_area = [-1; 4];
-		s.extend_dirty(5, 7);
-		assert_eq!(s.dirty_area, [5, 5, 7, 7]);
-		s.extend_dirty(3, 9);
-		assert_eq!(s.dirty_area, [3, 5, 7, 9]);
-		s.extend_dirty(8, 1);
-		assert_eq!(s.dirty_area, [3, 8, 1, 9]);
-		s.redraw_tile(-1, 0x12345);
+		let console = ui.windows.part_mut::<Console>(id);
+		console.dirty_area = [-1; 4];
+		console.extend_dirty(5, 7);
+		assert_eq!(console.dirty_area, [5, 5, 7, 7]);
+		console.extend_dirty(3, 9);
+		assert_eq!(console.dirty_area, [3, 5, 7, 9]);
+		console.extend_dirty(8, 1);
+		assert_eq!(console.dirty_area, [3, 8, 1, 9]);
+		console.redraw_tile(-1, 0x12345);
 		assert_eq!(
-			s.map_list.places,
+			console.map_list.places,
 			vec![Point16 {
 				x: 0xffff,
 				y: 0x2345

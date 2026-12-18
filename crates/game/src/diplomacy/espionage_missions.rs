@@ -70,11 +70,11 @@ fn at(i: i32) -> usize {
 
 /// The diplomat's (slot 0) or the spy's (1) espionage of a player.
 pub(crate) fn record_of(gs: &GameState, player: i32, slot: i32) -> &Espionage {
-	let p = &gs.players[at(player)];
+	let leader = &gs.players[at(player)];
 	if slot == 0 {
-		&p.diplomat_espionage
+		&leader.diplomat_espionage
 	} else {
-		&p.spy_espionage
+		&leader.spy_espionage
 	}
 }
 
@@ -86,8 +86,8 @@ fn city_at(gs: &GameState, id: i32) -> Option<CityRef> {
 	gs.city_list.object(id)
 }
 
-fn capital(gs: &GameState, q: i32) -> i32 {
-	gs.players[at(q)].capital
+fn capital(gs: &GameState, player: i32) -> i32 {
+	gs.players[at(player)].capital
 }
 
 /// The name of a city, empty for none: a player without a capital, or a
@@ -96,17 +96,17 @@ pub(crate) fn city_name(gs: &GameState, city: Option<CityRef>) -> Vec<u8> {
 	city.map_or_else(Vec::new, |c| gs.cities[c].name.view().to_vec())
 }
 
-/// Whether player q's government is immune to a mission.
-fn immune(gs: &GameState, q: i32, m: i32) -> bool {
-	scenario::government(gs, gs.players[at(q)].government).immune_to == m
+/// Whether `player`'s government is immune to a mission.
+fn immune(gs: &GameState, player: i32, mission_id: i32) -> bool {
+	scenario::government(gs, gs.players[at(player)].government).immune_to == mission_id
 }
 
-fn espionage(gs: &GameState, m: i32) -> &crate::biq::espionage::EspionageMission {
-	scenario::record(gs.scenario.espionage.as_deref(), m)
+fn espionage(gs: &GameState, mission_id: i32) -> &crate::biq::espionage::EspionageMission {
+	scenario::record(gs.scenario.espionage.as_deref(), mission_id)
 }
 
-fn treasury(gs: &GameState, q: i32) -> i32 {
-	gs.players[at(q)].gold_rest + gs.players[at(q)].gold_key
+fn treasury(gs: &GameState, player: i32) -> i32 {
+	gs.players[at(player)].gold_rest + gs.players[at(player)].gold_key
 }
 
 /// An entry of one of the levels' tables. An index past the table, which
@@ -138,14 +138,14 @@ fn tell_immune(cx: &mut Cx<'_>, popup: &mut Popup, target: i32, text: &[u8]) {
 
 /// The game's temporary string, appended to as the original inlines strcat:
 /// "name (cost Gold)".
-fn choice_text(cx: &mut Cx<'_>, player: i32, slot: i32, name: &[u8], m: i32, city: i32) {
+fn choice_text(cx: &mut Cx<'_>, player: i32, slot: i32, name: &[u8], mission_id: i32, city: i32) {
 	cx.es.temp_append(name);
 	cx.es.temp_append(STR_SPACE.get());
 	cx.es.temp_append(STR_OPEN_PAREN.get());
 	let mut digits = [0u8; 16];
 	write_decimal(
 		&mut digits,
-		Espionage::mission_cost(cx.gs, player, slot, m, city),
+		Espionage::mission_cost(cx.gs, player, slot, mission_id, city),
 	);
 	cx.es.temp_append(civ3_base::text::until_nul(&digits));
 	cx.es.temp_append(STR_SPACE.get());
@@ -166,17 +166,25 @@ fn temp_text(cx: &Cx<'_>) -> Vec<u8> {
 
 /// The mission set up and carried out, or in a network game a person's
 /// sent to the host.
-fn go(cx: &mut Cx<'_>, player: i32, slot: i32, chance: i32, city: i32, cost: i32, m: i32) -> bool {
+fn go(
+	cx: &mut Cx<'_>,
+	player: i32,
+	slot: i32,
+	chance: i32,
+	city: i32,
+	cost: i32,
+	mission_id: i32,
+) -> bool {
 	let (owner, kind) = {
-		let e = record_of(cx.gs, player, slot);
-		(e.owner, e.kind)
+		let agent = record_of(cx.gs, player, slot);
+		(agent.owner, agent.kind)
 	};
 	if is_multiplayer(cx.gs) && player_is_human(cx.gs, cx.gs.players[at(owner)].id) {
 		cx.ui
-			.send_espionage_mission(cx.gs, cx.es, chance, city, NONE, cost, m, kind);
+			.send_espionage_mission(cx.gs, cx.es, chance, city, NONE, cost, mission_id, kind);
 		return true;
 	}
-	Espionage::set_mission_parameters(cx.gs, player, slot, chance, city, -1, cost, m);
+	Espionage::set_mission_parameters(cx.gs, player, slot, chance, city, -1, cost, mission_id);
 	Espionage::continue_mission(cx, player, slot);
 	true
 }
@@ -191,7 +199,7 @@ fn start_on_player(
 	player: i32,
 	slot: i32,
 	target: i32,
-	m: i32,
+	mission_id: i32,
 	chance: i32,
 	prompt: &[u8],
 	nothing: &[u8],
@@ -210,14 +218,14 @@ fn start_on_player(
 			if cx.gs.players[at(owner)].contact[at(j)] & 1 == 0 || !filter(cx.gs, j) {
 				continue;
 			}
-			if scenario::government(cx.gs, q.government).immune_to == m {
+			if scenario::government(cx.gs, q.government).immune_to == mission_id {
 				continue;
 			}
 			any = true;
 			clear_temp(cx);
 			let name = Leader::civ_formal_name(cx, j);
 			let city = cx.gs.players[at(j)].capital;
-			choice_text(cx, player, slot, &name, m, city);
+			choice_text(cx, player, slot, &name, mission_id, city);
 			let text = temp_text(cx);
 			popup.add_choice(cx, &text, j);
 		}
@@ -239,8 +247,8 @@ fn start_on_player(
 		return false;
 	}
 	let city = capital(cx.gs, target);
-	let cost = Espionage::mission_cost(cx.gs, player, slot, m, city);
-	go(cx, player, slot, chance, city, cost, m)
+	let cost = Espionage::mission_cost(cx.gs, player, slot, mission_id, city);
+	go(cx, player, slot, chance, city, cost, mission_id)
 }
 
 /// Start a theft mission (tech, world map, or plans) against `target`'s
@@ -251,11 +259,20 @@ fn start_theft(
 	slot: i32,
 	target: i32,
 	choice: Option<EspionageMissionDetails>,
-	m: i32,
+	mission_id: i32,
 	immune_text: &[u8],
 ) -> bool {
 	let mut popup = Popup::new(cx, PopupKind::Shared);
-	let started = theft(cx, &mut popup, player, slot, target, choice, m, immune_text);
+	let started = theft(
+		cx,
+		&mut popup,
+		player,
+		slot,
+		target,
+		choice,
+		mission_id,
+		immune_text,
+	);
 	popup.release(cx);
 	started
 }
@@ -268,20 +285,21 @@ fn theft(
 	slot: i32,
 	target: i32,
 	choice: Option<EspionageMissionDetails>,
-	m: i32,
+	mission_id: i32,
 	immune_text: &[u8],
 ) -> bool {
 	let owner = record_of(cx.gs, player, slot).owner;
-	if owner == cx.ui.screen_player() && immune(cx.gs, target, m) {
+	if owner == cx.ui.screen_player() && immune(cx.gs, target, mission_id) {
 		tell_immune(cx, popup, target, immune_text);
 		return false;
 	}
 	let city = capital(cx.gs, target);
-	let Some((cost, chance)) = Espionage::safety_level(cx, player, slot, m, city, choice) else {
+	let Some((cost, chance)) = Espionage::safety_level(cx, player, slot, mission_id, city, choice)
+	else {
 		return false;
 	};
 	let city = capital(cx.gs, target);
-	go(cx, player, slot, chance, city, cost, m)
+	go(cx, player, slot, chance, city, cost, mission_id)
 }
 
 /// A person on the screen's choice of one of the target's cities that it
@@ -295,7 +313,7 @@ fn choose_city(
 	player: i32,
 	slot: i32,
 	target: i32,
-	m: i32,
+	mission_id: i32,
 	costs: bool,
 	by_slot: bool,
 	prompt: &[u8],
@@ -311,25 +329,25 @@ fn choose_city(
 		let Some(city) = city_at(cx.gs, slot_id) else {
 			continue;
 		};
-		let c = &cx.gs.cities[city];
-		let city_owner = i32::from(c.owner);
+		let city_data = &cx.gs.cities[city];
+		let city_owner = i32::from(city_data.owner);
 		if city_owner == owner || city_owner != target {
 			continue;
 		}
 		let map = &cx.gs.scenario.map;
 		let index = (((map.width >> 1) as u32)
-			.wrapping_mul(i32::from(c.y) as u32)
-			.wrapping_add(u32::from(c.x as u16) >> 1)
+			.wrapping_mul(i32::from(city_data.y) as u32)
+			.wrapping_add(u32::from(city_data.x as u16) >> 1)
 			& 0xFFFF) as i32;
 		let tile = &cx.gs.tiles[map.tile(cx.gs, index)];
 		if tile.explored & bit(cx.gs.players[at(owner)].id) == 0 {
 			continue;
 		}
-		if immune(cx.gs, city_owner, m) {
+		if immune(cx.gs, city_owner, mission_id) {
 			continue;
 		}
 		any = true;
-		let (name, city_id) = (c.name.view().to_vec(), c.id);
+		let (name, city_id) = (city_data.name.view().to_vec(), city_data.id);
 		if costs {
 			clear_temp(cx);
 			choice_text(
@@ -337,7 +355,7 @@ fn choose_city(
 				player,
 				slot,
 				&name,
-				m,
+				mission_id,
 				if by_slot { slot_id } else { city_id },
 			);
 			let text = temp_text(cx);
@@ -360,15 +378,21 @@ fn choose_city(
 }
 
 impl Espionage {
-	pub fn mission_cost(gs: &mut GameState, player: i32, slot: i32, m: i32, city: i32) -> i32 {
+	pub fn mission_cost(
+		gs: &mut GameState,
+		player: i32,
+		slot: i32,
+		mission_id: i32,
+		city: i32,
+	) -> i32 {
 		let owner = record_of(gs, player, slot).owner;
-		let Some(c) = city_at(gs, city) else {
+		let Some(city_ref) = city_at(gs, city) else {
 			return 0;
 		};
-		let size = gs.cities[c].population.size;
-		let city_owner = i32::from(gs.cities[c].owner);
-		let base_cost = |gs: &GameState| espionage(gs, m).base_cost;
-		let mut base = match m {
+		let size = gs.cities[city_ref].population.size;
+		let city_owner = i32::from(gs.cities[city_ref].owner);
+		let base_cost = |gs: &GameState| espionage(gs, mission_id).base_cost;
+		let mut base = match mission_id {
 			mission::ESTABLISH_EMBASSY => base_cost(gs) + size,
 			mission::INVESTIGATE_CITY => base_cost(gs) * size,
 			mission::STEAL_TECH => {
@@ -383,24 +407,27 @@ impl Espionage {
 			mission::PLANT_SPY | mission::EXPOSE_SPY => base_cost(gs),
 			mission::STEAL_PLANS => gs.players[at(city_owner)].unit_count * base_cost(gs),
 			mission::PROPAGANDA => {
-				let v = base_cost(gs) * size;
-				let culture = |q: i32| gs.players[at(q)].culture.total;
+				let base_price = base_cost(gs) * size;
+				let culture = |other: i32| gs.players[at(other)].culture.total;
 				let treasuries = checked_div(
-					v / 2 * treasury(gs, city_owner),
+					base_price / 2 * treasury(gs, city_owner),
 					treasury(gs, owner),
 					"Espionage::mission_cost",
 				);
 				let cultures = checked_div(
-					culture(city_owner) * v,
+					culture(city_owner) * base_price,
 					culture(owner),
 					"Espionage::mission_cost",
 				);
-				cultures + v + treasuries
+				cultures + base_price + treasuries
 			}
-			mission::SABOTAGE_PRODUCTION => base_cost(gs) * gs.cities[c].shields,
+			mission::SABOTAGE_PRODUCTION => base_cost(gs) * gs.cities[city_ref].shields,
 			_ => 0,
 		};
-		let (x, y) = (i32::from(gs.cities[c].x), i32::from(gs.cities[c].y));
+		let (x, y) = (
+			i32::from(gs.cities[city_ref].x),
+			i32::from(gs.cities[city_ref].y),
+		);
 		nearest_city(gs, x, y, owner, NONE, NONE, NONE, None);
 		let most = gs.scenario.rules.city_level_max_size;
 		let level = if size > most[1] {
@@ -409,10 +436,10 @@ impl Espionage {
 			i32::from(size > most[0])
 		};
 		base += (level + 1) * gs.nearest_city_distance;
-		let natives = City::count_citizens_of_race(gs, c, gs.players[at(owner)].race);
+		let natives = City::count_citizens_of_race(gs, city_ref, gs.players[at(owner)].race);
 		checked_div(
 			(size * 2 - natives + 1) * base,
-			gs.cities[c].population.size * 2 + 1,
+			gs.cities[city_ref].population.size * 2 + 1,
 			"Espionage::mission_cost",
 		)
 	}
@@ -431,8 +458,8 @@ impl Espionage {
 	) -> Option<(i32, i32)> {
 		let m = mission;
 		let (owner, kind) = {
-			let e = record_of(cx.gs, player, slot);
-			(e.owner, e.kind)
+			let agent = record_of(cx.gs, player, slot);
+			(agent.owner, agent.kind)
 		};
 		let full = Espionage::mission_cost(cx.gs, player, slot, m, city);
 		let base = if kind == KIND_DIPLOMAT {
@@ -483,8 +510,8 @@ impl Espionage {
 		mission: i32,
 	) {
 		let (owner, kind) = {
-			let e = record_of(gs, player, slot);
-			(e.owner, e.kind)
+			let agent = record_of(gs, player, slot);
+			(agent.owner, agent.kind)
 		};
 		let extra = if kind == KIND_DIPLOMAT || kind == KIND_SPY {
 			let g = scenario::government(gs, gs.players[at(owner)].government);
@@ -733,7 +760,7 @@ impl Espionage {
 		};
 		let city_owner = i32::from(cx.gs.cities[city].owner);
 		let cost = Espionage::mission_cost(cx.gs, player, slot, mission::PROPAGANDA, id);
-		let culture_total = |gs: &GameState, q: i32| gs.players[at(q)].culture.total;
+		let culture_total = |gs: &GameState, other: i32| gs.players[at(other)].culture.total;
 		let (mine, theirs) = (
 			culture_total(cx.gs, owner),
 			culture_total(cx.gs, city_owner),
@@ -854,29 +881,35 @@ impl Espionage {
 		go(cx, player, slot, chance, city, cost, mission::EXPOSE_SPY)
 	}
 
-	/// Whether e's kind of agent may run mission m against player q: one the
+	/// Whether this agent can run the mission against `other`: one the
 	/// ESPN record lets it run, and for the embassy and the planting the
 	/// screen's own player (which the screen gives where there is none yet);
 	/// else another, for a diplomat one it has an embassy with and isn't at
 	/// war with, for a spy one it has a spy planted with.
-	pub fn can_perform_mission(gs: &GameState, player: i32, slot: i32, m: i32, q: i32) -> bool {
-		let e = record_of(gs, player, slot);
-		let kind = espionage(gs, m).performed_by as u32 & e.kind as u32;
+	pub fn can_perform_mission(
+		gs: &GameState,
+		player: i32,
+		slot: i32,
+		mission_id: i32,
+		other: i32,
+	) -> bool {
+		let agent = record_of(gs, player, slot);
+		let kind = espionage(gs, mission_id).performed_by as u32 & agent.kind as u32;
 		if kind == 0 {
 			return false;
 		}
-		let owner = e.owner;
-		if m == mission::ESTABLISH_EMBASSY || m == mission::PLANT_SPY {
-			return q == owner;
+		let owner = agent.owner;
+		if mission_id == mission::ESTABLISH_EMBASSY || mission_id == mission::PLANT_SPY {
+			return other == owner;
 		}
-		if q == owner {
+		if other == owner {
 			return false;
 		}
 		let actor = &gs.players[at(owner)];
-		if kind == 1 && actor.embassy[at(q)] != 0 && !actor.is_at_war_with(q as u32) {
+		if kind == 1 && actor.embassy[at(other)] != 0 && !actor.is_at_war_with(other as u32) {
 			return true;
 		}
-		kind == 2 && actor.spy[at(q)] != 0
+		kind == 2 && actor.spy[at(other)] != 0
 	}
 
 	/// `Spy::isAvailable` requires an Intelligence Agency or its equivalent.
@@ -900,8 +933,8 @@ impl Espionage {
 /// The mission continues with the popup shared by its outcomes.
 fn continue_mission_with_popup(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, slot: i32) {
 	let (owner, city, cost, m) = {
-		let e = record_of(cx.gs, player, slot);
-		(e.owner, e.city, e.cost, e.mission)
+		let agent = record_of(cx.gs, player, slot);
+		(agent.owner, agent.city, agent.cost, agent.mission)
 	};
 	if city_at(cx.gs, city).is_none() {
 		return;
@@ -939,30 +972,34 @@ fn continue_mission_with_popup(cx: &mut Cx<'_>, popup: &mut Popup, player: i32, 
 
 impl Leader {
 	/// A mission of its espionage record `slot` (0 the diplomat's, 1 the
-	/// spy's) toward q.
-	pub fn ai_pick_espionage_mission(cx: &mut Cx<'_>, player: i32, slot: i32, q: i32) {
-		let mood = Leader::ai_anger_at_level(cx.gs, player, q, false);
+	/// spy's) toward `other`.
+	pub fn ai_pick_espionage_mission(cx: &mut Cx<'_>, player: i32, slot: i32, other: i32) {
+		let mood = Leader::ai_anger_at_level(cx.gs, player, other, false);
 		let mut n = MOOD_DRAWS.get(mood as u32 as usize).copied().unwrap_or(0);
-		let p = &cx.gs.players[at(player)];
-		if p.at_war[at(q)] != 0 || p.relations[at(q)][Leader::SPIES_CAUGHT as usize] > 0 {
+		let leader = &cx.gs.players[at(player)];
+		if leader.at_war[at(other)] != 0
+			|| leader.relations[at(other)][Leader::SPIES_CAUGHT as usize] > 0
+		{
 			n = (n as i32 / 2) as u32;
 		}
 		let draw = cx.gs.game.random.draw(n) & 0xFFFF;
 		let kind = record_of(cx.gs, player, slot).kind;
-		let may =
-			|gs: &GameState, m: i32| kind & espionage(gs, m).performed_by != 0 && !immune(gs, q, m);
-		let start = |cx: &mut Cx<'_>, m: i32| {
-			Espionage::start_mission(cx, player, slot, m, q, None);
+		let may = |gs: &GameState, mission_id: i32| {
+			kind & espionage(gs, mission_id).performed_by != 0 && !immune(gs, other, mission_id)
+		};
+		let start = |cx: &mut Cx<'_>, mission_id: i32| {
+			Espionage::start_mission(cx, player, slot, mission_id, other, None);
 		};
 		match draw {
 			0 | 1
 				if may(cx.gs, mission::STEAL_TECH)
-					&& cx.gs.players[at(player)].tech_count < cx.gs.players[at(q)].tech_count =>
+					&& cx.gs.players[at(player)].tech_count
+						< cx.gs.players[at(other)].tech_count =>
 			{
 				start(cx, mission::STEAL_TECH);
 			}
 			2 if may(cx.gs, mission::STEAL_WORLD_MAP)
-				&& Leader::ai_map_value(cx.gs, player, q, false) > 0 =>
+				&& Leader::ai_map_value(cx.gs, player, other, false) > 0 =>
 			{
 				start(cx, mission::STEAL_WORLD_MAP);
 			}
@@ -973,7 +1010,7 @@ impl Leader {
 			}
 			8 | 9
 				if may(cx.gs, mission::EXPOSE_SPY)
-					&& cx.gs.players[at(q)].spy[at(cx.gs.players[at(player)].id)] != 0 =>
+					&& cx.gs.players[at(other)].spy[at(cx.gs.players[at(player)].id)] != 0 =>
 			{
 				start(cx, mission::EXPOSE_SPY);
 			}

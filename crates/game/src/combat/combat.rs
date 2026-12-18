@@ -31,12 +31,12 @@ const CONTACT_SEES_UNITS: u32 = 6;
 const WEAKEST_START: i32 = 1000;
 const MOST_HIT_POINTS: i32 = 9999;
 
-pub(crate) fn class_of(gs: &GameState, u: UnitRef) -> i32 {
-	scenario::unit_type(gs, gs.units[u].r#type).unit_class
+pub(crate) fn class_of(gs: &GameState, unit: UnitRef) -> i32 {
+	scenario::unit_type(gs, gs.units[unit].r#type).unit_class
 }
 
-fn hit_points_left(gs: &GameState, u: UnitRef) -> i32 {
-	Unit::max_hit_points(gs, u) - gs.units[u].damage
+fn hit_points_left(gs: &GameState, unit: UnitRef) -> i32 {
+	Unit::max_hit_points(gs, unit) - gs.units[unit].damage
 }
 
 fn is_water(gs: &GameState, x: i32, y: i32) -> bool {
@@ -45,17 +45,17 @@ fn is_water(gs: &GameState, x: i32, y: i32) -> bool {
 
 /// The bonus of a player's difficulty against barbarians, and the Great
 /// Wall's.
-fn barbarian_bonus(gs: &GameState, p: i32) -> i32 {
-	let level = player(gs, p as u32).difficulty;
+fn barbarian_bonus(gs: &GameState, player_slot: i32) -> i32 {
+	let level = player(gs, player_slot as u32).difficulty;
 	let mut bonus = scenario::difficulty(gs, level).barbarian_attack_bonus;
-	if Leader::count_wonders_with_flag(gs, p, AGAINST_BARBARIANS, None) > 0 {
+	if Leader::count_wonders_with_flag(gs, player_slot, AGAINST_BARBARIANS, None) > 0 {
 		bonus += 100;
 	}
 	bonus
 }
 
-fn contact(gs: &GameState, p: i32, other: i32) -> u32 {
-	player(gs, p as u32).contact[other as usize]
+fn contact(gs: &GameState, player_slot: i32, other: i32) -> u32 {
+	player(gs, player_slot as u32).contact[other as usize]
 }
 
 /// Whether the debug bits show everything, which a network game clears in
@@ -68,22 +68,22 @@ fn reveals_all(gs: &mut GameState) -> bool {
 }
 
 /// Whether the screen player is shown the moves of a unit of the class.
-fn moves_shown(gs: &GameState, screen: i32, u: UnitRef) -> bool {
-	let enemy = Leader::at_war_with_unit(gs, screen, u);
+fn moves_shown(gs: &GameState, screen: i32, unit: UnitRef) -> bool {
+	let enemy = Leader::at_war_with_unit(gs, screen, unit);
 	let shown = if enemy != 0 {
 		Game::SHOW_ENEMY_MOVES
 	} else {
 		Game::SHOW_FRIENDLY_MOVES
 	};
-	Game::preferences_for(gs, class_of(gs, u)) & shown != 0
+	Game::preferences_for(gs, class_of(gs, unit)) & shown != 0
 }
 
-fn in_contact(gs: &GameState, screen: i32, u: UnitRef) -> bool {
-	contact(gs, screen, gs.units[u].owner) >> CONTACT_SEES_UNITS & 1 != 0
+fn in_contact(gs: &GameState, screen: i32, unit: UnitRef) -> bool {
+	contact(gs, screen, gs.units[unit].owner) >> CONTACT_SEES_UNITS & 1 != 0
 }
 
-fn has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
-	Unit::has_ability(gs, u, ability as i32)
+fn has(gs: &GameState, unit: UnitRef, ability: u32) -> bool {
+	Unit::has_ability(gs, unit, ability as i32)
 }
 
 /// Walks the defenders at (x, y) and picks the best by `prefer`.
@@ -107,19 +107,19 @@ fn walk_defenders(
 	let mut slot = s.first(cx.gs, tile_at(cx.gs, x, y));
 	let mut best_strength = start;
 	while slot != -1 {
-		if let Some(u) = find_unit(&cx.gs.unit_list, slot)
-			&& BattleManager::test_defender(cx, u, x, y)
+		if let Some(unit) = find_unit(&cx.gs.unit_list, slot)
+			&& BattleManager::test_defender(cx, unit, x, y)
 		{
-			let left = Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage;
+			let left = Unit::max_hit_points(cx.gs, unit) - cx.gs.units[unit].damage;
 			let hit_points = left.clamp(0, MOST_HIT_POINTS);
-			let fortified = Unit::fortification_bonus(cx.gs, u);
+			let fortified = Unit::fortification_bonus(cx.gs, unit);
 			let strength =
-				((fortified + 100) * Unit::defence_strength(cx.gs, u) * hit_points) / 100;
+				((fortified + 100) * Unit::defence_strength(cx.gs, unit) * hit_points) / 100;
 			if !(skip_zero && strength == 0)
-				&& prefer(cx.gs, u, strength, best, best_strength, true)
+				&& prefer(cx.gs, unit, strength, best, best_strength, true)
 			{
 				best_strength = strength;
-				best = Some(u);
+				best = Some(unit);
 			}
 		}
 		slot = s.after(cx.gs);
@@ -131,11 +131,11 @@ fn walk_defenders(
 /// the network game's guard against an attack on one's own and the
 /// camera's pan.
 fn set_up(cx: &mut Cx<'_>, begin: bool) {
-	let f = &cx.gs.scenario.battle_manager;
-	let a = f
+	let battle_manager = &cx.gs.scenario.battle_manager;
+	let a = battle_manager
 		.attacker
 		.expect("a battle's attacker is set before its set-up");
-	let Some(d) = f.defender else {
+	let Some(d) = battle_manager.defender else {
 		return;
 	};
 	if begin && is_multiplayer(cx.gs) && cx.gs.units[a].owner == cx.gs.units[d].owner {
@@ -149,14 +149,15 @@ fn set_up(cx: &mut Cx<'_>, begin: bool) {
 	cx.gs.scenario.battle_manager.attacker_may_retreat = u8::from(attacker_may_retreat);
 	let defender_may_retreat =
 		Unit::max_move_points(cx.gs, d) > cx.gs.scenario.rules.road_movement_rate;
-	let f = &mut cx.gs.scenario.battle_manager;
-	f.defender_may_retreat = u8::from(defender_may_retreat);
-	if f.attacker_may_retreat != 0 && f.defender_may_retreat != 0 {
-		f.attacker_may_retreat = 0;
-		f.defender_may_retreat = 0;
+	let battle_manager = &mut cx.gs.scenario.battle_manager;
+	battle_manager.defender_may_retreat = u8::from(defender_may_retreat);
+	if battle_manager.attacker_may_retreat != 0 && battle_manager.defender_may_retreat != 0 {
+		battle_manager.attacker_may_retreat = 0;
+		battle_manager.defender_may_retreat = 0;
 	}
-	let (defender_x, defender_y) = (f.defender_x, f.defender_y);
-	if f.defender_may_retreat != 0 && cx.gs.tiles[tile_at(cx.gs, defender_x, defender_y)].has_city()
+	let (defender_x, defender_y) = (battle_manager.defender_x, battle_manager.defender_y);
+	if battle_manager.defender_may_retreat != 0
+		&& cx.gs.tiles[tile_at(cx.gs, defender_x, defender_y)].has_city()
 	{
 		cx.gs.scenario.battle_manager.defender_may_retreat = 0;
 	}
@@ -170,63 +171,63 @@ fn set_up(cx: &mut Cx<'_>, begin: bool) {
 	cx.gs.units[d].animating_action = 1;
 	cx.ui.collect_units(cx.gs, cx.es);
 	if begin && !is_multiplayer(cx.gs) {
-		let f = &cx.gs.scenario.battle_manager;
-		let (x, y) = (f.defender_x, f.defender_y);
+		let battle_manager = &cx.gs.scenario.battle_manager;
+		let (x, y) = (battle_manager.defender_x, battle_manager.defender_y);
 		cx.ui.show_tile(cx.gs, cx.es, x, y);
 	}
 	cx.ui.run_animations(cx.gs, cx.es);
 }
 
 /// The attacker, its place and the directions of a battle.
-fn set_attacker(gs: &mut GameState, a: UnitRef, direction: i32) {
-	let (x, y) = (gs.units[a].x, gs.units[a].y);
-	let f = &mut gs.scenario.battle_manager;
-	f.attack_direction = direction;
-	f.defence_direction = PATH_OPPOSITE[direction as u32 as usize];
-	f.attacker_x = x;
-	f.attacker_y = y;
+fn set_attacker(gs: &mut GameState, unit: UnitRef, direction: i32) {
+	let (x, y) = (gs.units[unit].x, gs.units[unit].y);
+	let battle_manager = &mut gs.scenario.battle_manager;
+	battle_manager.attack_direction = direction;
+	battle_manager.defence_direction = PATH_OPPOSITE[direction as u32 as usize];
+	battle_manager.attacker_x = x;
+	battle_manager.attacker_y = y;
 }
 
 /// The defender's place, the neighbour of the attacker in the battle's
 /// direction.
-fn set_defender_place(gs: &mut GameState, a: UnitRef, direction: i32) {
+fn set_defender_place(gs: &mut GameState, unit: UnitRef, direction: i32) {
 	let (direction_slot_storage, dy_storage) = neighbor_offset(direction);
 	let (dx, dy) = (direction_slot_storage, dy_storage);
-	let (ax, ay) = (gs.units[a].x, gs.units[a].y);
+	let (ax, ay) = (gs.units[unit].x, gs.units[unit].y);
 	let x = gs.scenario.map.wrap_x(dx + ax);
 	let y = gs.scenario.map.wrap_y(ay + dy);
-	let f = &mut gs.scenario.battle_manager;
-	f.defender_x = x;
-	f.defender_y = y;
+	let battle_manager = &mut gs.scenario.battle_manager;
+	battle_manager.defender_x = x;
+	battle_manager.defender_y = y;
 }
 
 /// An army carries nothing of its own here: its units are in it, not
 /// aboard.
-fn carried(gs: &mut GameState, u: UnitRef) -> i32 {
-	if has(gs, u, UnitPrototype::ARMY) {
+fn carried(gs: &mut GameState, unit: UnitRef) -> i32 {
+	if has(gs, unit, UnitPrototype::ARMY) {
 		0
 	} else {
-		Unit::current_cargo(gs, u)
+		Unit::current_cargo(gs, unit)
 	}
 }
 
-fn bombard_strength(gs: &GameState, u: UnitRef) -> i32 {
-	scenario::unit_type(gs, gs.units[u].r#type).bombard_strength
+fn bombard_strength(gs: &GameState, unit: UnitRef) -> i32 {
+	scenario::unit_type(gs, gs.units[unit].r#type).bombard_strength
 }
 
 /// The classes of the units a bombard meets, in the order it tries them,
 /// by the attacker's type; none for a type of no class it knows.
 fn target_classes(gs: &GameState, attacker: UnitRef, x: i32, y: i32) -> Option<[i32; 3]> {
-	let t = scenario::unit_type(gs, gs.units[attacker].r#type);
-	if t.ai_strategies & (1 << 5) != 0 || t.unit_class == UnitPrototype::SEA {
+	let prototype = scenario::unit_type(gs, gs.units[attacker].r#type);
+	if prototype.ai_strategies & (1 << 5) != 0 || prototype.unit_class == UnitPrototype::SEA {
 		Some([1, 2, 0])
-	} else if t.unit_class == UnitPrototype::LAND {
+	} else if prototype.unit_class == UnitPrototype::LAND {
 		Some(if is_water(gs, x, y) {
 			[1, -1, -1]
 		} else {
 			[0, -1, -1]
 		})
-	} else if t.unit_class == UnitPrototype::AIR {
+	} else if prototype.unit_class == UnitPrototype::AIR {
 		Some([2, 1, 0])
 	} else {
 		None
@@ -237,7 +238,7 @@ impl BattleManager {
 	/// Unit comparison helpers for defender/attacker/stealth-target selection.
 	pub fn is_best_defensive_unit(
 		gs: &mut GameState,
-		u: UnitRef,
+		unit: UnitRef,
 		strength: i32,
 		best: Option<UnitRef>,
 		best_strength: i32,
@@ -246,7 +247,7 @@ impl BattleManager {
 		if let Some(b) = best
 			&& strength > 0
 		{
-			let u_king = has(gs, u, UnitPrototype::KING);
+			let u_king = has(gs, unit, UnitPrototype::KING);
 			let best_king = has(gs, b, UnitPrototype::KING);
 			if u_king != best_king {
 				return best_king;
@@ -255,7 +256,7 @@ impl BattleManager {
 		if strength > best_strength {
 			return true;
 		}
-		if strength == best_strength && strength == 0 && has(gs, u, UnitPrototype::KING) {
+		if strength == best_strength && strength == 0 && has(gs, unit, UnitPrototype::KING) {
 			return true;
 		}
 		let counts = if positive {
@@ -269,28 +270,28 @@ impl BattleManager {
 		let Some(best) = best else {
 			return true;
 		};
-		let (u_carried, best_carried) = (carried(gs, u), carried(gs, best));
+		let (u_carried, best_carried) = (carried(gs, unit), carried(gs, best));
 		if u_carried != best_carried {
 			return u_carried < best_carried;
 		}
 		let (u_attack, best_attack) = (
-			Unit::attack_strength(gs, u),
+			Unit::attack_strength(gs, unit),
 			Unit::attack_strength(gs, best),
 		);
 		if u_attack != best_attack {
 			return u_attack < best_attack;
 		}
-		let (u_bombard, best_bombard) = (bombard_strength(gs, u), bombard_strength(gs, best));
+		let (u_bombard, best_bombard) = (bombard_strength(gs, unit), bombard_strength(gs, best));
 		if u_bombard != best_bombard {
 			return u_bombard < best_bombard;
 		}
-		Unit::max_hit_points(gs, u) < Unit::max_hit_points(gs, best)
+		Unit::max_hit_points(gs, unit) < Unit::max_hit_points(gs, best)
 	}
 
 	/// The original asks the strengths of a tie again before it tests them.
 	pub fn is_best_offensive_unit(
 		gs: &mut GameState,
-		u: UnitRef,
+		unit: UnitRef,
 		strength: i32,
 		best: Option<UnitRef>,
 		best_strength: i32,
@@ -310,24 +311,24 @@ impl BattleManager {
 		let Some(best) = best else {
 			return true;
 		};
-		if Unit::defence_strength(gs, u) < Unit::defence_strength(gs, best) {
+		if Unit::defence_strength(gs, unit) < Unit::defence_strength(gs, best) {
 			return true;
 		}
-		if Unit::defence_strength(gs, u) != Unit::defence_strength(gs, best) {
+		if Unit::defence_strength(gs, unit) != Unit::defence_strength(gs, best) {
 			return false;
 		}
-		let (u_bombard, best_bombard) = (bombard_strength(gs, u), bombard_strength(gs, best));
+		let (u_bombard, best_bombard) = (bombard_strength(gs, unit), bombard_strength(gs, best));
 		if u_bombard != best_bombard {
 			return u_bombard < best_bombard;
 		}
-		Unit::max_hit_points(gs, u) < Unit::max_hit_points(gs, best)
+		Unit::max_hit_points(gs, unit) < Unit::max_hit_points(gs, best)
 	}
 
 	/// The original asks whether the unit is a king again before its second
 	/// test, and the attacks of a tie again.
 	pub fn is_worst_defensive_unit(
 		gs: &mut GameState,
-		u: UnitRef,
+		unit: UnitRef,
 		strength: i32,
 		best: Option<UnitRef>,
 		best_strength: i32,
@@ -336,17 +337,17 @@ impl BattleManager {
 		if let Some(b) = best
 			&& strength > 0
 		{
-			if has(gs, u, UnitPrototype::KING) && !has(gs, b, UnitPrototype::KING) {
+			if has(gs, unit, UnitPrototype::KING) && !has(gs, b, UnitPrototype::KING) {
 				return true;
 			}
-			if !has(gs, u, UnitPrototype::KING) && has(gs, b, UnitPrototype::KING) {
+			if !has(gs, unit, UnitPrototype::KING) && has(gs, b, UnitPrototype::KING) {
 				return false;
 			}
 		}
 		if strength < best_strength {
 			return true;
 		}
-		if strength == best_strength && strength == 0 && has(gs, u, UnitPrototype::KING) {
+		if strength == best_strength && strength == 0 && has(gs, unit, UnitPrototype::KING) {
 			return true;
 		}
 		let counts = if positive {
@@ -360,21 +361,21 @@ impl BattleManager {
 		let Some(best) = best else {
 			return true;
 		};
-		let (u_carried, best_carried) = (carried(gs, u), carried(gs, best));
+		let (u_carried, best_carried) = (carried(gs, unit), carried(gs, best));
 		if u_carried != best_carried {
 			return u_carried > best_carried;
 		}
-		if Unit::attack_strength(gs, u) > Unit::attack_strength(gs, best) {
+		if Unit::attack_strength(gs, unit) > Unit::attack_strength(gs, best) {
 			return true;
 		}
-		if Unit::attack_strength(gs, u) != Unit::attack_strength(gs, best) {
+		if Unit::attack_strength(gs, unit) != Unit::attack_strength(gs, best) {
 			return false;
 		}
-		let (u_bombard, best_bombard) = (bombard_strength(gs, u), bombard_strength(gs, best));
+		let (u_bombard, best_bombard) = (bombard_strength(gs, unit), bombard_strength(gs, best));
 		if u_bombard != best_bombard {
 			return u_bombard > best_bombard;
 		}
-		Unit::max_hit_points(gs, u) > Unit::max_hit_points(gs, best)
+		Unit::max_hit_points(gs, unit) > Unit::max_hit_points(gs, best)
 	}
 
 	/// Defender's per-round win chance out of 1024 (clamped to 1..1023).
@@ -458,11 +459,11 @@ impl BattleManager {
 		chance.clamp(1, 0x3ff)
 	}
 
-	pub fn test_defender(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) -> bool {
-		if Unit::containing_army(cx.gs, u).is_some() {
+	pub fn test_defender(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> bool {
+		if Unit::containing_army(cx.gs, unit).is_some() {
 			return false;
 		}
-		let unit_class = class_of(cx.gs, u);
+		let unit_class = class_of(cx.gs, unit);
 		if unit_class != UnitPrototype::SEA && is_water(cx.gs, x, y) {
 			return false;
 		}
@@ -475,15 +476,15 @@ impl BattleManager {
 		// The rest of the fortification bonus of the odds, whose result the
 		// original drops: the moves left of a fortified land unit, which ask
 		// the civilization's traits through its vtable.
-		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		if unit_class == UnitPrototype::LAND
 			&& !is_water(cx.gs, ux, uy)
-			&& cx.gs.units[u].orders == Unit::FORTIFIED
+			&& cx.gs.units[unit].orders == Unit::FORTIFIED
 		{
-			Unit::moves_left(cx.gs, u);
+			Unit::moves_left(cx.gs, unit);
 		}
-		if Unit::defence_strength(cx.gs, u) != 0 && hit_points_left(cx.gs, u) <= 0 {
-			let id = cx.gs.units[u].id;
+		if Unit::defence_strength(cx.gs, unit) != 0 && hit_points_left(cx.gs, unit) <= 0 {
+			let id = cx.gs.units[unit].id;
 			cx.ui.send_kill_unit(cx.gs, cx.es, id, 0, 0, 0, 0, 0);
 			return false;
 		}
@@ -517,20 +518,20 @@ impl BattleManager {
 		let mut best = None;
 		let mut strongest = 0;
 		while slot != -1 {
-			if let Some(u) = find_unit(&gs.unit_list, slot)
-				&& u != defender
-				&& Unit::containing_army(gs, u) != Some(defender)
+			if let Some(unit) = find_unit(&gs.unit_list, slot)
+				&& unit != defender
+				&& Unit::containing_army(gs, unit) != Some(defender)
 			{
-				let t = scenario::unit_type(gs, gs.units[u].r#type);
-				let (class, strength) = (t.unit_class, t.bombard_strength);
+				let prototype = scenario::unit_type(gs, gs.units[unit].r#type);
+				let (class, strength) = (prototype.unit_class, prototype.bombard_strength);
 				if class == unit_class
 					&& strength > 0
-					&& !(Unit::has_ability(gs, u, UnitPrototype::CRUISE_MISSILE as i32)
-						|| gs.units[u].status & Unit::DEFENSIVE_BOMBARD_USED != 0)
+					&& !(Unit::has_ability(gs, unit, UnitPrototype::CRUISE_MISSILE as i32)
+						|| gs.units[unit].status & Unit::DEFENSIVE_BOMBARD_USED != 0)
 					&& strength > strongest
 				{
 					strongest = strength;
-					best = Some(u);
+					best = Some(unit);
 				}
 			}
 			slot = s.after(gs);
@@ -579,44 +580,45 @@ impl BattleManager {
 				-1
 			};
 			while slot != -1 {
-				if let Some(u) = find_unit(&gs.unit_list, slot)
-					&& Unit::containing_army(gs, u).is_none()
-					&& Unit::defence_strength(gs, u) > 0
+				if let Some(unit) = find_unit(&gs.unit_list, slot)
+					&& Unit::containing_army(gs, unit).is_none()
+					&& Unit::defence_strength(gs, unit) > 0
 				{
-					let kind = class_of(gs, u);
-					let hp = (Unit::max_hit_points(gs, u) - gs.units[u].damage).clamp(0, 9999);
+					let kind = class_of(gs, unit);
+					let hp =
+						(Unit::max_hit_points(gs, unit) - gs.units[unit].damage).clamp(0, 9999);
 					let spared = (kind == UnitPrototype::LAND && !lethal_land && hp < 2)
 						|| (kind == UnitPrototype::SEA && !lethal_sea && hp < 2);
 					let water = is_water(gs, x, y);
 					if !spared
-						&& Unit::is_visible_to(gs, u, observer, 1)
+						&& Unit::is_visible_to(gs, unit, observer, 1)
 						&& kind == unit_class
 						&& !((kind != UnitPrototype::SEA && water)
 							|| (kind == UnitPrototype::SEA && !water && city.is_none())
 							|| (kind == UnitPrototype::AIR && city.is_none()))
 					{
 						let mut fortified = 0;
-						let (ux, uy) = (gs.units[u].x, gs.units[u].y);
-						if let Some(army_unit) = Unit::containing_army(gs, u) {
+						let (ux, uy) = (gs.units[unit].x, gs.units[unit].y);
+						if let Some(army_unit) = Unit::containing_army(gs, unit) {
 							fortified = Unit::fortification_bonus(gs, army_unit);
 						} else if kind == UnitPrototype::LAND
 							&& !is_water(gs, ux, uy)
-							&& gs.units[u].orders == Unit::FORTIFIED
-							&& Unit::moves_left(gs, u) > 0
+							&& gs.units[unit].orders == Unit::FORTIFIED
+							&& Unit::moves_left(gs, unit) > 0
 						{
 							fortified = gs.scenario.rules.fortification_defence_bonus;
 						}
 						let strength =
-							(Unit::defence_strength(gs, u) * (fortified + 100) * hp) / 100;
+							(Unit::defence_strength(gs, unit) * (fortified + 100) * hp) / 100;
 						if BattleManager::is_best_defensive_unit(
 							gs,
-							u,
+							unit,
 							strength,
 							best,
 							best_strength,
 							true,
 						) {
-							best = Some(u);
+							best = Some(unit);
 							best_strength = strength;
 						}
 					}
@@ -653,16 +655,17 @@ impl BattleManager {
 				-1
 			};
 			while slot != -1 {
-				if let Some(u) = find_unit(&gs.unit_list, slot)
-					&& Unit::containing_army(gs, u).is_none()
-					&& Unit::defence_strength(gs, u) > 0
+				if let Some(unit) = find_unit(&gs.unit_list, slot)
+					&& Unit::containing_army(gs, unit).is_none()
+					&& Unit::defence_strength(gs, unit) > 0
 				{
-					let kind = class_of(gs, u);
+					let kind = class_of(gs, unit);
 					let spared = (kind == UnitPrototype::LAND || kind == UnitPrototype::SEA)
-						&& (Unit::max_hit_points(gs, u) - gs.units[u].damage).clamp(0, 9999) < 2;
+						&& (Unit::max_hit_points(gs, unit) - gs.units[unit].damage).clamp(0, 9999)
+							< 2;
 					let water = is_water(gs, x, y);
 					if !spared
-						&& Unit::is_visible_to(gs, u, owner, 1)
+						&& Unit::is_visible_to(gs, unit, owner, 1)
 						&& kind == unit_class
 						&& !((kind != UnitPrototype::SEA && water)
 							|| (kind == UnitPrototype::SEA && !water && city.is_none())
@@ -726,9 +729,9 @@ impl BattleManager {
 	) {
 		set_attacker(cx.gs, attacker, direction);
 		set_defender_place(cx.gs, attacker, direction);
-		let f = &mut cx.gs.scenario.battle_manager;
-		f.attacker = Some(attacker);
-		f.defender = Some(defender);
+		let battle_manager = &mut cx.gs.scenario.battle_manager;
+		battle_manager.attacker = Some(attacker);
+		battle_manager.defender = Some(defender);
 		set_up(cx, false);
 	}
 }

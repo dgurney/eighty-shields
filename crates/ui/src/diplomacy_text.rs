@@ -31,9 +31,9 @@ pub(crate) fn other(cx: &UiCx<'_>, id: WindowId) -> i32 {
 	form(cx, id).other
 }
 
-/// Whether player `p` is played by a person.
-pub(crate) fn is_person(cx: &UiCx<'_>, p: i32) -> bool {
-	let player_id = cx.gs.players[p as usize].id;
+/// Whether `player` is played by a person.
+pub(crate) fn is_person(cx: &UiCx<'_>, player: i32) -> bool {
+	let player_id = cx.gs.players[player as usize].id;
 	cx.gs.game.human_players & (1u32 << (player_id as u32 & 31)) != 0
 }
 
@@ -44,22 +44,22 @@ pub(crate) fn with_person(cx: &UiCx<'_>, id: WindowId) -> bool {
 
 /// The offers on the table with the other party: ours or theirs.
 pub(crate) fn offers<'a>(cx: &'a UiCx<'_>, id: WindowId, ours: bool) -> &'a OfferList {
-	let f = form(cx, id);
-	let other = f.other as usize;
+	let form_data = form(cx, id);
+	let other = form_data.other as usize;
 	if ours {
-		&f.our_offers[other]
+		&form_data.our_offers[other]
 	} else {
-		&f.their_offers[other]
+		&form_data.their_offers[other]
 	}
 }
 
 pub(crate) fn offers_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId, ours: bool) -> &'a mut OfferList {
-	let f = form_mut(cx, id);
-	let other = f.other as usize;
+	let form = form_mut(cx, id);
+	let other = form.other as usize;
 	if ours {
-		&mut f.our_offers[other]
+		&mut form.our_offers[other]
 	} else {
-		&mut f.their_offers[other]
+		&mut form.their_offers[other]
 	}
 }
 
@@ -74,16 +74,16 @@ pub(crate) fn items_of(list: &OfferList) -> Vec<civ3_game::player::OfferRecord> 
 	items
 }
 
-/// The deals in force that `p` keeps with `other`: its list's items, from
+/// The deals in force that `player` keeps with `other`: its list's items, from
 /// the first node.
-pub(crate) fn deals(cx: &UiCx<'_>, p: i32, other: i32) -> Vec<civ3_game::player::OfferRecord> {
-	items_of(&cx.gs.players[p as usize].active_deals[other as usize])
+pub(crate) fn deals(cx: &UiCx<'_>, player: i32, other: i32) -> Vec<civ3_game::player::OfferRecord> {
+	items_of(&cx.gs.players[player as usize].active_deals[other as usize])
 }
 
-/// Whether `p` keeps a deal in force with `other`: its list has a first
+/// Whether `player` keeps a deal in force with `other`: its list has a first
 /// node.
-pub(crate) fn has_deals(cx: &UiCx<'_>, p: i32, other: i32) -> bool {
-	cx.gs.players[p as usize].active_deals[other as usize]
+pub(crate) fn has_deals(cx: &UiCx<'_>, player: i32, other: i32) -> bool {
+	cx.gs.players[player as usize].active_deals[other as usize]
 		.head
 		.is_some()
 }

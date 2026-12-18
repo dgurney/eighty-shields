@@ -295,10 +295,10 @@ impl ScenarioView {
 	fn resolve(root: &Path, document: Document) -> Result<Self> {
 		let (defaults, world, version, civs) =
 			with_scenario(root, document.data(), document.path(), |cx, defaults, _| {
-				let s = &cx.gs.scenario;
-				let version = format!("{}.{:02}", s.version.major, s.version.minor);
-				let civs = (s.civilization_count - 1).max(0) as usize;
-				let cities = s.cities.as_deref().unwrap_or_default();
+				let scenario = &cx.gs.scenario;
+				let version = format!("{}.{:02}", scenario.version.major, scenario.version.minor);
+				let civs = (scenario.civilization_count - 1).max(0) as usize;
+				let cities = scenario.cities.as_deref().unwrap_or_default();
 				ensure!(
 					cities.len() == document.data().city_count(),
 					"City list differs from the scenario"
@@ -319,7 +319,7 @@ impl ScenarioView {
 						i + 1
 					);
 				}
-				let world = if s.map.tile_count == 0 {
+				let world = if scenario.map.tile_count == 0 {
 					None
 				} else {
 					Some(World::resolve(
@@ -347,24 +347,24 @@ impl ScenarioView {
 }
 impl World {
 	fn resolve(cx: Cx<'_>, catalog: &crate::catalog::Catalog<'_>) -> Result<Self> {
-		let s = &cx.gs.scenario;
-		let (width, height) = (s.map.width, s.map.height);
-		let n = s.map.tile_count as usize;
+		let scenario = &cx.gs.scenario;
+		let (width, height) = (scenario.map.width, scenario.map.height);
+		let tile_count = scenario.map.tile_count as usize;
 		ensure!(
-			width * height == n as i32 * 2,
+			width * height == tile_count as i32 * 2,
 			"Inconsistent map dimensions"
 		);
-		let mut cells: Vec<Cell> = (0..n)
+		let mut cells: Vec<Cell> = (0..tile_count)
 			.map(|i| {
-				let t = &cx.gs.tiles[s.map.tile_unchecked(i as i32)];
-				let terrain = |id: i32| s.terrains.as_ref().and_then(|v| v.get(id as usize));
-				let mut name = terrain(t.terrain_type())
+				let tile = &cx.gs.tiles[scenario.map.tile_unchecked(i as i32)];
+				let terrain = |id: i32| scenario.terrains.as_ref().and_then(|v| v.get(id as usize));
+				let mut name = terrain(tile.terrain_type())
 					.map(|r| to_utf8(r.name()))
 					.unwrap_or_default();
-				let resource = s
+				let resource = scenario
 					.resources
 					.as_ref()
-					.and_then(|v| v.get(t.resource as usize))
+					.and_then(|v| v.get(tile.resource as usize))
 					.map(|r| to_utf8(r.name.view()));
 				let mut items = Vec::new();
 				for (bit, name) in [
@@ -381,37 +381,37 @@ impl World {
 					(Tile::OUTPOST, "Outpost"),
 					(Tile::CRATERS, "Craters"),
 				] {
-					if t.base_get_overlays() & bit != 0 {
+					if tile.base_get_overlays() & bit != 0 {
 						items.push(name.into());
 					}
 				}
-				if t.has_barbarian_camp(0) {
+				if tile.has_barbarian_camp(0) {
 					let owner = Owner {
 						kind: 1,
 						id: crate::layout::short(catalog.data.row(b"TILE", i), 14) as i32,
 					};
 					items.push(format!("Camp · {}", owner.label(catalog)));
 				}
-				if t.has_bonus_shield() && t.terrain_type() == Tile::GRASSLAND {
+				if tile.has_bonus_shield() && tile.terrain_type() == Tile::GRASSLAND {
 					items.push("Bonus shield".into());
 				}
-				if t.is_snowy_mountain() {
+				if tile.is_snowy_mountain() {
 					items.push("Snow".into());
 				}
-				if t.is_evergreen_forest() {
+				if tile.is_evergreen_forest() {
 					items.push("Evergreen".into());
 				}
-				if t.features() & Tile::INITIALLY_REVEALED != 0 {
+				if tile.features() & Tile::INITIALLY_REVEALED != 0 {
 					items.push("Revealed".into());
 				}
-				if t.ruins() != 0 {
+				if tile.ruins() != 0 {
 					items.push("Ruins".into());
 				}
 				if crate::paint::Overlay::River.present(catalog.data.row(b"TILE", i)) {
 					items.push("River".into())
 				}
-				if t.is_landmark() != 0 {
-					let landmark = terrain(t.terrain_type())
+				if tile.is_landmark() != 0 {
+					let landmark = terrain(tile.terrain_type())
 						.map(|r| to_utf8(r.landmark_name()))
 						.unwrap_or_default();
 					if !landmark.trim().is_empty() && landmark != name {
@@ -421,8 +421,8 @@ impl World {
 						items.push("Landmark".into());
 					}
 				}
-				if t.terrain_type() == Tile::FOREST
-					&& let Some(base) = terrain(t.base_terrain())
+				if tile.terrain_type() == Tile::FOREST
+					&& let Some(base) = terrain(tile.base_terrain())
 				{
 					items.push(format!("Ground · {}", to_utf8(base.name())));
 				}
@@ -430,7 +430,7 @@ impl World {
 					name,
 					resource,
 					items,
-					vp: t.has_victory_location(),
+					vp: tile.has_victory_location(),
 					..Default::default()
 				}
 			})
@@ -439,25 +439,25 @@ impl World {
 			((0..width).contains(&x) && (0..height).contains(&y))
 				.then(|| ((y * width + x) / 2) as usize)
 		};
-		let races = s
+		let races = scenario
 			.civilizations
 			.as_deref()
 			.unwrap_or_default()
 			.iter()
 			.map(|r| (to_utf8(r.name.view()), r.default_colour, r.culture_group))
 			.collect::<Vec<_>>();
-		let leaders = s.leaders.clone().unwrap_or_default();
-		let city_list = s.cities.clone().unwrap_or_default();
-		let unit_list = s.units.clone().unwrap_or_default();
-		let eras = s.era_count;
-		let limits = s.rules.city_level_max_size;
-		let level_names = s
+		let leaders = scenario.leaders.clone().unwrap_or_default();
+		let city_list = scenario.cities.clone().unwrap_or_default();
+		let unit_list = scenario.units.clone().unwrap_or_default();
+		let eras = scenario.era_count;
+		let limits = scenario.rules.city_level_max_size;
+		let level_names = scenario
 			.rules
 			.city_level_names
 			.each_ref()
 			.map(|name| to_utf8(name.view()));
-		let border_factor = s.rules.border_factor;
-		let definitions = s.buildings.as_deref().unwrap_or_default();
+		let border_factor = scenario.rules.border_factor;
+		let definitions = scenario.buildings.as_deref().unwrap_or_default();
 		let palace = definitions
 			.iter()
 			.position(|b| b.flags & Building::CENTER_OF_EMPIRE != 0)
@@ -472,13 +472,13 @@ impl World {
 		// The expanded roster adds civilization IDs. Slot zero is still
 		// reserved for barbarians in the game's fixed player array.
 		let slots = if leaders.is_empty() {
-			s.map.civ_count
+			scenario.map.civ_count
 		} else {
-			s.leader_count
+			scenario.leader_count
 		}
 		.min(Leader::COUNT as i32 - 1);
-		let mut structures = vec![None; n];
-		for (id, c) in s.colonies.iter().flatten().enumerate() {
+		let mut structures = vec![None; tile_count];
+		for (id, c) in scenario.colonies.iter().flatten().enumerate() {
 			if let Some(i) = index(c.x, c.y) {
 				structures[i] = Some(c.improvement);
 				cells[i].structure = Some(Object { tag: b"CLNY", id });
@@ -487,7 +487,7 @@ impl World {
 					.retain(|name| name != crate::objects::structure_name(c.improvement));
 			}
 		}
-		let starts = s.start_locations.clone().unwrap_or_default();
+		let starts = scenario.start_locations.clone().unwrap_or_default();
 		let mut art = Art::new(cx);
 		let owner = |ty: i32, id: i32| {
 			let leader = match ty {

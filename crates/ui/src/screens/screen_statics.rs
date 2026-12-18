@@ -1390,12 +1390,12 @@ impl TradeAdvisor {
 	/// Reset for a game: its lists' offsets at their tops, no
 	/// civilizations listed.
 	pub fn reset_for_game(cx: &mut UiCx<'_>, id: WindowId) {
-		let a = cx.ui.windows.part_mut::<TradeAdvisor>(id);
-		a.offset_unconnected = 0;
-		a.offset_connected = 0;
-		a.offset_civs = 0;
-		a.reserved = 0;
-		a.civ_ids.fill(-1);
+		let advisor = cx.ui.windows.part_mut::<TradeAdvisor>(id);
+		advisor.offset_unconnected = 0;
+		advisor.offset_connected = 0;
+		advisor.offset_civs = 0;
+		advisor.reserved = 0;
+		advisor.civ_ids.fill(-1);
 	}
 }
 

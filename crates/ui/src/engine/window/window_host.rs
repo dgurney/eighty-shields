@@ -38,19 +38,19 @@ pub fn set_main_window(cx: &mut UiCx<'_>, window: Option<WindowId>) {
 	let Some(window) = window else {
 		return;
 	};
-	let w = cx.ui.windows.window(window);
+	let window_data = cx.ui.windows.window(window);
 	let mut bounds = UiRect {
-		left: w.area_left,
-		top: w.area_top,
-		right: w.area_right,
-		bottom: w.area_bottom,
+		left: window_data.area_left,
+		top: window_data.area_top,
+		right: window_data.area_right,
+		bottom: window_data.area_bottom,
 	};
 	Window::outer_rect(cx, window, &mut bounds);
-	let w = cx.ui.windows.window(window);
-	let left = bounds.left as u32 + w.left as u32;
-	let right = bounds.right as u32 + w.left as u32;
-	let top = bounds.top as u32 + w.top as u32;
-	let bottom = bounds.bottom as u32 + w.top as u32;
+	let window_data = cx.ui.windows.window(window);
+	let left = bounds.left as u32 + window_data.left as u32;
+	let right = bounds.right as u32 + window_data.left as u32;
+	let top = bounds.top as u32 + window_data.top as u32;
+	let bottom = bounds.bottom as u32 + window_data.top as u32;
 	if cx.es.window_graphics().is_some() {
 		JglSystem::set_window_pos(cx, left, top, right - left, bottom - top);
 	}

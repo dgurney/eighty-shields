@@ -41,10 +41,10 @@ pub fn expand(data: &mut Biq) -> Result<()> {
 		"The scenario needs unit and civilization rules."
 	);
 	upgrade_timers(data);
-	let n = data.rows(b"PRTO").len();
-	let mut extension = vec![0; 12 + n * 4];
+	let rows = data.rows(b"PRTO").len();
+	let mut extension = vec![0; 12 + rows * 4];
 	put(&mut extension, 0, 1);
-	put(&mut extension, 8, n as i32);
+	put(&mut extension, 8, rows as i32);
 	// ConquestsEdit can save one extra civilization in a 12.08 file.
 	// Its 32-bit shift wraps that civilization's availability to bit zero.
 	// Give it a separate bit without changing the original low word.
@@ -78,8 +78,8 @@ pub fn use_standard_roster(data: &mut Biq) -> Result<()> {
 }
 
 pub fn validate(data: &Biq) -> Result<()> {
-	let v = data.row(b"VER#", 0);
-	let expanded = (number(v, 8), number(v, 12)) == (13, 0);
+	let row = data.row(b"VER#", 0);
+	let expanded = (number(row, 8), number(row, 12)) == (13, 0);
 	ensure!(
 		expanded == data.has(b"XCIV"),
 		"Expanded artwork and rosters require the Eighty Shields format."
@@ -90,9 +90,9 @@ pub fn validate(data: &Biq) -> Result<()> {
 		"Too many civilizations for this format. Choose Scenario → Expanded roster, or reduce the roster."
 	);
 	if expanded {
-		let r = data.row(b"XCIV", 0);
+		let row_data = data.row(b"XCIV", 0);
 		ensure!(
-			number(r, 0) == 1 && number(r, 8) as usize == data.rows(b"PRTO").len(),
+			number(row_data, 0) == 1 && number(row_data, 8) as usize == data.rows(b"PRTO").len(),
 			"Expanded availability must match the unit list."
 		);
 	}
@@ -150,11 +150,11 @@ pub fn add_civilization(
 			set_availability(data, unit, new);
 		}
 	}
-	let r = data.edit(b"GAME", 0);
-	let mut civs = playables(r);
+	let edit = data.edit(b"GAME", 0);
+	let mut civs = playables(edit);
 	if !civs.is_empty() {
 		civs.push((id as i32, 0));
-		set_playables(r, &civs);
+		set_playables(edit, &civs);
 	}
 	if data.has(b"LEAD") {
 		for p in data.rows_mut(b"LEAD") {

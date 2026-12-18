@@ -148,10 +148,10 @@ mod tests {
 
 	#[test]
 	fn conversions() {
-		let mut s = Text::new(b"  -12 abc\tx 4294967297");
+		let mut text = Text::new(b"  -12 abc\tx 4294967297");
 		let mut n = 0;
 		assert_eq!(
-			decimal(&mut s, &mut n),
+			decimal(&mut text, &mut n),
 			Read {
 				converted: true,
 				ended: false
@@ -160,18 +160,18 @@ mod tests {
 		assert_eq!(n, -12);
 		let mut word_text = Vec::new();
 		assert_eq!(
-			word(&mut s, |b| word_text.push(b)),
+			word(&mut text, |b| word_text.push(b)),
 			Read {
 				converted: true,
 				ended: false
 			}
 		);
 		assert_eq!(word_text, b"abc");
-		white(&mut s);
-		assert!(literal(&mut s, b'x'));
-		assert!(!literal(&mut s, b'y'));
+		white(&mut text);
+		assert!(literal(&mut text, b'x'));
+		assert!(!literal(&mut text, b'y'));
 		assert_eq!(
-			decimal(&mut s, &mut n),
+			decimal(&mut text, &mut n),
 			Read {
 				converted: true,
 				ended: true
@@ -179,7 +179,7 @@ mod tests {
 		);
 		assert_eq!(n, 1);
 		assert_eq!(
-			decimal(&mut s, &mut n),
+			decimal(&mut text, &mut n),
 			Read {
 				converted: false,
 				ended: true
@@ -187,15 +187,15 @@ mod tests {
 		);
 		assert_eq!(n, 1);
 
-		let mut s = Text::new(b"+ 5");
+		let mut text = Text::new(b"+ 5");
 		assert_eq!(
-			decimal(&mut s, &mut n),
+			decimal(&mut text, &mut n),
 			Read {
 				converted: false,
 				ended: false
 			}
 		);
-		assert_eq!(s.rest(), b" 5");
+		assert_eq!(text.rest(), b" 5");
 		let mut s = Text::new(b"ab \0cd");
 		word(&mut s, |_| {});
 		white_at_end(&mut s);

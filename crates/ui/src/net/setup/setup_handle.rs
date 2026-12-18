@@ -109,14 +109,14 @@ fn take_player(cx: &mut UiCx<'_>, id: WindowId, m: &SetupPlayerMessage) {
 		if !joined(cx) {
 			own_record_due(cx, id);
 		}
-		let s = session_mut(cx, id);
-		if let Some(joined) = at_slot(&mut s.joined, slot) {
+		let session_data = session_mut(cx, id);
+		if let Some(joined) = at_slot(&mut session_data.joined, slot) {
 			*joined = 1;
 		}
-		if let Some(at) = at_slot(&mut s.joined_at, slot) {
+		if let Some(at) = at_slot(&mut session_data.joined_at, slot) {
 			*at = civ3_core::timer::milliseconds() as i32;
 		}
-		s.redraw = 1;
+		session_data.redraw = 1;
 	} else if slot == local_slot(cx) && !joined(cx) {
 		own_record_due(cx, id);
 	}
@@ -155,16 +155,16 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 		match input.game_kind {
 			mp_setup::SAVED_GAME => {
 				NetSetupWindow::close_setup_pickers(cx, id);
-				let s = session_mut(cx, id);
-				s.sends_scenario = 0;
-				s.setup_changed = 0;
+				let session_data = session_mut(cx, id);
+				session_data.sends_scenario = 0;
+				session_data.setup_changed = 0;
 				unready(cx, id);
 			}
 			mp_setup::NEW_MAP => {
-				let s = session_mut(cx, id);
-				s.from_save = 0;
-				s.sends_scenario = 0;
-				s.setup_changed = 0;
+				let session_data = session_mut(cx, id);
+				session_data.from_save = 0;
+				session_data.sends_scenario = 0;
+				session_data.setup_changed = 0;
 				let previous = cx.gs.scenario.civilization_count;
 				Scenario::load_default(&mut cx.rules(), false);
 				NetSetupWindow::change_roster(cx, id, previous);
@@ -194,10 +194,10 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 			}
 			_ => {
 				crate::net::civ3_peer::initialize(cx);
-				let s = session_mut(cx, id);
-				s.from_save = 0;
-				s.sends_scenario = 1;
-				s.setup_changed = 1;
+				let session_data = session_mut(cx, id);
+				session_data.from_save = 0;
+				session_data.sends_scenario = 1;
+				session_data.setup_changed = 1;
 				unready(cx, id);
 			}
 		}
@@ -209,16 +209,16 @@ fn take_game(cx: &mut UiCx<'_>, id: WindowId, m: &SetupGameMessage) {
 			|| cx.ui.net.mp_setup.game_kind == mp_setup::TOURNAMENT
 	};
 	if scenario_kind(cx) && session(cx, id).setup_load_path.view() != input.load_path.view() {
-		let s = session_mut(cx, id);
-		s.setup_changed = 1;
-		s.setup_load_path.assign(input.load_path.view());
+		let session_data = session_mut(cx, id);
+		session_data.setup_changed = 1;
+		session_data.setup_load_path.assign(input.load_path.view());
 	}
 	if scenario_kind(cx) && session(cx, id).setup_changed != 0 {
-		let s = session_mut(cx, id);
-		s.setup_changed = 0;
-		s.use_random_map = 0;
-		s.from_save = 0;
-		s.sends_scenario = 1;
+		let session_data = session_mut(cx, id);
+		session_data.setup_changed = 0;
+		session_data.use_random_map = 0;
+		session_data.from_save = 0;
+		session_data.sends_scenario = 1;
 		unready(cx, id);
 	}
 	cx.ui.net.mp_setup = input.clone();
@@ -261,10 +261,10 @@ fn countdown(cx: &mut UiCx<'_>, id: WindowId) {
 		NetSetupWindow::add_chat(cx, id, &text, black);
 		session_mut(cx, id).redraw = 1;
 	}
-	let s = session_mut(cx, id);
-	s.counting_down = 1;
-	s.countdown_began = civ3_core::timer::milliseconds() as i32;
-	s.redraw = 1;
+	let session = session_mut(cx, id);
+	session.counting_down = 1;
+	session.countdown_began = civ3_core::timer::milliseconds() as i32;
+	session.redraw = 1;
 }
 
 /// The setup's saved game: on a machine that does not host, loaded and its
@@ -429,20 +429,20 @@ impl NetSetupWindow {
 			send_ready(cx);
 		} else if is(MessageKind::SetupReady) {
 			let slot = SetupReadyMessage::from_bytes(message).slot;
-			let s = session_mut(cx, id);
+			let session = session_mut(cx, id);
 			if slot == 0 {
-				s.ready = [1; mp_player::RECORDS as usize];
+				session.ready = [1; mp_player::RECORDS as usize];
 			}
 			// A slot past the eight (another machine's message) marks those
 			// there are.
 			let mut k = slot;
 			while k > 0 {
-				if let Some(ready) = at_slot(&mut s.ready, k) {
+				if let Some(ready) = at_slot(&mut session.ready, k) {
 					*ready = 1;
 				}
 				k -= 1;
 			}
-			s.redraw = 1;
+			session.redraw = 1;
 		} else if is(MessageKind::SetupRecords) {
 			if !is_multiplayer_host(cx.gs) {
 				// Each record through a copy in the frame
@@ -452,9 +452,9 @@ impl NetSetupWindow {
 					*cx.ui.net.record_mut(k) = m.copy_record(k as i32);
 				}
 				let local = local_slot(cx);
-				let s = session_mut(cx, id);
-				if s.joined.get(local as usize).is_some_and(|&j| j == 0)
-					&& let Some(owes) = at_slot(&mut s.owes_record, local)
+				let session = session_mut(cx, id);
+				if session.joined.get(local as usize).is_some_and(|&j| j == 0)
+					&& let Some(owes) = at_slot(&mut session.owes_record, local)
 				{
 					*owes = 1;
 				}

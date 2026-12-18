@@ -23,8 +23,8 @@ fn extra_world_sizes() {
 	let mut view = ScenarioView::fresh(&root, true).unwrap();
 	let mut data = rules(&view);
 	let version = |data: &Biq| {
-		let v = data.row(b"VER#", 0);
-		(number(v, 8), number(v, 12))
+		let row = data.row(b"VER#", 0);
+		(number(row, 8), number(row, 12))
 	};
 	assert!(records::delete(&mut data, b"WSIZ", 4, None).is_err());
 	assert_eq!(
@@ -277,9 +277,9 @@ fn existing_expanded_artwork_and_unit_variants_survive_list_edits() {
 	assert!(roster::icon_text(&data).starts_with(&icons));
 	for i in std::iter::once(id).chain(records::variants(&data, id)) {
 		assert_eq!(roster::availability(&data, i), 1 << 32);
-		let r = data.row(b"PRTO", i);
-		assert_eq!(number(r, r.len() - 4), 19);
-		assert_eq!(array(r, after(r, 218, 4) + 8), [0, 6]);
+		let row = data.row(b"PRTO", i);
+		assert_eq!(number(row, row.len() - 4), 19);
+		assert_eq!(array(row, after(row, 218, 4) + 8), [0, 6]);
 	}
 	change(
 		&mut data,
@@ -350,9 +350,9 @@ fn add_and_remove_rules_with_dependencies() {
 	records::delete(&mut data, b"GOVT", 2, Some(3)).unwrap();
 	let player = data.row(b"LEAD", 2);
 	assert_eq!(number(player, leader_tail(player) + 12), extra as i32 - 1);
-	let g = data.row(b"GOVT", extra - 1);
-	assert_eq!(number(g, 392), extra as i32);
-	assert_eq!(number(g, 404 + 4 * 12), 29);
+	let row = data.row(b"GOVT", extra - 1);
+	assert_eq!(number(row, 392), extra as i32);
+	assert_eq!(number(row, 404 + 4 * 12), 29);
 	change(
 		&mut data,
 		defaults,
@@ -384,13 +384,16 @@ fn add_and_remove_rules_with_dependencies() {
 	view.document.save(&path).unwrap();
 	with_game(&root, |session| {
 		load_in_game(session, &path);
-		let s = &session.gs.scenario;
-		assert_eq!(s.leaders.as_ref().unwrap()[2].government, extra as i32 - 1);
+		let scenario = &session.gs.scenario;
 		assert_eq!(
-			s.unit_types.as_ref().unwrap()[1].required_resources[..2],
+			scenario.leaders.as_ref().unwrap()[2].government,
+			extra as i32 - 1
+		);
+		assert_eq!(
+			scenario.unit_types.as_ref().unwrap()[1].required_resources[..2],
 			[2, 6]
 		);
-		assert_eq!(s.unit_types.as_ref().unwrap()[1].required_tech, 39);
+		assert_eq!(scenario.unit_types.as_ref().unwrap()[1].required_tech, 39);
 	});
 }
 
@@ -439,9 +442,9 @@ fn renumbering_preserves_map_meaning_and_owners() {
 	assert_eq!(number(data.row(b"UNIT", 0), 44), 7);
 	records::delete(&mut data, b"GOOD", 0, None).unwrap();
 	assert_eq!(number(data.row(b"WMAP", 0), 0), 25);
-	for (a, b) in data.rows(b"TILE").iter().zip(before.rows(b"TILE")) {
-		assert_eq!(number(a, 2), (number(b, 2) - 1).max(-1));
-		assert_eq!(&a[6..], &b[6..]);
+	for (rows, b) in data.rows(b"TILE").iter().zip(before.rows(b"TILE")) {
+		assert_eq!(number(rows, 2), (number(b, 2) - 1).max(-1));
+		assert_eq!(&rows[6..], &b[6..]);
 	}
 	change(
 		&mut data,
@@ -463,9 +466,9 @@ fn renumbering_preserves_map_meaning_and_owners() {
 	view.document.save(&file).unwrap();
 	with_game(&root, |session| {
 		load_in_game(session, &file);
-		let s = &session.gs.scenario;
-		assert_eq!(s.cities.as_ref().unwrap()[0].owner, 27);
-		assert_eq!(s.units.as_ref().unwrap()[0].unit_type, 7);
+		let scenario = &session.gs.scenario;
+		assert_eq!(scenario.cities.as_ref().unwrap()[0].owner, 27);
+		assert_eq!(scenario.units.as_ref().unwrap()[0].unit_type, 7);
 	});
 }
 
@@ -476,9 +479,9 @@ fn roster_length_as_random_never_becomes_a_new_civilization() {
 	let mut data = rules(&view);
 	scenario::resize_players(&mut data, &view.defaults, 3, false).unwrap();
 	for (id, civ) in [32, -2, -3].into_iter().enumerate() {
-		let p = data.edit(b"LEAD", id);
-		let at = leader_tail(p) + 16;
-		put(p, at, civ);
+		let edit = data.edit(b"LEAD", id);
+		let at = leader_tail(edit) + 16;
+		put(edit, at, civ);
 	}
 	scenario::validate_players(&data).unwrap();
 	let fields = Topic::Players.fields(&data, &view.defaults, 0);
@@ -529,16 +532,16 @@ fn new_rules_start_with_defaults_and_distinct_dependencies() {
 		(b"PRTO", "Adventurer"),
 	] {
 		let i = records::create(&root, &mut data, tag, label, false).unwrap();
-		let r = data.row(tag, i);
-		assert_eq!(record_name(tag, i, r), label);
+		let row = data.row(tag, i);
+		assert_eq!(record_name(tag, i, row), label);
 		match tag {
 			b"BLDG" => {
-				assert_eq!(number(r, 232), 0);
-				assert_eq!(number(r, 260), -1);
+				assert_eq!(number(row, 232), 0);
+				assert_eq!(number(row, 260), -1);
 			}
-			b"CULT" => assert_eq!(number(r, 68), 100),
-			b"DIFF" => assert_eq!(number(r, 100), 1),
-			b"TECH" => assert_eq!(number(r, 68), -1),
+			b"CULT" => assert_eq!(number(row, 68), 100),
+			b"DIFF" => assert_eq!(number(row, 100), 1),
+			b"TECH" => assert_eq!(number(row, 68), -1),
 			b"GOVT" => {
 				for gov in data.rows(b"GOVT") {
 					assert_eq!(number(gov, 392), (i + 1) as i32);
@@ -551,12 +554,12 @@ fn new_rules_start_with_defaults_and_distinct_dependencies() {
 			),
 			b"PRTO" => {
 				assert_eq!(roster::availability(&data, i), 0);
-				assert_eq!(number(r, 108), 1);
-				assert_eq!(number(r, 164), 127);
-				assert_eq!(number(r, 180), 0x18001);
-				assert_eq!(number(r, 156), -1);
+				assert_eq!(number(row, 108), 1);
+				assert_eq!(number(row, 164), 127);
+				assert_eq!(number(row, 180), 0x18001);
+				assert_eq!(number(row, 156), -1);
 			}
-			_ => assert_eq!(number(r, 100), -1),
+			_ => assert_eq!(number(row, 100), -1),
 		}
 		let settings = Topic::Rule(tag).fields(&data, &view.defaults, i);
 		assert_eq!(
@@ -570,10 +573,10 @@ fn new_rules_start_with_defaults_and_distinct_dependencies() {
 	let id = records::create(&root, &mut data, b"RACE", "Helvetia", true).unwrap();
 	assert_eq!(id, 32);
 	assert_eq!(number(data.row(b"RACE", id), 0), 1);
-	for i in 0..data.rows(b"PRTO").len() {
+	for rows in 0..data.rows(b"PRTO").len() {
 		assert_eq!(
-			roster::availability(&data, i),
-			roster::availability(&ordinary, i) | (1 << 32)
+			roster::availability(&data, rows),
+			roster::availability(&ordinary, rows) | (1 << 32)
 		);
 	}
 	let tmp = tempfile::tempdir().unwrap();
@@ -587,11 +590,11 @@ fn new_rules_start_with_defaults_and_distinct_dependencies() {
 	assert_eq!(reopened.document.data().bytes(), data.bytes());
 	with_fresh_session(&root, |session| {
 		load_in_game(session, &path);
-		let s = &session.gs.scenario;
-		assert_eq!(s.civilization_count, 33);
-		assert_eq!(s.difficulty_count, 9);
+		let scenario = &session.gs.scenario;
+		assert_eq!(scenario.civilization_count, 33);
+		assert_eq!(scenario.difficulty_count, 9);
 		assert_eq!(
-			s.civilizations.as_ref().unwrap()[32]
+			scenario.civilizations.as_ref().unwrap()[32]
 				.city_names
 				.as_ref()
 				.unwrap()[0]
@@ -609,11 +612,11 @@ fn last_supported_improvement_is_number_256() {
 	let view = ScenarioView::fresh(&root, false).unwrap();
 	let mut data = rules(&view);
 	while data.rows(b"BLDG").len() < 256 {
-		let i = data.rows(b"BLDG").len();
-		let name = format!("Workshop {i}");
+		let rows = data.rows(b"BLDG").len();
+		let name = format!("Workshop {rows}");
 		assert_eq!(
 			records::duplicate(&mut data, b"BLDG", 1, &name, false).unwrap(),
-			i
+			rows
 		);
 	}
 	let before = data.bytes();
@@ -655,12 +658,12 @@ fn restrict_prerequisites_and_preview_both_sides_of_an_era_change() {
 	let lost = links::move_advance(&mut middle, 7, 1);
 	assert!(lost.contains(&"Iron Working would no longer require Bronze Working.".to_string()));
 	assert!(lost.len() > 1);
-	for r in middle.rows(b"TECH") {
+	for rows in middle.rows(b"TECH") {
 		for at in (84..=96).step_by(4) {
-			let p = number(r, at);
+			let p = number(rows, at);
 			if p >= 0 {
 				let era = number(middle.row(b"TECH", p as usize), 68);
-				assert!(era < 0 || era == number(r, 68));
+				assert!(era < 0 || era == number(rows, 68));
 			}
 		}
 	}

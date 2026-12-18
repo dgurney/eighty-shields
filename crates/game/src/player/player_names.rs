@@ -68,31 +68,31 @@ fn pronoun(gs: &GameState, es: &EngineState, key: u32, out: &mut [u8], size: i32
 	text_change_case(out, 0);
 }
 
-pub(crate) fn custom_text(p: &Leader, field: CustomText) -> Vec<u8> {
+pub(crate) fn custom_text(leader: &Leader, field: CustomText) -> Vec<u8> {
 	match field {
-		CustomText::LeaderName => p.custom_leader_name.view().to_vec(),
-		CustomText::LeaderTitle => p.custom_leader_title.view().to_vec(),
-		CustomText::FormalName => p.custom_formal_name.view().to_vec(),
-		CustomText::Noun => p.custom_noun.view().to_vec(),
-		CustomText::Adjective => p.custom_adjective.view().to_vec(),
+		CustomText::LeaderName => leader.custom_leader_name.view().to_vec(),
+		CustomText::LeaderTitle => leader.custom_leader_title.view().to_vec(),
+		CustomText::FormalName => leader.custom_formal_name.view().to_vec(),
+		CustomText::Noun => leader.custom_noun.view().to_vec(),
+		CustomText::Adjective => leader.custom_adjective.view().to_vec(),
 	}
 }
 
 impl Leader {
 	/// Its civilization's adjective, its own where it is set.
 	pub fn civ_adjective(gs: &GameState, player: i32) -> Vec<u8> {
-		let p = &gs.players[player as usize];
-		if set(&p.custom_adjective) {
-			return custom_text(p, CustomText::Adjective);
+		let leader = &gs.players[player as usize];
+		if set(&leader.custom_adjective) {
+			return custom_text(leader, CustomText::Adjective);
 		}
 		race_of(gs, player).adjective().to_vec()
 	}
 
 	/// Its civilization's noun, its own where it is set.
 	pub fn civ_noun(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
-		let p = &cx.gs.players[player as usize];
-		if set(&p.custom_noun) {
-			return custom_text(p, CustomText::Noun);
+		let leader = &cx.gs.players[player as usize];
+		if set(&leader.custom_noun) {
+			return custom_text(leader, CustomText::Noun);
 		}
 		race_of(cx.gs, player).noun(cx.es).to_vec()
 	}
@@ -109,9 +109,9 @@ impl Leader {
 
 	/// Its civilization's formal name, its own where it is set.
 	pub fn civ_formal_name(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
-		let p = &cx.gs.players[player as usize];
-		if set(&p.custom_formal_name) {
-			return custom_text(p, CustomText::FormalName);
+		let leader = &cx.gs.players[player as usize];
+		if set(&leader.custom_formal_name) {
+			return custom_text(leader, CustomText::FormalName);
 		}
 		race_of(cx.gs, player).name(cx.es).to_vec()
 	}
@@ -129,11 +129,14 @@ impl Leader {
 	/// Its leader's name: its own, with its gender, where it is set, else
 	/// its civilization's.
 	pub fn leader_name_text(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
-		let p = &cx.gs.players[player as usize];
-		if !set(&p.custom_leader_name) {
+		let leader = &cx.gs.players[player as usize];
+		if !set(&leader.custom_leader_name) {
 			return race_of(cx.gs, player).leader_name_text(cx.es).to_vec();
 		}
-		let (gender, name) = (p.custom_gender, custom_text(p, CustomText::LeaderName));
+		let (gender, name) = (
+			leader.custom_gender,
+			custom_text(leader, CustomText::LeaderName),
+		);
 		set_gender(cx.es, gender);
 		name
 	}
@@ -141,25 +144,25 @@ impl Leader {
 	/// Its leader's title. A custom title takes the gender of the custom
 	/// leader, or of the civilization's where only the title is set.
 	pub fn leader_title_text(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
-		let p = &cx.gs.players[player as usize];
-		if !set(&p.custom_leader_title) {
+		let leader = &cx.gs.players[player as usize];
+		if !set(&leader.custom_leader_title) {
 			return race_of(cx.gs, player).leader_title_text(cx.es).to_vec();
 		}
-		let gender = if set(&p.custom_leader_name) {
-			p.custom_gender
+		let gender = if set(&leader.custom_leader_name) {
+			leader.custom_gender
 		} else {
 			race_of(cx.gs, player).leader_gender
 		};
-		let title = custom_text(p, CustomText::LeaderTitle);
+		let title = custom_text(leader, CustomText::LeaderTitle);
 		set_gender(cx.es, gender);
 		title
 	}
 
 	/// Its leader's gender: its own where its leader's name is set.
 	pub fn leader_gender(gs: &GameState, player: i32) -> i32 {
-		let p = &gs.players[player as usize];
-		if set(&p.custom_leader_name) {
-			return p.custom_gender;
+		let leader = &gs.players[player as usize];
+		if set(&leader.custom_leader_name) {
+			return leader.custom_gender;
 		}
 		race_of(gs, player).leader_gender
 	}

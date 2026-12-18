@@ -16,14 +16,20 @@ fn text(bytes: &[u8]) -> String {
 		.collect()
 }
 
-fn show(cx: &UiCx<'_>, window: civ3_engine::regions::WindowId, what: &str, r: i32, o: &mut String) {
+fn show(
+	cx: &UiCx<'_>,
+	window: civ3_engine::regions::WindowId,
+	what: &str,
+	r: i32,
+	output: &mut String,
+) {
 	let b = &cx.ui.windows.part::<AlphaSave>(window).browser;
-	write!(o, "{what} {r} count {} ext", b.extension_count).unwrap();
+	write!(output, "{what} {r} count {} ext", b.extension_count).unwrap();
 	for byte in b.extensions.data() {
-		write!(o, " {byte:02x}").unwrap();
+		write!(output, " {byte:02x}").unwrap();
 	}
 	writeln!(
-		o,
+		output,
 		" start [{}] pad2 {:02x} file [{}]",
 		text(b.start_folder.data()),
 		b.pad2[0],
@@ -40,35 +46,35 @@ fn setters_match_expected() {
 	let window = ui.windows.make::<AlphaSave>(&mut es).id;
 	let mut cx = UiCx::new(&mut gs, &mut es, &mut ui);
 	let cx = &mut cx;
-	let mut o = String::new();
+	let mut output = String::new();
 	for extension in [&b".SAV"[..], b".biq", b".toolong"] {
 		let r = FileWindow::add_extension(cx, window, Some(extension));
-		show(cx, window, "add", r, &mut o);
+		show(cx, window, "add", r, &mut output);
 	}
 	let r = FileWindow::add_extension(cx, window, None);
-	show(cx, window, "add", r, &mut o);
+	show(cx, window, "add", r, &mut output);
 	for name in ["game.sav", "game.SAV.bak", "noext", "x.BIQ", "dir.v\\f"] {
 		let hidden = FileWindow::hides(cx, window, name.as_bytes());
-		writeln!(o, "hides {name} {}", i32::from(hidden)).unwrap();
+		writeln!(output, "hides {name} {}", i32::from(hidden)).unwrap();
 	}
 	for extension in [&b".a"[..], b".b", b".c"] {
 		let r = FileWindow::add_extension(cx, window, Some(extension));
-		show(cx, window, "add", r, &mut o);
+		show(cx, window, "add", r, &mut output);
 	}
 	cx.ui.windows.part_mut::<AlphaSave>(window).browser.pad2[0] = 0xaa;
 	let r = FileWindow::set_start_folder(cx, window, None);
-	show(cx, window, "start", r, &mut o);
+	show(cx, window, "start", r, &mut output);
 	let r = FileWindow::set_start_folder(cx, window, Some(b"C:\\Games"));
-	show(cx, window, "start", r, &mut o);
+	show(cx, window, "start", r, &mut output);
 	let longest = vec![b'f'; 0x104];
 	let longer = vec![b'f'; 0x105];
 	let r = FileWindow::set_start_folder(cx, window, Some(&longer));
-	show(cx, window, "start", r, &mut o);
+	show(cx, window, "start", r, &mut output);
 	cx.ui.windows.part_mut::<AlphaSave>(window).browser.pad2[0] = 0xaa;
 	let r = FileWindow::set_start_folder(cx, window, Some(&longest));
 	let b = &cx.ui.windows.part::<AlphaSave>(window).browser;
 	writeln!(
-		o,
+		output,
 		"start {r} len {} pad2 {:02x}",
 		b.start_folder.view().len(),
 		b.pad2[0]
@@ -82,15 +88,15 @@ fn setters_match_expected() {
 		"a\\b\\c",
 	] {
 		let r = FileWindow::set_file(cx, window, Some(path.as_bytes()));
-		show(cx, window, path, r, &mut o);
+		show(cx, window, path, r, &mut output);
 	}
 	let r = FileWindow::set_file(cx, window, None);
-	show(cx, window, "null", r, &mut o);
+	show(cx, window, "null", r, &mut output);
 	let name = vec![b'n'; 0x104];
 	let r = FileWindow::set_file(cx, window, Some(&name));
 	let b = &cx.ui.windows.part::<AlphaSave>(window).browser;
 	writeln!(
-		o,
+		output,
 		"file {r} len {} count {} start [{}]",
 		b.file.view().len(),
 		b.extension_count,
@@ -98,7 +104,7 @@ fn setters_match_expected() {
 	)
 	.unwrap();
 	let r = FileWindow::set_file(cx, window, Some(&longer));
-	show(cx, window, "longer", r, &mut o);
+	show(cx, window, "longer", r, &mut output);
 	let ext = " 2e 53 41 56 00 2e 62 69 71 00 2e 61 00 00 00 2e 62 00 00 00";
 	let two = " 2e 53 41 56 00 2e 62 69 71 00 00 00 00 00 00 00 00 00 00 00";
 	let expected = format!(
@@ -124,7 +130,7 @@ fn setters_match_expected() {
 		longer 3 count 0 ext{ext} start [] pad2 00 file [{}]\n",
 		"n".repeat(0x104)
 	);
-	assert_eq!(o, expected);
+	assert_eq!(output, expected);
 }
 
 #[test]

@@ -66,14 +66,14 @@ fn expanded_ownership() {
 			Scenario::load_custom(&mut session.cx(), Some(&austria), None, &mask, 0),
 			0
 		);
-		let s = &mut session.gs.scenario;
-		let city = &mut s.cities.as_mut().unwrap()[0];
+		let scenario = &mut session.gs.scenario;
+		let city = &mut scenario.cities.as_mut().unwrap()[0];
 		city.name.assign_padded(b"Vienna");
 		city.owner_type = 2;
 		city.owner = 32;
 		city.has_palace = 1;
 		let (x, y) = (city.x, city.y);
-		let unit = &mut s.units.as_mut().unwrap()[0];
+		let unit = &mut scenario.units.as_mut().unwrap()[0];
 		unit.owner_type = 2;
 		unit.owner = 32;
 		unit.x = x;
@@ -136,13 +136,13 @@ fn expanded_ownership() {
 	expanded.document.save(&out).unwrap();
 	with_game(&root, |session| {
 		load_in_game(session, &out);
-		let s = &session.gs.scenario;
-		let city = &s.cities.as_ref().unwrap()[id.0];
+		let scenario = &session.gs.scenario;
+		let city = &scenario.cities.as_ref().unwrap()[id.0];
 		assert_eq!(city.name.view(), b"Wien");
 		assert_eq!((city.owner_type, city.owner), (2, 32));
-		let unit = &s.units.as_ref().unwrap()[0];
+		let unit = &scenario.units.as_ref().unwrap()[0];
 		assert_eq!((unit.owner_type, unit.owner), (2, 32));
-		assert_eq!(s.civilization_count, 33);
+		assert_eq!(scenario.civilization_count, 33);
 		assert_eq!(session.gs.civ_bit(32), 1u64 << 32);
 	});
 }
@@ -397,8 +397,8 @@ fn installed_scenarios() {
 				assert_eq!(edited.world.as_ref().unwrap().cities[0].size, 14);
 				with_game(&root, |session| {
 					load_in_game(session, &dst);
-					let s = &session.gs.scenario;
-					let city = &s.cities.as_ref().unwrap()[0];
+					let scenario = &session.gs.scenario;
+					let city = &scenario.cities.as_ref().unwrap()[0];
 					assert_eq!(city.name.view(), b"K\xf6ln");
 					assert_eq!(city.use_auto_name, 0);
 					assert_eq!((city.size, city.culture), (14, 100));
@@ -411,9 +411,12 @@ fn installed_scenarios() {
 						city.buildings.as_deref().unwrap_or_default(),
 						expected.buildings
 					);
-					assert_eq!(s.civilization_count as usize, view.civs + 1);
+					assert_eq!(scenario.civilization_count as usize, view.civs + 1);
 					let map = view.world.as_ref().unwrap();
-					assert_eq!((s.map.width, s.map.height), (map.width, map.height));
+					assert_eq!(
+						(scenario.map.width, scenario.map.height),
+						(map.width, map.height)
+					);
 				});
 			}
 		}
@@ -667,11 +670,11 @@ fn new_inherited_scenario_and_compression_history() {
 	assert_eq!(fs::read(&path).unwrap(), first);
 	with_game(&root, |session| {
 		load_in_game(session, &path);
-		let s = &session.gs.scenario;
-		assert_eq!(s.civilization_count, 32);
-		assert_eq!(s.game_setup.playable_civ_count, 31);
-		assert_eq!(s.game_setup.turn_limit, 540);
-		assert_eq!(s.game_setup.start_year, -4000);
+		let scenario = &session.gs.scenario;
+		assert_eq!(scenario.civilization_count, 32);
+		assert_eq!(scenario.game_setup.playable_civ_count, 31);
+		assert_eq!(scenario.game_setup.turn_limit, 540);
+		assert_eq!(scenario.game_setup.start_year, -4000);
 	});
 }
 

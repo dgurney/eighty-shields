@@ -89,12 +89,12 @@ fn science(gs: &mut GameState, player: i32) -> i32 {
 
 /// A player's name in a city of the Great Library's: its own noun, else its
 /// civilization's.
-fn noun(gs: &GameState, es: &mut EngineState, q: i32) -> Vec<u8> {
-	let p = player(gs, q as u32);
-	if p.custom_noun.data()[0] != 0 {
-		return custom_text(p, CustomText::Noun);
+fn noun(gs: &GameState, es: &mut EngineState, other: i32) -> Vec<u8> {
+	let leader = player(gs, other as u32);
+	if leader.custom_noun.data()[0] != 0 {
+		return custom_text(leader, CustomText::Noun);
 	}
-	scenario::civilization(gs, p.race).noun(es).to_vec()
+	scenario::civilization(gs, leader.race).noun(es).to_vec()
 }
 
 // The research goals (the player's TechQueue): the index of an item, C's
@@ -118,27 +118,27 @@ fn pop_front(gs: &mut GameState, player: i32) {
 	r.changed = 1;
 }
 
-fn push_back(gs: &mut GameState, player: i32, t: i32) {
+fn push_back(gs: &mut GameState, player: i32, tech: i32) {
 	let r = &mut gs.players[player as usize].research_goals;
-	r.items[ring_index(r.start + r.count)] = t;
+	r.items[ring_index(r.start + r.count)] = tech;
 	r.changed = 1;
 	r.count += 1;
 }
 
 /// The goal alone where it is another than the first, else as it is; the
 /// first set where there is none.
-fn set_goal(gs: &mut GameState, player: i32, t: i32) {
+fn set_goal(gs: &mut GameState, player: i32, tech: i32) {
 	let first = front(gs, player);
 	let r = &mut gs.players[player as usize].research_goals;
 	if r.count != 0 {
-		if t == first {
+		if tech == first {
 			return;
 		}
 		r.start = 0;
 		r.count = 0;
-		r.items[0] = t;
+		r.items[0] = tech;
 	} else {
-		r.items[ring_index(r.start)] = t;
+		r.items[ring_index(r.start)] = tech;
 	}
 	r.changed = 1;
 	r.count += 1;
@@ -147,11 +147,11 @@ fn set_goal(gs: &mut GameState, player: i32, t: i32) {
 /// Whether it could research a tech now: one it lacks, below the count, of
 /// its era or before, whose prerequisites it knows (has_tech's, which knows
 /// -1).
-fn researchable(gs: &GameState, player: i32, t: i32) -> bool {
-	if Leader::has_tech(gs, player, t) || t >= gs.scenario.tech_count {
+fn researchable(gs: &GameState, player: i32, tech: i32) -> bool {
+	if Leader::has_tech(gs, player, tech) || tech >= gs.scenario.tech_count {
 		return false;
 	}
-	let record = scenario::tech(gs, t);
+	let record = scenario::tech(gs, tech);
 	if record.era > gs.players[player as usize].era || record.era == -1 {
 		return false;
 	}
@@ -193,8 +193,8 @@ impl Leader {
 
 	/// Whether its scientific age lasts.
 	pub fn is_age_of_science_active(gs: &GameState, player: i32) -> bool {
-		let p = &gs.players[player as usize];
-		p.age_flags & 1 != 0 && gs.game.turn <= p.science_age_end
+		let leader = &gs.players[player as usize];
+		leader.age_flags & 1 != 0 && gs.game.turn <= leader.science_age_end
 	}
 
 	/// A tech's cost (`full`: at a person's factor). The future tech's cost
@@ -240,15 +240,15 @@ impl Leader {
 		let sci = science(gs, player);
 		let most = gs.scenario.rules.max_research_turns;
 		let least = gs.scenario.rules.min_research_turns;
-		let p = &gs.players[player as usize];
-		if tech == p.research {
-			let to_most = (most - p.research_turns).max(0);
+		let leader = &gs.players[player as usize];
+		if tech == leader.research {
+			let to_most = (most - leader.research_turns).max(0);
 			if sci == 0 {
-				return p.research_bulbs + to_most;
+				return leader.research_bulbs + to_most;
 			}
-			let to_least = (least - p.research_turns).max(0);
+			let to_least = (least - leader.research_turns).max(0);
 			let (hi, lo) = (to_most * sci, to_least * sci);
-			let left = (base - p.research_bulbs).max(0);
+			let left = (base - leader.research_bulbs).max(0);
 			let r = if hi < lo || left < lo {
 				lo
 			} else if left > hi {
@@ -256,7 +256,7 @@ impl Leader {
 			} else {
 				left
 			};
-			return r + p.research_bulbs;
+			return r + leader.research_bulbs;
 		}
 		let lo = if sci == 0 { least } else { least * sci };
 		let hi = if sci == 0 { most } else { most * sci };
@@ -278,9 +278,9 @@ impl Leader {
 			return NEVER;
 		}
 		let mut cost = Leader::adjusted_tech_cost(gs, player, tech, false);
-		let p = &gs.players[player as usize];
-		if left && p.research == tech {
-			cost -= p.research_bulbs;
+		let leader = &gs.players[player as usize];
+		if left && leader.research == tech {
+			cost -= leader.research_bulbs;
 		}
 		if cost <= 0 {
 			return 1;
@@ -323,13 +323,13 @@ impl Leader {
 	/// The name of what it researches put after `text` (0x00561350): the
 	/// tech's, or "Future Tech" and the number of the next.
 	pub fn researching_tech_name(cx: &mut Cx<'_>, player: i32, text: &mut [u8]) {
-		let p = &cx.gs.players[player as usize];
-		if p.research != cx.gs.scenario.tech_count {
-			let name = scenario::tech(cx.gs, p.research).name.view().to_vec();
+		let leader = &cx.gs.players[player as usize];
+		if leader.research != cx.gs.scenario.tech_count {
+			let name = scenario::tech(cx.gs, leader.research).name.view().to_vec();
 			cstr::append(text, &name);
 			return;
 		}
-		let future = p.future_techs;
+		let future = leader.future_techs;
 		let label = crate::state::labels::get(cx.gs, cx.es, labels::FUTURE_TECH)
 			.unwrap_or_default()
 			.to_vec();
@@ -342,19 +342,19 @@ impl Leader {
 	/// A tech it lacks, below the tech count, of its era or before, whose
 	/// prerequisites it knows (or that have none).
 	pub fn tech_available(gs: &GameState, player: i32, tech: i32) -> bool {
-		let p = &gs.players[player as usize];
+		let leader = &gs.players[player as usize];
 		let count = gs.scenario.tech_count;
-		if tech == -1 || (tech != count && knows(gs, bit(p.id), tech)) || tech >= count {
+		if tech == -1 || (tech != count && knows(gs, bit(leader.id), tech)) || tech >= count {
 			return false;
 		}
 		let record = scenario::tech(gs, tech);
-		if record.era > p.era || record.era == -1 {
+		if record.era > leader.era || record.era == -1 {
 			return false;
 		}
 		record
 			.prerequisites
 			.iter()
-			.all(|&pre| pre == -1 || (pre != count && knows(gs, bit(p.id), pre)))
+			.all(|&pre| pre == -1 || (pre != count && knows(gs, bit(leader.id), pre)))
 	}
 
 	/// The research of a turn: with science, a turn more of research, and
@@ -362,17 +362,17 @@ impl Leader {
 	/// chooses one first). Then the Great Library's techs, and a new
 	/// research where it has bulbs and none.
 	pub fn tech_upkeep(cx: &mut Cx<'_>, player: i32) {
-		let pl = player as usize;
-		if cx.gs.players[pl].city_count == 0 {
+		let player_index = player as usize;
+		if cx.gs.players[player_index].city_count == 0 {
 			return;
 		}
-		if cx.gs.players[pl].research != -1 && science(cx.gs, player) > 0 {
-			let p = &mut cx.gs.players[pl];
-			let bulbs = p.research_bulbs;
-			p.research_turns += 1;
-			let research = p.research;
+		if cx.gs.players[player_index].research != -1 && science(cx.gs, player) > 0 {
+			let leader = &mut cx.gs.players[player_index];
+			let bulbs = leader.research_bulbs;
+			leader.research_turns += 1;
+			let research = leader.research;
 			if bulbs >= Leader::adjusted_tech_cost(cx.gs, player, research, false) {
-				let mut t = cx.gs.players[pl].research;
+				let mut t = cx.gs.players[player_index].research;
 				if t == -1 {
 					t = Leader::ai_choose_new_tech(cx.gs, player, true);
 				}
@@ -387,19 +387,19 @@ impl Leader {
 			}
 		}
 		Leader::free_techs_from_great_library(cx, player);
-		let p = &cx.gs.players[pl];
-		if p.research_bulbs < 0 || p.research != -1 {
+		let leader = &cx.gs.players[player_index];
+		if leader.research_bulbs < 0 || leader.research != -1 {
 			return;
 		}
 		let next = Leader::tech_pick(cx, player, false);
-		let p = &mut cx.gs.players[pl];
-		if next != p.research {
-			p.research = next;
-			p.research_bulbs = 0;
-			p.research_turns = 0;
+		let leader = &mut cx.gs.players[player_index];
+		if next != leader.research {
+			leader.research = next;
+			leader.research_bulbs = 0;
+			leader.research_turns = 0;
 		}
 		if is_multiplayer(cx.gs) && id_of(cx.gs, player) == cx.ui.screen_player() {
-			let research = cx.gs.players[pl].research;
+			let research = cx.gs.players[player_index].research;
 			cx.ui.send_set_researching(cx.gs, cx.es, research);
 		}
 	}
@@ -409,7 +409,7 @@ impl Leader {
 	/// with it know, is given to it; for the tech it researches, it notes
 	/// the first and last of them.
 	pub fn free_techs_from_great_library(cx: &mut Cx<'_>, player: i32) {
-		let pl = player as usize;
+		let player_index = player as usize;
 		if Leader::count_wonders_with_flag(cx.gs, player, GREAT_LIBRARY, None) <= 0 {
 			return;
 		}
@@ -419,11 +419,11 @@ impl Leader {
 			}
 			let gs = &*cx.gs;
 			let (mut first, mut last, mut knowers) = (-1, -1, 0);
-			let id = gs.players[pl].id;
-			for q in 1..Leader::COUNT as i32 {
-				let b = bit(gs.players[q as usize].id);
+			let id = gs.players[player_index].id;
+			for other in 1..Leader::COUNT as i32 {
+				let b = bit(gs.players[other as usize].id);
 				if gs.game.active_players & b == 0
-					|| gs.players[q as usize].contact[id as usize] & Leader::HAS_CONTACT == 0
+					|| gs.players[other as usize].contact[id as usize] & Leader::HAS_CONTACT == 0
 				{
 					continue;
 				}
@@ -431,24 +431,24 @@ impl Leader {
 					continue;
 				}
 				if first == -1 {
-					first = q;
+					first = other;
 				} else {
-					last = q;
+					last = other;
 				}
 				knowers += 1;
 			}
 			if knowers < LIBRARY_KNOWERS {
 				continue;
 			}
-			if cx.gs.players[pl].research == tech {
-				cx.gs.players[pl].tech_acquired_pending = 1;
+			if cx.gs.players[player_index].research == tech {
+				cx.gs.players[player_index].tech_acquired_pending = 1;
 				let first_noun = noun(cx.gs, cx.es, first);
-				cx.gs.players[pl].copy_tech_source(false, &first_noun);
+				cx.gs.players[player_index].copy_tech_source(false, &first_noun);
 				let last_noun = noun(cx.gs, cx.es, last);
-				cx.gs.players[pl].copy_tech_source(true, &last_noun);
-				cx.gs.players[pl].acquired_tech = tech;
+				cx.gs.players[player_index].copy_tech_source(true, &last_noun);
+				cx.gs.players[player_index].acquired_tech = tech;
 			}
-			let silent = u32::from(cx.gs.players[pl].research == tech);
+			let silent = u32::from(cx.gs.players[player_index].research == tech);
 			if is_multiplayer(cx.gs) {
 				let id = id_of(cx.gs, player);
 				cx.ui
@@ -470,7 +470,7 @@ impl Leader {
 	/// picture, a sprite of the frame's, are made and ended whatever the
 	/// branch.
 	pub fn tech_pick(cx: &mut Cx<'_>, player: i32, goal_reached: bool) -> i32 {
-		let pl = player as usize;
+		let player_index = player as usize;
 		let mut turns_text = FixedString::<16>::new();
 		cx.ui.research_menu_open(cx.gs, cx.es);
 		let picture = cx.es.sprites.insert(Sprite::default());
@@ -481,29 +481,29 @@ impl Leader {
 			let popup = shown_on.insert(Popup::new(cx, PopupKind::Shared));
 			let mut reached = 0;
 			if goal_reached {
-				let r = &mut cx.gs.players[pl].research_goals;
+				let r = &mut cx.gs.players[player_index].research_goals;
 				reached = r.items[ring_index(r.start)];
 				r.count -= 1;
 				r.start = (r.start + 1) % 256;
 				r.changed = 1;
 				update_build_music(cx);
 			}
-			let p = &cx.gs.players[pl];
-			let gender = if p.custom_leader_name.data()[0] != 0 {
-				p.custom_gender
+			let leader = &cx.gs.players[player_index];
+			let gender = if leader.custom_leader_name.data()[0] != 0 {
+				leader.custom_gender
 			} else {
-				scenario::civilization(cx.gs, p.race).leader_gender
+				scenario::civilization(cx.gs, leader.race).leader_gender
 			};
-			let government = p.government;
+			let government = leader.government;
 			let title = leader_title(cx, government, gender).to_vec();
 			text_param(cx.es, 0, &title);
-			let era = cx.gs.players[pl].era;
+			let era = cx.gs.players[player_index].era;
 			let researcher = Scenario::wise_men_name(cx, era as u32).to_vec();
 			text_param(cx.es, 1, &researcher);
 			cx.ui.research_menu_create(cx.gs, cx.es);
 			drop_spent_goals(cx.gs, player);
-			let link = |cx: &Cx<'_>, t: i32| cx.ui.civilopedia_link(t, LINK_TECH);
-			let chosen = if cx.gs.players[pl].research_goals.count != 0 {
+			let link = |cx: &Cx<'_>, tech_id: i32| cx.ui.civilopedia_link(tech_id, LINK_TECH);
+			let chosen = if cx.gs.players[player_index].research_goals.count != 0 {
 				front(cx.gs, player)
 			} else {
 				let id = id_of(cx.gs, player);
@@ -517,13 +517,13 @@ impl Leader {
 				cx.es.text_param_lists[0].picker = None;
 			} else {
 				// A line of the list: the tech's name and its turns.
-				let line = |cx: &mut Cx<'_>, turns_text: &mut FixedString<16>, t: i32| {
+				let line = |cx: &mut Cx<'_>, turns_text: &mut FixedString<16>, tech_id: i32| {
 					cx.es.temp_str.data_mut()[0] = 0;
-					let name = scenario::tech(cx.gs, t).name.view().to_vec();
+					let name = scenario::tech(cx.gs, tech_id).name.view().to_vec();
 					cx.es.temp_append(&name);
 					cx.es.temp_append(STR_SPACE.get());
 					cx.es.temp_append(STR_OPEN_PAREN.get());
-					let turns = Leader::tech_turns_left(cx.gs, player, t, true);
+					let turns = Leader::tech_turns_left(cx.gs, player, tech_id, true);
 					if turns == NEVER {
 						cx.es.temp_append(STR_DASH_DASH);
 					} else {
@@ -549,9 +549,9 @@ impl Leader {
 					cx.ui.research_list_add(cx.gs, cx.es, &text, tech_link);
 				}
 				// The popup's text, and its picture of a tech.
-				let show_picture = |cx: &mut Cx<'_>, popup: &mut Popup, t: i32| {
-					cx.ui.tech_picture(cx.gs, cx.es, t, picture);
-					popup.sprite_picture(cx, picture, t);
+				let show_picture = |cx: &mut Cx<'_>, popup: &mut Popup, tech_id: i32| {
+					cx.ui.tech_picture(cx.gs, cx.es, tech_id, picture);
+					popup.sprite_picture(cx, picture, tech_id);
 				};
 				let popup_text = |cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]| {
 					cx.ui.large_scroll_bars(cx.gs, cx.es);
@@ -563,12 +563,12 @@ impl Leader {
 					text_param_link(cx.es, 0, &name, reached_link);
 					popup_text(cx, popup, STR_TECH_ADVANCED);
 					show_picture(cx, popup, reached);
-				} else if cx.gs.players[pl].tech_acquired_pending != 0 {
-					let p = &cx.gs.players[pl];
-					let first = p.tech_acquired_first_source.view().to_vec();
-					let second = p.tech_acquired_second_source.view().to_vec();
-					let has_second = p.tech_acquired_second_source.data()[0] != 0;
-					let gift = p.acquired_tech;
+				} else if cx.gs.players[player_index].tech_acquired_pending != 0 {
+					let leader = &cx.gs.players[player_index];
+					let first = leader.tech_acquired_first_source.view().to_vec();
+					let second = leader.tech_acquired_second_source.view().to_vec();
+					let has_second = leader.tech_acquired_second_source.data()[0] != 0;
+					let gift = leader.acquired_tech;
 					cx.ui.large_scroll_bars(cx.gs, cx.es);
 					text_param(cx.es, 2, &first);
 					if has_second {
@@ -581,13 +581,13 @@ impl Leader {
 						text_param(cx.es, 3, &name);
 						popup.text(cx, STR_TECH_ACQUIRED_ONE_SOURCE, -1, None, 0);
 					}
-					let acquired = cx.gs.players[pl].acquired_tech;
+					let acquired = cx.gs.players[player_index].acquired_tech;
 					show_picture(cx, popup, acquired);
-					let p = &mut cx.gs.players[pl];
-					p.tech_acquired_pending = 0;
-					p.tech_acquired_first_source.data_mut()[0] = 0;
-					p.tech_acquired_second_source.data_mut()[0] = 0;
-					p.acquired_tech = -1;
+					let leader = &mut cx.gs.players[player_index];
+					leader.tech_acquired_pending = 0;
+					leader.tech_acquired_first_source.data_mut()[0] = 0;
+					leader.tech_acquired_second_source.data_mut()[0] = 0;
+					leader.acquired_tech = -1;
 				} else {
 					popup_text(cx, popup, STR_TECH_FIRST);
 				}
@@ -614,7 +614,7 @@ impl Leader {
 			}
 		} else {
 			drop_spent_goals(cx.gs, player);
-			if cx.gs.players[pl].research_goals.count == 0 {
+			if cx.gs.players[player_index].research_goals.count == 0 {
 				let choice = Leader::ai_choose_new_tech(cx.gs, player, true);
 				push_back(cx.gs, player, choice);
 			}

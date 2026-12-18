@@ -95,9 +95,9 @@ impl Owner {
 		let races = catalog.source(b"RACE");
 		match self.kind {
 			1 => {
-				let r = races.row(b"RACE", 0);
-				if (0..number(r, 0)).contains(&self.id) {
-					let name = string(r, 4 + self.id as usize * 24, 24);
+				let row_data = races.row(b"RACE", 0);
+				if (0..number(row_data, 0)).contains(&self.id) {
+					let name = string(row_data, 4 + self.id as usize * 24, 24);
 					if !name.is_empty() {
 						return format!("Barbarians · {name}");
 					}
@@ -201,18 +201,18 @@ pub fn unit_type_name(catalog: &Catalog<'_>, owner: Owner, prototype: usize, kin
 }
 
 pub fn unit_name(catalog: &Catalog<'_>, id: usize) -> String {
-	let r = catalog.data.row(b"UNIT", id);
-	let kind = number(r, 44) as usize;
-	let custom = if r.len() >= 117 {
-		string(r, 60, 57)
+	let row = catalog.data.row(b"UNIT", id);
+	let kind = number(row, 44) as usize;
+	let custom = if row.len() >= 117 {
+		string(row, 60, 57)
 	} else {
 		String::new()
 	};
 	let name = unit_type_name(
 		catalog,
-		layout::owner(b"UNIT", r),
+		layout::owner(b"UNIT", row),
 		kind,
-		r.len() >= 121 && number(r, 117) != 0,
+		row.len() >= 121 && number(row, 117) != 0,
 	);
 	if custom.is_empty() {
 		name
@@ -225,15 +225,19 @@ impl Object {
 	pub fn fits_terrain(self, catalog: &Catalog<'_>, tile: usize) -> bool {
 		let row = catalog.data.row(self.tag, self.id);
 		let rule = terrain_rule(catalog, tile);
-		let r = catalog.data.row(b"TILE", tile);
+		let row_data = catalog.data.row(b"TILE", tile);
 		match self.tag {
 			b"CITY" => rule[104] != 0,
 			b"CLNY" => rule[structure_flag(number(row, 16))] != 0,
-			b"SLOC" => r[34] >> 4 < Tile::COAST as u8,
+			b"SLOC" => row_data[34] >> 4 < Tile::COAST as u8,
 			b"UNIT" => {
 				let kind = number(row, 44) as usize;
 				let class = number(catalog.source(b"PRTO").row(b"PRTO", kind), 152);
-				unit_allowed(class, r, rule[104] != 0 && layout::short(r, 16) >= 0)
+				unit_allowed(
+					class,
+					row_data,
+					rule[104] != 0 && layout::short(row_data, 16) >= 0,
+				)
 			}
 			_ => unreachable!(),
 		}
@@ -353,9 +357,9 @@ pub fn unit_choices(catalog: &Catalog<'_>, tile: usize) -> Choices {
 }
 
 pub fn check_unit_site(data: &Biq, tile: usize, class: i32) -> Result<()> {
-	let r = data.row(b"TILE", tile);
+	let row = data.row(b"TILE", tile);
 	ensure!(
-		unit_allowed(class, r, layout::short(r, 16) >= 0),
+		unit_allowed(class, row, layout::short(row, 16) >= 0),
 		"{}",
 		if class == UnitPrototype::SEA {
 			"Place sea units on water or in a city."

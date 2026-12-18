@@ -106,13 +106,13 @@ pub fn list_box_form_scroll_moved(cx: &mut UiCx<'_>, form: WindowId, how: u32, v
 /// moved, else its old and new selected rows drawn, and blitted.
 pub fn list_box_scroll(cx: &mut UiCx<'_>, form: WindowId, how: i32, value: i32) {
 	cx.ui.window_system.event_window = parent_of(cx, form);
-	let b = cx.ui.windows.part_mut::<ListBox>(form);
-	let top = b.top;
-	let selected = b.part.selected;
+	let list = cx.ui.windows.part_mut::<ListBox>(form);
+	let top = list.top;
+	let selected = list.part.selected;
 	if how == -2 {
-		b.top = b.part.column_rows * value;
+		list.top = list.part.column_rows * value;
 	} else if how == -1 {
-		b.top = value;
+		list.top = value;
 	}
 	if cx.ui.scroll_bar_keyed != 0 {
 		let top = cx.ui.windows.part::<ListBox>(form).top;
@@ -162,20 +162,20 @@ pub fn list_box_wheel(cx: &mut UiCx<'_>, form: WindowId, delta: i32, _: u32, _: 
 	if cx.ui.windows.window(form).flags & ListBox::SCROLLS_DOWN == 0 {
 		return;
 	}
-	let b = cx.ui.windows.part_mut::<ListBox>(form);
-	let top = b.top;
+	let list = cx.ui.windows.part_mut::<ListBox>(form);
+	let top = list.top;
 	if delta > 0 {
 		if top <= 0 {
 			return;
 		}
-		b.top = top - 1;
+		list.top = top - 1;
 	} else {
-		if top >= b.part.rows.list.count - 1 {
+		if top >= list.part.rows.list.count - 1 {
 			return;
 		}
-		b.top = top + 1;
+		list.top = top + 1;
 	}
-	let top = b.top;
+	let top = list.top;
 	Window::scroll_v_to(cx, form, top);
 	forget_hover(cx, form);
 	dispatch::redraw(cx, form);

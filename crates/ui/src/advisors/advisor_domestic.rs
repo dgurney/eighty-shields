@@ -701,11 +701,11 @@ impl DomesticAdvisor {
 				advisor(cx, id).luxury_track
 			};
 			if in_box(&track, x, y) {
-				let p = &cx.gs.players[owner as usize];
+				let leader = &cx.gs.players[owner as usize];
 				let now = if science {
-					p.science_rate
+					leader.science_rate
 				} else {
-					p.luxury_rate
+					leader.luxury_rate
 				};
 				let rate = rate_at(x, 17);
 				// Not without a city, as a click on the track.
@@ -1148,8 +1148,8 @@ impl DomesticAdvisor {
 			rect(x, top, x + sprite.width, sprite.height + bottom)
 		};
 		let (science_rate, luxury_rate) = {
-			let p = &cx.gs.players[owner as usize];
-			(p.science_rate, p.luxury_rate)
+			let leader = &cx.gs.players[owner as usize];
+			(leader.science_rate, leader.luxury_rate)
 		};
 		let science_box = place(cx, science_rate, science_icon, 0x57, 0x57);
 		let luxury_box = place(cx, luxury_rate, luxury_icon, 0x83, 0x86);
@@ -1157,7 +1157,7 @@ impl DomesticAdvisor {
 		advisor.science_box = science_box;
 		advisor.luxury_box = luxury_box;
 		temp_clear(cx);
-		let f = font(cx, 0xa);
+		let font_ref = font(cx, 0xa);
 		let percent = |cx: &mut UiCx<'_>, rate: i32, y: u32| {
 			temp_append_int(cx, rate * 10);
 			temp_append(cx, b"%");
@@ -1165,7 +1165,7 @@ impl DomesticAdvisor {
 			Buffer::draw_text_area_with_font(
 				cx,
 				surface,
-				f,
+				font_ref,
 				&text,
 				0x2fa,
 				y,
@@ -1239,18 +1239,18 @@ impl DomesticAdvisor {
 				);
 			};
 		let number = |v: i32| v.to_string().into_bytes();
-		let mut f = font(cx, 0xc);
-		let mut k = i32::from(advisor(cx, id).first_city);
+		let mut font_ref = font(cx, 0xc);
+		let mut city_index = i32::from(advisor(cx, id).first_city);
 		for (text, x) in [(19, 0x74), (18, 0x2b8), (15, 0x37a)] {
 			temp_clear(cx);
 			let heading = label(cx, id, text);
 			temp_append(cx, &heading);
-			draw_temp_at(cx, surface, f, x, 0x102);
+			draw_temp_at(cx, surface, font_ref, x, 0x102);
 		}
 		let screen = screen_player(cx);
 		let mut row = 0u32;
 		loop {
-			let id_at = listed(cx, id, k).map_or(-1, i32::from);
+			let id_at = listed(cx, id, city_index).map_or(-1, i32::from);
 			if id_at == -1 || row >= ROWS {
 				break;
 			}
@@ -1274,28 +1274,28 @@ impl DomesticAdvisor {
 			}
 			// The city's name: the row under the mouse's colour, else in
 			// disorder's, and bold by its flag.
-			if advisor(cx, id).hovered_row == k {
+			if advisor(cx, id).hovered_row == city_index {
 				style(cx, surface, 0x80005960);
 			} else {
 				let (governor, status) = {
-					let c = &cx.gs.cities[city];
-					(c.governor, c.status)
+					let city_data = &cx.gs.cities[city];
+					(city_data.governor, city_data.status)
 				};
-				f = font_get(cx, 0xc, if governor & 1 != 0 { 2 } else { 0 });
+				font_ref = font_get(cx, 0xc, if governor & 1 != 0 { 2 } else { 0 });
 				if status & 1 != 0 {
 					style(cx, surface, 0x80007464);
 				} else {
 					style_black(cx, surface);
 				}
 			}
-			draw_temp_at(cx, surface, f, left + 0xf, y);
+			draw_temp_at(cx, surface, font_ref, left + 0xf, y);
 			temp_clear(cx);
-			f = font(cx, 0xc);
+			font_ref = font(cx, 0xc);
 			style_black(cx, surface);
 			let yields = cx.gs.cities[city].yields;
 			let mut x = left + 0x9f;
 			let divider = label(cx, id, 20);
-			line_at(cx, &mut line, &divider, f, x, y);
+			line_at(cx, &mut line, &divider, font_ref, x, y);
 			style(cx, surface, 0x80007464);
 			line_right(
 				cx,
@@ -1315,7 +1315,7 @@ impl DomesticAdvisor {
 			);
 			x += 0x2a;
 			style_black(cx, surface);
-			line_at(cx, &mut line, &divider, f, x, y);
+			line_at(cx, &mut line, &divider, font_ref, x, y);
 			style(cx, surface, 0x80007464);
 			line_right(
 				cx,
@@ -1335,7 +1335,7 @@ impl DomesticAdvisor {
 			);
 			x += 0x2a;
 			style_black(cx, surface);
-			line_at(cx, &mut line, &divider, f, x, y);
+			line_at(cx, &mut line, &divider, font_ref, x, y);
 			style(cx, surface, 0x80007464);
 			line_right(
 				cx,
@@ -1367,7 +1367,7 @@ impl DomesticAdvisor {
 			line_centered(cx, &mut line, &number(upkeep), x, y);
 			x += 0x32;
 			style_black(cx, surface);
-			line_at(cx, &mut line, &divider, f, x, y);
+			line_at(cx, &mut line, &divider, font_ref, x, y);
 			let happy = City::citizens_in_mood(cx.gs, city, Citizen::HAPPY);
 			style(cx, surface, 0x80002239);
 			line_right(cx, &mut line, &number(happy), x, y);
@@ -1388,8 +1388,8 @@ impl DomesticAdvisor {
 			city_draw_order_icon(cx, city, surface, x, row_box.top);
 			// What it builds, and in how many turns.
 			let (which, kind) = {
-				let o = cx.gs.cities[city].order;
-				(o.id, o.r#type)
+				let current_order = cx.gs.cities[city].order;
+				(current_order.id, current_order.r#type)
 			};
 			x += 0x22;
 			temp_clear(cx);
@@ -1445,9 +1445,9 @@ impl DomesticAdvisor {
 				(top + 0xa) as u32,
 				shown.len() as i32,
 			);
-			f = row_font;
+			font_ref = row_font;
 			row += 1;
-			k += 1;
+			city_index += 1;
 		}
 	}
 
@@ -1480,20 +1480,20 @@ impl DomesticAdvisor {
 			|cx: &UiCx<'_>, f: Option<FontRef>| crate::advisor_text::baseline_height(cx, f);
 		// What comes in: from cities, taxmen, other civilizations and
 		// interest.
-		let f = font(cx, 0xc);
+		let font_ref = font(cx, 0xc);
 		style_black(cx, surface);
 		temp_clear(cx);
 		let gnp = Leader::total_map_commerce(cx.gs, player);
-		gold_line(cx, 1, f, 0x64, gnp);
-		let mut y = height(cx, f) * 2 + 0x62;
+		gold_line(cx, 1, font_ref, 0x64, gnp);
+		let mut y = height(cx, font_ref) * 2 + 0x62;
 		let cities_gold = Leader::gold_from_tax_collectors(cx.gs, player);
-		gold_line(cx, 3, f, y, cities_gold);
-		y += height(cx, f) * 2 - 2;
+		gold_line(cx, 3, font_ref, y, cities_gold);
+		y += height(cx, font_ref) * 2 - 2;
 		let tribute = player_tribute_income(cx.gs, player);
-		gold_line(cx, 2, f, y, tribute);
-		let line_step = height(cx, f) * 2 - 2;
+		gold_line(cx, 2, font_ref, y, tribute);
+		let line_step = height(cx, font_ref) * 2 - 2;
 		let wonders = player_small_wonder_income(cx.gs, player);
-		gold_line(cx, 4, f, y + line_step, wonders);
+		gold_line(cx, 4, font_ref, y + line_step, wonders);
 		let title = font(cx, 0xe);
 		style(cx, surface, 0x80000de5);
 		temp_clear(cx);
@@ -1504,7 +1504,7 @@ impl DomesticAdvisor {
 		temp_append_int(cx, total);
 		draw_temp_at(cx, surface, title, 0xfa, 0x6a);
 		// What goes out.
-		let mut f = font(cx, 0xc);
+		let mut font_ref = font(cx, 0xc);
 		style_black(cx, surface);
 		let cost_line =
 			|cx: &mut UiCx<'_>, f: Option<FontRef>, at_y: i32, value: i32, text: u32| {
@@ -1517,27 +1517,27 @@ impl DomesticAdvisor {
 				draw_temp_at(cx, surface, f, 0x181, at_y);
 			};
 		let science = Leader::total_money_for_science(cx.gs, player);
-		cost_line(cx, f, 0x5b, science, 24);
-		y = height(cx, f) * 2 + 0x59;
-		f = font(cx, 0xc);
+		cost_line(cx, font_ref, 0x5b, science, 24);
+		y = height(cx, font_ref) * 2 + 0x59;
+		font_ref = font(cx, 0xc);
 		style_black(cx, surface);
 		let luxury = player_cities_luxury_upkeep(cx.gs, player);
-		cost_line(cx, f, y, luxury, 29);
-		y += height(cx, f) * 2 - 2;
+		cost_line(cx, font_ref, y, luxury, 29);
+		y += height(cx, font_ref) * 2 - 2;
 		let corruption = Leader::total_corruption(cx.gs, player);
-		cost_line(cx, f, y, corruption, 6);
-		y += height(cx, f) * 2 - 2;
+		cost_line(cx, font_ref, y, corruption, 6);
+		y += height(cx, font_ref) * 2 - 2;
 		let government = cx.gs.players[screen_player(cx) as usize].government;
 		let improvements = Leader::city_maintenance_cost(cx.gs, player, government);
-		cost_line(cx, f, y, improvements, 7);
-		y += height(cx, f) * 2 - 2;
+		cost_line(cx, font_ref, y, improvements, 7);
+		y += height(cx, font_ref) * 2 - 2;
 		let government = cx.gs.players[screen_player(cx) as usize].government;
 		let units = Leader::unit_support_cost(cx.gs, player, government);
-		cost_line(cx, f, y, units, 8);
-		let last_step = height(cx, f) * 2 - 2;
+		cost_line(cx, font_ref, y, units, 8);
+		let last_step = height(cx, font_ref) * 2 - 2;
 		temp_clear(cx);
 		let paid = Leader::payment_to_other_civs(cx.gs, player);
-		cost_line(cx, f, y + last_step, paid, 9);
+		cost_line(cx, font_ref, y + last_step, paid, 9);
 		style(cx, surface, 0x80007464);
 		let expenses = font(cx, 0xe);
 		temp_clear(cx);
@@ -1590,8 +1590,8 @@ impl DomesticAdvisor {
 		temp_append(cx, &treasury_label);
 		temp_append(cx, b" ");
 		let treasury = {
-			let p = &cx.gs.players[screen_player(cx) as usize];
-			p.gold_rest.wrapping_add(p.gold_key)
+			let leader = &cx.gs.players[screen_player(cx) as usize];
+			leader.gold_rest.wrapping_add(leader.gold_key)
 		};
 		temp_append_int(cx, treasury);
 		temp_append(cx, b" ");
@@ -1655,17 +1655,17 @@ impl DomesticAdvisor {
 				let Some(candidate) = city_at(cx, held) else {
 					continue;
 				};
-				let c = &cx.gs.cities[candidate];
-				let candidate_id = c.id;
+				let city = &cx.gs.cities[candidate];
+				let candidate_id = city.id;
 				let field = match column {
-					1 => Some(c.yields[3]),
-					2 => Some(c.yields[4]),
-					3 => Some(c.yields[5]),
-					4 => Some(c.upkeep),
-					8 => Some(c.population.size),
-					0xb => Some(c.yields[0]),
-					0xc => Some(c.yields[1]),
-					0xd => Some(c.yields[2]),
+					1 => Some(city.yields[3]),
+					2 => Some(city.yields[4]),
+					3 => Some(city.yields[5]),
+					4 => Some(city.upkeep),
+					8 => Some(city.population.size),
+					0xb => Some(city.yields[0]),
+					0xc => Some(city.yields[1]),
+					0xd => Some(city.yields[2]),
 					_ => None,
 				};
 				let take = if let Some(v) = field {
@@ -2081,11 +2081,11 @@ fn start_rates_within(cap: i32, science: i32, luxury: i32) -> (i32, i32) {
 
 /// The player's science rate, or its luxury rate.
 fn rate_mut(gs: &mut GameState, player: i32, science: bool) -> &mut i32 {
-	let p = &mut gs.players[player as usize];
+	let leader = &mut gs.players[player as usize];
 	if science {
-		&mut p.science_rate
+		&mut leader.science_rate
 	} else {
-		&mut p.luxury_rate
+		&mut leader.luxury_rate
 	}
 }
 
@@ -2135,8 +2135,8 @@ fn slot_in_game(gs: &GameState, k: u32) -> bool {
 /// twentieth of the treasury each, at most 50.
 pub fn player_small_wonder_income(gs: &mut GameState, player: i32) -> i32 {
 	let count = Leader::count_wonders_with_small_flag(gs, player, 8, None);
-	let p = &gs.players[player as usize];
-	let treasury = p.gold_rest.wrapping_add(p.gold_key);
+	let leader = &gs.players[player as usize];
+	let treasury = leader.gold_rest.wrapping_add(leader.gold_key);
 	(count.wrapping_mul(treasury) / 20).min(0x32)
 }
 

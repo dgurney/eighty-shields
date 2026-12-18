@@ -503,10 +503,10 @@ pub mod units {
 	use crate::state::GameState;
 
 	/// The hit points it has left, 0 to 9999.
-	pub fn hit_points_left(gs: &mut GameState, u: UnitRef) -> i32 {
-		let max = Unit::max_hit_points(gs, u);
+	pub fn hit_points_left(gs: &mut GameState, unit: UnitRef) -> i32 {
+		let max = Unit::max_hit_points(gs, unit);
 		clamp_int(
-			(max as u32).wrapping_sub(gs.units[u].damage as u32) as i32,
+			(max as u32).wrapping_sub(gs.units[unit].damage as u32) as i32,
 			0,
 			9999,
 		)

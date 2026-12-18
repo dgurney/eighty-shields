@@ -203,8 +203,8 @@ impl WonderSplash {
 			cx.es.sprites[sprite.0] = s;
 		}
 		let (x, y) = {
-			let c = &cx.gs.cities[city];
-			(i32::from(c.x), i32::from(c.y))
+			let city_data = &cx.gs.cities[city];
+			(i32::from(city_data.x), i32::from(city_data.y))
 		};
 		crate::main_screen::Console::center_on(cx, main, x, y, 0, 0);
 		// Each button made the size of a sprite, its three pictures from

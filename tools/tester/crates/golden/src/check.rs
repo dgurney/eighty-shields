@@ -246,18 +246,18 @@ pub fn run(
 	})
 }
 
-fn show_saves(s: &Session, off: &Path, on: &Path) {
-	let mut names = if s.autosaves == 1 {
-		vec![format!("{}.SAV", s.name)]
+fn show_saves(session: &Session, off: &Path, on: &Path) {
+	let mut names = if session.autosaves == 1 {
+		vec![format!("{}.SAV", session.name)]
 	} else {
-		(0..s.autosaves)
-			.map(|k| format!("{}-{k}.SAV", s.name))
+		(0..session.autosaves)
+			.map(|k| format!("{}-{k}.SAV", session.name))
 			.collect()
 	};
-	if s.saved == 1 {
-		names.push(format!("{}-saved.SAV", s.name));
+	if session.saved == 1 {
+		names.push(format!("{}-saved.SAV", session.name));
 	} else {
-		names.extend((0..s.saved).map(|k| format!("{}-saved-{k}.SAV", s.name)));
+		names.extend((0..session.saved).map(|k| format!("{}-saved-{k}.SAV", session.name)));
 	}
 	for n in names {
 		let (a, b) = (off.join(&n), on.join(&n));

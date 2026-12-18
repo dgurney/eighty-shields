@@ -55,8 +55,8 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 	if y > list_bottom(cx, id) {
 		return hover;
 	}
-	let f = form(cx, id);
-	if f.mode != 2 || f.trade_state != 1 {
+	let form_data = form(cx, id);
+	if form_data.mode != 2 || form_data.trade_state != 1 {
 		return hover;
 	}
 	// With a person only our list is shown.
@@ -71,12 +71,12 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 	};
 	let height = line_height(cx, surface_of(id));
 	let mut row = (checked_div(y - 0xe4, height, NAME) as u32).wrapping_add(first as u32);
-	let f = form(cx, id);
+	let form_data = form(cx, id);
 	for k in 0..DiplomacyWindow::CATEGORY_COUNT {
 		let open = if over_ours {
-			f.our_open[k as usize]
+			form_data.our_open[k as usize]
 		} else {
-			f.their_open[k as usize]
+			form_data.their_open[k as usize]
 		};
 		if open == 0 {
 			continue;
@@ -88,14 +88,14 @@ fn find_list_hover(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> ListHover
 				|| k == DiplomacyWindow::LUXURIES;
 			return hover;
 		}
-		if f.expanded[k as usize] == 0 {
+		if form_data.expanded[k as usize] == 0 {
 			row = row.wrapping_sub(1);
 			continue;
 		}
 		let count = if over_ours {
-			f.our_counts[k as usize]
+			form_data.our_counts[k as usize]
 		} else {
-			f.their_counts[k as usize]
+			form_data.their_counts[k as usize]
 		};
 		if row as i32 <= count {
 			// The original finds the item by walking the category's items
@@ -192,21 +192,22 @@ fn hover_offers(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 	};
 	let their_row = row_at(cx, 0x13c, 0x205);
 	let (was_theirs, was_ours) = {
-		let f = form(cx, id);
-		(f.hovered_their_offer, f.hovered_our_offer)
+		let form_data = form(cx, id);
+		(form_data.hovered_their_offer, form_data.hovered_our_offer)
 	};
 	let theirs_binds = treaty(cx, false, their_row, was_theirs, was_ours);
 	let our_row = row_at(cx, 0x205, 0x2ce);
 	let ours_binds = treaty(cx, true, our_row, was_ours, was_theirs);
 	let mutual = theirs_binds || ours_binds;
-	let f = form_mut(cx, id);
-	let changed = f.hovered_their_offer != their_row || f.hovered_our_offer != our_row;
-	f.hovered_their_offer = if mutual && their_row == -1 && our_row != -1 {
+	let form_data = form_mut(cx, id);
+	let changed =
+		form_data.hovered_their_offer != their_row || form_data.hovered_our_offer != our_row;
+	form_data.hovered_their_offer = if mutual && their_row == -1 && our_row != -1 {
 		our_row
 	} else {
 		their_row
 	};
-	f.hovered_our_offer = if mutual && their_row != -1 && our_row == -1 {
+	form_data.hovered_our_offer = if mutual && their_row != -1 && our_row == -1 {
 		their_row
 	} else {
 		our_row
@@ -229,9 +230,9 @@ fn hover_deals(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 	if row == form(cx, id).hovered_our_offer {
 		return false;
 	}
-	let f = form_mut(cx, id);
-	f.hovered_their_offer = row;
-	f.hovered_our_offer = row;
+	let form_data = form_mut(cx, id);
+	form_data.hovered_their_offer = row;
+	form_data.hovered_our_offer = row;
 	true
 }
 

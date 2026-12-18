@@ -43,55 +43,55 @@ fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
 /// What the original inlines of has_ability: the unit's type's ability, or the
 /// type of its army's units (army_type, which the caller asks), for every
 /// ability.
-fn type_or_army_has(gs: &GameState, u: UnitRef, of_army: i32, ability: u32) -> bool {
-	if type_has(gs, gs.units[u].r#type, ability) {
+fn type_or_army_has(gs: &GameState, unit: UnitRef, of_army: i32, ability: u32) -> bool {
+	if type_has(gs, gs.units[unit].r#type, ability) {
 		return true;
 	}
 	of_army != NO_TYPE && type_has(gs, of_army, ability)
 }
 
-fn ability_of(gs: &GameState, u: UnitRef, ability: u32) -> bool {
-	Unit::has_ability(gs, u, ability as i32)
+fn ability_of(gs: &GameState, unit: UnitRef, ability: u32) -> bool {
+	Unit::has_ability(gs, unit, ability as i32)
 }
 
 /// Its moves left this turn, as clamp_int(max_move_points - moves_used, 0,
 /// 9999) gives them.
-fn inlined_moves_left(gs: &GameState, u: UnitRef, used: i32) -> i32 {
-	let v = (Unit::max_move_points(gs, u) as u32).wrapping_sub(used as u32) as i32;
+fn inlined_moves_left(gs: &GameState, unit: UnitRef, used: i32) -> i32 {
+	let v = (Unit::max_move_points(gs, unit) as u32).wrapping_sub(used as u32) as i32;
 	v.clamp(0, MOST_MOVES)
 }
 
 impl Unit {
-	fn cargo_room_available(gs: &GameState, t: UnitRef) -> i32 {
-		let has = Unit::cargo_capacity(gs, t) as u32;
-		let used = Unit::current_cargo(gs, t) as u32;
+	fn cargo_room_available(gs: &GameState, unit: UnitRef) -> i32 {
+		let has = Unit::cargo_capacity(gs, unit) as u32;
+		let used = Unit::current_cargo(gs, unit) as u32;
 		has.wrapping_sub(used) as i32
 	}
 
 	/// The units it can carry: its type's capacity, one more for an army of an
 	/// owner with a small wonder of flag 4.
 	pub fn cargo_capacity(gs: &GameState, unit: UnitRef) -> i32 {
-		let u = &gs.units[unit];
-		let of_type = scenario::unit_type(gs, u.r#type).capacity;
+		let unit_data = &gs.units[unit];
+		let of_type = scenario::unit_type(gs, unit_data.r#type).capacity;
 		if !ability_of(gs, unit, UnitPrototype::ARMY) {
 			return of_type;
 		}
-		if Leader::count_wonders_with_small_flag(gs, u.owner, CARRIES_ONE_MORE, None) <= 0 {
+		if Leader::count_wonders_with_small_flag(gs, unit_data.owner, CARRIES_ONE_MORE, None) <= 0 {
 			return of_type;
 		}
-		scenario::unit_type(gs, u.r#type).capacity + 1
+		scenario::unit_type(gs, unit_data.r#type).capacity + 1
 	}
 
 	/// Direct passengers are enough to tell whether a transport is
 	/// empty. Only capacity and strength calculations need nested cargo.
 	pub(super) fn passengers(gs: &GameState, unit: UnitRef) -> impl Iterator<Item = UnitRef> + '_ {
 		let map = &gs.scenario.map;
-		let u = &gs.units[unit];
-		map.in_bounds(u.x, u.y)
-			.then(|| map.tile_at(gs, u.x, u.y))
+		let unit_data = &gs.units[unit];
+		map.in_bounds(unit_data.x, unit_data.y)
+			.then(|| map.tile_at(gs, unit_data.x, unit_data.y))
 			.into_iter()
 			.flat_map(|tile| units_on(gs, &gs.tiles[tile]))
-			.filter(|&v| gs.units[v].container == u.id)
+			.filter(|&v| gs.units[v].container == unit_data.id)
 	}
 
 	pub(crate) fn has_cargo(gs: &GameState, unit: UnitRef) -> bool {
@@ -126,13 +126,13 @@ impl Unit {
 			return true;
 		}
 		h.occupier = occupier_at(gs, x, y, gs.units[unit].owner, false);
-		let t = &gs.tiles[map.tile_at(gs, h.x, h.y)];
-		if t.has_city() {
+		let tile = &gs.tiles[map.tile_at(gs, h.x, h.y)];
+		if tile.has_city() {
 			h.owner = city_owner_at(gs, h.x, h.y);
-		} else if t.has_satellite() {
+		} else if tile.has_satellite() {
 			h.owner = building_owner_at(gs, h.x, h.y);
 		} else {
-			let camp = t.has_barbarian_camp(0);
+			let camp = tile.has_barbarian_camp(0);
 			h.owner = if camp { 0 } else { -1 };
 		}
 		h.holder = if h.owner != -1 { h.owner } else { h.occupier };
@@ -240,9 +240,10 @@ impl Unit {
 			{
 				return 2;
 			}
-			let t = scenario::terrain(gs, terrain_type(gs, to_x, to_y));
-			if t.impassable == 0
-				&& (!ability_of(gs, unit, UnitPrototype::WHEELED) || t.impassable_by_wheeled == 0)
+			let terrain = scenario::terrain(gs, terrain_type(gs, to_x, to_y));
+			if terrain.impassable == 0
+				&& (!ability_of(gs, unit, UnitPrototype::WHEELED)
+					|| terrain.impassable_by_wheeled == 0)
 			{
 				return 0;
 			}
@@ -254,11 +255,11 @@ impl Unit {
 			return 3;
 		}
 		let gs = &*cx.gs;
-		let t = scenario::terrain(gs, terrain_type(gs, to_x, to_y));
-		if t.impassable == 0 {
+		let terrain = scenario::terrain(gs, terrain_type(gs, to_x, to_y));
+		if terrain.impassable == 0 {
 			let of_army = Unit::army_type(gs, unit);
 			if !type_or_army_has(gs, unit, of_army, UnitPrototype::WHEELED)
-				|| t.impassable_by_wheeled == 0
+				|| terrain.impassable_by_wheeled == 0
 			{
 				return 0;
 			}
@@ -287,14 +288,14 @@ impl Unit {
 			return 0x10;
 		}
 		let gs = &*cx.gs;
-		let u = &gs.units[unit];
-		let water = is_water(gs, u.x, u.y);
-		if inlined_moves_left(gs, unit, u.moves_used) == 0 {
+		let unit_data = &gs.units[unit];
+		let water = is_water(gs, unit_data.x, unit_data.y);
+		if inlined_moves_left(gs, unit, unit_data.moves_used) == 0 {
 			return 2;
 		}
 		let has = |ability: u32| ability_of(gs, unit, ability);
 		let attack = || Unit::attack_strength(gs, unit);
-		let attacked = || u.status & HAS_ATTACKED != 0 && !has(UnitPrototype::BLITZ);
+		let attacked = || unit_data.status & HAS_ATTACKED != 0 && !has(UnitPrototype::BLITZ);
 		// Whether its type or its army's has hidden nationality.
 		let hidden = || {
 			type_or_army_has(
@@ -307,7 +308,7 @@ impl Unit {
 		let peaceful = |other: i32| {
 			other > 0 && other != owner && !player(gs, owner as u32).is_at_war_with(other as u32)
 		};
-		let land = scenario::unit_type(gs, u.r#type).unit_class == UnitPrototype::LAND;
+		let land = scenario::unit_type(gs, unit_data.r#type).unit_class == UnitPrototype::LAND;
 		let holder = found.owner;
 		if holder != -1 && holder != owner {
 			if attack() == 0 {
@@ -320,7 +321,8 @@ impl Unit {
 				if !has(UnitPrototype::AMPHIBIOUS) || attack() <= 0 {
 					return 5;
 				}
-				if u.status & HAS_ATTACKED != 0 && !has(UnitPrototype::BLITZ) && !amphibious {
+				if unit_data.status & HAS_ATTACKED != 0 && !has(UnitPrototype::BLITZ) && !amphibious
+				{
 					return 5;
 				}
 			}
@@ -343,7 +345,7 @@ impl Unit {
 			let (mut walk, mut done) = (false, false);
 			if land && water {
 				if has(UnitPrototype::AMPHIBIOUS) && attack() > 0 {
-					if u.status & HAS_ATTACKED == 0 {
+					if unit_data.status & HAS_ATTACKED == 0 {
 						done = true;
 					} else if !has(UnitPrototype::BLITZ) {
 						walk = true;
@@ -370,7 +372,7 @@ impl Unit {
 				return 8;
 			}
 		}
-		let (ux, uy) = (u.x, u.y);
+		let (ux, uy) = (unit_data.x, unit_data.y);
 		match Unit::cannot_get_to(cx, unit, ux, uy, found.x, found.y, true) {
 			1 => return 0x0c,
 			2 => return 0x0d,
@@ -404,16 +406,16 @@ impl Unit {
 			return 0x10;
 		}
 		let gs = &*cx.gs;
-		let u = &gs.units[unit];
+		let unit_data = &gs.units[unit];
 		let map = &gs.scenario.map;
-		let water = is_water(gs, u.x, u.y);
-		if inlined_moves_left(gs, unit, u.moves_used) == 0 {
+		let water = is_water(gs, unit_data.x, unit_data.y);
+		if inlined_moves_left(gs, unit, unit_data.moves_used) == 0 {
 			return 2;
 		}
 		let has = |ability: u32| ability_of(gs, unit, ability);
 		let attack = || Unit::attack_strength(gs, unit);
-		let attacked = u.status & HAS_ATTACKED != 0;
-		let land = scenario::unit_type(gs, u.r#type).unit_class == UnitPrototype::LAND;
+		let attacked = unit_data.status & HAS_ATTACKED != 0;
+		let land = scenario::unit_type(gs, unit_data.r#type).unit_class == UnitPrototype::LAND;
 		if h.owner != -1 && h.owner != owner {
 			if attack() == 0 {
 				return 3;
@@ -470,7 +472,7 @@ impl Unit {
 				return 8;
 			}
 		}
-		let (ux, uy) = (u.x, u.y);
+		let (ux, uy) = (unit_data.x, unit_data.y);
 		match Unit::cannot_get_to(cx, unit, ux, uy, h.x, h.y, true) {
 			1 => return 0x0c,
 			2 => return 0x0d,
@@ -499,62 +501,67 @@ impl Unit {
 	/// passenger's tile: room for it and what it carries, its class against the
 	/// transport's restrictions (aircraft, foot units, tactical missiles), an army
 	/// only into an army.
-	pub fn can_carry(gs: &GameState, unit: UnitRef, passenger: UnitRef) -> bool {
-		let (t, p) = (unit, passenger);
-		let has = |u: UnitRef, ability: u32| ability_of(gs, u, ability);
-		if p == t {
+	pub fn can_carry(gs: &GameState, transport: UnitRef, passenger: UnitRef) -> bool {
+		let has = |unit_ref: UnitRef, ability: u32| ability_of(gs, unit_ref, ability);
+		if passenger == transport {
 			return false;
 		}
-		if Unit::cargo_room_available(gs, t) < 0 {
+		if Unit::cargo_room_available(gs, transport) < 0 {
 			return false;
 		}
-		if Unit::cargo_room_available(gs, t) <= 0 {
+		if Unit::cargo_room_available(gs, transport) <= 0 {
 			return false;
 		}
-		if gs.units[t].container != -1 {
+		if gs.units[transport].container != -1 {
 			return false;
 		}
-		let pu = &gs.units[p];
-		let pt = scenario::unit_type(gs, pu.r#type);
-		let mut carries = pt.capacity;
-		if has(p, UnitPrototype::ARMY)
-			&& Leader::count_wonders_with_small_flag(gs, pu.owner, CARRIES_ONE_MORE, None) > 0
+		let passenger_data = &gs.units[passenger];
+		let passenger_type = scenario::unit_type(gs, passenger_data.r#type);
+		let mut carries = passenger_type.capacity;
+		if has(passenger, UnitPrototype::ARMY)
+			&& Leader::count_wonders_with_small_flag(
+				gs,
+				passenger_data.owner,
+				CARRIES_ONE_MORE,
+				None,
+			) > 0
 		{
 			carries = (carries as u32).wrapping_add(1) as i32;
 		}
 		if carries != 0 {
-			if !has(p, UnitPrototype::ARMY) || has(t, UnitPrototype::ARMY) {
+			if !has(passenger, UnitPrototype::ARMY) || has(transport, UnitPrototype::ARMY) {
 				return false;
 			}
-			let mut left = Unit::cargo_room_available(gs, t);
+			let mut left = Unit::cargo_room_available(gs, transport);
 			if left < 0 {
 				left = 0;
 			} else {
-				left = Unit::cargo_room_available(gs, t);
+				left = Unit::cargo_room_available(gs, transport);
 			}
-			let mut n = 0u32;
+			let mut cargo_count = 0u32;
 			let mut next = 0;
-			let mut slot = first_unit_at(gs, pu.x, pu.y, &mut next);
+			let mut slot = first_unit_at(gs, passenger_data.x, passenger_data.y, &mut next);
 			while slot != -1 {
-				if let Some(v) = find_unit(gs, slot)
-					&& gs.units[v].container == pu.id
+				if let Some(cargo) = find_unit(gs, slot)
+					&& gs.units[cargo].container == passenger_data.id
 				{
-					n = n
+					cargo_count = cargo_count
 						.wrapping_add(1)
-						.wrapping_add(Unit::current_cargo(gs, v) as u32);
+						.wrapping_add(Unit::current_cargo(gs, cargo) as u32);
 				}
 				let at = next;
 				slot = gs.tile_units.get(at, &mut next);
 			}
-			if left < n.wrapping_add(1) as i32 {
+			if left < cargo_count.wrapping_add(1) as i32 {
 				return false;
 			}
 		}
-		let p_class = pt.unit_class;
-		let type_or_army =
-			|u: UnitRef, ability: u32| type_or_army_has(gs, u, Unit::army_type(gs, u), ability);
-		let tt = scenario::unit_type(gs, gs.units[t].r#type);
-		let carried_class = if type_or_army(t, UnitPrototype::CARRIES_ONLY_AIRCRAFT) {
+		let p_class = passenger_type.unit_class;
+		let type_or_army = |unit_ref: UnitRef, ability: u32| {
+			type_or_army_has(gs, unit_ref, Unit::army_type(gs, unit_ref), ability)
+		};
+		let transport_type = scenario::unit_type(gs, gs.units[transport].r#type);
+		let carried_class = if type_or_army(transport, UnitPrototype::CARRIES_ONLY_AIRCRAFT) {
 			UnitPrototype::AIR
 		} else {
 			UnitPrototype::LAND
@@ -562,29 +569,32 @@ impl Unit {
 		if p_class != carried_class {
 			return false;
 		}
-		if has(t, UnitPrototype::ARMY) && pt.unit_class != tt.unit_class {
-			return false;
-		}
-		if has(t, UnitPrototype::ARMY) {
-			if Unit::attack_strength(gs, p) <= 0 {
-				return false;
-			}
-			if Unit::defence_strength(gs, p) <= 0 {
-				return false;
-			}
-		}
-		if type_or_army(t, UnitPrototype::CARRIES_ONLY_FOOT_UNITS)
-			&& (pt.unit_class != UnitPrototype::LAND || !has(p, UnitPrototype::FOOT_UNIT))
+		if has(transport, UnitPrototype::ARMY)
+			&& passenger_type.unit_class != transport_type.unit_class
 		{
 			return false;
 		}
-		if type_or_army(t, UnitPrototype::CARRIES_ONLY_TACTICAL_MISSILES)
-			&& !type_or_army(p, UnitPrototype::TACTICAL_MISSILE)
+		if has(transport, UnitPrototype::ARMY) {
+			if Unit::attack_strength(gs, passenger) <= 0 {
+				return false;
+			}
+			if Unit::defence_strength(gs, passenger) <= 0 {
+				return false;
+			}
+		}
+		if type_or_army(transport, UnitPrototype::CARRIES_ONLY_FOOT_UNITS)
+			&& (passenger_type.unit_class != UnitPrototype::LAND
+				|| !has(passenger, UnitPrototype::FOOT_UNIT))
 		{
 			return false;
 		}
-		if has(p, UnitPrototype::TACTICAL_MISSILE)
-			&& !has(t, UnitPrototype::CARRIES_ONLY_TACTICAL_MISSILES)
+		if type_or_army(transport, UnitPrototype::CARRIES_ONLY_TACTICAL_MISSILES)
+			&& !type_or_army(passenger, UnitPrototype::TACTICAL_MISSILE)
+		{
+			return false;
+		}
+		if has(passenger, UnitPrototype::TACTICAL_MISSILE)
+			&& !has(transport, UnitPrototype::CARRIES_ONLY_TACTICAL_MISSILES)
 		{
 			return false;
 		}
@@ -607,19 +617,19 @@ impl Unit {
 	}
 
 	/// Unit::canExitTransport permits unloading in place, even without moves.
-	pub(super) fn can_exit_transport(gs: &GameState, v: UnitRef, x: i32, y: i32) -> bool {
-		if gs.scenario.map.in_bounds(x, y) && !gs.units[v].is_at(x, y) {
+	pub(super) fn can_exit_transport(gs: &GameState, unit: UnitRef, x: i32, y: i32) -> bool {
+		if gs.scenario.map.in_bounds(x, y) && !gs.units[unit].is_at(x, y) {
 			let terrain = terrain_type(gs, x, y);
-			if Unit::terrain_impassable(gs, v, terrain) {
+			if Unit::terrain_impassable(gs, unit, terrain) {
 				return false;
 			}
-			if Unit::moves_left(gs, v) <= 0 {
+			if Unit::moves_left(gs, unit) <= 0 {
 				return false;
 			}
 			let holder = holder_at(gs, x, y, -1, true);
 			if holder != -1
-				&& holder != gs.units[v].owner
-				&& !Unit::can_amphibious_assault(gs, v, false)
+				&& holder != gs.units[unit].owner
+				&& !Unit::can_amphibious_assault(gs, unit, false)
 			{
 				return false;
 			}
@@ -643,16 +653,16 @@ impl Unit {
 		{
 			return false;
 		}
-		let u = &gs.units[unit];
-		if !map.in_bounds(u.x, u.y) {
+		let unit_data = &gs.units[unit];
+		if !map.in_bounds(unit_data.x, unit_data.y) {
 			return false;
 		}
 		let mut next = x;
 		let mut s = Stack { next: &mut next };
-		let mut slot = s.first(gs, map.tile_at(gs, u.x, u.y));
+		let mut slot = s.first(gs, map.tile_at(gs, unit_data.x, unit_data.y));
 		while slot != -1 {
 			if let Some(v) = find_unit(gs, slot)
-				&& gs.units[v].container == u.id
+				&& gs.units[v].container == unit_data.id
 				&& Unit::can_exit_transport(gs, v, x, y)
 			{
 				return true;
@@ -698,19 +708,19 @@ fn choose_transport(
 	let mut found = 0u32;
 	let mut first = None;
 	loop {
-		if let Some(v) = find_unit(cx.gs, slot)
-			&& cx.gs.units[v].owner == owner
-			&& Unit::can_carry(cx.gs, v, unit)
+		if let Some(other_unit) = find_unit(cx.gs, slot)
+			&& cx.gs.units[other_unit].owner == owner
+			&& Unit::can_carry(cx.gs, other_unit, unit)
 		{
 			found += 1;
 			if !ask {
-				return Some(v);
+				return Some(other_unit);
 			}
 			if found == 1 {
-				first = Some(v);
+				first = Some(other_unit);
 			}
 			if at_screen(cx) {
-				transport_choice(cx, popup, v);
+				transport_choice(cx, popup, other_unit);
 			}
 		}
 		slot = s.after(cx.gs);
@@ -732,11 +742,11 @@ fn choose_transport(
 /// parentheses the label of the space available and its free room, in the
 /// game's temporary string, as the original inlines strcat. The room's text
 /// has room for any number.
-fn transport_choice(cx: &mut Cx<'_>, popup: &mut Popup, v: UnitRef) {
+fn transport_choice(cx: &mut Cx<'_>, popup: &mut Popup, unit: UnitRef) {
 	let gs = &*cx.gs;
 	let es = &mut *cx.es;
 	es.temp_str[0] = 0;
-	let vu = &gs.units[v];
+	let vu = &gs.units[unit];
 	let vt = scenario::unit_type(gs, vu.r#type);
 	es.temp_str.append(if vu.name[0] != 0 {
 		vu.name.view()
@@ -750,9 +760,9 @@ fn transport_choice(cx: &mut Cx<'_>, popup: &mut Popup, v: UnitRef) {
 		.to_vec();
 	es.temp_str.append(&label);
 	es.temp_str.append(STR_SPACE.get());
-	let mut left = Unit::cargo_room_available(gs, v);
+	let mut left = Unit::cargo_room_available(gs, unit);
 	left = if left >= 0 {
-		Unit::cargo_room_available(gs, v)
+		Unit::cargo_room_available(gs, unit)
 	} else {
 		0
 	};

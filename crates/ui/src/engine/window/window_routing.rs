@@ -49,14 +49,14 @@ fn released_inside(cx: &mut UiCx<'_>, window: WindowId, x: i32, y: i32) -> bool 
 	if holder != Some(window) {
 		return false;
 	}
-	let w = cx.ui.windows.window(window);
-	let r = UiRect {
+	let window_data = cx.ui.windows.window(window);
+	let rect = UiRect {
 		left: 0,
 		top: 0,
-		right: (w.area_right as u32 - w.area_left as u32) as i32,
-		bottom: (w.area_bottom as u32 - w.area_top as u32) as i32,
+		right: (window_data.area_right as u32 - window_data.area_left as u32) as i32,
+		bottom: (window_data.area_bottom as u32 - window_data.area_top as u32) as i32,
 	};
-	rect_contains(x, y, &r)
+	rect_contains(x, y, &rect)
 }
 
 /// A window's sound of an event, played where it has one.
@@ -130,8 +130,8 @@ impl Window {
 	/// window's callback at +0x238, which would come first, is never set).
 	/// Each notifies its hook.
 	pub fn mouse_move_event(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32, nonclient: u32) {
-		let w = cx.ui.windows.window(id);
-		if w.flags & 0x200000 != 0 || w.style & 8 != 0 {
+		let window = cx.ui.windows.window(id);
+		if window.flags & 0x200000 != 0 || window.style & 8 != 0 {
 			return;
 		}
 		if nonclient != 0 {

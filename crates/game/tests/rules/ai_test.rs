@@ -42,32 +42,32 @@ pub fn offer() -> OfferList {
 	OfferList::default()
 }
 
-pub fn named(gs: &GameState, c: CityRef, name: &str) -> bool {
-	gs.cities[c].name.view() == name.as_bytes()
+pub fn named(gs: &GameState, city: CityRef, name: &str) -> bool {
+	gs.cities[city].name.view() == name.as_bytes()
 }
 
-pub fn city_name(gs: &GameState, c: CityRef) -> String {
-	String::from_utf8_lossy(gs.cities[c].name.view()).into_owned()
+pub fn city_name(gs: &GameState, city: CityRef) -> String {
+	String::from_utf8_lossy(gs.cities[city].name.view()).into_owned()
 }
 
-pub fn city_xy(gs: &GameState, c: CityRef) -> (i32, i32) {
-	(i32::from(gs.cities[c].x), i32::from(gs.cities[c].y))
+pub fn city_xy(gs: &GameState, city: CityRef) -> (i32, i32) {
+	(i32::from(gs.cities[city].x), i32::from(gs.cities[city].y))
 }
 
-pub fn owner(gs: &GameState, c: CityRef) -> i32 {
-	i32::from(gs.cities[c].owner)
+pub fn owner(gs: &GameState, city: CityRef) -> i32 {
+	i32::from(gs.cities[city].owner)
 }
 
-pub fn xy(gs: &GameState, u: UnitRef) -> (i32, i32) {
-	(gs.units[u].x, gs.units[u].y)
+pub fn xy(gs: &GameState, unit: UnitRef) -> (i32, i32) {
+	(gs.units[unit].x, gs.units[unit].y)
 }
 
 pub fn type_name_is(gs: &GameState, r#type: i32, name: &str) -> bool {
 	scenario::unit_type(gs, r#type).name.view() == name.as_bytes()
 }
 
-pub fn unit_named(gs: &GameState, u: UnitRef, name: &str) -> bool {
-	type_name_is(gs, gs.units[u].r#type, name)
+pub fn unit_named(gs: &GameState, unit: UnitRef, name: &str) -> bool {
+	type_name_is(gs, gs.units[unit].r#type, name)
 }
 
 pub fn neighbor(gs: &GameState, x: i32, y: i32, n: i32) -> (i32, i32) {
@@ -95,8 +95,8 @@ pub fn city_list(gs: &GameState) -> Vec<CityRef> {
 		.collect()
 }
 
-pub fn gold(gs: &GameState, p: i32) -> i32 {
-	gs.players[p as usize].gold_key + gs.players[p as usize].gold_rest
+pub fn gold(gs: &GameState, player: i32) -> i32 {
+	gs.players[player as usize].gold_key + gs.players[player as usize].gold_rest
 }
 
 /// A unit of the stock type `name` made in `port` for its owner, as the
@@ -115,8 +115,8 @@ pub fn is_ai(gs: &GameState, id: i32) -> bool {
 
 /// The first strategy bit of a unit's type, which the dispatcher follows
 /// (0x004611f0), or 20 for none.
-pub fn first_strategy(gs: &GameState, u: UnitRef) -> i32 {
-	let s = scenario::unit_type(gs, gs.units[u].r#type).ai_strategies;
+pub fn first_strategy(gs: &GameState, unit: UnitRef) -> i32 {
+	let s = scenario::unit_type(gs, gs.units[unit].r#type).ai_strategies;
 	(0..20).find(|&k| s & (1 << k) != 0).unwrap_or(20)
 }
 
@@ -132,26 +132,26 @@ pub fn world_digest(gs: &GameState) -> u32 {
 		}
 	};
 	for id in 0..=gs.unit_list.last {
-		let Some(u) = find_unit(gs, id) else {
+		let Some(unit) = find_unit(gs, id) else {
 			continue;
 		};
-		let u = &gs.units[u];
+		let unit = &gs.units[unit];
 		for v in [
 			id,
-			u.owner,
-			u.r#type,
-			u.x,
-			u.y,
-			u.orders,
-			u.damage,
-			u.moves_used,
-			u.container,
-			u.goto_x,
-			u.goto_y,
-			u.ai_target_x,
-			u.ai_target_y,
-			u.protected_unit_id,
-			u.job,
+			unit.owner,
+			unit.r#type,
+			unit.x,
+			unit.y,
+			unit.orders,
+			unit.damage,
+			unit.moves_used,
+			unit.container,
+			unit.goto_x,
+			unit.goto_y,
+			unit.ai_target_x,
+			unit.ai_target_y,
+			unit.protected_unit_id,
+			unit.job,
 		] {
 			mix(v);
 		}
@@ -160,16 +160,16 @@ pub fn world_digest(gs: &GameState) -> u32 {
 		let Some(c) = find_city(gs, id) else {
 			continue;
 		};
-		let c = &gs.cities[c];
+		let city = &gs.cities[c];
 		for v in [
 			id,
-			i32::from(c.owner),
-			c.order.r#type,
-			c.order.id,
-			c.shields,
-			c.food,
-			c.population.size,
-			c.population.specialists,
+			i32::from(city.owner),
+			city.order.r#type,
+			city.order.id,
+			city.shields,
+			city.food,
+			city.population.size,
+			city.population.specialists,
 		] {
 			mix(v);
 		}
@@ -178,16 +178,16 @@ pub fn world_digest(gs: &GameState) -> u32 {
 		if gs.game.active_players & (1 << id) == 0 {
 			continue;
 		}
-		let p = &gs.players[id as usize];
-		mix(p.gold_key + p.gold_rest);
-		mix(p.research);
-		mix(p.government);
-		mix(p.tax_rate);
-		mix(p.science_rate);
-		mix(p.luxury_rate);
-		for q in 0..Leader::COUNT as usize {
-			mix(i32::from(p.at_war[q]));
-			mix(p.treaties[q] as i32);
+		let leader = &gs.players[id as usize];
+		mix(leader.gold_key + leader.gold_rest);
+		mix(leader.research);
+		mix(leader.government);
+		mix(leader.tax_rate);
+		mix(leader.science_rate);
+		mix(leader.luxury_rate);
+		for other in 0..Leader::COUNT as usize {
+			mix(i32::from(leader.at_war[other]));
+			mix(leader.treaties[other] as i32);
 		}
 	}
 	hash

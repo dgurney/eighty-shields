@@ -79,8 +79,11 @@ fn place_own_row(cx: &mut UiCx<'_>, id: WindowId) {
 fn make_ready_buttons(cx: &mut UiCx<'_>, id: WindowId) {
 	for k in 1..8 {
 		let (button, sprites) = {
-			let s = session(cx, id);
-			(s.ready_buttons[k as usize].id, s.ready_sprites)
+			let session_data = session(cx, id);
+			(
+				session_data.ready_buttons[k as usize].id,
+				session_data.ready_sprites,
+			)
 		};
 		FlatButton::create_button(
 			cx,
@@ -114,13 +117,13 @@ impl NetSetupWindow {
 			}
 		}
 		let (background, ready, ready_marks, player_numbers, limits) = {
-			let s = session(cx, id);
+			let session_data = session(cx, id);
 			(
-				s.background,
-				s.ready_sprites,
-				s.ready_mark_sprites,
-				s.player_number_sprites,
-				s.limits_sprites,
+				session_data.background,
+				session_data.ready_sprites,
+				session_data.ready_mark_sprites,
+				session_data.player_number_sprites,
+				session_data.limits_sprites,
 			)
 		};
 		cut(cx, &surface, background, 0, 0, width, height);
@@ -191,10 +194,10 @@ impl NetSetupWindow {
 					let record = civ3_game::state::scenario::civilization(cx.gs, civ).clone();
 					record.noun(cx.es).to_vec()
 				};
-				let s = session(cx, id);
-				s.text.data_mut()[0] = 0;
-				s.text.assign(&noun);
-				let text = s.text.view().to_vec();
+				let session_data = session(cx, id);
+				session_data.text.data_mut()[0] = 0;
+				session_data.text.assign(&noun);
+				let text = session_data.text.view().to_vec();
 				add(cx, slot, &text, civ);
 				civ += 1;
 			}
@@ -393,9 +396,9 @@ impl NetSetupWindow {
 					if !fits(cx) {
 						if !fits(cx) {
 							loop {
-								let s = session(cx, id);
-								let length = s.text.size();
-								s.text.data_mut()[length - 1] = 0;
+								let session_data = session(cx, id);
+								let length = session_data.text.size();
+								session_data.text.data_mut()[length - 1] = 0;
 								if fits(cx) {
 									break;
 								}
@@ -496,13 +499,13 @@ impl NetSetupWindow {
 		EditBox::init(cx, field, 0x2c, 0x2d6, 0x376, 0x18, Some(id), 0);
 		EditBox::set_text(cx, field, Some(&mut STR_NONE.to_vec()));
 		EditBox::set_text_limit(cx, field, 0x104);
-		let f = cx.ui.windows.part_mut::<EditBox>(field);
-		f.background = 0x80007fdb_u32 as i32;
-		f.form.surface.set_text_color(0x80000000, !0, 2, 2);
-		f.frame_dark = 0x800056b2_u32 as i32;
-		f.frame_light = 0x800056b2_u32 as i32;
-		f.selected_text = 0x80000000_u32 as i32;
-		f.selected_background = 0x80005b36_u32 as i32;
+		let edit = cx.ui.windows.part_mut::<EditBox>(field);
+		edit.background = 0x80007fdb_u32 as i32;
+		edit.form.surface.set_text_color(0x80000000, !0, 2, 2);
+		edit.frame_dark = 0x800056b2_u32 as i32;
+		edit.frame_light = 0x800056b2_u32 as i32;
+		edit.selected_text = 0x80000000_u32 as i32;
+		edit.selected_background = 0x80005b36_u32 as i32;
 		dispatch::on_dialog_focus(cx, field, 1);
 		cx.ui.windows.part_mut::<EditBox>(field).padding = 4;
 		set_font(cx, field, 0x10);
@@ -510,8 +513,8 @@ impl NetSetupWindow {
 		dispatch::redraw(cx, field);
 		// The messages' and the rules' scroll bars.
 		let (messages_bar, rules_bar) = {
-			let s = session(cx, id);
-			(s.messages_bar.id, s.rules_bar.id)
+			let session_data = session(cx, id);
+			(session_data.messages_bar.id, session_data.rules_bar.id)
 		};
 		ScrollBar::create(cx, messages_bar, 0x3d0, 0x260, 0x16, 0x5e, Some(id), 0, 0);
 		dispatch::hide(cx, messages_bar);
@@ -525,19 +528,19 @@ impl NetSetupWindow {
 			session(cx, id).owes_files[k as usize] = 0;
 			cx.ui.net.record_mut(k).player = k as i32;
 		}
-		let s = session(cx, id);
+		let session_data = session(cx, id);
 		for k in 0..NetSetupWindow::MESSAGES_COUNT as usize {
-			s.messages[k].data_mut()[0] = 0;
-			s.message_colors[k] = 0;
-			s.message_lines[k] = -1;
+			session_data.messages[k].data_mut()[0] = 0;
+			session_data.message_colors[k] = 0;
+			session_data.message_lines[k] = -1;
 		}
-		s.open_picker_id = -1;
-		s.countdown_began = -1;
-		s.first_message = 0;
-		s.last_message = 0;
-		s.messages_scroll = 0;
+		session_data.open_picker_id = -1;
+		session_data.countdown_began = -1;
+		session_data.first_message = 0;
+		session_data.last_message = 0;
+		session_data.messages_scroll = 0;
 		// Game* Limits, below the settings.
-		let (limits, sprites) = (s.limits_button.id, s.limits_sprites);
+		let (limits, sprites) = (session_data.limits_button.id, session_data.limits_sprites);
 		let (w, h) = {
 			let image = &cx.es.sprites[sprites[0].0];
 			(image.width, image.height)
@@ -594,8 +597,8 @@ impl NetSetupWindow {
 				ConnectionWindow::show_ip(cx, joining, name.view(), connect.view())
 			} else {
 				let (name, flag) = {
-					let s = session(cx, id);
-					(s.session_name, s.session_name_flag)
+					let session_data = session(cx, id);
+					(session_data.session_name, session_data.session_name_flag)
 				};
 				ConnectionWindow::run_address(cx, joining, name.view(), flag as u32)
 			};

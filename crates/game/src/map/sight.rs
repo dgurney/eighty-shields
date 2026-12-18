@@ -58,17 +58,17 @@ fn remember(gs: &mut GameState, player: i32, x: i32, y: i32) {
 	remember_overlays(gs, id, t);
 }
 
-fn remember_overlays(gs: &mut GameState, id: i32, t: TileRef) {
-	let overlays = gs.tiles[t].overlays(0) as u8;
-	gs.tiles[t].seen_overlays[(id as u32 & 0xff) as usize] = overlays;
+fn remember_overlays(gs: &mut GameState, id: i32, tile: TileRef) {
+	let overlays = gs.tiles[tile].overlays(0) as u8;
+	gs.tiles[tile].seen_overlays[(id as u32 & 0xff) as usize] = overlays;
 }
 
-fn discover(gs: &mut GameState, player: i32, t: TileRef) -> bool {
+fn discover(gs: &mut GameState, player: i32, tile: TileRef) -> bool {
 	let mask = bit(id_of(gs, player));
-	if gs.tiles[t].explored & mask != 0 {
+	if gs.tiles[tile].explored & mask != 0 {
 		return false;
 	}
-	gs.tiles[t].explored |= mask;
+	gs.tiles[tile].explored |= mask;
 	gs.players[player as usize].tiles_discovered += 1;
 	true
 }
@@ -93,21 +93,21 @@ fn unsee(cx: &mut Cx<'_>, player: i32, x: i32, y: i32, word: Word) {
 	remember(cx.gs, player, x, y);
 }
 
-fn by_units(t: &mut Tile) -> &mut u32 {
-	&mut t.visible[0]
+fn by_units(tile: &mut Tile) -> &mut u32 {
+	&mut tile.visible[0]
 }
-fn by_buildings(t: &mut Tile) -> &mut u32 {
-	&mut t.visible[1]
+fn by_buildings(tile: &mut Tile) -> &mut u32 {
+	&mut tile.visible[1]
 }
-fn by_territory(t: &mut Tile) -> &mut u32 {
-	&mut t.visible[2]
+fn by_territory(tile: &mut Tile) -> &mut u32 {
+	&mut tile.visible[2]
 }
-fn by_air_recon(t: &mut Tile) -> &mut u32 {
-	&mut t.visible_by_recon
+fn by_air_recon(tile: &mut Tile) -> &mut u32 {
+	&mut tile.visible_by_recon
 }
 
-fn owns_building(gs: &GameState, player: i32, t: &Tile) -> bool {
-	t.satellite_owner(gs) == id_of(gs, player)
+fn owns_building(gs: &GameState, player: i32, tile: &Tile) -> bool {
+	tile.satellite_owner(gs) == id_of(gs, player)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -137,12 +137,12 @@ fn step(map: &Civ3World, from: Place, d: i32) -> Place {
 	Place { x, y }
 }
 
-fn on_map(map: &Civ3World, p: Place) -> bool {
-	p.x >= 0 && p.x < map.width && p.y >= 0 && p.y < map.height
+fn on_map(map: &Civ3World, place: Place) -> bool {
+	place.x >= 0 && place.x < map.width && place.y >= 0 && place.y < map.height
 }
 
-fn terrain(gs: &GameState, p: Place) -> i32 {
-	gs.tiles[gs.scenario.map.tile_xy(p.x, p.y)].terrain_type()
+fn terrain(gs: &GameState, place: Place) -> i32 {
+	gs.tiles[gs.scenario.map.tile_xy(place.x, place.y)].terrain_type()
 }
 
 impl Leader {
@@ -175,19 +175,19 @@ impl Leader {
 
 	/// An off-screen map exchange has no redraws or discovery music,
 	/// but it updates the improvements even on previously explored tiles.
-	pub(crate) fn reveal_off_screen(gs: &mut GameState, player: i32, t: TileRef) {
-		discover(gs, player, t);
-		remember_overlays(gs, id_of(gs, player), t);
+	pub(crate) fn reveal_off_screen(gs: &mut GameState, player: i32, tile: TileRef) {
+		discover(gs, player, tile);
+		remember_overlays(gs, id_of(gs, player), tile);
 	}
 
 	/// When both writes would be redundant and there is no redraw,
 	/// losing this unit's sight cannot depend on other nearby units.
 	pub(crate) fn already_unseen_by_units(cx: &Cx<'_>, player: i32, x: i32, y: i32) -> bool {
 		let id = id_of(cx.gs, player);
-		let t = &cx.gs.tiles[map::tile_at(cx.gs, x, y)];
+		let tile = &cx.gs.tiles[map::tile_at(cx.gs, x, y)];
 		id != cx.ui.screen_player()
-			&& t.visible[0] & bit(id) == 0
-			&& t.seen_overlays[(id as u32 & 0xff) as usize] == t.overlays(0) as u8
+			&& tile.visible[0] & bit(id) == 0
+			&& tile.seen_overlays[(id as u32 & 0xff) as usize] == tile.overlays(0) as u8
 	}
 
 	pub fn see_by_units(cx: &mut Cx<'_>, player: i32, x: i32, y: i32) {
@@ -250,19 +250,21 @@ impl Leader {
 			if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
 				continue;
 			}
-			let t = &gs.tiles[map::tile_at(gs, nx, ny)];
-			if n < WITHIN_2 && t.has_radar(0) && owns_building(gs, player, t) {
+			let tile = &gs.tiles[map::tile_at(gs, nx, ny)];
+			if n < WITHIN_2 && tile.has_radar(0) && owns_building(gs, player, tile) {
 				return true;
 			}
 			if radar_only {
 				continue;
 			}
-			if n < WITHIN_1 && (t.has_colony() || t.has_airfield(0)) && owns_building(gs, player, t)
+			if n < WITHIN_1
+				&& (tile.has_colony() || tile.has_airfield(0))
+				&& owns_building(gs, player, tile)
 			{
 				return true;
 			}
-			if t.has_outpost(0) && owns_building(gs, player, t) {
-				if t.terrain_type() == MOUNTAINS {
+			if tile.has_outpost(0) && owns_building(gs, player, tile) {
+				if tile.terrain_type() == MOUNTAINS {
 					if n < WITHIN_3 {
 						return true;
 					}
@@ -279,10 +281,10 @@ impl Leader {
 	pub fn spot_all_units(cx: &mut Cx<'_>, player: i32) {
 		let mut i = 0;
 		while i <= cx.gs.unit_list.last {
-			if let Some(u) = find_unit(&cx.gs.unit_list, i)
-				&& cx.gs.units[u].owner == id_of(cx.gs, player)
+			if let Some(unit) = find_unit(&cx.gs.unit_list, i)
+				&& cx.gs.units[unit].owner == id_of(cx.gs, player)
 			{
-				Unit::spot_all(cx, u, false, false, false);
+				Unit::spot_all(cx, unit, false, false, false);
 			}
 			i += 1;
 		}

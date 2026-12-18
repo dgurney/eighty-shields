@@ -88,18 +88,18 @@ impl TileCalls for AsBase<'_> {
 }
 
 /// A has_ method of the overlays: a bit of overlays(player).
-fn overlay_bit(t: &Tile, player: u32, bit: u32) -> bool {
-	t.overlays(player) & bit != 0
+fn overlay_bit(tile: &Tile, player: u32, bit: u32) -> bool {
+	tile.overlays(player) & bit != 0
 }
-fn feature_bit(t: &Tile, bit: u32) -> bool {
-	t.features() & bit != 0
+fn feature_bit(tile: &Tile, bit: u32) -> bool {
+	tile.features() & bit != 0
 }
 
-fn put_flags<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, kind: usize, mask: u32) {
-	c.set_flags(t, kind as i32, mask, NOWHERE, NOWHERE);
+fn put_flags<C: TileCalls + ?Sized>(c: &mut C, tile: TileRef, kind: usize, mask: u32) {
+	c.set_flags(tile, kind as i32, mask, NOWHERE, NOWHERE);
 }
-fn drop_flags<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, kind: usize, mask: u32) {
-	c.clear_flags(t, kind as i32, mask, NOWHERE, NOWHERE);
+fn drop_flags<C: TileCalls + ?Sized>(c: &mut C, tile: TileRef, kind: usize, mask: u32) {
+	c.clear_flags(tile, kind as i32, mask, NOWHERE, NOWHERE);
 }
 
 /// The trade network told of a road's change at (x, y) [guess: it updates
@@ -109,8 +109,8 @@ fn road_changed(cx: &mut Cx<'_>, x: i32, y: i32) {
 }
 
 /// The city whose area the tile is in, recomputed, and its method 0x38.
-fn recompute_area(gs: &mut GameState, t: TileRef) {
-	let Some(city) = find_city(gs, i32::from(gs.tiles[t].city_area)) else {
+fn recompute_area(gs: &mut GameState, tile: TileRef) {
+	let Some(city) = find_city(gs, i32::from(gs.tiles[tile].city_area)) else {
 		return;
 	};
 	City::city_yield(gs, city);
@@ -133,15 +133,15 @@ fn satellite_owner_in(
 /// terrain. A tile's terrain is one of the scenario's records: the BIQ's
 /// and the save's tile readers refuse others, and the setters take the
 /// game's own types.
-fn terrain_record<'a>(gs: &'a GameState, t: &Tile) -> &'a TerrainInfo {
+fn terrain_record<'a>(gs: &'a GameState, tile: &Tile) -> &'a TerrainInfo {
 	let lookup = gs.scenario.map.capture_scenario_record();
-	let record = lookup.index(gs, TerrainInfo::TAG, t.terrain_type());
+	let record = lookup.index(gs, TerrainInfo::TAG, tile.terrain_type());
 	crate::state::scenario::terrain(gs, record.expect("the map's record lookup's terrain"))
 }
 
-fn or_base(t: &Tile, r#type: i32) -> i32 {
+fn or_base(tile: &Tile, r#type: i32) -> i32 {
 	if r#type == Tile::ANY {
-		t.base_terrain()
+		tile.base_terrain()
 	} else {
 		r#type
 	}
@@ -153,12 +153,12 @@ fn or_base(t: &Tile, r#type: i32) -> i32 {
 /// terrain_record's.
 fn terrain_value(
 	gs: &GameState,
-	t: &Tile,
+	tile: &Tile,
 	plain: fn(&TerrainInfo) -> i32,
 	landmark: fn(&TerrainInfo) -> i32,
 ) -> i32 {
-	let is_landmark = t.is_landmark() != 0;
-	let rec = crate::state::scenario::terrain(gs, t.terrain_type());
+	let is_landmark = tile.is_landmark() != 0;
+	let rec = crate::state::scenario::terrain(gs, tile.terrain_type());
 	if is_landmark {
 		landmark(rec)
 	} else {
@@ -168,18 +168,18 @@ fn terrain_value(
 
 // The base's methods that reach the flag slots, by where those go.
 
-pub(crate) fn set_land_base_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
-	drop_flags(c, t, Tile::TERRAIN, BASE_BITS);
+pub(crate) fn set_land_base_in<C: TileCalls + ?Sized>(c: &mut C, tile: TileRef, r#type: i32) {
+	drop_flags(c, tile, Tile::TERRAIN, BASE_BITS);
 	let base = if r#type < Tile::FLOOD_PLAIN {
 		(r#type as u32) << BASE_SHIFT
 	} else {
 		(Tile::GRASSLAND as u32) << BASE_SHIFT
 	};
-	put_flags(c, t, Tile::TERRAIN, base);
+	put_flags(c, tile, Tile::TERRAIN, base);
 }
 
-pub(crate) fn set_water_base_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
-	drop_flags(c, t, Tile::TERRAIN, BASE_BITS);
+pub(crate) fn set_water_base_in<C: TileCalls + ?Sized>(c: &mut C, tile: TileRef, r#type: i32) {
+	drop_flags(c, tile, Tile::TERRAIN, BASE_BITS);
 	let base = if r#type < Tile::COAST {
 		Tile::COAST
 	} else if r#type >= Tile::ANY {
@@ -187,20 +187,20 @@ pub(crate) fn set_water_base_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#
 	} else {
 		r#type
 	};
-	put_flags(c, t, Tile::TERRAIN, (base as u32) << BASE_SHIFT);
+	put_flags(c, tile, Tile::TERRAIN, (base as u32) << BASE_SHIFT);
 }
 
-pub(crate) fn set_terrain_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
-	drop_flags(c, t, Tile::TERRAIN, TYPE_BITS);
-	let r#type = or_base(&c.gs().tiles[t], r#type);
-	put_flags(c, t, Tile::TERRAIN, (r#type as u32) << TYPE_SHIFT);
+pub(crate) fn set_terrain_in<C: TileCalls + ?Sized>(c: &mut C, tile: TileRef, r#type: i32) {
+	drop_flags(c, tile, Tile::TERRAIN, TYPE_BITS);
+	let r#type = or_base(&c.gs().tiles[tile], r#type);
+	put_flags(c, tile, Tile::TERRAIN, (r#type as u32) << TYPE_SHIFT);
 }
 
-fn reset_river_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef) {
-	c.gs().tiles[t].rivers = 0;
-	drop_flags(c, t, Tile::FEATURES, RIVER_FEATURES);
-	if c.gs().tiles[t].terrain_type() == Tile::FLOOD_PLAIN {
-		set_terrain_in(c, t, Tile::DESERT);
+fn reset_river_in<C: TileCalls + ?Sized>(c: &mut C, tile: TileRef) {
+	c.gs().tiles[tile].rivers = 0;
+	drop_flags(c, tile, Tile::FEATURES, RIVER_FEATURES);
+	if c.gs().tiles[tile].terrain_type() == Tile::FLOOD_PLAIN {
+		set_terrain_in(c, tile, Tile::DESERT);
 	}
 }
 
@@ -209,19 +209,19 @@ fn reset_river_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef) {
 /// a land base other than desert and the others are on grassland; water is
 /// on its own base. The base map's call to tell its display of the change
 /// does nothing.
-pub(crate) fn base_change_terrain_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
-	if r#type == Tile::DESERT && c.gs().tiles[t].has_river() {
-		set_terrain_in(c, t, Tile::FLOOD_PLAIN);
-		set_land_base_in(c, t, r#type);
+pub(crate) fn base_change_terrain_in<C: TileCalls + ?Sized>(c: &mut C, tile: TileRef, r#type: i32) {
+	if r#type == Tile::DESERT && c.gs().tiles[tile].has_river() {
+		set_terrain_in(c, tile, Tile::FLOOD_PLAIN);
+		set_land_base_in(c, tile, r#type);
 	} else {
-		set_terrain_in(c, t, r#type);
+		set_terrain_in(c, tile, r#type);
 		if r#type < Tile::FLOOD_PLAIN {
-			set_land_base_in(c, t, r#type);
+			set_land_base_in(c, tile, r#type);
 		} else if r#type < Tile::COAST {
 			if r#type == Tile::FOREST {
-				let base = c.gs().tiles[t].base_terrain();
+				let base = c.gs().tiles[tile].base_terrain();
 				if base >= Tile::COAST || base == Tile::DESERT {
-					set_land_base_in(c, t, Tile::GRASSLAND);
+					set_land_base_in(c, tile, Tile::GRASSLAND);
 				}
 			} else {
 				let base = if r#type == Tile::FLOOD_PLAIN {
@@ -229,10 +229,10 @@ pub(crate) fn base_change_terrain_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRe
 				} else {
 					Tile::GRASSLAND
 				};
-				set_land_base_in(c, t, base);
+				set_land_base_in(c, tile, base);
 			}
 		} else {
-			set_water_base_in(c, t, r#type);
+			set_water_base_in(c, tile, r#type);
 		}
 	}
 }
@@ -241,36 +241,36 @@ pub(crate) fn base_change_terrain_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRe
 /// marsh, each test of the type it has after the one before.
 pub(crate) fn convert_old_bit_data_in<C: TileCalls + ?Sized>(
 	c: &mut C,
-	t: TileRef,
+	tile: TileRef,
 	old_format: bool,
 ) {
-	let version = c.gs().tiles[t].version;
+	let version = c.gs().tiles[tile].version;
 	if version < 5 {
-		c.gs().tiles[t].volcano_state = 0;
+		c.gs().tiles[tile].volcano_state = 0;
 	}
 	if old_format || version < 4 {
-		let old = c.gs().tiles[t].old_flags;
-		c.gs().tiles[t].flags[Tile::OVERLAYS] = old & 0xE000_00FF;
-		c.gs().tiles[t].flags[Tile::TERRAIN] = old & 0x0000_FF00;
+		let old = c.gs().tiles[tile].old_flags;
+		c.gs().tiles[tile].flags[Tile::OVERLAYS] = old & 0xE000_00FF;
+		c.gs().tiles[tile].flags[Tile::TERRAIN] = old & 0x0000_FF00;
 		if old_format {
-			c.gs().tiles[t].flags[Tile::FEATURES] = old & 0x5FFF_0000;
-			if c.gs().tiles[t].terrain_type() == Tile::COAST {
-				set_water_base_in(c, t, Tile::OCEAN);
-				set_terrain_in(c, t, Tile::OCEAN);
+			c.gs().tiles[tile].flags[Tile::FEATURES] = old & 0x5FFF_0000;
+			if c.gs().tiles[tile].terrain_type() == Tile::COAST {
+				set_water_base_in(c, tile, Tile::OCEAN);
+				set_terrain_in(c, tile, Tile::OCEAN);
 			}
-			if c.gs().tiles[t].terrain_type() == Tile::VOLCANO {
-				set_water_base_in(c, t, Tile::SEA);
-				set_terrain_in(c, t, Tile::SEA);
+			if c.gs().tiles[tile].terrain_type() == Tile::VOLCANO {
+				set_water_base_in(c, tile, Tile::SEA);
+				set_terrain_in(c, tile, Tile::SEA);
 			}
-			if c.gs().tiles[t].terrain_type() == Tile::MARSH {
-				set_water_base_in(c, t, Tile::GRASSLAND);
-				set_terrain_in(c, t, Tile::COAST);
+			if c.gs().tiles[tile].terrain_type() == Tile::MARSH {
+				set_water_base_in(c, tile, Tile::GRASSLAND);
+				set_terrain_in(c, tile, Tile::COAST);
 			}
 		} else {
-			c.gs().tiles[t].flags[Tile::FEATURES] = old & 0x5FFF_8000;
+			c.gs().tiles[tile].flags[Tile::FEATURES] = old & 0x5FFF_8000;
 		}
 	}
-	c.gs().tiles[t].version = Tile::CURRENT_VERSION;
+	c.gs().tiles[tile].version = Tile::CURRENT_VERSION;
 }
 
 impl Tile {
@@ -281,9 +281,9 @@ impl Tile {
 
 	/// The rivers' bits of `mask` cleared, and reset_river once none is left.
 	pub fn clear_rivers(cx: &mut Cx<'_>, tile: TileRef, mask: u8) {
-		let t = &mut cx.gs.tiles[tile];
-		t.rivers &= !mask;
-		if t.rivers == 0 {
+		let tile_data = &mut cx.gs.tiles[tile];
+		tile_data.rivers &= !mask;
+		if tile_data.rivers == 0 {
 			Tile::reset_river(cx, tile);
 		}
 	}
@@ -294,9 +294,9 @@ impl Tile {
 
 	/// Rivers added, and a desert made a flood plain.
 	pub fn add_rivers(cx: &mut Cx<'_>, tile: TileRef, mask: u8) {
-		let t = &mut cx.gs.tiles[tile];
-		t.rivers |= mask;
-		if t.terrain_type() == Tile::DESERT {
+		let tile_data = &mut cx.gs.tiles[tile];
+		tile_data.rivers |= mask;
+		if tile_data.terrain_type() == Tile::DESERT {
 			Tile::set_terrain(cx, tile, Tile::FLOOD_PLAIN);
 		}
 	}
@@ -515,8 +515,8 @@ impl Tile {
 	/// Setting an overlay sets or clears those it goes with or excludes.
 	/// `kind` is one of the three flags', as base_clear_flags's.
 	pub fn base_set_flags(gs: &mut GameState, tile: TileRef, kind: i32, mask: u32) {
-		let t = &mut gs.tiles[tile];
-		let f = &mut t.flags[kind as usize];
+		let tile_data = &mut gs.tiles[tile];
+		let f = &mut tile_data.flags[kind as usize];
 		*f |= mask;
 		if kind != Tile::OVERLAYS as i32 {
 			return;
@@ -546,10 +546,10 @@ impl Tile {
 			if let Some(camps) = &mut gs.upkeep_camps {
 				camps.take();
 			}
-			t.ruins = 0;
+			tile_data.ruins = 0;
 		}
 		if mask & Tile::GOODY_HUT != 0 {
-			t.ruins = 0;
+			tile_data.ruins = 0;
 		}
 	}
 
@@ -710,10 +710,10 @@ impl Tile {
 		}
 		for n in 1..CITY_AREA_TILES {
 			let (dx, dy) = map::neighbor_offset(n);
-			let m = &cx.gs.scenario.map;
-			let nx = m.wrap_x(dx + x);
-			let ny = m.wrap_y(dy + y);
-			if !m.in_bounds(nx, ny) {
+			let map = &cx.gs.scenario.map;
+			let nx = map.wrap_x(dx + x);
+			let ny = map.wrap_y(dy + y);
+			if !map.in_bounds(nx, ny) {
 				continue;
 			}
 			let Some(city) = map::city_at(cx.gs, nx, ny) else {
@@ -859,9 +859,9 @@ impl Tile {
 		}
 		for n in 0..REDRAWN_TILES {
 			let (dx, dy) = map::neighbor_offset(n);
-			let m = &gs.scenario.map;
-			let (nx, ny) = (m.wrap_x(dx + x), m.wrap_y(dy + y));
-			if m.in_bounds(nx, ny) {
+			let map = &gs.scenario.map;
+			let (nx, ny) = (map.wrap_x(dx + x), map.wrap_y(dy + y));
+			if map.in_bounds(nx, ny) {
 				Civ3World::refresh_tile(gs, nx, ny);
 			}
 		}

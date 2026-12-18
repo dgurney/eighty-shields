@@ -372,18 +372,18 @@ fn power_ranking_scores_units_culture_and_treasury() {
 	gs.players[2].unit_type_counts = Some(vec![0, 2, 1]);
 	gs.players[3].unit_type_counts = Some(vec![0, 0, 0]);
 
-	let p = &mut gs.players[1];
-	p.city_count = 1;
-	p.gold_key = 99;
-	p.gold_rest = 1;
-	p.culture.per_turn = -5;
-	p.tech_count = 2;
-	let p = &mut gs.players[2];
-	p.city_count = 2;
-	p.gold_key = -100;
-	p.gold_rest = 50;
-	p.culture.per_turn = 10;
-	p.tech_count = 1;
+	let leader = &mut gs.players[1];
+	leader.city_count = 1;
+	leader.gold_key = 99;
+	leader.gold_rest = 1;
+	leader.culture.per_turn = -5;
+	leader.tech_count = 2;
+	let leader = &mut gs.players[2];
+	leader.city_count = 2;
+	leader.gold_key = -100;
+	leader.gold_rest = 50;
+	leader.culture.per_turn = 10;
+	leader.tech_count = 1;
 	gs.players[3].gold_key = 7;
 
 	let nuclear = gs.units.insert(Unit::default());
@@ -457,30 +457,30 @@ fn forget<H: ListItem>(list: &mut TrashArray<H>) {
 fn generated_dates() {
 	let mut es = Box::new(EngineState::new());
 	let gs = &mut GameState::new(&mut es);
-	let mut r = Lcg::new(0x1357_9bdf);
+	let mut rng = Lcg::new(0x1357_9bdf);
 	let mut actual = String::new();
 	for case in 0..300 {
 		let setup = &mut gs.scenario.game_setup;
-		setup.start_year = (r.next() % 8000) as i32 - 4000;
-		setup.start_month = (r.next() % 14) as i32;
-		setup.start_week = (r.next() % 54) as i32;
-		setup.base_time_unit = (r.next() % 4) as i32;
+		setup.start_year = (rng.next() % 8000) as i32 - 4000;
+		setup.start_month = (rng.next() % 14) as i32;
+		setup.start_week = (rng.next() % 54) as i32;
+		setup.base_time_unit = (rng.next() % 4) as i32;
 		for (turns, units) in setup
 			.turns_per_timescale_part
 			.iter_mut()
 			.zip(&mut setup.time_units_per_turn)
 		{
-			*turns = (r.next() % 120) as i32;
-			*units = (r.next() % 60) as i32;
+			*turns = (rng.next() % 120) as i32;
+			*units = (rng.next() % 60) as i32;
 		}
-		let mut d = GameDate::new(gs, BlockOwner::Frame, 0);
-		d.unit = (r.next() % 4) as i32;
-		let turn = (r.next() % 1200) as i32 - 100;
-		d.set_turn(gs, turn);
+		let mut date = GameDate::new(gs, BlockOwner::Frame, 0);
+		date.unit = (rng.next() % 4) as i32;
+		let turn = (rng.next() % 1200) as i32 - 100;
+		date.set_turn(gs, turn);
 		writeln!(
 			actual,
 			"case={case} unit={} turn={turn} year={} month={} week={}",
-			d.unit, d.year, d.month, d.week
+			date.unit, date.year, date.month, date.week
 		)
 		.unwrap();
 	}
@@ -495,15 +495,15 @@ fn generated_dates() {
 fn generated_lessons() {
 	let mut es = Box::new(EngineState::new());
 	let gs = &mut GameState::new(&mut es);
-	let mut r = Lcg::new(0x9bb5_d96f);
+	let mut rng = Lcg::new(0x9bb5_d96f);
 	let mut actual = String::new();
 	for case in 0..400 {
 		for given in &mut gs.tutorial.given {
-			*given = i32::from(r.next().is_multiple_of(5));
+			*given = i32::from(rng.next().is_multiple_of(5));
 		}
 		let mut site = [0i32; 11];
 		for v in &mut site {
-			*v = (r.next() % 7) as i32;
+			*v = (rng.next() % 7) as i32;
 		}
 		let (lesson, other) = gs.tutorial.best_build_conditions(&site);
 		writeln!(
@@ -515,7 +515,7 @@ fn generated_lessons() {
 	gs.scenario.unit_types_resize(25);
 	for t in gs.scenario.unit_types.as_mut().unwrap() {
 		for required in &mut t.required_resources {
-			*required = (r.next() % 12) as i32 - 1;
+			*required = (rng.next() % 12) as i32 - 1;
 		}
 	}
 	for g in -2..13 {
@@ -537,63 +537,63 @@ fn generated_lessons() {
 fn generated_rankings() {
 	let mut es = Box::new(EngineState::new());
 	let gs = &mut GameState::new(&mut es);
-	let mut r = Lcg::new(0x2242_1ea2);
+	let mut rng = Lcg::new(0x2242_1ea2);
 	let mut actual = String::new();
 	gs.scenario.resource_count = 0;
 	gs.scenario.building_count = 0;
 	let types = 18;
 	gs.scenario.unit_types_resize(types);
 	for u in gs.scenario.unit_types.as_mut().unwrap() {
-		u.unit_class = (r.next() % 5) as i32 - 1;
-		u.attack = (r.next() % 30) as i32;
-		u.defence = (r.next() % 30) as i32;
-		u.bombard_strength = (r.next() % 20) as i32;
-		u.abilities = r.next() & 0x10;
+		u.unit_class = (rng.next() % 5) as i32 - 1;
+		u.attack = (rng.next() % 30) as i32;
+		u.defence = (rng.next() % 30) as i32;
+		u.bombard_strength = (rng.next() % 20) as i32;
+		u.abilities = rng.next() & 0x10;
 	}
 	for case in 0..6 {
-		gs.game.active_players = (r.next() << 8 ^ r.next()) | 1;
+		gs.game.active_players = (rng.next() << 8 ^ rng.next()) | 1;
 		for (p, pl) in gs.players.iter_mut().enumerate() {
 			pl.id = p as i32;
-			pl.city_count = (r.next() % 12) as i32;
-			pl.gold_key = (r.next() % 2000) as i32 - 100;
-			pl.gold_rest = (r.next() % 50) as i32;
-			pl.culture.per_turn = (r.next() % 200) as i32 - 20;
-			pl.tech_count = (r.next() % 60) as i32;
-			pl.power_rank = r.next() as i32;
-			pl.power = r.next() as i32;
+			pl.city_count = (rng.next() % 12) as i32;
+			pl.gold_key = (rng.next() % 2000) as i32 - 100;
+			pl.gold_rest = (rng.next() % 50) as i32;
+			pl.culture.per_turn = (rng.next() % 200) as i32 - 20;
+			pl.tech_count = (rng.next() % 60) as i32;
+			pl.power_rank = rng.next() as i32;
+			pl.power = rng.next() as i32;
 			let counts = pl
 				.unit_type_counts
 				.get_or_insert_with(|| vec![0; types as usize]);
 			for c in counts.iter_mut() {
-				*c = (r.next() % 4) as i16;
+				*c = (rng.next() % 4) as i16;
 			}
 		}
-		let cities = (r.next() % 40) as i32;
+		let cities = (rng.next() % 40) as i32;
 		for i in 0..cities {
-			if r.next().is_multiple_of(5) {
+			if rng.next().is_multiple_of(5) {
 				continue;
 			}
 			let city = gs.cities.insert(City::default());
-			let c = &mut gs.cities[city];
-			c.owner = (r.next() % 32) as u8;
-			c.status = r.next();
-			c.culture_income = (r.next() % 6) as i32;
-			for culture in &mut c.culture {
-				*culture = (r.next() % 50) as i32;
+			let city_data = &mut gs.cities[city];
+			city_data.owner = (rng.next() % 32) as u8;
+			city_data.status = rng.next();
+			city_data.culture_income = (rng.next() % 6) as i32;
+			for culture in &mut city_data.culture {
+				*culture = (rng.next() % 50) as i32;
 			}
 			gs.city_list.put(&mut gs.deferred_deletions, i, city);
 		}
-		let units = (r.next() % 60) as i32;
+		let units = (rng.next() % 60) as i32;
 		for i in 0..units {
-			if r.next().is_multiple_of(6) {
+			if rng.next().is_multiple_of(6) {
 				continue;
 			}
 			let unit = gs.units.insert(Unit::default());
-			let u = &mut gs.units[unit];
-			u.owner = (r.next() % 32) as i32;
-			u.r#type = (r.next() % types as u32) as i32;
-			u.x = -1;
-			u.y = -1;
+			let unit_data = &mut gs.units[unit];
+			unit_data.owner = (rng.next() % 32) as i32;
+			unit_data.r#type = (rng.next() % types as u32) as i32;
+			unit_data.x = -1;
+			unit_data.y = -1;
 			gs.unit_list.put(&mut gs.deferred_deletions, i, unit);
 		}
 		cultural_center_upkeep(gs);

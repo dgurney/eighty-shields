@@ -129,32 +129,32 @@ mod tests {
 		text_change_case(&mut lower, 1);
 		assert_eq!(&lower, b"Hello\0");
 
-		let mut o = String::new();
+		let mut output = String::new();
 		for descending in [false, true] {
 			let mut indices = [0u32, 1, 2, 3, 4, 5, 6];
 			let mut values = [3, -1, 7, 3, 0, 7, -5];
 			let last = sort_by_values(7, &mut indices, &mut values, descending);
-			write!(o, "sort {}: {last:#x}", u8::from(descending)).unwrap();
+			write!(output, "sort {}: {last:#x}", u8::from(descending)).unwrap();
 			for (index, value) in indices.iter().zip(values) {
-				write!(o, " {index}:{value}").unwrap();
+				write!(output, " {index}:{value}").unwrap();
 			}
-			writeln!(o).unwrap();
+			writeln!(output).unwrap();
 		}
 		let (mut one_index, mut one_value) = ([4u32], [9]);
 		writeln!(
-			o,
+			output,
 			"sort one: {:#x}",
 			sort_by_values(1, &mut one_index, &mut one_value, false)
 		)
 		.unwrap();
 		writeln!(
-			o,
+			output,
 			"sort none: {:#x}",
 			sort_by_values(0, &mut one_index, &mut one_value, true)
 		)
 		.unwrap();
 		assert_eq!(
-			o,
+			output,
 			"sort 0: 0xfffffffa 6:-5 1:-1 4:0 3:3 0:3 5:7 2:7\n\
 			sort 1: 0xfffffffa 5:7 2:7 3:3 0:3 4:0 1:-1 6:-5\n\
 			sort one: 0x8\nsort none: 0x7ffffffe\n"

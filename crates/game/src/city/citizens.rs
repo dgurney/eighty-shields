@@ -17,17 +17,17 @@ pub(crate) fn count_if(gs: &GameState, city: CityRef, counts: impl Fn(&Citizen) 
 
 const PERCENT: i32 = 100;
 
-fn culture_total(gs: &GameState, p: i32) -> i32 {
-	player(gs, p as u32).culture.total
+fn culture_total(gs: &GameState, player_slot: i32) -> i32 {
+	player(gs, player_slot as u32).culture.total
 }
 
 /// The player of the citizen's nation, or none where no player plays it.
-fn nation(gs: &GameState, z: CitizenRef) -> Option<i32> {
-	nation_of(gs, gs.citizens[z].race)
+fn nation(gs: &GameState, citizen: CitizenRef) -> Option<i32> {
+	nation_of(gs, gs.citizens[citizen].race)
 }
 
-fn owner_of(gs: &GameState, z: CitizenRef) -> i32 {
-	let id = gs.citizens[z].city_id;
+fn owner_of(gs: &GameState, citizen: CitizenRef) -> i32 {
+	let id = gs.citizens[citizen].city_id;
 	let city = gs.city_list.object(id).unwrap_or_else(|| {
 		civ3_core::log::fatal(format_args!(
 			"a citizen of city {id}, which is not in the list"

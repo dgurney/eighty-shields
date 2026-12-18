@@ -130,8 +130,8 @@ const JOB_ADDS: [Kinds; 5] = [
 	k(0x2, 0x182),
 ];
 
-fn happy(b: &Building) -> bool {
-	b.happy > 0 || b.happy_all_cities > 0
+fn happy(building: &Building) -> bool {
+	building.happy > 0 || building.happy_all_cities > 0
 }
 
 impl Game {
@@ -140,8 +140,11 @@ impl Game {
 	/// in every city or on the continent.
 	/// GameAI::AI_facGovFlags.
 	pub fn building_governor_flags(gs: &GameState, building: i32, often: bool) -> i32 {
-		let b = scenario::building(gs, building);
-		let (every, continent) = (b.gain_in_every_city, b.gain_on_continent);
+		let improvement = scenario::building(gs, building);
+		let (every, continent) = (
+			improvement.gain_in_every_city,
+			improvement.gain_on_continent,
+		);
 		let mut k = if every != -1 {
 			Game::building_governor_flags(gs, every, often)
 		} else {
@@ -150,31 +153,33 @@ impl Game {
 		if continent != -1 {
 			k |= Game::building_governor_flags(gs, continent, often);
 		}
-		k |= of(b.flags, often, &BUILDING_FLAGS);
-		k |= of(b.wonder_flags, often, &WONDER_FLAGS);
-		k |= of(b.small_wonder_flags, often, &SMALL_WONDER_FLAGS);
-		if b.spaceship_part != -1 && often {
+		k |= of(improvement.flags, often, &BUILDING_FLAGS);
+		k |= of(improvement.wonder_flags, often, &WONDER_FLAGS);
+		k |= of(improvement.small_wonder_flags, often, &SMALL_WONDER_FLAGS);
+		if improvement.spaceship_part != -1 && often {
 			k |= 0x2480;
 		}
-		if b.bombard_defence > 0 || b.defence_bonus > 0 {
+		if improvement.bombard_defence > 0 || improvement.defence_bonus > 0 {
 			k |= 0x2;
 		}
-		if b.naval_bombard_defence > 0 || b.naval_power > 0 {
+		if improvement.naval_bombard_defence > 0 || improvement.naval_power > 0 {
 			k |= 0x22;
 		}
-		if b.air_power > 0 {
+		if improvement.air_power > 0 {
 			k |= 0x42;
 		}
-		if b.culture > 0 {
+		if improvement.culture > 0 {
 			k |= 0x4000;
 		}
-		if b.production > 0 {
+		if improvement.production > 0 {
 			k |= 0x100;
 		}
-		if happy(b) {
+		if happy(improvement) {
 			k |= 0x200;
 		}
-		if b.doubles_happiness_of != -1 && happy(scenario::building(gs, b.doubles_happiness_of)) {
+		if improvement.doubles_happiness_of != -1
+			&& happy(scenario::building(gs, improvement.doubles_happiness_of))
+		{
 			k |= 0x200;
 		}
 		k
@@ -199,35 +204,35 @@ impl Game {
 	/// reads its tech past the records.
 	/// GameAI::AI_techGovFlags.
 	pub fn tech_governor_flags(gs: &GameState, tech: i32) -> i32 {
-		let s = &gs.scenario;
+		let scenario = &gs.scenario;
 		let mut k = of(scenario::tech(gs, tech).flags, false, &TECH_FLAGS);
-		let jobs = s.worker_jobs.as_deref().unwrap_or(&[]);
-		for (job, map_job) in jobs.iter().zip(&s.map.jobs) {
+		let jobs = scenario.worker_jobs.as_deref().unwrap_or(&[]);
+		for (job, map_job) in jobs.iter().zip(&scenario.map.jobs) {
 			if job.required_tech == tech {
 				k |= of(map_job.adds, false, &JOB_ADDS);
 			}
 		}
-		for i in 0..s.resource_count {
-			let r = scenario::resource(gs, i);
-			if r.required_tech != tech {
+		for i in 0..scenario.resource_count {
+			let resource = scenario::resource(gs, i);
+			if resource.required_tech != tech {
 				continue;
 			}
-			if r.is_tradable() {
+			if resource.is_tradable() {
 				k |= 0x1000;
 			}
-			if r.is_strategic() {
+			if resource.is_strategic() {
 				k |= 0x100;
 			}
-			if r.is_luxury() {
+			if resource.is_luxury() {
 				k |= 0x200;
 			}
 		}
-		for i in 0..s.unit_type_count {
+		for i in 0..scenario.unit_type_count {
 			if scenario::unit_type(gs, i).required_tech == tech {
 				k |= Game::unit_governor_flags(gs, i, true);
 			}
 		}
-		for i in 0..s.government_count {
+		for i in 0..scenario.government_count {
 			let gov = scenario::government(gs, i);
 			if gov.required_tech != tech {
 				continue;
@@ -239,13 +244,13 @@ impl Game {
 				k |= 0xe00;
 			}
 		}
-		for i in 0..s.building_count {
+		for i in 0..scenario.building_count {
 			if scenario::building(gs, i).required_tech == tech {
 				k |= Game::building_governor_flags(gs, i, true);
 			}
 		}
-		for i in 0..s.citizen_count {
-			let z = scenario::record(s.citizens.as_deref(), i);
+		for i in 0..scenario.citizen_count {
+			let z = scenario::record(scenario.citizens.as_deref(), i);
 			if z.required_tech != tech {
 				continue;
 			}

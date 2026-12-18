@@ -32,11 +32,11 @@ const GRASSLAND_WITH_SHIELD: i32 = 1;
 const FRESH_WATER_LAKE: i32 = 2;
 
 /// Its name and key copied, each cut to its field.
-fn set_name_and_key(e: &mut PediaItem, name: &[u8], key: &[u8]) {
-	e.name.assign(name);
-	e.name.chars[0x3f] = 0;
-	e.key.assign(key);
-	e.key.chars[0x3f] = 0;
+fn set_name_and_key(item: &mut PediaItem, name: &[u8], key: &[u8]) {
+	item.name.assign(name);
+	item.name.chars[0x3f] = 0;
+	item.key.assign(key);
+	item.key.chars[0x3f] = 0;
 }
 
 /// A scenario's terrain that a made one copies, or one as constructed where
@@ -79,8 +79,11 @@ impl PediaOwnedItem {
 			..PediaItem::default()
 		};
 		let record_at = if !made {
-			let t = scenario::terrain(cx.gs, index);
-			let (name, key) = (t.name().to_vec(), t.civilopedia_entry.view().to_vec());
+			let terrain = scenario::terrain(cx.gs, index);
+			let (name, key) = (
+				terrain.name().to_vec(),
+				terrain.civilopedia_entry.view().to_vec(),
+			);
 			set_name_and_key(&mut entry, &name, &key);
 			RecordAt::Scenario(index)
 		} else {

@@ -110,12 +110,13 @@ impl Console {
 		let own_city = city.is_some_and(|c| i32::from(cx.gs.cities[c].owner) == player)
 			|| (city.is_some() && Game::has_debug_bit(cx.gs, REVEAL_ALL));
 		let mut known_unit = false;
-		if let Some(u) = unit {
+		if let Some(unit_ref) = unit {
 			known_unit = Game::has_debug_bit(cx.gs, REVEAL_ALL);
 			if !known_unit {
-				let seen = tile_seen(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y);
+				let seen = tile_seen(cx.gs, cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 				let bit = 1u32 << (cx.gs.players[player as usize].id as u32 & 31);
-				known_unit = seen & bit != 0 || Unit::owner_on_military_map_of(cx.gs, u, player);
+				known_unit =
+					seen & bit != 0 || Unit::owner_on_military_map_of(cx.gs, unit_ref, player);
 			}
 		}
 		let shift = civ3_window::input::is_key_down(cx, SHIFT_KEY);
@@ -212,15 +213,15 @@ impl Console {
 				}
 				// The unit to create, which the mode's click on a tile makes.
 				let experience = cx.ui.debug_unit_experience;
-				let s = screen_mut(cx, id);
-				s.debug_type = chosen;
-				s.debug_player = player_at;
-				s.debug_experience = experience;
+				let screen_data = screen_mut(cx, id);
+				screen_data.debug_type = chosen;
+				screen_data.debug_player = player_at;
+				screen_data.debug_experience = experience;
 				const CREATE_UNIT: i32 = 12;
 				if screen(cx, id).mode != CREATE_UNIT {
-					let s = screen_mut(cx, id);
-					s.mode = CREATE_UNIT;
-					s.invalid_target_cursor = 0;
+					let screen_data = screen_mut(cx, id);
+					screen_data.mode = CREATE_UNIT;
+					screen_data.invalid_target_cursor = 0;
 					let sprite = cx.ui.cursor_sprites[EDITOR_CURSORS];
 					let (hot_x, hot_y) = (
 						cx.ui.cursor_hot_x[EDITOR_CURSORS],
@@ -393,9 +394,12 @@ impl Console {
 					break 'create;
 				}
 				if mp(cx) {
-					let s = screen(cx, id);
-					let (player, r#type, experience) =
-						(s.debug_player, s.debug_type, s.debug_experience);
+					let screen_data = screen(cx, id);
+					let (player, r#type, experience) = (
+						screen_data.debug_player,
+						screen_data.debug_type,
+						screen_data.debug_experience,
+					);
 					crate::net::senders::send_create_unit(cx, player, r#type, experience, x, y);
 				} else {
 					Console::create_unit(cx, id, x, y);
@@ -454,15 +458,15 @@ impl Console {
 		let separator = |cx: &mut UiCx<'_>| {
 			PullDown::add_separator(cx, menu, 0);
 		};
-		// The units of the tile of `u`, by the walk the originals inline,
-		// but `u` and those the main screen hides.
-		let others = |cx: &mut UiCx<'_>, next: &mut i32, u: UnitRef| -> Vec<UnitRef> {
+		// The units of the tile of `unit_ref`, by the walk the originals inline,
+		// but `unit_ref` and those the main screen hides.
+		let others = |cx: &mut UiCx<'_>, next: &mut i32, unit_ref: UnitRef| -> Vec<UnitRef> {
 			let mut found = Vec::new();
-			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+			let (ux, uy) = (cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 			let mut unit_id = first_unit_at(cx.gs, ux, uy, next);
 			while unit_id != -1 {
 				if let Some(v) = cx.gs.unit_list.object(unit_id)
-					&& v != u
+					&& v != unit_ref
 					&& Console::hides_unit(cx, id, v) == 0
 				{
 					found.push(v);
@@ -483,11 +487,11 @@ impl Console {
 			}
 		}
 		let mut shows_units = false;
-		if let Some(u) = unit {
-			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		if let Some(unit_ref) = unit {
+			let (ux, uy) = (cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 			shows_units = Game::has_debug_bit(cx.gs, REVEAL_ALL)
 				|| Leader::sees_tile(cx.gs, player, ux, uy)
-				|| Unit::owner_on_military_map_of(cx.gs, u, player);
+				|| Unit::owner_on_military_map_of(cx.gs, unit_ref, player);
 		}
 		// The types of the units listed, whose Civilopedia entries it
 		// offers: a strategy's under its base type.
@@ -645,8 +649,8 @@ impl Console {
 				item(cx, 14, civ3_game::labels::SET_RALLY_POINT);
 				item(cx, 15, civ3_game::labels::SET_CONTINENTAL_RALLY_POINT);
 				// A rally point, read as words, where both are set.
-				let c = &cx.gs.cities[city];
-				if c.rally_x as i16 != -1 && c.rally_y as i16 != -1 {
+				let city_data = &cx.gs.cities[city];
+				if city_data.rally_x as i16 != -1 && city_data.rally_y as i16 != -1 {
 					item(cx, 16, civ3_game::labels::CLEAR_RALLY_POINT);
 				}
 				item(cx, 17, civ3_game::labels::CLEAR_CONTINENTAL_RALLY_POINT);
@@ -775,11 +779,11 @@ impl Console {
 					let mode = if item_id == 14 { 20 } else { 21 };
 					let city_id = cx.gs.cities[city.expect("the tile's city")].id;
 					screen_mut(cx, id).mode_city = city_id;
-					let s = screen(cx, id);
-					if s.invalid_target_cursor != 0 || s.mode != mode {
-						let s = screen_mut(cx, id);
-						s.mode = mode;
-						s.invalid_target_cursor = 0;
+					let screen_data = screen(cx, id);
+					if screen_data.invalid_target_cursor != 0 || screen_data.mode != mode {
+						let screen_data = screen_mut(cx, id);
+						screen_data.mode = mode;
+						screen_data.invalid_target_cursor = 0;
 						let cursor = EDITOR_CURSORS + if item_id == 14 { 8 } else { 9 };
 						let sprite = cx.ui.cursor_sprites[cursor];
 						Window::set_cursor_image(cx, id, Some(sprite), 0, 0);
@@ -796,9 +800,9 @@ impl Console {
 							NONE as i32,
 						);
 					} else {
-						let c = &mut cx.gs.cities[city.expect("the tile's city")];
-						c.rally_x = -1;
-						c.rally_y = -1;
+						let city_data = &mut cx.gs.cities[city.expect("the tile's city")];
+						city_data.rally_x = -1;
+						city_data.rally_y = -1;
 					}
 				}
 				17 => City::set_landmass_rally(

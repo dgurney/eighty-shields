@@ -163,9 +163,9 @@ impl City {
 		let mut stack = units::Stack {
 			next: &mut stack_storage,
 		};
-		let c = &cx.gs.cities[city];
-		let n = c.population.size.min(MOST_SIZE);
-		let owner = i32::from(c.owner);
+		let city_data = &cx.gs.cities[city];
+		let n = city_data.population.size.min(MOST_SIZE);
+		let owner = i32::from(city_data.owner);
 		let capital = cx.gs.players[owner as usize].capital;
 		let mut connected = false;
 		if capital != -1 {
@@ -204,15 +204,15 @@ impl City {
 				while slot != -1 {
 					let deadly_now = deadly(cx.gs);
 					if draw(cx.gs, UNIT_DRAW) < deadly_now
-						&& let Some(u) = cx.gs.unit_list.object(slot)
+						&& let Some(unit) = cx.gs.unit_list.object(slot)
 					{
-						let r#type = cx.gs.units[u].r#type;
+						let r#type = cx.gs.units[unit].r#type;
 						if scenario::unit_type(cx.gs, r#type).unit_class == UnitPrototype::LAND
-							&& !Unit::has_ability(cx.gs, u, UnitPrototype::KING as i32)
+							&& !Unit::has_ability(cx.gs, unit, UnitPrototype::KING as i32)
 						{
-							if cx.gs.units[u].owner == cx.ui.screen_player() {
-								let name = if cx.gs.units[u].name[0] != 0 {
-									cx.gs.units[u].name.view().to_vec()
+							if cx.gs.units[unit].owner == cx.ui.screen_player() {
+								let name = if cx.gs.units[unit].name[0] != 0 {
+									cx.gs.units[unit].name.view().to_vec()
 								} else {
 									scenario::unit_type(cx.gs, r#type).name.view().to_vec()
 								};
@@ -221,7 +221,7 @@ impl City {
 								text_param(cx, 1, &plague);
 								map_message(cx, x, y, STR_PLAGUE_KILL);
 							}
-							Unit::kill(cx, u, 0, false, false, false, false, false, false);
+							Unit::kill(cx, unit, 0, false, false, false, false, false, false);
 							cx.gs.cities[city].plague.losses += 1;
 						}
 					}
@@ -422,11 +422,11 @@ pub fn resource_upkeep(cx: &mut Cx<'_>) {
 		if g < 0 || g >= cx.gs.scenario.resource_count {
 			continue;
 		}
-		let r = scenario::resource(cx.gs, g);
-		if r.r#type != GOOD_LUXURY && r.r#type != GOOD_STRATEGIC {
+		let resource = scenario::resource(cx.gs, g);
+		if resource.r#type != GOOD_LUXURY && resource.r#type != GOOD_STRATEGIC {
 			continue;
 		}
-		let required_tech = r.required_tech;
+		let required_tech = resource.required_tech;
 		let owner;
 		if cx.gs.tiles[tile].has_colony() {
 			owner = cx.gs.tiles[tile].satellite_owner(cx.gs);
@@ -482,9 +482,9 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	if cx.gs.tiles[t].overlays(0) & tracks != 0 {
 		clear(cx, tracks);
 	}
-	let t = tile(cx);
-	if cx.gs.tiles[t].has_airfield(0) {
-		let id = cx.gs.tiles[t].satellite_index();
+	let tile_ref = tile(cx);
+	if cx.gs.tiles[tile_ref].has_airfield(0) {
+		let id = cx.gs.tiles[tile_ref].satellite_index();
 		if let Some(b) = cx.gs.airbase_list.object(i32::from(id)) {
 			MapBuilding::remove_airbase(cx, b, true);
 		}
@@ -509,11 +509,11 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 			| Tile::RADAR
 			| Tile::OUTPOST,
 	);
-	let t = tile(cx);
-	if cx.gs.tiles[t].is_water() {
+	let tile_ref = tile(cx);
+	if cx.gs.tiles[tile_ref].is_water() {
 		return;
 	}
-	Tile::set_flags(cx, t, Tile::OVERLAYS as i32, Tile::POLLUTION, x, y);
+	Tile::set_flags(cx, tile_ref, Tile::OVERLAYS as i32, Tile::POLLUTION, x, y);
 	if let Some(city) = city_at(cx.gs, x, y) {
 		let id = screen_id(cx);
 		let t = tile(cx);
@@ -529,8 +529,8 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	// original keeps in the `y` argument's slot, which its caller's frame
 	// holds.
 	let mut told = false;
-	let m = &cx.gs.scenario.map;
-	if !(x >= 0 && x < m.width && y >= 0 && y < m.height) {
+	let map = &cx.gs.scenario.map;
+	if !(x >= 0 && x < map.width && y >= 0 && y < map.height) {
 		return;
 	}
 	// The units on it, by tile_units_get, then the walk inlined.
@@ -538,12 +538,12 @@ pub fn volcano_lava(cx: &mut Cx<'_>, x: i32, y: i32) {
 	let first = cx.gs.tiles[t].stack_index();
 	let mut id = cx.gs.tile_units.get(first, &mut next);
 	while id != -1 {
-		if let Some(u) = cx.gs.unit_list.object(id) {
-			if !told && cx.gs.units[u].owner == cx.ui.screen_player() {
+		if let Some(unit) = cx.gs.unit_list.object(id) {
+			if !told && cx.gs.units[unit].owner == cx.ui.screen_player() {
 				map_message(cx, x, y, STR_VLC_KILLS_UNIT);
 				told = true;
 			}
-			Unit::kill(cx, u, 0, false, false, false, false, false, true);
+			Unit::kill(cx, unit, 0, false, false, false, false, false, true);
 		}
 		let slot = next;
 		let list = &cx.gs.tile_units;
@@ -591,8 +591,8 @@ pub fn global_warming_upkeep(cx: &mut Cx<'_>) {
 				years = MOST_YEARS;
 			}
 			let wrapped = |gs: &GameState, x: i32, y: i32, ox: i32, oy: i32| {
-				let m = &gs.scenario.map;
-				(m.wrap_x(ox + x), m.wrap_y(oy + y))
+				let map = &gs.scenario.map;
+				(map.wrap_x(ox + x), map.wrap_y(oy + y))
 			};
 			let seen = |cx: &Cx<'_>, x: i32, y: i32| {
 				let id = screen_id(cx);
@@ -651,8 +651,8 @@ pub fn global_warming_upkeep(cx: &mut Cx<'_>) {
 						k += 1;
 						let (dx, dy) = neighbor_offset(n);
 						let (nx, ny) = wrapped(cx.gs, x, y, dx, dy);
-						let m = &cx.gs.scenario.map;
-						if nx < 0 || nx >= m.width || ny < 0 || ny >= m.height {
+						let map = &cx.gs.scenario.map;
+						if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
 							continue;
 						}
 						let mut chance = LAVA_CHANCE;
@@ -735,8 +735,11 @@ pub fn global_warming_upkeep(cx: &mut Cx<'_>) {
 		}
 		let t = tile(cx);
 		Tile::clear_flags(cx, t, 0, WARMING_FLAGS, NONE as i32, NONE as i32);
-		let t = &cx.gs.tiles[tile(cx)];
-		let sees = t.visible_by_recon | t.visible[0] | t.visible[1] | t.visible[2];
+		let tile_data = &cx.gs.tiles[tile(cx)];
+		let sees = tile_data.visible_by_recon
+			| tile_data.visible[0]
+			| tile_data.visible[1]
+			| tile_data.visible[2];
 		if sees & bit(screen_id(cx)) == 0 {
 			continue;
 		}
@@ -769,15 +772,15 @@ impl Civ3World {
 		let slots = i32::from(cx.gs.scenario.map.tile_count);
 		let mut order = vec![0i32; slots as usize];
 		let here = |gs: &GameState| gs.scenario.map.tile_xy(x, y);
-		let g = cx.gs.tiles[here(cx.gs)].resource();
-		if g == -1 {
+		let resource_id = cx.gs.tiles[here(cx.gs)].resource();
+		if resource_id == -1 {
 			return;
 		}
 		let t = here(cx.gs);
 		Tile::set_resource(cx.gs, t, NONE as i32);
 		let count = |gs: &mut GameState, k: i32| {
-			let n = gs.scenario.map.resource_count(g);
-			gs.scenario.map.set_resource_count(g, n + k);
+			let n = gs.scenario.map.resource_count(resource_id);
+			gs.scenario.map.set_resource_count(resource_id, n + k);
 		};
 		count(cx.gs, -1);
 		if cx.gs.tiles[here(cx.gs)].has_colony() {
@@ -787,12 +790,12 @@ impl Civ3World {
 			}
 		}
 		if tell {
-			let name = scenario::resource(cx.gs, g).name.view().to_vec();
+			let name = scenario::resource(cx.gs, resource_id).name.view().to_vec();
 			text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 			cx.ui
 				.map_message(cx.gs, cx.es, x, y, STR_GOOD_DISAPPEARED, 1);
 		}
-		if scenario::resource(cx.gs, g).r#type == GOOD_STRATEGIC {
+		if scenario::resource(cx.gs, resource_id).r#type == GOOD_STRATEGIC {
 			for (i, place) in order.iter_mut().enumerate() {
 				*place = i as i32;
 			}
@@ -815,18 +818,18 @@ impl Civ3World {
 				if owner != cx.ui.screen_player() {
 					return;
 				}
-				let required = scenario::resource(cx.gs, g).required_tech;
+				let required = scenario::resource(cx.gs, resource_id).required_tech;
 				if !Leader::has_tech(cx.gs, owner, required) {
 					return;
 				}
-				let name = scenario::resource(cx.gs, g).name.view().to_vec();
+				let name = scenario::resource(cx.gs, resource_id).name.view().to_vec();
 				text_param_string(cx.es, 0, &name, NONE as i32, NONE as i32);
 				cx.ui
 					.map_message(cx.gs, cx.es, tx, ty, STR_GOOD_APPEARED, 1);
 			};
 			let put = |gs: &mut GameState, tx: i32, ty: i32| {
 				let t = gs.scenario.map.tile_xy(tx, ty);
-				Tile::set_resource(gs, t, g);
+				Tile::set_resource(gs, t, resource_id);
 				count(gs, 1);
 			};
 			for pass in 0..2 {
@@ -846,7 +849,7 @@ impl Civ3World {
 					}
 					let sx = (tx as u32 & 0xFFFF) as i32;
 					let sy = (ty as u32 & 0xFFFF) as i32;
-					if Civ3World::can_place_resource_at(cx.gs, sx, sy, g, 1) == 0 {
+					if Civ3World::can_place_resource_at(cx.gs, sx, sy, resource_id, 1) == 0 {
 						continue;
 					}
 					put(cx.gs, tx, ty);
@@ -861,7 +864,7 @@ impl Civ3World {
 				let (tx, ty) = place_of(&cx.gs.scenario.map, at, "map_resource_runs_out");
 				let sx = (tx as u32 & 0xFFFF) as i32;
 				let sy = (ty as u32 & 0xFFFF) as i32;
-				if Civ3World::can_place_resource_at(cx.gs, sx, sy, g, 1) == 0 {
+				if Civ3World::can_place_resource_at(cx.gs, sx, sy, resource_id, 1) == 0 {
 					continue;
 				}
 				put(cx.gs, tx, ty);
@@ -911,29 +914,29 @@ impl Leader {
 			let mut clear = true;
 			for k in 0..CAMP_TILES_AROUND {
 				let (dx, dy) = neighbor_offset(k as i32);
-				let m = &cx.gs.scenario.map;
+				let map = &cx.gs.scenario.map;
 				let mut nx = dx + x;
 				let mut ny = dy + y;
-				let wrap = m.wrap_flags;
+				let wrap = map.wrap_flags;
 				if wrap & Civ3World::WRAPS_X != 0 {
 					nx = if nx < 0 {
-						nx + m.width
-					} else if nx >= m.width {
-						nx - m.width
+						nx + map.width
+					} else if nx >= map.width {
+						nx - map.width
 					} else {
 						nx
 					};
 				}
 				if wrap & Civ3World::WRAPS_Y != 0 {
 					ny = if ny < 0 {
-						ny + m.height
-					} else if ny >= m.height {
-						ny - m.height
+						ny + map.height
+					} else if ny >= map.height {
+						ny - map.height
 					} else {
 						ny
 					};
 				}
-				if nx < 0 || nx >= m.width || ny < 0 || ny >= m.height {
+				if nx < 0 || nx >= map.width || ny < 0 || ny >= map.height {
 					continue;
 				}
 				if combat_occupier_at(cx.gs, nx, ny, -1, true) > 0 {
@@ -978,7 +981,7 @@ impl Leader {
 			cx.gs.game.barbarian_tribes_in_use[tribe as usize] = 1;
 			for _ in 0..CAMP_UNITS {
 				let basic = cx.gs.scenario.rules.basic_barbarian;
-				if let Some(u) = Leader::spawn_unit(
+				if let Some(unit) = Leader::spawn_unit(
 					cx,
 					player,
 					basic,
@@ -990,7 +993,7 @@ impl Leader {
 					0,
 					NONE as i32,
 				) {
-					cx.gs.units[u].experience = 0;
+					cx.gs.units[unit].experience = 0;
 				}
 			}
 			return;

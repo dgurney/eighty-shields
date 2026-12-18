@@ -535,10 +535,10 @@ impl Builder<'_> {
 			Control::Check,
 			Value::Int(checked as i32),
 			move |data, v| {
-				let r = data.edit(tag, id);
-				let old = number(r, offset) as u32;
+				let edit = data.edit(tag, id);
+				let old = number(edit, offset) as u32;
 				put(
-					r,
+					edit,
 					offset,
 					if v.int() != 0 {
 						old | mask
@@ -630,9 +630,13 @@ impl Builder<'_> {
 			Control::Many(items),
 			Value::List(selected),
 			move |data, v| {
-				let r = data.edit(tag, id);
-				let other = number(r, at) as u32 & !known;
-				put(r, at, v.list().iter().fold(other, |v, k| v | 1 << k) as i32);
+				let edit = data.edit(tag, id);
+				let other = number(edit, at) as u32 & !known;
+				put(
+					edit,
+					at,
+					v.list().iter().fold(other, |v, k| v | 1 << k) as i32,
+				);
 				Ok(())
 			},
 		);

@@ -101,7 +101,7 @@ impl GraphicWindow {
 		let (mut x, mut y) = (0, 0);
 		Window::to_screen(cx, id, &mut x, &mut y);
 		let (dx, dy) = (x as u32, y as u32);
-		let r = UiRect {
+		let rect = UiRect {
 			left: (cut.left as u32 + dx) as i32,
 			top: (cut.top as u32 + dy) as i32,
 			right: (cut.right as u32 + dx) as i32,
@@ -110,7 +110,7 @@ impl GraphicWindow {
 		cx.es
 			.window_graphics()
 			.expect("a shown form is presented through the graphics object");
-		JglSystem::invalidate_rect(Some(&r));
+		JglSystem::invalidate_rect(Some(&rect));
 	}
 
 	/// With flag 0x1000000, GraphicWin::on_paint chooses a draw method
@@ -127,16 +127,16 @@ impl GraphicWindow {
 		let (mut px, mut py) = (0, 0);
 		Window::to_screen(cx, id, &mut px, &mut py);
 		let (x, y) = (px as u32, py as u32);
-		let w = cx.ui.windows.window(id);
+		let window = cx.ui.windows.window(id);
 		let (flags, dest_table, table_8, table_16) = (
-			w.flags,
-			w.dest_table,
-			w.multi_table_dest_8,
-			w.multi_table_dest_16,
+			window.flags,
+			window.dest_table,
+			window.multi_table_dest_8,
+			window.multi_table_dest_16,
 		);
 		let (width, height) = (
-			w.area_right as u32 - w.area_left as u32,
-			w.area_bottom as u32 - w.area_top as u32,
+			window.area_right as u32 - window.area_left as u32,
+			window.area_bottom as u32 - window.area_top as u32,
 		);
 		cx.with_surfaces(SurfaceAt::Form(id), screen, |calls, surface, s| {
 			let es = calls.es();
@@ -229,12 +229,12 @@ impl GraphicWindow {
 			return;
 		}
 		lock_screen(cx);
-		let (w, form) = (
+		let (window, form) = (
 			cx.ui.windows.window(id),
 			cx.ui.windows.part::<GraphicWindow>(id),
 		);
-		let title = titled(w);
-		let top = frame_top(w);
+		let title = titled(window);
+		let top = frame_top(window);
 		let sprites = form.frame_sprites;
 		let edge = sprites[if title {
 			sprite::TITLE_EDGE
@@ -251,8 +251,8 @@ impl GraphicWindow {
 		} else {
 			sprite::TOP_RIGHT
 		}];
-		let bottom = frame_bottom(w);
-		if w.flags & 0x10000000 == 0 {
+		let bottom = frame_bottom(window);
+		if window.flags & 0x10000000 == 0 {
 			Window::on_redraw_nc(cx, id, which);
 			return;
 		}
@@ -262,7 +262,7 @@ impl GraphicWindow {
 			|cx: &mut UiCx<'_>, f: BufferRef| surface_width(cx, SurfaceAt::Engine(f)) as i32;
 		let height =
 			|cx: &mut UiCx<'_>, f: BufferRef| surface_height(cx, SurfaceAt::Engine(f)) as i32;
-		let surfaces = w.frame_surfaces;
+		let surfaces = window.frame_surfaces;
 		if let Some(f) = surfaces[0]
 			&& part(which, 0)
 		{
@@ -275,17 +275,18 @@ impl GraphicWindow {
 				draw(cx, right, f, x, 0);
 			}
 			if let (Some(edge), Some(right), Some(left)) = (edge, right, left) {
-				let w = cx.ui.windows.window(id);
-				let span =
-					(w.right as u32 - w.left as u32 - sw(cx, right) as u32 - sw(cx, left) as u32)
-						as i32;
+				let window = cx.ui.windows.window(id);
+				let span = (window.right as u32
+					- window.left as u32
+					- sw(cx, right) as u32
+					- sw(cx, left) as u32) as i32;
 				let h = height(cx, f);
 				let x = sw(cx, left);
 				tile(cx, f, edge, x, 0, span, h);
 			}
-			let w = cx.ui.windows.window(id);
-			if let Some(text) = w.title.clone()
-				&& w.flags & TITLED != 0
+			let window = cx.ui.windows.window(id);
+			if let Some(text) = window.title.clone()
+				&& window.flags & TITLED != 0
 			{
 				if let Some(hook) = cx.ui.windows.part::<GraphicWindow>(id).background_hook {
 					hook.call(cx, id, &text, SurfaceAt::Engine(f));

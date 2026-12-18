@@ -127,14 +127,14 @@ fn pixel(cx: &mut UiCx<'_>, at: SurfaceAt, x: u32, y: u32) -> u32 {
 /// The palace part of a save.
 fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let id = cx.ui.palace_view.id;
-	let p = cx.ui.screen_player();
-	cx.gs.players[p as usize].flags |= 0x80;
-	cx.gs.palaces[p as usize].levels_to_build = 2;
-	let race = cx.gs.players[p as usize].race;
+	let player = cx.ui.screen_player();
+	cx.gs.players[player as usize].flags |= 0x80;
+	cx.gs.palaces[player as usize].levels_to_build = 2;
+	let race = cx.gs.players[player as usize].race;
 	let group = scenario::civilization(cx.gs, race).culture_group;
 	let v = cx.ui.windows.part_mut::<PalaceView>(id);
 	v.pending_key = 0;
-	v.palace = Some(PalaceIndex(p));
+	v.palace = Some(PalaceIndex(player));
 	v.reset_style();
 	v.style = group;
 	let r = PalaceView::load_art(cx, id);
@@ -176,7 +176,7 @@ fn palace(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			digest(cx, SurfaceAt::Form(id))
 		));
 		PalaceView::click(cx, id, px, py);
-		let palace = cx.gs.palaces[p as usize].clone();
+		let palace = cx.gs.palaces[player as usize].clone();
 		let hover = cx.ui.windows.part::<PalaceView>(id).hover;
 		let choices = digest(cx, surface);
 		out.push(format!(
@@ -365,11 +365,11 @@ fn replay_listed(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let verbose = std::env::var_os("CIV3R_SCREEN_SAVE_TESTS_TURNS").is_some();
 	let mut texts = FNV_BASIS;
 	let mut text = |cx: &UiCx<'_>| {
-		let t = cx.es.temp_str.view();
+		let view = cx.es.temp_str.view();
 		if verbose {
-			eprintln!("{save} text {}", String::from_utf8_lossy(t));
+			eprintln!("{save} text {}", String::from_utf8_lossy(view));
 		}
-		texts = fnv1a64(t, texts);
+		texts = fnv1a64(view, texts);
 	};
 	let mut entries = 0;
 	loop {

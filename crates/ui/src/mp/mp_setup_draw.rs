@@ -125,9 +125,9 @@ fn fit(cx: &mut UiCx<'_>, id: WindowId, room: i32) {
 	}
 	if !fits(cx) {
 		loop {
-			let s = session(cx, id);
-			let length = s.text.size();
-			s.text.data_mut()[length - 1] = 0;
+			let session_data = session(cx, id);
+			let length = session_data.text.size();
+			session_data.text.data_mut()[length - 1] = 0;
 			if fits(cx) {
 				break;
 			}
@@ -202,8 +202,8 @@ fn reset(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
 	ComboBox::show(cx, picker);
 }
 
-fn rect_empty(r: &UiRect) -> bool {
-	r.right <= r.left || r.bottom <= r.top
+fn rect_empty(rect: &UiRect) -> bool {
+	rect.right <= rect.left || rect.bottom <= rect.top
 }
 
 impl NetSetupWindow {
@@ -309,8 +309,8 @@ impl NetSetupWindow {
 			}
 			for k in 1..=8 {
 				let (kind, ready) = {
-					let r = cx.ui.net.record(k as u32);
-					(r.kind, r.ready)
+					let record = cx.ui.net.record(k as u32);
+					(record.kind, record.ready)
 				};
 				let hovered = session(cx, id).ready_hovered != 0;
 				if k == local_slot(cx) && hovered {
@@ -348,16 +348,21 @@ impl NetSetupWindow {
 	pub fn draw_player_numbers(cx: &mut UiCx<'_>, id: WindowId) {
 		if has_local_slot(cx) {
 			let local = local_slot(cx);
-			let r = session(cx, id).number_spot(local - 1);
-			let (left, top, right, bottom) = (r.left - 2, r.top - 2, r.right + 2, r.bottom + 2);
+			let session_data = session(cx, id).number_spot(local - 1);
+			let (left, top, right, bottom) = (
+				session_data.left - 2,
+				session_data.top - 2,
+				session_data.right + 2,
+				session_data.bottom + 2,
+			);
 			fill(cx, id, left, top, right - left + 2, bottom - top + 1, MARK);
 		}
 		for k in 0..9 {
 			let (kind, player) = {
-				let r = cx.ui.net.record(k as u32 + 1);
-				(r.kind, r.player)
+				let record = cx.ui.net.record(k as u32 + 1);
+				(record.kind, record.player)
 			};
-			let r = session(cx, id).number_spot(k);
+			let session_data = session(cx, id).number_spot(k);
 			let mut shown = kind == mp_player::REMOTE
 				|| ((kind == mp_player::AI || kind == mp_player::PERSON) && offline(cx));
 			if !shown && (session(cx, id).from_save != 0 || human_leader(cx)) {
@@ -378,11 +383,17 @@ impl NetSetupWindow {
 			};
 			let lit_row = (k == local - 1 && number_lit != 0) || k == number_row;
 			let sprite = if lit_row { sprites[1] } else { sprites[0] };
-			draw_sprite(cx, sprite.0, id, r.left as u32, r.top as u32);
+			draw_sprite(
+				cx,
+				sprite.0,
+				id,
+				session_data.left as u32,
+				session_data.top as u32,
+			);
 			let s = session(cx, id);
 			s.text.data_mut()[0] = 0;
 			write_decimal(s.text.data_mut(), player);
-			in_rect(cx, id, r);
+			in_rect(cx, id, session_data);
 		}
 	}
 
@@ -446,24 +457,24 @@ impl NetSetupWindow {
 	/// texts, and a saved game's players.
 	pub fn draw_host_settings(cx: &mut UiCx<'_>, id: WindowId) {
 		let (settings, players, civs) = {
-			let s = session(cx, id);
+			let session_data = session(cx, id);
 			(
-				s.settings.map(|p| p.picker),
-				s.players.map(|p| p.picker),
-				s.civs.map(|p| p.picker),
+				session_data.settings.map(|p| p.picker),
+				session_data.players.map(|p| p.picker),
+				session_data.civs.map(|p| p.picker),
 			)
 		};
-		let reset_shown = |cx: &mut UiCx<'_>, p: ComboBoxRef| {
-			if cx.ui.windows.pickers[p].picker.enabled != 0 {
-				reset(cx, p);
+		let reset_shown = |cx: &mut UiCx<'_>, combo: ComboBoxRef| {
+			if cx.ui.windows.pickers[combo].picker.enabled != 0 {
+				reset(cx, combo);
 			}
 		};
 		set_font(cx, id, 0xe);
 		let game = cx.ui.net.mp_setup.clone();
 		let map_loaded = cx.gs.scenario.sections_loaded[1] != 0;
 		let (use_random_map, from_save) = {
-			let s = session(cx, id);
-			(s.use_random_map, s.from_save)
+			let session_data = session(cx, id);
+			(session_data.use_random_map, session_data.from_save)
 		};
 		if (!map_loaded || use_random_map != 0) && from_save == 0 {
 			select(cx, settings[3], game.world_size);
@@ -713,11 +724,11 @@ impl NetSetupWindow {
 	/// its civilization's picker while it is not ready.
 	pub fn draw_settings(cx: &mut UiCx<'_>, id: WindowId) {
 		let (settings, players, civs) = {
-			let s = session(cx, id);
+			let session_data = session(cx, id);
 			(
-				s.settings.map(|p| p.picker),
-				s.players.map(|p| p.picker),
-				s.civs.map(|p| p.picker),
+				session_data.settings.map(|p| p.picker),
+				session_data.players.map(|p| p.picker),
+				session_data.civs.map(|p| p.picker),
 			)
 		};
 		for setting in settings {
@@ -750,8 +761,8 @@ impl NetSetupWindow {
 		);
 		setting(cx, &t, 0x10a);
 		let fixed = |cx: &mut UiCx<'_>| {
-			let s = session(cx, id);
-			let (use_random_map, from_save) = (s.use_random_map, s.from_save);
+			let session_data = session(cx, id);
+			let (use_random_map, from_save) = (session_data.use_random_map, session_data.from_save);
 			(cx.gs.scenario.sections_loaded[1] != 0 && use_random_map == 0) || from_save != 0
 		};
 		let chosen = |cx: &UiCx<'_>, value: i32, names: u32| {
@@ -1046,8 +1057,12 @@ impl NetSetupWindow {
 			.set_font(es, f0, f1, f2, None);
 		let ring = |v: i32| v % 256;
 		let (first, last, scroll) = {
-			let s = session(cx, id);
-			(s.first_message, s.last_message, s.messages_scroll)
+			let session_data = session(cx, id);
+			(
+				session_data.first_message,
+				session_data.last_message,
+				session_data.messages_scroll,
+			)
 		};
 		let shown = ring(last - first + 0x100);
 		let mut k = ring(scroll - shown + last + 0xff);
@@ -1082,9 +1097,9 @@ impl NetSetupWindow {
 			if bottom > 0x2c0 {
 				let over = line(cx) + bottom - 0x2c0;
 				let n = over / line(cx);
-				let s = session(cx, id);
-				s.message_lines[k as usize] = n;
-				s.redraw = 1;
+				let session_data = session(cx, id);
+				session_data.message_lines[k as usize] = n;
+				session_data.redraw = 1;
 				set_clip(cx, id, &saved);
 				return;
 			}

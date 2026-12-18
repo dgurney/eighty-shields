@@ -432,167 +432,167 @@ mod tests {
 
 	#[test]
 	fn a_tap_clicks_where_it_touched_once_it_lifts() {
-		let (mut r, mut out) = (Recognizer::default(), Vec::new());
-		r.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
-		r.motion(1, at(104.0, 103.0), &mut out);
+		let (mut recognizer, mut out) = (Recognizer::default(), Vec::new());
+		recognizer.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
+		recognizer.motion(1, at(104.0, 103.0), &mut out);
 		assert_eq!(text(&mut out), "");
-		assert_eq!(r.deadline(), Some(500 * MS));
-		r.up(1, at(104.0, 103.0), 100 * MS, &mut out);
+		assert_eq!(recognizer.deadline(), Some(500 * MS));
+		recognizer.up(1, at(104.0, 103.0), 100 * MS, &mut out);
 		assert_eq!(text(&mut out), "m L 100 100; d L 100 100; u L 100 100");
-		assert_eq!(r.deadline(), None);
+		assert_eq!(recognizer.deadline(), None);
 	}
 
 	#[test]
 	fn a_drag_starts_where_it_touched_and_ends_where_it_lifts() {
-		let (mut r, mut out) = (Recognizer::default(), Vec::new());
-		r.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
-		r.motion(1, at(115.0, 100.0), &mut out);
+		let (mut recognizer, mut out) = (Recognizer::default(), Vec::new());
+		recognizer.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
+		recognizer.motion(1, at(115.0, 100.0), &mut out);
 		assert_eq!(text(&mut out), "m L 100 100; d L 100 100; m L 115 100");
 		// No long press once it has moved.
-		r.tick(2000 * MS, &mut out);
-		r.motion(1, at(200.0, 150.0), &mut out);
-		r.up(1, at(200.0, 150.0), 50 * MS, &mut out);
+		recognizer.tick(2000 * MS, &mut out);
+		recognizer.motion(1, at(200.0, 150.0), &mut out);
+		recognizer.up(1, at(200.0, 150.0), 50 * MS, &mut out);
 		assert_eq!(text(&mut out), "m L 200 150; u L 200 150");
 	}
 
 	#[test]
 	fn a_long_press_right_clicks_and_the_rest_of_the_touch_does_nothing() {
-		let (mut r, mut out) = (Recognizer::default(), Vec::new());
-		r.down(1, at(50.0, 60.0), 0, FINGER, &mut out);
-		r.tick(499 * MS, &mut out);
+		let (mut recognizer, mut out) = (Recognizer::default(), Vec::new());
+		recognizer.down(1, at(50.0, 60.0), 0, FINGER, &mut out);
+		recognizer.tick(499 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
-		r.tick(500 * MS, &mut out);
+		recognizer.tick(500 * MS, &mut out);
 		assert_eq!(text(&mut out), "f R 50 60; m R 50 60; d R 50 60; u R 50 60");
-		assert_eq!(r.deadline(), None);
-		r.motion(1, at(90.0, 61.0), &mut out);
-		r.up(1, at(90.0, 61.0), 700 * MS, &mut out);
+		assert_eq!(recognizer.deadline(), None);
+		recognizer.motion(1, at(90.0, 61.0), &mut out);
+		recognizer.up(1, at(90.0, 61.0), 700 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
 	}
 
 	#[test]
 	fn two_fingers_pan_and_pinch_without_stray_clicks() {
-		let (mut r, mut out) = (Recognizer::default(), Vec::new());
-		r.down(1, at(100.0, 200.0), 0, FINGER, &mut out);
-		r.down(2, at(300.0, 200.0), 50 * MS, FINGER, &mut out);
+		let (mut recognizer, mut out) = (Recognizer::default(), Vec::new());
+		recognizer.down(1, at(100.0, 200.0), 0, FINGER, &mut out);
+		recognizer.down(2, at(300.0, 200.0), 50 * MS, FINGER, &mut out);
 		// Long press is cancelled once a second finger lands.
-		assert_eq!(r.deadline(), None);
-		r.tick(600 * MS, &mut out);
+		assert_eq!(recognizer.deadline(), None);
+		recognizer.tick(600 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
 		// Fast swipe along the finger axis: first finger moves +120 before second
 		// arrives — must not falsely trigger pinch zoom.
-		r.motion(2, at(420.0, 200.0), &mut out);
+		recognizer.motion(2, at(420.0, 200.0), &mut out);
 		assert_eq!(text(&mut out), "");
-		r.motion(1, at(220.0, 200.0), &mut out);
+		recognizer.motion(1, at(220.0, 200.0), &mut out);
 		assert_eq!(text(&mut out), "p L 120 0");
 		// Once locked into pan, drifting finger spacing never triggers pinch.
-		r.motion(2, at(580.0, 200.0), &mut out);
+		recognizer.motion(2, at(580.0, 200.0), &mut out);
 		assert_eq!(text(&mut out), "p L 80 0");
-		r.motion(2, at(250.0, 200.0), &mut out);
+		recognizer.motion(2, at(250.0, 200.0), &mut out);
 		assert_eq!(text(&mut out), "p L -165 0");
 		// Lifting one finger then the other emits no stray click.
-		r.up(1, at(220.0, 200.0), 700 * MS, &mut out);
-		r.motion(2, at(270.0, 200.0), &mut out);
-		r.up(2, at(270.0, 200.0), 750 * MS, &mut out);
+		recognizer.up(1, at(220.0, 200.0), 700 * MS, &mut out);
+		recognizer.motion(2, at(270.0, 200.0), &mut out);
+		recognizer.up(2, at(270.0, 200.0), 750 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
 
 		// Deliberate opposing pinch-out triggers ZoomIn without pan jitter,
 		// and pinching back in triggers ZoomOut.
-		r.down(3, at(200.0, 200.0), 800 * MS, FINGER, &mut out);
-		r.down(4, at(400.0, 200.0), 810 * MS, FINGER, &mut out);
-		r.motion(3, at(140.0, 200.0), &mut out);
-		r.motion(4, at(460.0, 200.0), &mut out);
+		recognizer.down(3, at(200.0, 200.0), 800 * MS, FINGER, &mut out);
+		recognizer.down(4, at(400.0, 200.0), 810 * MS, FINGER, &mut out);
+		recognizer.motion(3, at(140.0, 200.0), &mut out);
+		recognizer.motion(4, at(460.0, 200.0), &mut out);
 		assert_eq!(text(&mut out), "zi L 300 200");
-		r.motion(3, at(210.0, 200.0), &mut out);
-		r.motion(4, at(390.0, 200.0), &mut out);
+		recognizer.motion(3, at(210.0, 200.0), &mut out);
+		recognizer.motion(4, at(390.0, 200.0), &mut out);
 		assert_eq!(text(&mut out), "zo L 300 200");
-		r.up(3, at(210.0, 200.0), 850 * MS, &mut out);
-		r.up(4, at(390.0, 200.0), 860 * MS, &mut out);
+		recognizer.up(3, at(210.0, 200.0), 850 * MS, &mut out);
+		recognizer.up(4, at(390.0, 200.0), 860 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
 
 		// Placing a second finger back down before the first lifts resumes panning.
-		r.down(5, at(100.0, 100.0), 900 * MS, FINGER, &mut out);
-		r.down(6, at(200.0, 100.0), 920 * MS, FINGER, &mut out);
-		r.up(6, at(200.0, 100.0), 940 * MS, &mut out);
-		r.down(7, at(200.0, 100.0), 960 * MS, FINGER, &mut out);
-		r.motion(5, at(120.0, 100.0), &mut out);
-		r.motion(7, at(220.0, 100.0), &mut out);
+		recognizer.down(5, at(100.0, 100.0), 900 * MS, FINGER, &mut out);
+		recognizer.down(6, at(200.0, 100.0), 920 * MS, FINGER, &mut out);
+		recognizer.up(6, at(200.0, 100.0), 940 * MS, &mut out);
+		recognizer.down(7, at(200.0, 100.0), 960 * MS, FINGER, &mut out);
+		recognizer.motion(5, at(120.0, 100.0), &mut out);
+		recognizer.motion(7, at(220.0, 100.0), &mut out);
 		assert_eq!(text(&mut out), "p L 20 0");
-		r.up(5, at(120.0, 100.0), 980 * MS, &mut out);
-		r.up(7, at(220.0, 100.0), 1000 * MS, &mut out);
+		recognizer.up(5, at(120.0, 100.0), 980 * MS, &mut out);
+		recognizer.up(7, at(220.0, 100.0), 1000 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
 	}
 
 	#[test]
 	fn a_new_contact_takes_over_an_interrupted_drag() {
-		let (mut r, mut out) = (Recognizer::default(), Vec::new());
-		r.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
-		r.motion(1, at(130.0, 100.0), &mut out);
+		let (mut recognizer, mut out) = (Recognizer::default(), Vec::new());
+		recognizer.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
+		recognizer.motion(1, at(130.0, 100.0), &mut out);
 		out.clear();
-		r.down(2, at(300.0, 300.0), 20 * MS, FINGER, &mut out);
+		recognizer.down(2, at(300.0, 300.0), 20 * MS, FINGER, &mut out);
 		assert_eq!(text(&mut out), "u L 130 100");
-		r.up(2, at(300.0, 300.0), 40 * MS, &mut out);
+		recognizer.up(2, at(300.0, 300.0), 40 * MS, &mut out);
 		assert_eq!(text(&mut out), "m L 300 300; d L 300 300; u L 300 300");
 	}
 
 	#[test]
 	fn the_pen_takes_over_from_a_resting_hand() {
-		let (mut r, mut out) = (Recognizer::default(), Vec::new());
-		r.down(1, at(600.0, 600.0), 0, FINGER, &mut out);
-		r.down(9, at(100.0, 100.0), 300 * MS, PEN, &mut out);
+		let (mut recognizer, mut out) = (Recognizer::default(), Vec::new());
+		recognizer.down(1, at(600.0, 600.0), 0, FINGER, &mut out);
+		recognizer.down(9, at(100.0, 100.0), 300 * MS, PEN, &mut out);
 		// A finger that comes while the pen is down is ignored.
-		r.down(2, at(620.0, 640.0), 350 * MS, FINGER, &mut out);
-		r.tick(800 * MS, &mut out);
+		recognizer.down(2, at(620.0, 640.0), 350 * MS, FINGER, &mut out);
+		recognizer.tick(800 * MS, &mut out);
 		assert_eq!(
 			text(&mut out),
 			"f R 100 100; m R 100 100; d R 100 100; u R 100 100"
 		);
-		r.up(1, at(600.0, 600.0), 750 * MS, &mut out);
-		r.up(2, at(620.0, 640.0), 750 * MS, &mut out);
-		r.up(9, at(100.0, 100.0), 850 * MS, &mut out);
+		recognizer.up(1, at(600.0, 600.0), 750 * MS, &mut out);
+		recognizer.up(2, at(620.0, 640.0), 750 * MS, &mut out);
+		recognizer.up(9, at(100.0, 100.0), 850 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
-		r.down(9, at(200.0, 200.0), 900 * MS, PEN, &mut out);
-		r.up(9, at(200.0, 200.0), 950 * MS, &mut out);
+		recognizer.down(9, at(200.0, 200.0), 900 * MS, PEN, &mut out);
+		recognizer.up(9, at(200.0, 200.0), 950 * MS, &mut out);
 		assert_eq!(text(&mut out), "m L 200 200; d L 200 200; u L 200 200");
 		// The pen is up: a finger works again.
-		r.down(1, at(500.0, 500.0), 1000 * MS, FINGER, &mut out);
-		r.up(1, at(500.0, 500.0), 1050 * MS, &mut out);
+		recognizer.down(1, at(500.0, 500.0), 1000 * MS, FINGER, &mut out);
+		recognizer.up(1, at(500.0, 500.0), 1050 * MS, &mut out);
 		assert_eq!(text(&mut out), "m L 500 500; d L 500 500; u L 500 500");
 	}
 
 	#[test]
 	fn a_second_tap_nearby_lands_on_the_first_for_a_double_click() {
-		let (mut r, mut out) = (Recognizer::default(), Vec::new());
-		r.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
-		r.up(1, at(100.0, 100.0), 80 * MS, &mut out);
+		let (mut recognizer, mut out) = (Recognizer::default(), Vec::new());
+		recognizer.down(1, at(100.0, 100.0), 0, FINGER, &mut out);
+		recognizer.up(1, at(100.0, 100.0), 80 * MS, &mut out);
 		out.clear();
-		r.down(2, at(109.0, 106.0), 200 * MS, FINGER, &mut out);
-		r.up(2, at(109.0, 106.0), 260 * MS, &mut out);
+		recognizer.down(2, at(109.0, 106.0), 200 * MS, FINGER, &mut out);
+		recognizer.up(2, at(109.0, 106.0), 260 * MS, &mut out);
 		assert_eq!(text(&mut out), "m L 100 100; d L 100 100; u L 100 100");
 		// Too late to be a double click.
-		r.down(3, at(109.0, 106.0), 2000 * MS, FINGER, &mut out);
-		r.up(3, at(109.0, 106.0), 2050 * MS, &mut out);
+		recognizer.down(3, at(109.0, 106.0), 2000 * MS, FINGER, &mut out);
+		recognizer.up(3, at(109.0, 106.0), 2050 * MS, &mut out);
 		assert_eq!(text(&mut out), "m L 109 106; d L 109 106; u L 109 106");
 	}
 
 	#[test]
 	fn cancel_releases_a_held_button_and_forgets_the_contact() {
-		let (mut r, mut out) = (Recognizer::default(), Vec::new());
-		r.down(1, at(10.0, 10.0), 0, FINGER, &mut out);
-		r.motion(1, at(40.0, 10.0), &mut out);
+		let (mut recognizer, mut out) = (Recognizer::default(), Vec::new());
+		recognizer.down(1, at(10.0, 10.0), 0, FINGER, &mut out);
+		recognizer.motion(1, at(40.0, 10.0), &mut out);
 		out.clear();
-		r.cancel(&mut out);
+		recognizer.cancel(&mut out);
 		assert_eq!(text(&mut out), "u L 40 10");
-		r.up(1, at(40.0, 10.0), 20 * MS, &mut out);
+		recognizer.up(1, at(40.0, 10.0), 20 * MS, &mut out);
 		assert_eq!(text(&mut out), "");
-		r.down(2, at(10.0, 10.0), 0, FINGER, &mut out);
-		r.cancel(&mut out);
+		recognizer.down(2, at(10.0, 10.0), 0, FINGER, &mut out);
+		recognizer.cancel(&mut out);
 		assert_eq!(text(&mut out), "");
-		assert_eq!(r.deadline(), None);
-		r.down(9, at(10.0, 10.0), 0, PEN, &mut out);
+		assert_eq!(recognizer.deadline(), None);
+		recognizer.down(9, at(10.0, 10.0), 0, PEN, &mut out);
 		// A palm taken back: the pen goes on.
-		r.lost(1, &mut out);
-		assert_eq!(r.deadline(), Some(500 * MS));
-		r.lost(9, &mut out);
-		assert_eq!(r.deadline(), None);
+		recognizer.lost(1, &mut out);
+		assert_eq!(recognizer.deadline(), Some(500 * MS));
+		recognizer.lost(9, &mut out);
+		assert_eq!(recognizer.deadline(), None);
 	}
 }

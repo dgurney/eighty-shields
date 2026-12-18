@@ -67,12 +67,12 @@ fn at_index(gs: &GameState, index: u32) -> TileRef {
 	gs.scenario.map.tile_unchecked(index as i32)
 }
 
-fn landmass_at(gs: &GameState, t: TileRef) -> i32 {
-	i32::from(gs.tiles[t].continent())
+fn landmass_at(gs: &GameState, tile: TileRef) -> i32 {
+	i32::from(gs.tiles[tile].continent())
 }
 
-fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water()
+fn is_water(gs: &GameState, tile: TileRef) -> bool {
+	gs.tiles[tile].is_water()
 }
 
 /// A chokepoint's walk of the tiles of a kind: those seen, the queue of
@@ -167,9 +167,9 @@ impl Civ3World {
 		Civ3World::on_progress_change(cx);
 		// Deserts with a river become flood plains.
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let t = cx.gs.scenario.map.tile_unchecked(i);
-			if cx.gs.tiles[t].has_river() && cx.gs.tiles[t].terrain_type() == Tile::DESERT {
-				Tile::change_terrain(cx, t, Tile::FLOOD_PLAIN, -1, -1);
+			let tile = cx.gs.scenario.map.tile_unchecked(i);
+			if cx.gs.tiles[tile].has_river() && cx.gs.tiles[tile].terrain_type() == Tile::DESERT {
+				Tile::change_terrain(cx, tile, Tile::FLOOD_PLAIN, -1, -1);
 			}
 		}
 		Civ3World::on_progress_change(cx);
@@ -210,8 +210,8 @@ impl Civ3World {
 		Civ3World::find_choke_points(cx);
 		Civ3World::on_progress_change(cx);
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let p = cx.gs.scenario.map.tile_coords(i, "map_generate_world");
-			Civ3World::refresh_tile(cx.gs, p.x & 0xffff, p.y & 0xffff);
+			let coords = cx.gs.scenario.map.tile_coords(i, "map_generate_world");
+			Civ3World::refresh_tile(cx.gs, coords.x & 0xffff, coords.y & 0xffff);
 		}
 		Civ3World::on_progress_change(cx);
 		cx.ui.redraw_screen();
@@ -243,10 +243,10 @@ impl Civ3World {
 		for index in 0..tile_count {
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
-			let p = map.tile_coords(index as i32, "map_mark_chokepoints");
+			let coords = map.tile_coords(index as i32, "map_mark_chokepoints");
 			let landmass = landmass_at(gs, at_index(gs, index));
-			let x = p.x & 0xffff;
-			let y = p.y & 0xffff;
+			let x = coords.x & 0xffff;
+			let y = coords.y & 0xffff;
 			// The edges whose tile is off the map or of another landmass, the
 			// places compared by their low words.
 			let apart: [bool; 4] = std::array::from_fn(|k| {

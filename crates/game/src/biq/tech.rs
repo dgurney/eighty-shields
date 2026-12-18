@@ -79,19 +79,19 @@ impl Tech {
 	/// bits 10 to 16), and the rest skipped. Flavours that are not read are
 	/// 0, and so is a format.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		let _ = r.field_of(&mut self.name) && r.field_of(&mut self.civilopedia);
-		let _ = r.field_of(&mut self.cost)
-			&& r.field_of(&mut self.era)
-			&& r.field_of(&mut self.icon)
-			&& r.field_of(&mut self.x)
-			&& r.field_of(&mut self.y);
-		r.field_of(&mut self.prerequisites);
-		if !(r.field_of(&mut self.flags) && r.field_of(&mut self.flavours)) {
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		let _ = reader.field_of(&mut self.name) && reader.field_of(&mut self.civilopedia);
+		let _ = reader.field_of(&mut self.cost)
+			&& reader.field_of(&mut self.era)
+			&& reader.field_of(&mut self.icon)
+			&& reader.field_of(&mut self.x)
+			&& reader.field_of(&mut self.y);
+		reader.field_of(&mut self.prerequisites);
+		if !(reader.field_of(&mut self.flags) && reader.field_of(&mut self.flavours)) {
 			self.flavours = 0;
 		}
-		if !r.field_of(&mut self.format) {
+		if !reader.field_of(&mut self.format) {
 			self.format = 0;
 		}
 		if self.format == 0 {
@@ -101,26 +101,26 @@ impl Tech {
 			}
 			self.format = Self::CURRENT_FORMAT;
 		}
-		self.unread = r.left();
-		r.finish();
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia);
-		w.one_field(&self.cost);
-		w.one_field(&self.era);
-		w.one_field(&self.icon);
-		w.one_field(&self.x);
-		w.one_field(&self.y);
-		w.one_field(&self.prerequisites);
-		w.one_field(&self.flags);
-		w.one_field(&self.flavours);
-		w.one_field(&self.format);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia);
+		writer.one_field(&self.cost);
+		writer.one_field(&self.era);
+		writer.one_field(&self.icon);
+		writer.one_field(&self.x);
+		writer.one_field(&self.y);
+		writer.one_field(&self.prerequisites);
+		writer.one_field(&self.flags);
+		writer.one_field(&self.flavours);
+		writer.one_field(&self.format);
+		writer.finish();
 	}
 }
 

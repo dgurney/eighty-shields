@@ -85,12 +85,12 @@ fn pixel16(es: &EngineState, surface: JglBufferRef, at: usize) -> u16 {
 	u16::from_le_bytes([bytes[2 * at], bytes[2 * at + 1]])
 }
 
-fn test_file_icon_fallback(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_file_icon_fallback(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	// The file browser asks for blank 16-by-16 icons if jackal.pcx
 	// cannot be read (0x00629126, 0x0062913e, 0x00629152). The original
 	// passes the screen format's zero to JGL (0x005f8c1d).
-	let es = &mut *h.es;
+	let es = &mut *harness.es;
 	let mut icon = Sprite::new();
 	icon.create_blank(es, 16, 16);
 	let drawable = drawing_sprite(&icon);
@@ -105,24 +105,24 @@ fn test_file_icon_fallback(h: &mut Harness) {
 			.add("pitch", d.pitch())
 	});
 	icon.destruct(es);
-	h.require(r.is_some(), "The fallback creates a JGL sprite");
-	h.check_in(
+	harness.require(r.is_some(), "The fallback creates a JGL sprite");
+	harness.check_in(
 		"screen_pixel_format",
 		"0x0062f2d0",
 		"icon_format",
 		Record::new().add("format", format),
 	);
-	h.check("blank_file_icon", r.unwrap());
+	harness.check("blank_file_icon", r.unwrap());
 }
 
-fn test_indexed_surface(h: &mut Harness) {
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	let src = test_surface(&mut h.es);
-	let dst = test_surface(&mut h.es);
-	let ok = JglBuffer::do_init(&mut h.es.jgl_state, src, WIDTH, HEIGHT, 8) == 0;
-	h.require(ok, "JglSystem created the source DIB");
-	let ok = JglBuffer::do_init(&mut h.es.jgl_state, dst, WIDTH, HEIGHT, 8) == 0;
-	h.require(ok, "JglSystem created the destination DIB");
+fn test_indexed_surface(harness: &mut Harness) {
+	harness.load_save("saves/benchmark_civ3complete.SAV");
+	let src = test_surface(&mut harness.es);
+	let dst = test_surface(&mut harness.es);
+	let ok = JglBuffer::do_init(&mut harness.es.jgl_state, src, WIDTH, HEIGHT, 8) == 0;
+	harness.require(ok, "JglSystem created the source DIB");
+	let ok = JglBuffer::do_init(&mut harness.es.jgl_state, dst, WIDTH, HEIGHT, 8) == 0;
+	harness.require(ok, "JglSystem created the destination DIB");
 	let snapshot = |h: &mut Harness, function: &str, address: &str, name: &str| {
 		let r = Record::new().add("pixels", pixels(&h.es, dst));
 		h.check_in(function, address, name, r);
@@ -145,112 +145,155 @@ fn test_indexed_surface(h: &mut Harness) {
 
 	// The null rectangle reaches the indexed full fill. A nondefault clip
 	// sends it back through the rectangular fill (0x10006440).
-	fill(h, dst, 2);
-	snapshot(h, "jgl_surface_fill_all_8", "0x10006440", "whole_surface");
+	fill(harness, dst, 2);
+	snapshot(
+		harness,
+		"jgl_surface_fill_all_8",
+		"0x10006440",
+		"whole_surface",
+	);
 	let mut clip = Rect {
 		left: 1,
 		top: 1,
 		right: 6,
 		bottom: 4,
 	};
-	let ok = set_clip(h, Some(clip)) == 0;
-	h.require(ok, "The interior clip is valid");
-	fill(h, dst, 4);
-	snapshot(h, "jgl_surface_fill_all_8", "0x10006440", "clipped_fill");
+	let ok = set_clip(harness, Some(clip)) == 0;
+	harness.require(ok, "The interior clip is valid");
+	fill(harness, dst, 4);
+	snapshot(
+		harness,
+		"jgl_surface_fill_all_8",
+		"0x10006440",
+		"clipped_fill",
+	);
 
 	// The indexed line dispatch routes straight lines to its horizontal
 	// and vertical kernels. Reverse the endpoints and cross the clip.
-	line(h, 6, 2, 0, 2, 7);
-	snapshot(h, "jgl_surface_hline_8", "0x10005650", "reversed_clipped");
-	line(h, 5, 4, 5, 0, 8);
-	snapshot(h, "jgl_surface_vline_8", "0x10005740", "reversed_clipped");
-	line(h, 0, 0, 6, 4, 9);
-	snapshot(h, "jgl_surface_line_8", "0x10005190", "clipped_diagonal");
+	line(harness, 6, 2, 0, 2, 7);
+	snapshot(
+		harness,
+		"jgl_surface_hline_8",
+		"0x10005650",
+		"reversed_clipped",
+	);
+	line(harness, 5, 4, 5, 0, 8);
+	snapshot(
+		harness,
+		"jgl_surface_vline_8",
+		"0x10005740",
+		"reversed_clipped",
+	);
+	line(harness, 0, 0, 6, 4, 9);
+	snapshot(
+		harness,
+		"jgl_surface_line_8",
+		"0x10005190",
+		"clipped_diagonal",
+	);
 
 	// Remap the palette indices within the clip (0x10002110 and
 	// 0x100050a0). The rectangle extends across the whole DIB.
 	let table: [u8; 256] = std::array::from_fn(|i| (i as u32 + 16) as u8);
 	let result = {
-		let s = &mut h.es.jgl_state.surfaces[dst];
+		let s = &mut harness.es.jgl_state.surfaces[dst];
 		let bounds = *s.bounds_rect();
 		s.map_colors(Some(&bounds), Some(&table))
 	};
 	let r = Record::new()
 		.add("status", result)
-		.add("pixels", pixels(&h.es, dst));
-	h.check_in("jgl_surface_remap", "0x10002110", "clipped_indices", r);
+		.add("pixels", pixels(&harness.es, dst));
+	harness.check_in("jgl_surface_remap", "0x10002110", "clipped_indices", r);
 
 	// Indexed draw-behind replaces only the target's key pixels. Try each
 	// width remainder to reach all four row entries at 0x10007597.
-	fill(h, src, 5);
-	let ok = set_clip(h, None) == 0;
-	h.require(ok, "The original clip is restored");
+	fill(harness, src, 5);
+	let ok = set_clip(harness, None) == 0;
+	harness.require(ok, "The original clip is restored");
 	for columns in 4..=WIDTH {
-		fill(h, dst, 20);
-		line(h, 2, 0, 2, HEIGHT - 1, 9);
-		let drawn = with_jgl(&mut h.es, |jgl, global| {
+		fill(harness, dst, 20);
+		line(harness, 2, 0, 2, HEIGHT - 1, 9);
+		let drawn = with_jgl(&mut harness.es, |jgl, global| {
 			JglBuffer::draw_behind(jgl, src, dst, 0, 0, 0, 0, columns, HEIGHT, 20, global)
 		});
-		let r = Record::new()
+		let record = Record::new()
 			.add("status", drawn)
-			.add("pixels", pixels(&h.es, dst));
-		h.check_in(
+			.add("pixels", pixels(&harness.es, dst));
+		harness.check_in(
 			"jgl_surface_draw_behind_8_to_8",
 			"0x10007340",
 			format!("width_{columns}"),
-			r,
+			record,
 		);
 	}
 
 	// JGLBuffer::draw_mono at slot 0x88 points to the four-argument stub
 	// (0x1003be40), which leaves the destination alone.
-	let copied = h.es.jgl_state.surfaces[src].draw_mono(0, 0, 5);
-	let r = Record::new()
+	let copied = harness.es.jgl_state.surfaces[src].draw_mono(0, 0, 5);
+	let record = Record::new()
 		.add("status", copied)
-		.add("pixels", pixels(&h.es, dst));
-	h.check_in(
+		.add("pixels", pixels(&harness.es, dst));
+	harness.check_in(
 		"jgl_buffer_draw_mono",
 		"0x1003be40",
 		"unsupported_mono_status",
-		r,
+		record,
 	);
 
 	// The rectangular indexed fill (0x10006510) has a byte tail after
 	// its four-pixel bulk stores. These clips leave two and three bytes.
 	for columns in [6, 7] {
-		let ok = set_clip(h, None) == 0;
-		h.require(ok, "The full destination is writable");
-		fill(h, dst, 3);
+		let ok = set_clip(harness, None) == 0;
+		harness.require(ok, "The full destination is writable");
+		fill(harness, dst, 3);
 		clip.left = 0;
 		clip.right = columns;
-		let ok = set_clip(h, Some(clip)) == 0;
-		h.require(ok, "The row-tail clip is valid");
-		fill(h, dst, 5);
+		let ok = set_clip(harness, Some(clip)) == 0;
+		harness.require(ok, "The row-tail clip is valid");
+		fill(harness, dst, 5);
 		let name = if columns == 6 {
 			"two_tail_pixels"
 		} else {
 			"three_tail_pixels"
 		};
-		snapshot(h, "jgl_surface_fill_8", "0x10006510", name);
+		snapshot(harness, "jgl_surface_fill_8", "0x10006510", name);
 	}
-	end_surface(&mut h.es, dst);
-	end_surface(&mut h.es, src);
+	end_surface(&mut harness.es, dst);
+	end_surface(&mut harness.es, src);
 }
 
-fn test_sprite_copy_and_blit(h: &mut Harness) {
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	let src = test_sprite(&mut h.es);
-	let dst = test_sprite(&mut h.es);
+fn test_sprite_copy_and_blit(harness: &mut Harness) {
+	harness.load_save("saves/benchmark_civ3complete.SAV");
+	let src = test_sprite(&mut harness.es);
+	let dst = test_sprite(&mut harness.es);
 	let indices = b"\x01\xfe\xff\x04\x05\xff\xfe\x08";
-	let ok = JglSprite::init(&mut h.es.jgl_state, src, Some(indices), 4, 2, 8, 0, None) == 0;
-	h.require(ok, "The source sprite has two indexed rows");
-	let ok = JglSprite::init(&mut h.es.jgl_state, dst, Some(indices), 2, 1, 8, 0, None) == 0;
-	h.require(ok, "The destination owns a smaller image before the copy");
+	let ok = JglSprite::init(
+		&mut harness.es.jgl_state,
+		src,
+		Some(indices),
+		4,
+		2,
+		8,
+		0,
+		None,
+	) == 0;
+	harness.require(ok, "The source sprite has two indexed rows");
+	let ok = JglSprite::init(
+		&mut harness.es.jgl_state,
+		dst,
+		Some(indices),
+		2,
+		1,
+		8,
+		0,
+		None,
+	) == 0;
+	harness.require(ok, "The destination owns a smaller image before the copy");
 	// Slot 0x0c frees the destination's old image and copies the pixels
 	// as well as the dimensions (sprite_object_copy, 0x10009eb0).
-	let copied = JglSprite::copy_from(&mut h.es.jgl_state, dst, Some(src));
+	let copied = JglSprite::copy_from(&mut harness.es.jgl_state, dst, Some(src));
 	let r = {
-		let jgl = &h.es.jgl_state;
+		let jgl = &harness.es.jgl_state;
 		let (d, s) = (&jgl.sprites[dst], &jgl.sprites[src]);
 		let contents = d.heap_pixels().expect("the copy has its own pixels");
 		// Each sprite's pixels are its own heap block.
@@ -268,29 +311,29 @@ fn test_sprite_copy_and_blit(h: &mut Harness) {
 			.add("first", contents[0])
 			.add("last", contents[7])
 	};
-	h.check_in("sprite_object_copy", "0x10009eb0", "replace_image", r);
+	harness.check_in("sprite_object_copy", "0x10009eb0", "replace_image", r);
 
-	let surface = test_surface(&mut h.es);
-	let ok = JglBuffer::do_init(&mut h.es.jgl_state, surface, WIDTH, HEIGHT, 8) == 0;
-	h.require(ok, "JglSystem created the indexed target DIB");
+	let surface = test_surface(&mut harness.es);
+	let ok = JglBuffer::do_init(&mut harness.es.jgl_state, surface, WIDTH, HEIGHT, 8) == 0;
+	harness.require(ok, "JglSystem created the indexed target DIB");
 	// The direct blit keeps index 0xfe and leaves 0xff transparent
 	// (0x10036210). A negative left edge also clips a column of each row.
 	for x in [1, -1] {
-		with_jgl(&mut h.es, |jgl, global| {
+		with_jgl(&mut harness.es, |jgl, global| {
 			JglBuffer::fill(jgl, surface, None, 3, global)
 		});
-		let status = with_jgl(&mut h.es, |jgl, global| {
+		let status = with_jgl(&mut harness.es, |jgl, global| {
 			JglSprite::do_draw_254(jgl, dst, Some(surface), x, 1, None, global)
 		});
 		let r = Record::new()
 			.add("status", status)
-			.add("pixels", pixels(&h.es, surface));
+			.add("pixels", pixels(&harness.es, surface));
 		let name = if x < 0 { "clip_left" } else { "preserve_fe" };
-		h.check_in("sprite_blit_direct_8_to_8", "0x10036210", name, r);
+		harness.check_in("sprite_blit_direct_8_to_8", "0x10036210", name, r);
 	}
-	end_surface(&mut h.es, surface);
-	end_sprite(&mut h.es, dst);
-	end_sprite(&mut h.es, src);
+	end_surface(&mut harness.es, surface);
+	end_sprite(&mut harness.es, dst);
+	end_sprite(&mut harness.es, src);
 }
 
 /// JglSystem's global palette holder's jgl palette.
@@ -299,19 +342,19 @@ fn global_jgl_palette(h: &mut Harness) -> Option<civ3_jgl::palette::JglPaletteRe
 	global.as_mut().and_then(|held| *held.jgl_palette())
 }
 
-fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	let palette = global_jgl_palette(h);
-	h.require(
+fn test_indexed_sprite_on_rgb555(harness: &mut Harness) {
+	harness.load_save("saves/benchmark_civ3complete.SAV");
+	let palette = global_jgl_palette(harness);
+	harness.require(
 		palette.is_some(),
 		"JglSystem has an initialized global palette",
 	);
-	let sprite = test_sprite(&mut h.es);
-	let mask = test_sprite(&mut h.es);
+	let sprite = test_sprite(&mut harness.es);
+	let mask = test_sprite(&mut harness.es);
 	let indices = b"\x80\xfe\xff\x40";
 	let mask_bytes = b"\x80\xff\x00\x00";
 	let ok = JglSprite::init(
-		&mut h.es.jgl_state,
+		&mut harness.es.jgl_state,
 		sprite,
 		Some(indices),
 		4,
@@ -320,9 +363,9 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 		0,
 		palette,
 	) == 0;
-	h.require(ok, "The sprite has both high key indices and opaque pixels");
+	harness.require(ok, "The sprite has both high key indices and opaque pixels");
 	let ok = JglSprite::init(
-		&mut h.es.jgl_state,
+		&mut harness.es.jgl_state,
 		mask,
 		Some(mask_bytes),
 		4,
@@ -331,11 +374,11 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 		0,
 		palette,
 	) == 0;
-	h.require(ok, "The mask has a coefficient per sprite pixel");
-	let surface = test_surface(&mut h.es);
-	let ok = JglBuffer::do_init(&mut h.es.jgl_state, surface, 8, 3, 16) == 0;
-	h.require(ok, "JglSystem created the RGB555 target");
-	let first = h.es.jgl_state.surfaces[surface].pitch() as usize + 1;
+	harness.require(ok, "The mask has a coefficient per sprite pixel");
+	let surface = test_surface(&mut harness.es);
+	let ok = JglBuffer::do_init(&mut harness.es.jgl_state, surface, 8, 3, 16) == 0;
+	harness.require(ok, "JglSystem created the RGB555 target");
+	let first = harness.es.jgl_state.surfaces[surface].pitch() as usize + 1;
 	let row = |h: &Harness, status: u32| {
 		Record::new()
 			.add("status", status)
@@ -350,29 +393,29 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 		});
 	};
 	let background = 0x8000_1234u32 as i32;
-	fill(h, background);
+	fill(harness, background);
 	// Both normal and solid-colour draws leave 0xfe and 0xff alone
 	// (0x1000ada0 and 0x1000d120).
-	let status = with_jgl(&mut h.es, |jgl, global| {
+	let status = with_jgl(&mut harness.es, |jgl, global| {
 		JglSprite::do_draw(jgl, sprite, Some(surface), 1, 1, None, global)
 	});
-	h.check("both_key_indices", row(h, status));
-	fill(h, background);
+	harness.check("both_key_indices", row(harness, status));
+	fill(harness, background);
 	let key_colour = 0x8000_4210u32 as i32;
-	let status = with_jgl(&mut h.es, |jgl, global| {
+	let status = with_jgl(&mut harness.es, |jgl, global| {
 		JglSprite::do_draw_mono(jgl, sprite, Some(surface), 1, 1, key_colour, None, global)
 	});
-	h.check_in(
+	harness.check_in(
 		"sprite_blit_keyed_8_to_16",
 		"0x1000d120",
 		"solid_colour",
-		row(h, status),
+		row(harness, status),
 	);
 
 	// Half opacity selects the eight-sixteenths RGB555 kernel at
 	// 0x10015f90. Use a background different from every palette sample.
-	fill(h, background);
-	let status = with_jgl(&mut h.es, |jgl, global| {
+	fill(harness, background);
+	let status = with_jgl(&mut harness.es, |jgl, global| {
 		JglSprite::do_draw_translucent(
 			jgl,
 			sprite,
@@ -385,18 +428,18 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 			global,
 		)
 	});
-	h.check_in(
+	harness.check_in(
 		"sprite_blit_translucent_555_8",
 		"0x10015f90",
 		"half_opacity",
-		row(h, status),
+		row(harness, status),
 	);
 
 	// At mask 128 over black, adding one to the mask changes the first
 	// grey pixel after RGB555 quantization (0x10009b20).
-	fill(h, 0);
+	fill(harness, 0);
 	let status = JglSprite::do_draw_with_alpha(
-		&mut h.es.jgl_state,
+		&mut harness.es.jgl_state,
 		sprite,
 		Some(mask),
 		Some(surface),
@@ -404,27 +447,36 @@ fn test_indexed_sprite_on_rgb555(h: &mut Harness) {
 		1,
 		None,
 	);
-	h.check_in(
+	harness.check_in(
 		"sprite_blit_masked",
 		"0x10009b20",
 		"mask_rounding",
-		row(h, status),
+		row(harness, status),
 	);
-	end_surface(&mut h.es, surface);
-	end_sprite(&mut h.es, mask);
-	end_sprite(&mut h.es, sprite);
+	end_surface(&mut harness.es, surface);
+	end_sprite(&mut harness.es, mask);
+	end_sprite(&mut harness.es, sprite);
 }
 
-fn test_rgb555_sprite(h: &mut Harness) {
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	let sprite = test_sprite(&mut h.es);
+fn test_rgb555_sprite(harness: &mut Harness) {
+	harness.load_save("saves/benchmark_civ3complete.SAV");
+	let sprite = test_sprite(&mut harness.es);
 	let rgb555 = b"\x01\x00\xff\x00\x02\x00\x03\x00";
-	let made = JglSprite::init(&mut h.es.jgl_state, sprite, Some(rgb555), 4, 1, 16, 0, None);
-	h.require(made == 0, "JglSystem created the RGB555 sprite");
+	let made = JglSprite::init(
+		&mut harness.es.jgl_state,
+		sprite,
+		Some(rgb555),
+		4,
+		1,
+		16,
+		0,
+		None,
+	);
+	harness.require(made == 0, "JglSystem created the RGB555 sprite");
 	// 0x10009f50 allocates eight bytes for four RGB555 pixels but copies
 	// four bytes from the supplied image. Inspect only those first two pixels.
 	let r = {
-		let s = &h.es.jgl_state.sprites[sprite];
+		let s = &harness.es.jgl_state.sprites[sprite];
 		let p = s.heap_pixels().expect("the sprite has its pixels");
 		Record::new()
 			.add("bits", s.bits)
@@ -433,12 +485,12 @@ fn test_rgb555_sprite(h: &mut Harness) {
 			.add("first", u16::from_le_bytes([p[0], p[1]]))
 			.add("second", u16::from_le_bytes([p[2], p[3]]))
 	};
-	h.check("rgb555_copied_prefix", r);
+	harness.check("rgb555_copied_prefix", r);
 
-	let surface = test_surface(&mut h.es);
-	let ok = JglBuffer::do_init(&mut h.es.jgl_state, surface, 2, 1, 16) == 0;
-	h.require(ok, "JglSystem created the RGB555 target DIB");
-	with_jgl(&mut h.es, |jgl, global| {
+	let surface = test_surface(&mut harness.es);
+	let ok = JglBuffer::do_init(&mut harness.es.jgl_state, surface, 2, 1, 16) == 0;
+	harness.require(ok, "JglSystem created the RGB555 target DIB");
+	with_jgl(&mut harness.es, |jgl, global| {
 		JglBuffer::fill(jgl, surface, None, 0, global)
 	});
 	// The shade table uses byte offset (source << 16) | target (0x1000a740).
@@ -446,36 +498,36 @@ fn test_rgb555_sprite(h: &mut Harness) {
 	const SHADE_ONE_OVER_ZERO: usize = (1 << 16) / std::mem::size_of::<u16>();
 	let mut shades = vec![0u16; SHADE_ONE_OVER_ZERO + 1];
 	shades[SHADE_ONE_OVER_ZERO] = 0x1234;
-	let shaded = with_jgl(&mut h.es, |jgl, global| {
+	let shaded = with_jgl(&mut harness.es, |jgl, global| {
 		JglSprite::do_draw_multi_table_dest(jgl, sprite, Some(surface), 0, 0, &shades, None, global)
 	});
-	let r = Record::new()
+	let record = Record::new()
 		.add("status", shaded)
-		.add("first", pixel16(&h.es, surface, 0))
-		.add("second", pixel16(&h.es, surface, 1));
-	h.check_in(
+		.add("first", pixel16(&harness.es, surface, 0))
+		.add("second", pixel16(&harness.es, surface, 1));
+	harness.check_in(
 		"sprite_blit_shaded_16",
 		"0x1000a740",
 		"table_lookup_and_key",
-		r,
+		record,
 	);
 
 	// The 16-bit filter (0x1000aa40) leaves the shaded pixels alone.
-	let filtered = with_jgl(&mut h.es, |jgl, global| {
+	let filtered = with_jgl(&mut harness.es, |jgl, global| {
 		JglSprite::do_draw_16_shadows(jgl, sprite, Some(surface), 0, 0, &shades, None, global)
 	});
-	let r = Record::new()
+	let record = Record::new()
 		.add("status", filtered)
-		.add("first", pixel16(&h.es, surface, 0))
-		.add("second", pixel16(&h.es, surface, 1));
-	h.check_in(
+		.add("first", pixel16(&harness.es, surface, 0))
+		.add("second", pixel16(&harness.es, surface, 1));
+	harness.check_in(
 		"sprite_blit_unsupported_16",
 		"0x1000aa40",
 		"preserve_pixels",
-		r,
+		record,
 	);
-	end_surface(&mut h.es, surface);
-	end_sprite(&mut h.es, sprite);
+	end_surface(&mut harness.es, surface);
+	end_sprite(&mut harness.es, sprite);
 }
 
 fn test_rgb565_table(h: &mut Harness) {
@@ -489,14 +541,14 @@ fn test_rgb565_table(h: &mut Harness) {
 	// palette, which has separate RGB555 and RGB565 tables (0x1003d190).
 	let p = &h.es.jgl_state.palettes[palette.unwrap()];
 	let (rgb565, rgb555) = (p.rgb565_table(), p.rgb555_table());
-	let r = Record::new()
+	let record = Record::new()
 		.add("565_42", rgb565[42])
 		.add("565_100", rgb565[100])
 		.add("565_255", rgb565[255])
 		.add("555_42", rgb555[42])
 		.add("555_100", rgb555[100])
 		.add("555_255", rgb555[255]);
-	h.check("live_palette", r);
+	h.check("live_palette", record);
 }
 
 /// An engine surface of the case's own, as a frame's is made.
@@ -524,8 +576,8 @@ fn drawing_pixels(es: &mut EngineState, surface: &mut Buffer, bits: u32) -> Stri
 	result
 }
 
-fn test_dotted_frames(h: &mut Harness) {
-	h.load_save("saves/benchmark_civ3complete.SAV");
+fn test_dotted_frames(harness: &mut Harness) {
+	harness.load_save("saves/benchmark_civ3complete.SAV");
 	let rectangle = Clip {
 		left: 1,
 		top: 1,
@@ -533,10 +585,10 @@ fn test_dotted_frames(h: &mut Harness) {
 		bottom: 4,
 	};
 	for bits in [8u32, 16] {
-		let mut surface = drawing_surface(h);
-		let created = surface.resize(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, bits);
-		h.require(created == 0, "Civ3 created the drawing surface");
-		let es = &mut *h.es;
+		let mut surface = drawing_surface(harness);
+		let created = surface.resize(&mut harness.ui_cx(), WIDTH as u32, HEIGHT as u32, bits);
+		harness.require(created == 0, "Civ3 created the drawing surface");
+		let es = &mut *harness.es;
 		surface.fill(es, 0, 0, WIDTH as u32, HEIGHT as u32, 0);
 		// A radio-list row calls the rectangle wrapper at 0x00600b00,
 		// whose frame dispatches dotted horizontal and vertical lines.
@@ -544,8 +596,8 @@ fn test_dotted_frames(h: &mut Harness) {
 		let r = Record::new()
 			.add("status", status)
 			.add("pixels", drawing_pixels(es, &mut surface, bits));
-		end_drawing_surface(h, surface);
-		h.check(format!("bits_{bits}"), r);
+		end_drawing_surface(harness, surface);
+		harness.check(format!("bits_{bits}"), r);
 	}
 }
 
@@ -568,17 +620,17 @@ fn test_engine_clip(h: &mut Harness) {
 	h.check("interior_clip", r);
 }
 
-fn test_buffer_draw_mono(h: &mut Harness) {
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	let mut src = drawing_surface(h);
-	let mut dst = drawing_surface(h);
-	let made = src.resize(&mut h.ui_cx(), 2, 2, 16) == 0
-		&& dst.resize(&mut h.ui_cx(), WIDTH as u32, HEIGHT as u32, 16) == 0;
-	h.require(
+fn test_buffer_draw_mono(harness: &mut Harness) {
+	harness.load_save("saves/benchmark_civ3complete.SAV");
+	let mut src = drawing_surface(harness);
+	let mut dst = drawing_surface(harness);
+	let made = src.resize(&mut harness.ui_cx(), 2, 2, 16) == 0
+		&& dst.resize(&mut harness.ui_cx(), WIDTH as u32, HEIGHT as u32, 16) == 0;
+	harness.require(
 		made,
 		"Civ3 created the source and destination RGB555 surfaces",
 	);
-	let es = &mut *h.es;
+	let es = &mut *harness.es;
 	src.fill(es, 0, 0, 2, 2, 0);
 	dst.fill(es, 0, 0, WIDTH as u32, HEIGHT as u32, 0x21);
 	src.fill(es, 1, 1, 1, 1, 0x3e0);
@@ -588,13 +640,13 @@ fn test_buffer_draw_mono(h: &mut Harness) {
 	let r = Record::new()
 		.add("status", status)
 		.add("pixels", drawing_pixels(es, &mut dst, 16));
-	end_drawing_surface(h, dst);
-	end_drawing_surface(h, src);
-	h.check("unsupported_draw", r);
+	end_drawing_surface(harness, dst);
+	end_drawing_surface(harness, src);
+	harness.check("unsupported_draw", r);
 }
 
-fn test_popup_picture_size(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_popup_picture_size(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	// The popup reads only the header. A nonzero origin checks that both
 	// bounds are inclusive and that the dimensions are independent.
 	let mut header = [0; PcxHeader::SIZE as usize];
@@ -609,7 +661,7 @@ fn test_popup_picture_size(h: &mut Harness) {
 		("malformed_picture", br"Saves\RuleTest\test.SAV"),
 		("missing_picture", br"Saves\RuleTest\missing.pcx"),
 	] {
-		let (status, w, hgt) = match get_pcx_dimensions(&mut h.es, file) {
+		let (status, w, hgt) = match get_pcx_dimensions(&mut harness.es, file) {
 			Ok((w, hgt)) => (0, w, hgt),
 			Err(status) => (status, 1111, 2222),
 		};
@@ -617,16 +669,16 @@ fn test_popup_picture_size(h: &mut Harness) {
 			.add("status", status)
 			.add("width", w)
 			.add("height", hgt);
-		h.check(name, r);
+		harness.check(name, r);
 	}
 	assert!(civ3_io::vfs::remove(picture));
 }
 
-fn test_fli_and_black_chunks(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_fli_and_black_chunks(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	const W: u32 = 4;
 	const HGT: u32 = 2;
-	let es = &mut *h.es;
+	let es = &mut *harness.es;
 	let flc = es.flcs.insert(FlicAnim::new());
 	// The FLC's player base, whose sprite the chunks decode into, lent to
 	// the decoder as the original passes the FLC as its own player.
@@ -683,12 +735,12 @@ fn test_fli_and_black_chunks(h: &mut Harness) {
 	es.flcs[flc].player = player;
 	FlicAnim::destruct(es, flc);
 	es.flcs.remove(flc);
-	h.require(made == 0, "The animation has an indexed sprite");
-	h.require(drawable.is_some(), "The four-pixel rows are contiguous");
+	harness.require(made == 0, "The animation has an indexed sprite");
+	harness.require(drawable.is_some(), "The four-pixel rows are contiguous");
 	let r = Record::new().add("pixels", fli.unwrap());
-	h.check("fli_delta_keeps_frame", r);
+	harness.check("fli_delta_keeps_frame", r);
 	let r = Record::new().add("pixels", cleared.unwrap());
-	h.check_in("flc_black", "0x00601b10", "black_chunk_clears_frame", r);
+	harness.check_in("flc_black", "0x00601b10", "black_chunk_clears_frame", r);
 }
 
 /// The default font's metrics (font_object_create, 0x1003c270, writes them
@@ -699,13 +751,13 @@ fn test_font_metrics(h: &mut Harness) {
 	let font = h.es.default_font;
 	h.require(font.is_some(), "The start-up made the default font");
 	let f = &h.es.fonts[font.unwrap()];
-	let r = Record::new()
+	let record = Record::new()
 		.add("line", f.line_height)
 		.add("baseline", f.baseline_height)
 		.add("internal", f.internal_leading)
 		.add("ascent", f.ascent)
 		.add("descent", f.descent);
-	h.check("default_font", r);
+	h.check("default_font", record);
 }
 
 pub const TESTS: &[TestEntry] = &[

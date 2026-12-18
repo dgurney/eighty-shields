@@ -1097,11 +1097,11 @@ impl SpaceShipView {
 		ship.progress = [F32::new(0.0); 10];
 		ship.city = [-1; 10];
 		ship.building = [-1; 10];
-		for b in 0..cx.gs.scenario.building_count {
+		for building_id in 0..cx.gs.scenario.building_count {
 			// A part past the screen's ten is kept nowhere.
-			let part = part_of(cx.gs, b);
+			let part = part_of(cx.gs, building_id);
 			if (0..10).contains(&part) {
-				ship_mut(cx, id).building[part as usize] = b;
+				ship_mut(cx, id).building[part as usize] = building_id;
 			}
 		}
 		surface.init(cx, sw, sh, 0, 1, 0);
@@ -1421,13 +1421,14 @@ impl SpaceShipView {
 		// Every other player in the game but the first, the barbarians:
 		// what it has of the parts where the screen's player has a spy with
 		// it, else its name.
-		for p in 1..32 {
+		for player_slot in 1..32 {
 			let me = screen_player(cx);
-			let who = player(cx.gs, p as u32);
-			if cx.gs.game.active_players & (1u32 << (who.id as u32 & 31)) == 0 || me == p {
+			let who = player(cx.gs, player_slot as u32);
+			if cx.gs.game.active_players & (1u32 << (who.id as u32 & 31)) == 0 || me == player_slot
+			{
 				continue;
 			}
-			if player(cx.gs, me as u32).spy[p as usize] != 0 {
+			if player(cx.gs, me as u32).spy[player_slot as usize] != 0 {
 				let mut has = 0i32;
 				let parts = who.spaceship_parts.clone().unwrap_or_default();
 				for k in 0..part_count(cx.gs) {
@@ -1441,15 +1442,17 @@ impl SpaceShipView {
 					let Some(city) = at else {
 						continue;
 					};
-					let c = &cx.gs.cities[city];
-					if u32::from(c.owner) != p as u32 || c.order.r#type != 1 {
+					let city_data = &cx.gs.cities[city];
+					if u32::from(city_data.owner) != player_slot as u32
+						|| city_data.order.r#type != 1
+					{
 						continue;
 					}
-					if part_of(cx.gs, c.order.id) != -1 {
+					if part_of(cx.gs, city_data.order.id) != -1 {
 						building_parts += 1;
 					}
 				}
-				let name = Leader::civ_formal_name(&mut cx.rules(), p);
+				let name = Leader::civ_formal_name(&mut cx.rules(), player_slot);
 				format_temp(
 					cx,
 					STR_SPACESHIP_PARTS_LINE,
@@ -1462,7 +1465,7 @@ impl SpaceShipView {
 				);
 			} else {
 				cx.es.temp_str[0] = 0;
-				let noun = Leader::civ_noun(&mut cx.rules(), p);
+				let noun = Leader::civ_noun(&mut cx.rules(), player_slot);
 				let unknown = label_or_none(cx, 0x714);
 				format_temp(
 					cx,

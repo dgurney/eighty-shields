@@ -21,7 +21,7 @@ fn put(s: &mut String, text: std::fmt::Arguments<'_>) {
 fn gold_makeweights_match_expected() {
 	let mut es = EngineState::new();
 	let mut gs = GameState::new(&mut es);
-	let mut s = String::new();
+	let mut output = String::new();
 	let treasuries = [-5, 0, 7, 19, 26, 33, 99, 250, 1234, 0x7fff_ffff];
 	let haves = [0, 13, 90, -40];
 	let needs = [0, 5, 21, 30, 57, 150, 1000];
@@ -29,9 +29,9 @@ fn gold_makeweights_match_expected() {
 		for have in haves {
 			for need in needs {
 				for round in 0..2 {
-					let q = player_mut(&mut gs, 2);
-					q.gold_key = treasury / 3;
-					q.gold_rest = treasury - treasury / 3;
+					let leader = player_mut(&mut gs, 2);
+					leader.gold_key = treasury / 3;
+					leader.gold_rest = treasury - treasury / 3;
 					let (mut g, mut h, mut n) = (-1, have, need);
 					Leader::ai_sweeten_deal_with_gold(
 						&mut gs,
@@ -43,7 +43,7 @@ fn gold_makeweights_match_expected() {
 						false,
 					);
 					put(
-						&mut s,
+						&mut output,
 						format_args!(
 							"treasury={treasury} have={have} need={need} round={round} gold={g} have_after={h} need_after={n}\n"
 						),
@@ -52,7 +52,7 @@ fn gold_makeweights_match_expected() {
 			}
 		}
 	}
-	crate::testing::assert_expected("expected_gold.txt", &s, EXPECTED_GOLD);
+	crate::testing::assert_expected("expected_gold.txt", &output, EXPECTED_GOLD);
 }
 
 /// Player 1's markup of values to player 2 without its attitude, haggling
@@ -61,7 +61,7 @@ fn gold_makeweights_match_expected() {
 fn markups_match_expected() {
 	let mut es = EngineState::new();
 	let mut gs = GameState::new(&mut es);
-	let mut s = String::new();
+	let mut output = String::new();
 	gs.game.random.state = 0x2545_f491;
 	let values = [0, 1, 7, 50, 137, 999, -20, 0x100_0000];
 	for difficulty in 0..8 {
@@ -70,7 +70,7 @@ fn markups_match_expected() {
 				gs.game.difficulty = difficulty;
 				let v = Leader::ai_diplo_factor(&mut gs, 1, 2, value, haggle != 0, false);
 				put(
-					&mut s,
+					&mut output,
 					format_args!(
 						"difficulty={difficulty} value={value} haggle={haggle} adjusted={v} rng={}\n",
 						gs.game.random.state
@@ -79,5 +79,5 @@ fn markups_match_expected() {
 			}
 		}
 	}
-	crate::testing::assert_expected("expected_markup.txt", &s, EXPECTED_MARKUP);
+	crate::testing::assert_expected("expected_markup.txt", &output, EXPECTED_MARKUP);
 }

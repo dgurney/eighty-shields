@@ -70,8 +70,8 @@ impl Window {
 		None
 	}
 	/// `Window* on_scroll_delete(Window*)`, slot 0x1c.
-	pub fn on_scroll_delete(a0: Option<WindowId>) -> Option<WindowId> {
-		a0
+	pub fn on_scroll_delete(scroll_bar: Option<WindowId>) -> Option<WindowId> {
+		scroll_bar
 	}
 	/// `uint32_t on_modal()`, slot 0x118.
 	pub fn on_modal() -> u32 {
@@ -85,54 +85,66 @@ impl Window {
 	pub fn on_mouse_move_with_flags(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: i32,
-		a1: i32,
-		a2: u32,
+		x: i32,
+		y: i32,
+		in_frame: u32,
 	) -> u32 {
-		Window::mouse_move_event(cx, id, a0 as u32, a1 as u32, a2);
+		Window::mouse_move_event(cx, id, x as u32, y as u32, in_frame);
 		0
 	}
 	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70.
 	pub fn on_mouse_leave() {}
 	/// `void on_key(uint32_t, uint32_t)`.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		Window::route_key(cx, id, a0, a1);
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32, down: u32) {
+		Window::route_key(cx, id, key, down);
 	}
 	/// `uint32_t on_char(uint32_t)`.
-	pub fn on_char(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		Window::character(cx, id, a0 as u8);
+	pub fn on_char(cx: &mut UiCx<'_>, id: WindowId, character: u32) -> u32 {
+		Window::character(cx, id, character as u8);
 		0
 	}
 	/// `void on_left_button_down(uint32_t, int32_t, int32_t, uint32_t)`.
 	pub fn on_left_button_down(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: u32,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		twice: u32,
+		x: i32,
+		y: i32,
+		in_frame: u32,
 	) {
-		Window::route_left_down(cx, id, a0, a1 as u32, a2 as u32, a3)
+		Window::route_left_down(cx, id, twice, x as u32, y as u32, in_frame)
 	}
 	/// `uint32_t on_left_button_up(int32_t, int32_t, uint32_t)`.
-	pub fn on_left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
-		Window::route_left_up(cx, id, a0 as u32, a1 as u32, a2);
+	pub fn on_left_button_up(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		x: i32,
+		y: i32,
+		in_frame: u32,
+	) -> u32 {
+		Window::route_left_up(cx, id, x as u32, y as u32, in_frame);
 		0
 	}
 	/// `void on_right_button_down(uint32_t, int32_t, int32_t, uint32_t)`.
 	pub fn on_right_button_down(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: u32,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		twice: u32,
+		x: i32,
+		y: i32,
+		in_frame: u32,
 	) {
-		Window::route_right_down(cx, id, a0, a1 as u32, a2 as u32, a3)
+		Window::route_right_down(cx, id, twice, x as u32, y as u32, in_frame)
 	}
 	/// `uint32_t on_right_button_up(int32_t, int32_t, uint32_t)`.
-	pub fn on_right_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
-		Window::route_right_up(cx, id, a0 as u32, a1 as u32, a2);
+	pub fn on_right_button_up(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		x: i32,
+		y: i32,
+		in_frame: u32,
+	) -> u32 {
+		Window::route_right_up(cx, id, x as u32, y as u32, in_frame);
 		0
 	}
 	/// `void on_button_passover(int32_t, uint32_t)`.
@@ -192,9 +204,9 @@ impl Window {
 		None
 	}
 	/// `Window* on_listbox_scroll_delete(Window*)`.
-	pub fn on_listbox_scroll_delete(a0: Option<WindowId>) -> Option<WindowId> {
+	pub fn on_listbox_scroll_delete(scroll_bar: Option<WindowId>) -> Option<WindowId> {
 		// (0x004115f0)
-		a0
+		scroll_bar
 	}
 	/// `uint32_t on_dialog_back_draw(Window*)`.
 	pub fn on_dialog_back_draw() -> u32 {
@@ -255,16 +267,16 @@ impl Window {
 		0
 	}
 	/// `void set_dialog_focus(Window*)`, slot 0x130.
-	pub fn set_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) {
-		window::window_set_dialog_focus(cx, id, a0)
+	pub fn set_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, target: Option<WindowId>) {
+		window::window_set_dialog_focus(cx, id, target)
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
 	pub fn on_key_click() -> u32 {
 		0
 	}
 	/// `uint32_t show(uint32_t)`, slot 0x4.
-	pub fn show(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		crate::controls::window::window_show(cx, id, a0);
+	pub fn show(cx: &mut UiCx<'_>, id: WindowId, flags: u32) -> u32 {
+		crate::controls::window::window_show(cx, id, flags);
 		0
 	}
 	/// `void on_show()`, slot 0xfc.
@@ -289,11 +301,11 @@ impl Window {
 	pub fn set_modal(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: u32,
-		a1: Option<ModalPoll>,
-		a2: Option<WindowId>,
+		flags: u32,
+		poll: Option<ModalPoll>,
+		other: Option<WindowId>,
 	) -> i32 {
-		Window::run_modal(cx, id, a0, a1, a2) as i32
+		Window::run_modal(cx, id, flags, poll, other) as i32
 	}
 	/// `void on_dialog_focus(uint32_t)`, slot 0xf0.
 	pub fn on_dialog_focus() {}
@@ -369,23 +381,23 @@ impl CheckBox {
 		delete_check_box(cx, id, free);
 	}
 	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) {
+	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) {
 		check_box_forget_hover(cx, id);
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		check_box_mouse_move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		check_box_mouse_move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
-	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		check_box_key_down(cx, id, a0)
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
+		check_box_key_down(cx, id, key)
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		check_box_press(cx, id, a0, a1)
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		check_box_press(cx, id, x, y)
 	}
 	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
 		check_box_chosen(cx, id)
 	}
 	/// `void on_redraw()`, slot 0x58.
@@ -393,7 +405,7 @@ impl CheckBox {
 		check_box_paint(cx, id);
 	}
 	/// `void on_dialog_focus(uint32_t)`, slot 0xf0.
-	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) {
+	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, _has_focus: u32) {
 		check_box_refresh(cx, id);
 	}
 	/// `void delete_owned(uint32_t)`.
@@ -404,12 +416,12 @@ impl CheckBox {
 	pub fn attach_to(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		parent: Option<WindowId>,
+		x: i32,
+		y: i32,
+		flags: u32,
 	) -> i32 {
-		crate::controls::radio_list::check_box_attach(cx, id, a0, a1, a2, a3) as i32
+		crate::controls::radio_list::check_box_attach(cx, id, parent, x, y, flags) as i32
 	}
 }
 
@@ -423,48 +435,48 @@ impl SpriteBox {
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c: nothing.
 	pub fn on_mouse_move() {}
 	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
-	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		choice_grid_key(cx, id, a0)
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
+		choice_grid_key(cx, id, key)
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		choice_grid_select_at(cx, id, a0, a1)
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		choice_grid_select_at(cx, id, x, y)
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		choice_grid_left_button_down(cx, id, a0, a1)
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		choice_grid_left_button_down(cx, id, x, y)
 	}
 	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		choice_grid_left_double_click(cx, id, a0, a1)
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		choice_grid_left_double_click(cx, id, x, y)
 	}
 	/// `void on_redraw()`, slot 0x58.
 	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		choice_grid_paint(cx, id);
 	}
 	/// `void on_dialog_focus(uint32_t)`, slot 0xf0.
-	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) {
+	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, _has_focus: u32) {
 		choice_grid_refresh(cx, id);
 	}
 	/// `void on_right_double_click(uint32_t, uint32_t)`, slot 0x9c.
-	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		choice_grid_right_double_click(cx, id, a0 as i32, a1 as i32);
+	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		choice_grid_right_double_click(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_left_up(int32_t, int32_t)`.
-	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		choice_grid_left_released(cx, id, a0, a1)
+	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		choice_grid_left_released(cx, id, x, y)
 	}
 	/// `void on_right_click(uint32_t, uint32_t)`.
-	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		choice_grid_right_up(cx, id, a0 as i32, a1 as i32);
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		choice_grid_right_up(cx, id, x as i32, y as i32);
 	}
 	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		choice_grid_right_down(cx, id, a0 as i32, a1 as i32);
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		choice_grid_right_down(cx, id, x as i32, y as i32);
 	}
 	/// `void on_right_up(uint32_t, uint32_t)`.
-	pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		choice_grid_right_released(cx, id, a0 as i32, a1 as i32);
+	pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		choice_grid_right_released(cx, id, x as i32, y as i32);
 	}
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned() {
@@ -474,12 +486,12 @@ impl SpriteBox {
 	pub fn attach_to(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		parent: Option<WindowId>,
+		x: i32,
+		y: i32,
+		flags: u32,
 	) -> i32 {
-		choice_grid_attach(cx, id, a0, a1, a2, a3) as i32
+		choice_grid_attach(cx, id, parent, x, y, flags) as i32
 	}
 }
 
@@ -499,8 +511,8 @@ impl Civ3PullDown {
 		crate::game::folded_methods::form_poll_network(cx)
 	}
 	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		Civ3PullDown::wheel(cx, id, a0);
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32) -> u32 {
+		Civ3PullDown::wheel(cx, id, delta);
 		0
 	}
 }
@@ -520,12 +532,12 @@ impl BaseButton {
 		0
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
 		BaseButton::click(cx, id);
 		0
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
 		BaseButton::press(cx, id);
 		0
 	}
@@ -534,7 +546,7 @@ impl BaseButton {
 		0
 	}
 	/// `uint32_t on_left_up(int32_t, int32_t)`.
-	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
 		BaseButton::button_up(cx, id);
 		0
 	}
@@ -554,8 +566,8 @@ impl FlatButton {
 
 impl AlphaSave {
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		AlphaSave::clicked(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		AlphaSave::clicked(cx, id, button);
 		0
 	}
 	/// `Window* on_listbox_scroll_delete(Window*)`.
@@ -563,12 +575,12 @@ impl AlphaSave {
 		None
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
-	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		AlphaSave::list_scroll_tracked(cx, id, a0, a1)
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		AlphaSave::list_scroll_tracked(cx, id, bar, position)
 	}
 	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
-	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		AlphaSave::list_scroll_moved(cx, id, a0, a1)
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		AlphaSave::list_scroll_moved(cx, id, bar, position)
 	}
 	/// `void on_selected(int32_t)`.
 	pub fn on_selected(cx: &mut UiCx<'_>, id: WindowId) {
@@ -584,8 +596,8 @@ impl AlphaSave {
 		0
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		AlphaSave::on_key(cx, id, a0, a1 as u32);
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
+		AlphaSave::on_key(cx, id, character, key as u32);
 		0
 	}
 	/// `uint32_t show(uint32_t)`, slot 0x4.
@@ -604,53 +616,53 @@ impl ListBox {
 	pub fn on_scroll_delete(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
+		scroll_bar: Option<WindowId>,
 	) -> Option<WindowId> {
-		BaseButton::release_parent_scroll_bar(cx, id, a0)
+		BaseButton::release_parent_scroll_bar(cx, id, scroll_bar)
 	}
 	/// `void delete_instance(uint32_t)`, slot 0x0.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		list_box_delete(cx, id, free);
 	}
 	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
-		list_box_wheel(cx, id, a0, a1 as u32, a2 as u32);
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		list_box_wheel(cx, id, delta, x as u32, y as u32);
 		0
 	}
 	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
-		list_box_forget_hover(cx, id, a0 as u32, a1 as u32);
+	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+		list_box_forget_hover(cx, id, x as u32, y as u32);
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		list_box_mouse_move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		list_box_mouse_move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
-	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		list_box_key_down(cx, id, a0)
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
+		list_box_key_down(cx, id, key)
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_parent_left_button_up(cx, id, a0 as u32, a1 as u32);
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		list_box_parent_left_button_up(cx, id, x as u32, y as u32);
 		0
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_mouse_down(cx, id, a0, a1);
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		list_box_mouse_down(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_chosen(cx, id, a0 as u32, a1 as u32);
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		list_box_chosen(cx, id, x as u32, y as u32);
 		0
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
-	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_form_scroll_moved(cx, id, a0 as u32, a1 as u32)
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		list_box_form_scroll_moved(cx, id, bar as u32, position as u32)
 	}
 	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
-	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_scroll(cx, id, a0, a1);
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		list_box_scroll(cx, id, bar, position);
 		0
 	}
 	/// `void on_redraw()`, slot 0x58.
@@ -661,12 +673,12 @@ impl ListBox {
 	/// focus.
 	pub fn on_dialog_focus() {}
 	/// `void on_right_double_click(uint32_t, uint32_t)`, slot 0x9c.
-	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		list_box_notify_left_double_click(cx, id, a0, a1);
+	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		list_box_notify_left_double_click(cx, id, x, y);
 	}
 	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		list_box_notify_left_button_down(cx, id, a0, a1);
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		list_box_notify_left_button_down(cx, id, x, y);
 	}
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
@@ -676,16 +688,16 @@ impl ListBox {
 	pub fn attach_to(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		parent: Option<WindowId>,
+		x: i32,
+		y: i32,
+		flags: u32,
 	) -> i32 {
-		list_box_attach(cx, id, a0, a1, a2, a3)
+		list_box_attach(cx, id, parent, x, y, flags)
 	}
 	/// `void draw_row(int32_t)`.
-	pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
-		ListBox::draw_item(cx, id, a0);
+	pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
+		ListBox::draw_item(cx, id, row);
 	}
 }
 
@@ -698,52 +710,52 @@ impl ComboBoxListBox {
 	pub fn on_scroll_delete(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
+		scroll_bar: Option<WindowId>,
 	) -> Option<WindowId> {
-		BaseButton::release_parent_scroll_bar(cx, id, a0)
+		BaseButton::release_parent_scroll_bar(cx, id, scroll_bar)
 	}
 	/// `void delete_instance(uint32_t)`, slot 0x0.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		delete_drop_list(cx, id, free);
 	}
 	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
-		list_box_wheel(cx, id, a0, a1 as u32, a2 as u32);
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		list_box_wheel(cx, id, delta, x as u32, y as u32);
 		0
 	}
 	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
-		list_box_forget_hover(cx, id, a0 as u32, a1 as u32);
+	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+		list_box_forget_hover(cx, id, x as u32, y as u32);
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		drop_list_mouse_move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		drop_list_mouse_move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
-	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		list_box_key_down(cx, id, a0)
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
+		list_box_key_down(cx, id, key)
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
 	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
 		drop_list_form_chosen(cx, id)
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_mouse_down(cx, id, a0, a1);
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		list_box_mouse_down(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		drop_list_chosen(cx, id, a0, a1);
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		drop_list_chosen(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
-	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_form_scroll_moved(cx, id, a0 as u32, a1 as u32)
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		list_box_form_scroll_moved(cx, id, bar as u32, position as u32)
 	}
 	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
-	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		list_box_scroll(cx, id, a0, a1);
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		list_box_scroll(cx, id, bar, position);
 		0
 	}
 	/// `void on_redraw()`, slot 0x58.
@@ -754,12 +766,12 @@ impl ComboBoxListBox {
 	/// focus.
 	pub fn on_dialog_focus() {}
 	/// `void on_right_double_click(uint32_t, uint32_t)`, slot 0x9c.
-	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		list_box_notify_left_double_click(cx, id, a0, a1);
+	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		list_box_notify_left_double_click(cx, id, x, y);
 	}
 	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		list_box_notify_left_button_down(cx, id, a0, a1);
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		list_box_notify_left_button_down(cx, id, x, y);
 	}
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
@@ -769,12 +781,12 @@ impl ComboBoxListBox {
 	pub fn attach_to(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		parent: Option<WindowId>,
+		x: i32,
+		y: i32,
+		flags: u32,
 	) -> i32 {
-		list_box_attach(cx, id, a0, a1, a2, a3)
+		list_box_attach(cx, id, parent, x, y, flags)
 	}
 }
 
@@ -795,9 +807,11 @@ impl Dialogs {
 	pub fn on_scroll_delete(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
+		scroll_bar: Option<WindowId>,
 	) -> Option<WindowId> {
-		crate::popup::popup_choices_dispatch::popup_choices_form_detach_scroll_bar(cx, id, a0)
+		crate::popup::popup_choices_dispatch::popup_choices_form_detach_scroll_bar(
+			cx, id, scroll_bar,
+		)
 	}
 	/// `void delete_instance(uint32_t)`, slot 0x0.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
@@ -808,68 +822,80 @@ impl Dialogs {
 		1
 	}
 	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
-		crate::popup::popup_choices_dispatch::popup_choices_form_input_wheel(cx, id, a0, a1, a2)
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		crate::popup::popup_choices_dispatch::popup_choices_form_input_wheel(cx, id, delta, x, y)
 	}
 	/// `uint32_t on_mouse_move_with_flags(int32_t, int32_t, uint32_t)`.
 	pub fn on_mouse_move_with_flags(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: i32,
-		a1: i32,
-		a2: u32,
+		x: i32,
+		y: i32,
+		in_frame: u32,
 	) -> u32 {
-		crate::engine::form::Window::mouse_move_event(cx, id, a0 as u32, a1 as u32, a2);
+		crate::engine::form::Window::mouse_move_event(cx, id, x as u32, y as u32, in_frame);
 		0
 	}
 	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
-		crate::popup::popup_choices_dispatch::popup_choices_form_input_leave(cx, id, a0, a1);
+	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+		crate::popup::popup_choices_dispatch::popup_choices_form_input_leave(cx, id, x, y);
 	}
 	/// `void on_key(uint32_t, uint32_t)`.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		crate::engine::form::Window::route_key(cx, id, a0, a1);
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32, down: u32) {
+		crate::engine::form::Window::route_key(cx, id, key, down);
 	}
 	/// `uint32_t on_char(uint32_t)`.
-	pub fn on_char(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		crate::engine::form::Window::character(cx, id, a0 as u8);
+	pub fn on_char(cx: &mut UiCx<'_>, id: WindowId, character: u32) -> u32 {
+		crate::engine::form::Window::character(cx, id, character as u8);
 		0
 	}
 	/// `void on_left_button_down(uint32_t, int32_t, int32_t, uint32_t)`.
 	pub fn on_left_button_down(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: u32,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		twice: u32,
+		x: i32,
+		y: i32,
+		in_frame: u32,
 	) {
-		crate::engine::form::Window::route_left_down(cx, id, a0, a1 as u32, a2 as u32, a3);
+		crate::engine::form::Window::route_left_down(cx, id, twice, x as u32, y as u32, in_frame);
 	}
 	/// `uint32_t on_left_button_up(int32_t, int32_t, uint32_t)`.
-	pub fn on_left_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
-		crate::engine::form::Window::route_left_up(cx, id, a0 as u32, a1 as u32, a2);
+	pub fn on_left_button_up(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		x: i32,
+		y: i32,
+		in_frame: u32,
+	) -> u32 {
+		crate::engine::form::Window::route_left_up(cx, id, x as u32, y as u32, in_frame);
 		0
 	}
 	/// `void on_right_button_down(uint32_t, int32_t, int32_t, uint32_t)`.
 	pub fn on_right_button_down(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: u32,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		twice: u32,
+		x: i32,
+		y: i32,
+		in_frame: u32,
 	) {
-		crate::engine::form::Window::route_right_down(cx, id, a0, a1 as u32, a2 as u32, a3);
+		crate::engine::form::Window::route_right_down(cx, id, twice, x as u32, y as u32, in_frame);
 	}
 	/// `uint32_t on_right_button_up(int32_t, int32_t, uint32_t)`.
-	pub fn on_right_button_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32) -> u32 {
-		crate::engine::form::Window::route_right_up(cx, id, a0 as u32, a1 as u32, a2);
+	pub fn on_right_button_up(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		x: i32,
+		y: i32,
+		in_frame: u32,
+	) -> u32 {
+		crate::engine::form::Window::route_right_up(cx, id, x as u32, y as u32, in_frame);
 		0
 	}
 	/// `int32_t on_nc_hit_test(int32_t, int32_t)`.
-	pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> i32 {
-		crate::engine::form::Window::on_nc_hit_test(cx, id, a0, a1)
+	pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
+		crate::engine::form::Window::on_nc_hit_test(cx, id, x, y)
 	}
 	/// `void on_button_passover(int32_t, uint32_t)`.
 	pub fn on_button_passover() {}
@@ -916,9 +942,9 @@ impl Dialogs {
 		0
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		crate::popup::popup_choices_dispatch::popup_choices_form_mouse_move(
-			cx, id, a0 as i32, a1 as i32,
+			cx, id, x as i32, y as i32,
 		);
 	}
 	/// `void on_nc_mouse_move(uint32_t, uint32_t)`.
@@ -936,16 +962,16 @@ impl Dialogs {
 		0
 	}
 	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
-	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		crate::popup::popup_choices_dispatch::popup_choices_form_press_key(cx, id, a0)
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
+		crate::popup::popup_choices_dispatch::popup_choices_form_press_key(cx, id, key)
 	}
 	/// `ScrollBar* on_listbox_scroll_create()`.
 	pub fn on_listbox_scroll_create() -> Option<WindowId> {
 		None
 	}
 	/// `Window* on_listbox_scroll_delete(Window*)`.
-	pub fn on_listbox_scroll_delete(a0: Option<WindowId>) -> Option<WindowId> {
-		a0
+	pub fn on_listbox_scroll_delete(scroll_bar: Option<WindowId>) -> Option<WindowId> {
+		scroll_bar
 	}
 	/// `uint32_t on_dialog_back_draw(Window*)`.
 	pub fn on_dialog_back_draw() -> u32 {
@@ -956,24 +982,28 @@ impl Dialogs {
 		0
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::popup::popup_choices_dispatch::popup_choices_form_left_button_up(cx, id, a0, a1)
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		crate::popup::popup_choices_dispatch::popup_choices_form_left_button_up(cx, id, x, y)
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::popup::popup_choices_dispatch::popup_choices_form_left_button_down(cx, id, a0, a1)
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		crate::popup::popup_choices_dispatch::popup_choices_form_left_button_down(cx, id, x, y)
 	}
 	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::popup::popup_choices_dispatch::popup_choices_form_left_double_click(cx, id, a0, a1)
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		crate::popup::popup_choices_dispatch::popup_choices_form_left_double_click(cx, id, x, y)
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
-	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::popup::popup_choices_dispatch::popup_choices_form_scroll_tracked(cx, id, a0, a1)
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		crate::popup::popup_choices_dispatch::popup_choices_form_scroll_tracked(
+			cx, id, bar, position,
+		)
 	}
 	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
-	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::popup::popup_choices_dispatch::popup_choices_form_scroll_tracked(cx, id, a0, a1)
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		crate::popup::popup_choices_dispatch::popup_choices_form_scroll_tracked(
+			cx, id, bar, position,
+		)
 	}
 	/// `void on_selected_with_id(int32_t, uint32_t)`.
 	pub fn on_selected_with_id() {}
@@ -996,18 +1026,23 @@ impl Dialogs {
 		crate::engine::form::GraphicWindow::set_rects(cx, id);
 	}
 	/// `void on_redraw_nc(int32_t)`.
-	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
-		crate::engine::form::GraphicWindow::draw_frame_parts(cx, id, a0);
+	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, frame_part: i32) {
+		crate::engine::form::GraphicWindow::draw_frame_parts(cx, id, frame_part);
 	}
 	/// `void on_post_redraw_nc_buffer(Surface*, int32_t)`.
 	pub fn on_post_redraw_nc_buffer() {}
 	/// `void on_paint(UiRect*)`.
-	pub fn on_paint(cx: &mut UiCx<'_>, id: WindowId, _a0: Option<&mut UiRect>) {
+	pub fn on_paint(cx: &mut UiCx<'_>, id: WindowId, _rect: Option<&mut UiRect>) {
 		crate::engine::form::GraphicWindow::on_paint(cx, id);
 	}
 	/// `void on_nc_paint(UiRect*, int32_t)`.
-	pub fn on_nc_paint(cx: &mut UiCx<'_>, id: WindowId, a0: Option<&mut UiRect>, a1: i32) {
-		crate::engine::form::Window::on_nc_paint(cx, id, a0, a1);
+	pub fn on_nc_paint(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		rect: Option<&mut UiRect>,
+		frame_part: i32,
+	) {
+		crate::engine::form::Window::on_nc_paint(cx, id, rect, frame_part);
 	}
 	/// `uint32_t hide()`, slot 0x8.
 	pub fn hide(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -1022,16 +1057,16 @@ impl Dialogs {
 		0
 	}
 	/// `void set_dialog_focus(Window*)`, slot 0x130.
-	pub fn set_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: Option<WindowId>) {
-		crate::controls::window::window_set_dialog_focus(cx, id, a0);
+	pub fn set_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, target: Option<WindowId>) {
+		crate::controls::window::window_set_dialog_focus(cx, id, target);
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
 	pub fn on_key_click() -> u32 {
 		0
 	}
 	/// `uint32_t show(uint32_t)`, slot 0x4.
-	pub fn show(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		crate::controls::window::window_show(cx, id, a0);
+	pub fn show(cx: &mut UiCx<'_>, id: WindowId, flags: u32) -> u32 {
+		crate::controls::window::window_show(cx, id, flags);
 		0
 	}
 	/// `void on_show()`, slot 0xfc.
@@ -1061,22 +1096,29 @@ impl Dialogs {
 		)
 	}
 	/// `uint32_t resize(int32_t, int32_t, uint32_t, uint32_t)`, slot 0xc.
-	pub fn resize(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: u32, a3: u32) -> u32 {
-		crate::engine::form::GraphicWindow::resize(cx, id, a0, a1, a2, a3)
+	pub fn resize(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		width: i32,
+		height: i32,
+		client: u32,
+		bits: u32,
+	) -> u32 {
+		crate::engine::form::GraphicWindow::resize(cx, id, width, height, client, bits)
 	}
 	/// `int32_t set_modal(uint32_t, uint32_t (*)(), Window*)`, slot 0x110.
 	pub fn set_modal(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: u32,
-		a1: Option<ModalPoll>,
-		a2: Option<WindowId>,
+		flags: u32,
+		poll: Option<ModalPoll>,
+		other: Option<WindowId>,
 	) -> i32 {
-		crate::engine::form::Window::run_modal(cx, id, a0, a1, a2) as i32
+		crate::engine::form::Window::run_modal(cx, id, flags, poll, other) as i32
 	}
 	/// `void on_dialog_focus(uint32_t)`, slot 0xf0.
-	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
-		crate::popup::popup_choices_dispatch::popup_choices_form_set_focus(cx, id, a0);
+	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, has_focus: u32) {
+		crate::popup::popup_choices_dispatch::popup_choices_form_set_focus(cx, id, has_focus);
 	}
 	/// `void on_caption_draw(const char*, Surface*)`.
 	pub fn on_caption_draw() {}
@@ -1099,9 +1141,9 @@ impl Dialogs {
 		0
 	}
 	/// `void on_right_double_click(uint32_t, uint32_t)`, slot 0x9c.
-	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		crate::popup::popup_choices_dispatch::popup_choices_form_right_double_click(
-			cx, id, a0 as i32, a1 as i32,
+			cx, id, x as i32, y as i32,
 		);
 	}
 	/// `void on_nc_right_double_click(uint32_t, uint32_t)`.
@@ -1123,8 +1165,8 @@ impl Dialogs {
 		0
 	}
 	/// `uint32_t on_left_up(int32_t, int32_t)`.
-	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::popup::popup_choices_dispatch::popup_choices_form_left_released(cx, id, a0, a1)
+	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		crate::popup::popup_choices_dispatch::popup_choices_form_left_released(cx, id, x, y)
 	}
 	/// `void on_nc_left_up(uint32_t, uint32_t)`.
 	pub fn on_nc_left_up() {}
@@ -1133,9 +1175,9 @@ impl Dialogs {
 		0
 	}
 	/// `void on_right_click(uint32_t, uint32_t)`.
-	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		crate::popup::popup_choices_dispatch::popup_choices_form_right_up(
-			cx, id, a0 as i32, a1 as i32,
+			cx, id, x as i32, y as i32,
 		);
 	}
 	/// `void on_nc_right_click(uint32_t, uint32_t)`.
@@ -1145,9 +1187,9 @@ impl Dialogs {
 		0
 	}
 	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		crate::popup::popup_choices_dispatch::popup_choices_form_right_down(
-			cx, id, a0 as i32, a1 as i32,
+			cx, id, x as i32, y as i32,
 		);
 	}
 	/// `void on_nc_right_down(uint32_t, uint32_t)`.
@@ -1157,9 +1199,9 @@ impl Dialogs {
 		0
 	}
 	/// `void on_right_up(uint32_t, uint32_t)`.
-	pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_right_up(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		crate::popup::popup_choices_dispatch::popup_choices_form_right_released(
-			cx, id, a0 as i32, a1 as i32,
+			cx, id, x as i32, y as i32,
 		);
 	}
 	/// `void on_nc_right_up(uint32_t, uint32_t)`.
@@ -1172,19 +1214,28 @@ impl Dialogs {
 	pub fn attach_to(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		parent: Option<WindowId>,
+		x: i32,
+		y: i32,
+		flags: u32,
 	) -> i32 {
-		crate::popup::popup_choices_dispatch::popup_choices_part_attach(cx, id, a0, a1, a2, a3)
+		crate::popup::popup_choices_dispatch::popup_choices_part_attach(cx, id, parent, x, y, flags)
 			as i32
 	}
 	/// `uint32_t make(int32_t, int32_t, int32_t, uint32_t)`.
-	pub fn make(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32, a3: u32) -> u32 {
+	pub fn make(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		width: i32,
+		height: i32,
+		bits: i32,
+		flags: u32,
+	) -> u32 {
 		cx.with_surface(
 			crate::engine::form::SurfaceAt::Form(id),
-			|calls, surface| civ3_engine::pcx::Buffer::make(surface, calls, a0, a1, a2, a3),
+			|calls, surface| {
+				civ3_engine::pcx::Buffer::make(surface, calls, width, height, bits, flags)
+			},
 		)
 	}
 	/// `uint32_t release()`.
@@ -1207,53 +1258,53 @@ impl ClickOnlyListBox {
 	pub fn on_scroll_delete(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
+		scroll_bar: Option<WindowId>,
 	) -> Option<WindowId> {
-		city_form_life::tagged_list_box_detach_scroll_bar(cx, id, a0)
+		city_form_life::tagged_list_box_detach_scroll_bar(cx, id, scroll_bar)
 	}
 	/// `void delete_instance(uint32_t)`, slot 0x0.
 	pub fn delete_instance(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
 		delete_tagged_list_box(cx, id, free);
 	}
 	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32, a2: i32) -> u32 {
-		city_form_life::tagged_list_box_input_wheel(cx, id, a0, a1 as u32, a2 as u32);
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) -> u32 {
+		city_form_life::tagged_list_box_input_wheel(cx, id, delta, x as u32, y as u32);
 		0
 	}
 	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) {
-		city_form_life::tagged_list_box_input_leave(cx, id, a0 as u32, a1 as u32);
+	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+		city_form_life::tagged_list_box_input_leave(cx, id, x as u32, y as u32);
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		city_form_life::tagged_list_box_mouse_move(cx, id, a0, a1);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		city_form_life::tagged_list_box_mouse_move(cx, id, x, y);
 	}
 	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
-	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		city_form_life::tagged_list_box_key_down(cx, id, a0)
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
+		city_form_life::tagged_list_box_key_down(cx, id, key)
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		city_form_life::tagged_list_box_left_button_up(cx, id, a0 as u32, a1 as u32);
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		city_form_life::tagged_list_box_left_button_up(cx, id, x as u32, y as u32);
 		0
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		city_form_life::tagged_list_box_left_button_down(cx, id, a0 as u32, a1 as u32);
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		city_form_life::tagged_list_box_left_button_down(cx, id, x as u32, y as u32);
 		0
 	}
 	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		city_form_life::tagged_list_box_left_double_click(cx, id, a0 as u32, a1 as u32);
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		city_form_life::tagged_list_box_left_double_click(cx, id, x as u32, y as u32);
 		0
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
-	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		city_form_life::tagged_list_box_scroll_tracked(cx, id, a0 as u32, a1 as u32)
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		city_form_life::tagged_list_box_scroll_tracked(cx, id, bar as u32, position as u32)
 	}
 	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
-	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		city_form_life::tagged_list_box_scroll_moved(cx, id, a0, a1);
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		city_form_life::tagged_list_box_scroll_moved(cx, id, bar, position);
 		0
 	}
 	/// `void on_redraw()`, slot 0x58.
@@ -1261,16 +1312,16 @@ impl ClickOnlyListBox {
 		city_form_life::tagged_list_box_paint(cx, id);
 	}
 	/// `void on_dialog_focus(uint32_t)`, slot 0xf0.
-	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
-		city_form_life::tagged_list_box_set_focus(cx, id, a0);
+	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, has_focus: u32) {
+		city_form_life::tagged_list_box_set_focus(cx, id, has_focus);
 	}
 	/// `void on_right_double_click(uint32_t, uint32_t)`, slot 0x9c.
-	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		city_form_life::tagged_list_box_right_double_click(cx, id, a0, a1);
+	pub fn on_right_double_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		city_form_life::tagged_list_box_right_double_click(cx, id, x, y);
 	}
 	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		list_box_notify_left_button_down(cx, id, a0, a1);
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		list_box_notify_left_button_down(cx, id, x, y);
 	}
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
@@ -1280,12 +1331,12 @@ impl ClickOnlyListBox {
 	pub fn attach_to(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		parent: Option<WindowId>,
+		x: i32,
+		y: i32,
+		flags: u32,
 	) -> i32 {
-		city_form_life::tagged_list_box_part_attach(cx, id, a0, a1, a2, a3) as i32
+		city_form_life::tagged_list_box_part_attach(cx, id, parent, x, y, flags) as i32
 	}
 }
 
@@ -1302,12 +1353,12 @@ impl ComboBoxTopBar {
 		}
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, _a0: i32) -> u32 {
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, _button: i32) -> u32 {
 		ComboBoxTopBar::toggle(cx, id)
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		ComboBoxTopBar::press(cx, id, a0, a1)
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		ComboBoxTopBar::press(cx, id, x, y)
 	}
 }
 
@@ -1321,27 +1372,27 @@ impl BasePopup {
 		crate::popup::BasePopup::none_shown(cx)
 	}
 	/// `int32_t on_nc_hit_test(int32_t, int32_t)`.
-	pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> i32 {
-		crate::popup::BasePopup::hit_test(cx, id, a0, a1) as i32
+	pub fn on_nc_hit_test(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
+		crate::popup::BasePopup::hit_test(cx, id, x, y) as i32
 	}
 	/// `void menu_to_screen(int32_t*, int32_t*)`, slot 0x180.
-	pub fn menu_to_screen(cx: &mut UiCx<'_>, id: WindowId, a0: &mut i32) {
-		crate::popup::BasePopup::set_choice_chosen_color(cx, id, *a0 as u32);
+	pub fn menu_to_screen(cx: &mut UiCx<'_>, id: WindowId, x: &mut i32) {
+		crate::popup::BasePopup::set_choice_chosen_color(cx, id, *x as u32);
 	}
 	/// `void on_advisor_init()`, slot 0x184.
 	pub fn on_advisor_init(cx: &mut UiCx<'_>, id: WindowId) {
 		crate::popup::BasePopup::prepare(cx, id);
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		crate::popup::BasePopup::answer(cx, id, a0)
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		crate::popup::BasePopup::answer(cx, id, button)
 	}
 	/// `uint32_t on_key_up(uint32_t)`.
-	pub fn on_key_up(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) -> u32 {
+	pub fn on_key_up(cx: &mut UiCx<'_>, id: WindowId, _key: u32) -> u32 {
 		crate::popup::BasePopup::movable1(cx, id)
 	}
 	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
-	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) -> u32 {
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, _key: u32) -> u32 {
 		crate::popup::BasePopup::take_answer(cx, id)
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
@@ -1349,16 +1400,16 @@ impl BasePopup {
 		0
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::popup::BasePopup::click_region(cx, id, a0, a1)
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		crate::popup::BasePopup::click_region(cx, id, x, y)
 	}
 	/// `void on_redraw_nc(int32_t)`.
-	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
-		crate::popup::BasePopup::draw_picture(cx, id, a0);
+	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, frame_part: i32) {
+		crate::popup::BasePopup::draw_picture(cx, id, frame_part);
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		crate::popup::BasePopup::movable2(cx, id, a0, a1 as u32)
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
+		crate::popup::BasePopup::movable2(cx, id, character, key as u32)
 	}
 	/// `void on_redraw()`, slot 0x58.
 	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
@@ -1408,14 +1459,23 @@ impl BasePopup {
 	pub fn start_popup(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: &[u8],
-		a1: &[u8],
-		a2: i32,
-		a3: Option<&[u8]>,
-		a4: u32,
-		a5: Option<WindowId>,
+		script: &[u8],
+		key: &[u8],
+		choice: i32,
+		text: Option<&[u8]>,
+		flags: u32,
+		owner_frame: Option<WindowId>,
 	) -> i32 {
-		crate::popup::BasePopup::load_script(cx, id, Some(a0), Some(a1), a2, a3, a4, a5) as i32
+		crate::popup::BasePopup::load_script(
+			cx,
+			id,
+			Some(script),
+			Some(key),
+			choice,
+			text,
+			flags,
+			owner_frame,
+		) as i32
 	}
 }
 
@@ -1429,27 +1489,37 @@ impl GamePopup {
 		crate::popup::GamePopup::poll(cx, id)
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		crate::popup::GamePopup::game_answer(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		crate::popup::GamePopup::game_answer(cx, id, button);
 		0
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		crate::popup::GamePopup::r#move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		crate::popup::GamePopup::r#move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_number_link_clicked(uint32_t, int32_t)`, slot 0x160.
-	pub fn on_number_link_clicked(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
-		crate::popup::GamePopup::show_civilopedia_entry(cx, id, a1);
+	pub fn on_number_link_clicked(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		_link_index: u32,
+		target: i32,
+	) -> u32 {
+		crate::popup::GamePopup::show_civilopedia_entry(cx, id, target);
 		0
 	}
 	/// `uint32_t on_name_link_clicked(uint32_t, const char*)`, slot 0x164.
-	pub fn on_name_link_clicked(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: &[u8]) -> u32 {
-		crate::popup::GamePopup::open_civilopedia(cx, id, a1);
+	pub fn on_name_link_clicked(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		_link_index: u32,
+		name: &[u8],
+	) -> u32 {
+		crate::popup::GamePopup::open_civilopedia(cx, id, name);
 		0
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::popup::GamePopup::close_with_head(cx, id, a0 as u32, a1 as u32);
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		crate::popup::GamePopup::close_with_head(cx, id, x as u32, y as u32);
 		0
 	}
 	/// `void on_hide()`, slot 0xf8.
@@ -1474,8 +1544,8 @@ impl GamePopup {
 		crate::popup::GamePopup::hide_head(cx, id);
 	}
 	/// `void on_adjust_button_placement(int32_t*, int32_t*, uint32_t*)`.
-	pub fn on_adjust_button_placement(cx: &mut UiCx<'_>, id: WindowId, a0: &mut i32) {
-		crate::popup::GamePopup::text_limit(cx, id, a0, 0, 0);
+	pub fn on_adjust_button_placement(cx: &mut UiCx<'_>, id: WindowId, button_x: &mut i32) {
+		crate::popup::GamePopup::text_limit(cx, id, button_x, 0, 0);
 	}
 	/// `uint32_t on_exec()`.
 	pub fn on_exec(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -1494,21 +1564,30 @@ impl GamePopup {
 		crate::popup::GamePopup::reset_style(cx, id);
 	}
 	/// `uint32_t handle_game_specific_control_lines(char*)`.
-	pub fn handle_game_specific_control_lines(cx: &mut UiCx<'_>, id: WindowId, a0: &[u8]) -> u32 {
-		crate::popup::GamePopup::game_directive(cx, id, a0)
+	pub fn handle_game_specific_control_lines(cx: &mut UiCx<'_>, id: WindowId, line: &[u8]) -> u32 {
+		crate::popup::GamePopup::game_directive(cx, id, line)
 	}
 	/// `int32_t start_popup(const char*, const char*, int32_t, const char*, uint32_t, Window*)`.
 	pub fn start_popup(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: &[u8],
-		a1: &[u8],
-		a2: i32,
-		a3: Option<&[u8]>,
-		a4: u32,
-		a5: Option<WindowId>,
+		script: &[u8],
+		key: &[u8],
+		choice: i32,
+		text: Option<&[u8]>,
+		flags: u32,
+		owner_frame: Option<WindowId>,
 	) -> i32 {
-		crate::popup::GamePopup::load_game_script(cx, id, Some(a0), Some(a1), a2, a3, a4, a5) as i32
+		crate::popup::GamePopup::load_game_script(
+			cx,
+			id,
+			Some(script),
+			Some(key),
+			choice,
+			text,
+			flags,
+			owner_frame,
+		) as i32
 	}
 }
 
@@ -1548,24 +1627,24 @@ impl RadioButton {
 		delete_radio_list(cx, id, free);
 	}
 	/// `void on_mouse_leave(int32_t, int32_t)`, slot 0x70.
-	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) {
+	pub fn on_mouse_leave(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) {
 		radio_list_forget_hover(cx, id);
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		radio_list_mouse_move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		radio_list_mouse_move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
-	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		radio_list_key_down(cx, id, a0)
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
+		radio_list_key_down(cx, id, key)
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		radio_list_mouse_down(cx, id, a0, a1);
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		radio_list_mouse_down(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, _a0: i32, _a1: i32) -> u32 {
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, _x: i32, _y: i32) -> u32 {
 		radio_list_chosen(cx, id)
 	}
 	/// `void on_redraw()`, slot 0x58.
@@ -1573,7 +1652,7 @@ impl RadioButton {
 		radio_list_paint(cx, id);
 	}
 	/// `void on_dialog_focus(uint32_t)`, slot 0xf0.
-	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, _a0: u32) {
+	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, _has_focus: u32) {
 		radio_list_refresh(cx, id);
 	}
 	/// `void delete_owned(uint32_t)`.
@@ -1584,12 +1663,12 @@ impl RadioButton {
 	pub fn attach_to(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		parent: Option<WindowId>,
+		x: i32,
+		y: i32,
+		flags: u32,
 	) -> i32 {
-		radio_list_attach(cx, id, a0, a1, a2, a3) as i32
+		radio_list_attach(cx, id, parent, x, y, flags) as i32
 	}
 }
 
@@ -1599,17 +1678,17 @@ impl ScrollBar {
 		ScrollBar::leave(cx, id);
 	}
 	/// `uint32_t on_button_pressed(int32_t)`.
-	pub fn on_button_pressed(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		ScrollBar::arrow_repeat(cx, id, a0 as u32)
+	pub fn on_button_pressed(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		ScrollBar::arrow_repeat(cx, id, button as u32)
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		ScrollBar::arrow_click(cx, id, a0 as u32);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		ScrollBar::arrow_click(cx, id, button as u32);
 		0
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		ScrollBar::r#move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		ScrollBar::r#move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
 	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -1617,17 +1696,17 @@ impl ScrollBar {
 		0
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		ScrollBar::press(cx, id, a0, a1);
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		ScrollBar::press(cx, id, x, y);
 		0
 	}
 	/// `void on_resize(uint32_t, uint32_t)`.
-	pub fn on_resize(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		ScrollBar::resize_bar(cx, id, a0 as i32, a1 as i32);
+	pub fn on_resize(cx: &mut UiCx<'_>, id: WindowId, width: u32, height: u32) {
+		ScrollBar::resize_bar(cx, id, width as i32, height as i32);
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a1: i32) -> u32 {
-		ScrollBar::on_key(cx, id, a1 as u32)
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, key: i32) -> u32 {
+		ScrollBar::on_key(cx, id, key as u32)
 	}
 	/// `uint32_t on_left_up(int32_t, int32_t)`.
 	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
@@ -1642,16 +1721,16 @@ impl EditBox {
 		EditBox::focus_next(cx, id);
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		EditBox::r#move(cx, id, a0 as i32, a1 as i32)
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		EditBox::r#move(cx, id, x as i32, y as i32)
 	}
 	/// `uint32_t on_key_down(uint32_t)`, slot 0x90.
-	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32) -> u32 {
-		EditBox::on_key(cx, id, a0) as u32
+	pub fn on_key_down(cx: &mut UiCx<'_>, id: WindowId, key: u32) -> u32 {
+		EditBox::on_key(cx, id, key) as u32
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		EditBox::press_at(cx, id, a0, a1);
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		EditBox::press_at(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
@@ -1659,16 +1738,21 @@ impl EditBox {
 		crate::dispatch::redraw(cx, id)
 	}
 	/// `uint32_t on_scrolling(int32_t, int32_t)`, slot 0xe8.
-	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::advisors::advisor_espionage::window_scroll_notice(cx, id, a0 as u32, a1 as u32)
+	pub fn on_scrolling(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		crate::advisors::advisor_espionage::window_scroll_notice(
+			cx,
+			id,
+			bar as u32,
+			position as u32,
+		)
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		EditBox::on_char(cx, id, a0 as i32, a1 as u32) as u32
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
+		EditBox::on_char(cx, id, character as i32, key as u32) as u32
 	}
 	/// `uint32_t on_left_up(int32_t, int32_t)`.
-	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		EditBox::release_at(cx, id, a0, a1);
+	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		EditBox::release_at(cx, id, x, y);
 		0
 	}
 }
@@ -1687,8 +1771,8 @@ impl EditGroup {
 		crate::engine::text::text_field_thunks::text_field_paint_thunk(cx, id);
 	}
 	/// `void on_dialog_focus(uint32_t)`, slot 0xf0.
-	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, a0: u32) {
-		crate::engine::text::text_field_thunks::text_field_set_focus_thunk(cx, id, a0);
+	pub fn on_dialog_focus(cx: &mut UiCx<'_>, id: WindowId, has_focus: u32) {
+		crate::engine::text::text_field_thunks::text_field_set_focus_thunk(cx, id, has_focus);
 	}
 	/// `void delete_owned(uint32_t)`.
 	pub fn delete_owned(cx: &mut UiCx<'_>, id: WindowId, free: bool) {
@@ -1698,11 +1782,12 @@ impl EditGroup {
 	pub fn attach_to(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		a0: Option<WindowId>,
-		a1: i32,
-		a2: i32,
-		a3: u32,
+		parent: Option<WindowId>,
+		x: i32,
+		y: i32,
+		flags: u32,
 	) -> i32 {
-		crate::engine::text::text_field_thunks::text_field_make_thunk(cx, id, a0, a1, a2, a3) as i32
+		crate::engine::text::text_field_thunks::text_field_make_thunk(cx, id, parent, x, y, flags)
+			as i32
 	}
 }

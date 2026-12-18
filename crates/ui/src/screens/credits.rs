@@ -184,11 +184,11 @@ fn entry_at<'a>(cx: &'a UiCx<'_>, id: WindowId, at: EntryAt) -> &'a CreditsEntry
 }
 
 fn entry_at_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId, at: EntryAt) -> &'a mut CreditsEntry {
-	let mut e = credits_mut(cx, id).entries.as_deref_mut();
+	let mut credits = credits_mut(cx, id).entries.as_deref_mut();
 	for _ in 0..at {
-		e = e.and_then(|e| e.next.as_deref_mut());
+		credits = credits.and_then(|e| e.next.as_deref_mut());
 	}
-	e.expect("an entry the list has")
+	credits.expect("an entry the list has")
 }
 
 /// The entry after the one at `at`, if it has one.
@@ -489,30 +489,30 @@ impl Credits {
 			let mut entry = credits(cx, id).entries.is_some().then_some(0);
 			let mut n = credits(cx, id).entry_shown;
 			while n != 0 {
-				let Some(e) = entry else {
+				let Some(current_entry) = entry else {
 					return end_pictures(cx);
 				};
-				entry = next_entry(cx, id, e);
+				entry = next_entry(cx, id, current_entry);
 				n -= 1;
 			}
-			let Some(mut e) = entry else {
+			let Some(mut current_entry) = entry else {
 				return end_pictures(cx);
 			};
 			let shown = credits(cx, id).entry_shown;
 			let started = credits(cx, id).started;
-			let mut t = milliseconds().wrapping_add(
+			let mut elapsed = milliseconds().wrapping_add(
 				0u32.wrapping_sub(FIRST_WAIT as u32)
 					.wrapping_sub((shown as u32).wrapping_mul(ENTRY_TIME as u32))
 					.wrapping_sub(started),
 			) as i32;
-			if t > CROSSFADE_END {
-				let next = next_entry(cx, id, e);
-				t -= ENTRY_TIME;
+			if elapsed > CROSSFADE_END {
+				let next = next_entry(cx, id, current_entry);
+				elapsed -= ENTRY_TIME;
 				credits_mut(cx, id).entry_shown = shown + 1;
 				let Some(next) = next else {
 					return end_pictures(cx);
 				};
-				e = next;
+				current_entry = next;
 			}
 			let odd = |cx: &UiCx<'_>| credits(cx, id).entry_shown & 1 != 0;
 			// An entry's two lines at its side's place (`near` for the side
@@ -552,34 +552,48 @@ impl Credits {
 			};
 			let side_x = |right: bool| if right { RIGHT_X } else { LEFT_X };
 			let side_y = |right: bool| if right { RIGHT_Y } else { LEFT_Y };
-			if t < FADE_TIME {
+			if elapsed < FADE_TIME {
 				// Faded in, at the left whichever entry it is.
-				draw_entry_tinted(cx, id, e, LEFT_X, LEFT_Y, float_bits(times(t, PER_MS)));
-				let g = level(times(t, GREY_PER_MS));
+				draw_entry_tinted(
+					cx,
+					id,
+					current_entry,
+					LEFT_X,
+					LEFT_Y,
+					float_bits(times(elapsed, PER_MS)),
+				);
+				let g = level(times(elapsed, GREY_PER_MS));
 				if g <= DARKEST {
 					return;
 				}
 				colour(cx, id, grey(g));
-				lines(cx, e, true);
+				lines(cx, current_entry, true);
 				return;
 			}
-			if t < ENTRY_TIME {
+			if elapsed < ENTRY_TIME {
 				let right = odd(cx);
-				draw_entry(cx, id, e, side_x(right), side_y(right));
-				lines(cx, e, true);
+				draw_entry(cx, id, current_entry, side_x(right), side_y(right));
+				lines(cx, current_entry, true);
 				return;
 			}
 			// The crossfade: this one out, the next in at the other side.
-			let left_ms = CROSSFADE_END - t;
+			let left_ms = CROSSFADE_END - elapsed;
 			let out = times(left_ms, PER_MS);
 			let right = odd(cx);
-			draw_entry_tinted(cx, id, e, side_x(right), side_y(right), float_bits(out));
+			draw_entry_tinted(
+				cx,
+				id,
+				current_entry,
+				side_x(right),
+				side_y(right),
+				float_bits(out),
+			);
 			let g = level(times(left_ms, GREY_PER_MS));
 			if g > DARKEST {
 				colour(cx, id, grey(g));
-				lines(cx, e, true);
+				lines(cx, current_entry, true);
 			}
-			let Some(next) = next_entry(cx, id, e) else {
+			let Some(next) = next_entry(cx, id, current_entry) else {
 				return;
 			};
 			let right = !odd(cx);
@@ -589,7 +603,7 @@ impl Credits {
 				next,
 				side_x(right),
 				side_y(right),
-				float_bits(times(t - ENTRY_TIME, PER_MS)),
+				float_bits(times(elapsed - ENTRY_TIME, PER_MS)),
 			);
 			let g2 = level((OPAQUE - out) * GREY_PER_SHARE);
 			if g2 <= DARKEST {

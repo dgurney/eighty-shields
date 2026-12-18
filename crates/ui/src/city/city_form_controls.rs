@@ -102,9 +102,9 @@ impl ClickOnlyListBox {
 		if row < 0 {
 			return;
 		}
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		let top = b.top;
-		let p = &mut b.part;
+		let list = cx.ui.windows.part_mut::<ListBox>(id);
+		let top = list.top;
+		let p = &mut list.part;
 		let (pad, margin) = (p.top_margin, p.margin);
 		let mut rect = UiRect {
 			left: margin,
@@ -130,10 +130,10 @@ impl ClickOnlyListBox {
 		if row >= p.rows.list.count {
 			return;
 		}
-		let chosen = if b.multi_select == 0 {
-			b.part.selected == row
+		let chosen = if list.multi_select == 0 {
+			list.part.selected == row
 		} else {
-			let rows = &mut b.part.rows;
+			let rows = &mut list.part.rows;
 			rows.seek(cx.es, row);
 			let item = rows.list.current(&cx.es.name_nodes).expect("a row's item");
 			cx.es.name_items[item].metadata != 0
@@ -159,18 +159,22 @@ impl ClickOnlyListBox {
 			set_styles(cx, id, None);
 		} else {
 			set_clip(cx, id, &rect);
-			let b = cx.ui.windows.part::<ListBox>(id);
-			let color = if b.selected_text != -1 {
-				b.selected_text
+			let list = cx.ui.windows.part::<ListBox>(id);
+			let color = if list.selected_text != -1 {
+				list.selected_text
 			} else {
-				b.part.background as i32
+				list.part.background as i32
 			};
 			set_styles(cx, id, Some(color));
 		}
 		let row_id = list_box_id_at(cx, id, row);
 		let mut frame = surface_bounds(cx, SurfaceAt::Form(id)).unwrap_or_default();
-		let p = cx.ui.windows.part::<ListBoxBase>(id);
-		let (count, light, dark) = (p.frame_width, p.frame_colors[0], p.frame_colors[1]);
+		let list_box = cx.ui.windows.part::<ListBoxBase>(id);
+		let (count, light, dark) = (
+			list_box.frame_width,
+			list_box.frame_colors[0],
+			list_box.frame_colors[1],
+		);
 		draw_frame_lines(cx, id, &mut frame, count, light, dark);
 		let rows = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 		rows.seek(cx.es, row);
@@ -211,9 +215,9 @@ impl ClickOnlyListBox {
 			}
 		}
 		// The text inside the chosen row's frame and after the indent.
-		let b = cx.ui.windows.part::<ListBox>(id);
-		let inset = b.selected_frame_width + 1;
-		let indent = b.part.text_indent;
+		let list = cx.ui.windows.part::<ListBox>(id);
+		let inset = list.selected_frame_width + 1;
+		let indent = list.part.text_indent;
 		rect.right -= inset;
 		rect.left += indent + inset;
 		set_clip(cx, id, &rect);
@@ -224,11 +228,11 @@ impl ClickOnlyListBox {
 		if !chosen {
 			return;
 		}
-		let b = cx.ui.windows.part::<ListBox>(id);
+		let list = cx.ui.windows.part::<ListBox>(id);
 		let (count, light, dark) = (
-			b.selected_frame_width,
-			b.selected_frame_light as u32,
-			b.selected_frame_dark as u32,
+			list.selected_frame_width,
+			list.selected_frame_light as u32,
+			list.selected_frame_dark as u32,
 		);
 		draw_frame_lines(cx, id, &mut rect, count, light, dark);
 	}
@@ -248,8 +252,8 @@ impl ProductionButton {
 		FlatButton::on_redraw(cx, id);
 		CityManagementWindow::make_production_button_label(cx, screen, &mut lines);
 		let (r#type, order) = {
-			let o = &cx.gs.cities[city].order;
-			(o.r#type, o.id)
+			let current_order = &cx.gs.cities[city].order;
+			(current_order.r#type, current_order.id)
 		};
 		CityManagementWindow::draw_production_unit(cx, r#type, order, Some(id));
 		let surface = SurfaceAt::Form(id);
@@ -280,9 +284,9 @@ impl CityWindowListBox {
 	/// improvement's (kind 1), a unit's (2), or that of the city's queued
 	/// order of the row (0, the queue's rows). Nothing for a row of a
 	/// negative id or another kind.
-	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, raw_x: u32, raw_y: u32) {
 		const FUNCTION: &str = "city_list_right_press";
-		let (x, y) = (a0 as i32, a1 as i32);
+		let (x, y) = (raw_x as i32, raw_y as i32);
 		let screen = cx.ui.city_management.id;
 		let city = cx
 			.ui
@@ -303,9 +307,9 @@ impl CityWindowListBox {
 				return;
 			}
 		}
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		let (top, shown) = (b.top, b.shown);
-		let p = &mut b.part;
+		let list = cx.ui.windows.part_mut::<ListBox>(id);
+		let (top, shown) = (list.top, list.shown);
+		let p = &mut list.part;
 		if p.rows.list.count == 0 {
 			return;
 		}

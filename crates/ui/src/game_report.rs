@@ -118,12 +118,12 @@ fn building_name(gs: &GameState, i: i32) -> String {
 /// A player's people and leader: their own names where set, else their
 /// civilization's.
 fn people(gs: &GameState, player: usize) -> (String, String) {
-	let p = &gs.players[player];
+	let leader = &gs.players[player];
 	let civilization = gs
 		.scenario
 		.civilizations
 		.as_deref()
-		.and_then(|civs| civs.get(usize::try_from(p.race).ok()?));
+		.and_then(|civs| civs.get(usize::try_from(leader.race).ok()?));
 	let pick = |own: String, theirs: Option<String>| {
 		if own.is_empty() {
 			theirs.unwrap_or_default()
@@ -132,9 +132,12 @@ fn people(gs: &GameState, player: usize) -> (String, String) {
 		}
 	};
 	(
-		pick(fixed(&p.custom_noun), civilization.map(|c| fixed(&c.noun))),
 		pick(
-			fixed(&p.custom_leader_name),
+			fixed(&leader.custom_noun),
+			civilization.map(|c| fixed(&c.noun)),
+		),
+		pick(
+			fixed(&leader.custom_leader_name),
 			civilization.map(|c| fixed(&c.leader_name)),
 		),
 	)
@@ -303,34 +306,38 @@ fn screen_player(gs: &GameState, ui: &InterfaceState, out: &mut String) {
 }
 
 fn player_line(gs: &GameState, player: usize, out: &mut String) {
-	let p = &gs.players[player];
+	let player_data = &gs.players[player];
 	let (people, leader) = people(gs, player);
 	let leader = if leader.is_empty() {
 		String::new()
 	} else {
 		format!(" ({leader})")
 	};
-	let human = gs.game.human_players & (1u32 << (p.id as u32 & 31)) != 0;
-	let research = if p.research < 0 {
+	let human = gs.game.human_players & (1u32 << (player_data.id as u32 & 31)) != 0;
+	let research = if player_data.research < 0 {
 		String::from("nothing")
 	} else {
-		named(&gs.scenario.techs, p.research, |t| fixed(&t.name))
+		named(&gs.scenario.techs, player_data.research, |t| fixed(&t.name))
 	};
 	let _ = write!(
 		out,
 		"player {player}: {people}{leader}, {}; gold {}, {}, taxes {}% science {}% luxury {}%, researching {research}, {}, {} cities, {} units",
 		if human { "human" } else { "AI" },
-		p.gold_key.wrapping_add(p.gold_rest),
-		named(&gs.scenario.governments, p.government, |g| fixed(&g.name)),
-		p.tax_rate.wrapping_mul(10),
-		p.science_rate.wrapping_mul(10),
-		p.luxury_rate.wrapping_mul(10),
-		named(&gs.scenario.eras, p.era, |e| fixed(&e.name)),
-		p.city_count,
-		p.unit_count,
+		player_data.gold_key.wrapping_add(player_data.gold_rest),
+		named(&gs.scenario.governments, player_data.government, |g| fixed(
+			&g.name
+		)),
+		player_data.tax_rate.wrapping_mul(10),
+		player_data.science_rate.wrapping_mul(10),
+		player_data.luxury_rate.wrapping_mul(10),
+		named(&gs.scenario.eras, player_data.era, |e| fixed(&e.name)),
+		player_data.city_count,
+		player_data.unit_count,
 	);
 	let wars: Vec<String> = (0..32)
-		.filter(|&other| other != player && p.at_war[other] != 0 && in_game(gs, other as i32))
+		.filter(|&other| {
+			other != player && player_data.at_war[other] != 0 && in_game(gs, other as i32)
+		})
 		.map(|other| other.to_string())
 		.collect();
 	if !wars.is_empty() {
@@ -405,14 +412,14 @@ fn control_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut S
 	let Some(object) = ui.windows.get(id) else {
 		return;
 	};
-	let w = &object.window;
-	if w.style & Window::OPEN_STYLE == 0 || object.class.id() == ClassId::Dialogs {
+	let window = &object.window;
+	if window.style & Window::OPEN_STYLE == 0 || object.class.id() == ClassId::Dialogs {
 		return;
 	}
 	let (x, y) = origin(ui, id);
 	let (width, height) = (
-		w.area_right.wrapping_sub(w.area_left),
-		w.area_bottom.wrapping_sub(w.area_top),
+		window.area_right.wrapping_sub(window.area_left),
+		window.area_bottom.wrapping_sub(window.area_top),
 	);
 	let centre = (x.wrapping_add(width / 2), y.wrapping_add(height / 2));
 	if let Some(control) = BaseButton::of(&object.class) {
@@ -538,8 +545,8 @@ fn window_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut St
 	let Some(object) = ui.windows.get(id) else {
 		return false;
 	};
-	let w = &object.window;
-	if w.style & Window::OPEN_STYLE == 0 || control(object.class.id()) {
+	let window = &object.window;
+	if window.style & Window::OPEN_STYLE == 0 || control(object.class.id()) {
 		return false;
 	}
 	let (x, y) = origin(ui, id);
@@ -547,13 +554,13 @@ fn window_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut St
 		out,
 		"  {:?} {x},{y} {}x{}",
 		object.class.id(),
-		w.area_right.wrapping_sub(w.area_left),
-		w.area_bottom.wrapping_sub(w.area_top)
+		window.area_right.wrapping_sub(window.area_left),
+		window.area_bottom.wrapping_sub(window.area_top)
 	);
 	if ui.window_system.modal_window == Some(id) {
 		out.push_str(", modal");
 	}
-	let title = w.title.as_deref().map(text).filter(|t| !t.is_empty());
+	let title = window.title.as_deref().map(text).filter(|t| !t.is_empty());
 	if let Some(title) = &title {
 		let _ = write!(out, ", title {title:?}");
 	}

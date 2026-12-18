@@ -267,8 +267,8 @@ impl Headless {
 		if self.current_unit == unit {
 			return;
 		}
-		if let Some(u) = unit
-			&& gs.units[u].stack_move != 0
+		if let Some(unit_ref) = unit
+			&& gs.units[unit_ref].stack_move != 0
 			&& is_multiplayer(gs)
 		{
 			return;
@@ -278,8 +278,8 @@ impl Headless {
 		{
 			old.selected = 0;
 		}
-		if let Some(u) = unit {
-			gs.units[u].selected = 1;
+		if let Some(unit_ref) = unit {
+			gs.units[unit_ref].selected = 1;
 		}
 		self.current_unit = unit;
 		let c = &mut self.console;
@@ -652,12 +652,12 @@ impl Interface for Headless {
 	fn tile_on_screen(&self, gs: &GameState, x: i32, y: i32, margin_x: i32, margin_y: i32) -> bool {
 		self.view_tile_on_screen(gs, x, y, margin_x, margin_y)
 	}
-	fn unit_on_screen(&self, gs: &GameState, u: UnitRef, margin_x: i32, margin_y: i32) -> bool {
-		let (x, y) = (gs.units[u].x, gs.units[u].y);
+	fn unit_on_screen(&self, gs: &GameState, unit: UnitRef, margin_x: i32, margin_y: i32) -> bool {
+		let (x, y) = (gs.units[unit].x, gs.units[unit].y);
 		self.view_tile_on_screen(gs, x, y, margin_x, margin_y)
 	}
-	fn watches(&self, gs: &GameState, x: i32, y: i32, u: UnitRef) -> bool {
-		self.view_watches(gs, x, y, u)
+	fn watches(&self, gs: &GameState, x: i32, y: i32, unit: UnitRef) -> bool {
+		self.view_watches(gs, x, y, unit)
 	}
 	fn screen_tiles(&self) -> ScreenTiles {
 		ScreenTiles {
@@ -1269,11 +1269,11 @@ impl Interface for Headless {
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
-		u: UnitRef,
+		unit: UnitRef,
 		kind: i32,
 		_pump: bool,
 	) {
-		self.play_unit_now(gs, es, u, kind);
+		self.play_unit_now(gs, es, unit, kind);
 	}
 	fn run_animations(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		self.run_frame(gs, es);
@@ -1284,14 +1284,14 @@ impl Interface for Headless {
 	fn collect_units(&mut self, gs: &mut GameState, _es: &mut EngineState) {
 		self.collect_units_now(gs);
 	}
-	fn add_moving(&mut self, u: UnitRef) -> i32 {
-		self.animator.add_moving_unit(u)
+	fn add_moving(&mut self, unit: UnitRef) -> i32 {
+		self.animator.add_moving_unit(unit)
 	}
-	fn drop_moving(&mut self, u: UnitRef) {
-		self.animator.remove_moving_unit(u);
+	fn drop_moving(&mut self, unit: UnitRef) {
+		self.animator.remove_moving_unit(unit);
 	}
-	fn forget_unit(&mut self, gs: &mut GameState, u: UnitRef) {
-		self.forget_unit_now(gs, u);
+	fn forget_unit(&mut self, gs: &mut GameState, unit: UnitRef) {
+		self.forget_unit_now(gs, unit);
 	}
 	fn set_animating(&mut self, on: bool) {
 		self.animator.animating = on;
@@ -1310,8 +1310,8 @@ impl Interface for Headless {
 		self.console.bytes[console::BATTLE_JUST_ENDED] = 1;
 		self.animator.battle_shown &= !1;
 	}
-	fn add_battle_unit(&mut self, u: UnitRef) {
-		self.animator.battle_units.push(u);
+	fn add_battle_unit(&mut self, unit: UnitRef) {
+		self.animator.battle_units.push(unit);
 	}
 	fn add_battle_effect(&mut self, effect: AnimationRef) {
 		self.animator.battle_effects.push(effect);
@@ -1425,10 +1425,10 @@ impl Interface for Headless {
 			return;
 		}
 		for unit_id in 0..=gs.unit_list.last {
-			if let Some(u) = crate::state::find_unit(gs, unit_id)
-				&& gs.units[u].owner == player
+			if let Some(unit) = crate::state::find_unit(gs, unit_id)
+				&& gs.units[unit].owner == player
 			{
-				crate::unit::Unit::skip_turn(gs, u);
+				crate::unit::Unit::skip_turn(gs, unit);
 			}
 		}
 	}
@@ -1471,12 +1471,12 @@ impl Interface for Headless {
 		// main screen's view centres in; no city shown on it. Its surface
 		// and the other screens are the interface's own.
 		let (width, height) = (gs.scenario.screen_width, gs.scenario.screen_height);
-		let r = &mut gs.scenario.map.renderer;
-		r.area_left = 0;
-		r.area_top = 0;
-		r.area_right = width;
-		r.area_bottom = height;
-		r.city = None;
+		let renderer = &mut gs.scenario.map.renderer;
+		renderer.area_left = 0;
+		renderer.area_top = 0;
+		renderer.area_right = width;
+		renderer.area_bottom = height;
+		renderer.city = None;
 	}
 	fn start_up_advisor_ai(&mut self) {}
 	fn load_scenario_art(&mut self, gs: &mut GameState, es: &mut EngineState, _keep: bool) {
@@ -1545,8 +1545,8 @@ impl Interface for Headless {
 		// it cycles through emptied, and no dirty area.
 		self.console.set_dword(console::SITE_UNIT, -1);
 		for id in 0..=gs.unit_list.last {
-			if let Some(u) = crate::state::find_unit(gs, id) {
-				gs.units[u].in_selection_cycle = 0;
+			if let Some(unit) = crate::state::find_unit(gs, id) {
+				gs.units[unit].in_selection_cycle = 0;
 			}
 		}
 		for k in 0..4 {

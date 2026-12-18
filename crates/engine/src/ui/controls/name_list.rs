@@ -324,9 +324,9 @@ mod tests {
 	use crate::testing::shown;
 	use std::fmt::Write as _;
 
-	fn print(es: &EngineState, list: &mut NameList, o: &mut String) {
+	fn print(es: &EngineState, list: &mut NameList, output: &mut String) {
 		write!(
-			o,
+			output,
 			"list count {} index {}:",
 			list.item_count(),
 			list.list.index
@@ -334,26 +334,32 @@ mod tests {
 		.unwrap();
 		for k in 0..list.item_count() {
 			list.seek(es, k);
-			write!(o, " {}={}", list.cursor_id(es), shown(list.cursor_name(es))).unwrap();
+			write!(
+				output,
+				" {}={}",
+				list.cursor_id(es),
+				shown(list.cursor_name(es))
+			)
+			.unwrap();
 		}
-		writeln!(o).unwrap();
+		writeln!(output).unwrap();
 	}
 
 	/// Verifies name list additions, seeks, sorts, and removals.
 	#[test]
 	fn name_list_operations() {
 		let mut es = EngineState::new();
-		let mut o = String::new();
+		let mut output = String::new();
 		let mut list = NameList::default();
 		let names: [&[u8]; 6] = [b"delta", b"Alpha", b"charlie", b"bravo", b"Echo", b"alpha"];
 		for (k, name) in names.iter().enumerate() {
 			list.add_named(&mut es, name, 10 + k as i32, k as u32 * 3, 100 + k as u32);
 		}
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		for at in [-1, -6] {
 			let found = list.seek(&es, at);
 			writeln!(
-				o,
+				output,
 				"seek {at}: {found} {} {}",
 				list.list.index,
 				list.cursor_id(&es)
@@ -362,13 +368,13 @@ mod tests {
 		}
 		for at in [-7, 6] {
 			let found = list.seek(&es, at);
-			writeln!(o, "seek {at}: {found} {}", list.list.index).unwrap();
+			writeln!(output, "seek {at}: {found} {}", list.list.index).unwrap();
 		}
 		list.seek(&es, 4);
 		let item = list.next(&es).unwrap();
 		let item = &es.name_items[item];
 		writeln!(
-			o,
+			output,
 			"next: {} {} {} {}",
 			list.list.index,
 			shown(item.name.as_deref()),
@@ -378,39 +384,39 @@ mod tests {
 		.unwrap();
 		let item = list.next(&es).unwrap();
 		writeln!(
-			o,
+			output,
 			"next: {} {}",
 			list.list.index,
 			shown(es.name_items[item].name.as_deref())
 		)
 		.unwrap();
 		list.sort(&mut es, 1);
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		list.sort(&mut es, 0);
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		list.seek(&es, 2);
 		list.remove_cursor(&mut es);
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		list.seek(&es, -1);
 		list.remove_cursor(&mut es);
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		list.add_first(&mut es, b"first", 99, 7, 8);
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		list.add_first(&mut es, b"again", 98, 7, 8);
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		list.seek(&es, 0);
 		for _ in 0..6 {
 			list.remove_cursor(&mut es);
 		}
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		let none = list.next(&es).is_none();
-		writeln!(o, "empty next: {none} id {}", list.cursor_id(&es)).unwrap();
+		writeln!(output, "empty next: {none} id {}", list.cursor_id(&es)).unwrap();
 		list.add_named(&mut es, b"solo", 1, 0, 0);
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		list.clear_names(&mut es);
-		print(&es, &mut list, &mut o);
+		print(&es, &mut list, &mut output);
 		assert_eq!(
-			o,
+			output,
 			"list count 6 index 5: 10=delta 11=Alpha 12=charlie 13=bravo 14=Echo 15=alpha\n\
 			seek -1: 1 5 15\nseek -6: 1 0 10\nseek -7: 0 0\nseek 6: 0 0\n\
 			next: 5 alpha 15 105\nnext: 0 delta\n\
@@ -435,10 +441,10 @@ mod tests {
 		for (k, name) in names[..4].iter().enumerate() {
 			in_arena.add_named(&mut es, name, k as i32, 0, 0);
 		}
-		let mut o = String::new();
-		print(&es, &mut in_arena, &mut o);
+		let mut output = String::new();
+		print(&es, &mut in_arena, &mut output);
 		assert_eq!(
-			o,
+			output,
 			"list count 4 index 3: 0=delta 1=Alpha 2=charlie 3=bravo\n"
 		);
 		assert_eq!(es.arenas[arena].free, 0x1000 - 4 * (0x1c + 0x18) - 26);

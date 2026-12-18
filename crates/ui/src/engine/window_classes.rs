@@ -17,12 +17,12 @@ use crate::state::UiCx;
 impl GraphicWindow {
 	/// `uint32_t on_number_link_clicked(uint32_t, int32_t)`, slot 0x160: 1, the
 	/// click going on.
-	pub fn on_number_link_clicked(_a0: u32, _a1: i32) -> u32 {
+	pub fn on_number_link_clicked(_link_index: u32, _target: i32) -> u32 {
 		1
 	}
 	/// `uint32_t on_name_link_clicked(uint32_t, const char*)`, slot 0x164: 1,
 	/// the click going on.
-	pub fn on_name_link_clicked(_a0: u32) -> u32 {
+	pub fn on_name_link_clicked(_link_index: u32) -> u32 {
 		1
 	}
 	/// `bool is_graphic_window()`.
@@ -31,8 +31,8 @@ impl GraphicWindow {
 	}
 	/// `void on_redraw_nc(int32_t)`: its frame drawn from its
 	/// sprites.
-	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
-		GraphicWindow::draw_frame_parts(cx, id, a0);
+	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, frame_part: i32) {
+		GraphicWindow::draw_frame_parts(cx, id, frame_part);
 	}
 	/// `uint32_t update()`, slot 0x128 (`game::form_slot_present`): the
 	/// whole form drawn again, 0.
@@ -59,8 +59,8 @@ impl MultiDebug {
 
 impl ProgressBar {
 	/// `void on_redraw_nc(int32_t)`.
-	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, a0: i32) {
-		ProgressBar::draw_progress_frame(cx, id, a0);
+	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, frame_part: i32) {
+		ProgressBar::draw_progress_frame(cx, id, frame_part);
 	}
 	/// `void on_redraw()`, slot 0x58.
 	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {

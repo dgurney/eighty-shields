@@ -86,18 +86,19 @@ fn territory(gs: &GameState, x: i32, y: i32) -> i32 {
 /// Whether a unit counts in a war's weariness: one with an attack, a
 /// defence, a bombard without ability 3, or else unit_has_military_ability's
 /// (ability 0x10, or a bombard with ability 3), as the original tests them.
-fn military(gs: &GameState, u: UnitRef) -> bool {
-	if Unit::attack_strength(gs, u) > 0 {
+fn military(gs: &GameState, unit: UnitRef) -> bool {
+	if Unit::attack_strength(gs, unit) > 0 {
 		return true;
 	}
-	if Unit::defence_strength(gs, u) > 0 {
+	if Unit::defence_strength(gs, unit) > 0 {
 		return true;
 	}
-	let t = scenario::unit_type(gs, gs.units[u].r#type);
-	if t.bombard_strength > 0 && !Unit::has_ability(gs, u, UnitPrototype::CRUISE_MISSILE as i32) {
+	let t = scenario::unit_type(gs, gs.units[unit].r#type);
+	if t.bombard_strength > 0 && !Unit::has_ability(gs, unit, UnitPrototype::CRUISE_MISSILE as i32)
+	{
 		return true;
 	}
-	Unit::has_military_ability(gs, u)
+	Unit::has_military_ability(gs, unit)
 }
 
 impl City {
@@ -125,10 +126,10 @@ impl Leader {
 	/// is set, as the resettlement asks whether they differ; then its
 	/// improvements without building, its upkeep and its cities anew.
 	pub fn set_government_type(cx: &mut Cx<'_>, player: i32, government: i32) {
-		let p = &mut cx.gs.players[player as usize];
-		let old = p.government;
-		p.government = government;
-		let id = p.id;
+		let leader = &mut cx.gs.players[player as usize];
+		let old = leader.government;
+		leader.government = government;
+		let id = leader.id;
 		if old != government && scenario::government(cx.gs, government).force_resettlement != 0 {
 			each_city(cx, id, City::force_resettlement);
 		}
@@ -160,15 +161,15 @@ impl Leader {
 	/// has contact with (0 for none) of its weariness toward those it is at
 	/// war with.
 	pub fn average_at_war_counter(gs: &GameState, player: i32) -> i32 {
-		let p = &gs.players[player as usize];
+		let leader = &gs.players[player as usize];
 		let (mut sum, mut count) = (0, 0);
-		for q in 1..Leader::COUNT as usize {
-			if !game::player_in_game(gs, gs.players[q].id) || p.contact[q] & 1 == 0 {
+		for other in 1..Leader::COUNT as usize {
+			if !game::player_in_game(gs, gs.players[other].id) || leader.contact[other] & 1 == 0 {
 				continue;
 			}
 			count += 1;
-			if p.at_war[q] != 0 {
-				sum += p.war_weariness_by_player[q];
+			if leader.at_war[other] != 0 {
+				sum += leader.war_weariness_by_player[other];
 			}
 		}
 		if count > 0 { sum / count } else { 0 }
@@ -183,42 +184,45 @@ impl Leader {
 	/// territory has the players of its alliances [guess] at peace with that
 	/// player declare war.
 	pub fn diplomacy_upkeep(cx: &mut Cx<'_>, player: i32) {
-		let pl = player as usize;
-		for q in 1..Leader::COUNT as usize {
-			if !game::player_in_game(cx.gs, cx.gs.players[q].id) {
+		let player_index = player as usize;
+		for other_player in 1..Leader::COUNT as usize {
+			if !game::player_in_game(cx.gs, cx.gs.players[other_player].id) {
 				continue;
 			}
-			let p = &mut cx.gs.players[pl];
-			if p.at_war[q] == 0 {
-				if p.mobilized != MOBILIZED && p.war_weariness_by_player[q] > 0 {
-					p.war_weariness_by_player[q] = (p.war_weariness_by_player[q] * 19) / 20;
+			let leader = &mut cx.gs.players[player_index];
+			if leader.at_war[other_player] == 0 {
+				if leader.mobilized != MOBILIZED && leader.war_weariness_by_player[other_player] > 0
+				{
+					leader.war_weariness_by_player[other_player] =
+						(leader.war_weariness_by_player[other_player] * 19) / 20;
 				}
 				continue;
 			}
 			let (mut theirs_entered, mut ours_seen) = (false, false);
-			let mut weariness = p.war_weariness_by_player[q];
-			weariness += p.relations[q][Leader::AGGRESSION_NOW as usize];
-			let id = p.id;
-			let other = cx.gs.players[q].relations[id as usize][Leader::AGGRESSION_NOW as usize];
+			let mut weariness = leader.war_weariness_by_player[other_player];
+			weariness += leader.relations[other_player][Leader::AGGRESSION_NOW as usize];
+			let id = leader.id;
+			let other =
+				cx.gs.players[other_player].relations[id as usize][Leader::AGGRESSION_NOW as usize];
 			weariness += other;
 			let gs = &*cx.gs;
 			for i in 0..=gs.unit_list.last {
-				let Some(u) = gs.unit_list.object(i) else {
+				let Some(unit_ref) = gs.unit_list.object(i) else {
 					continue;
 				};
-				if !military(gs, u) {
+				if !military(gs, unit_ref) {
 					continue;
 				}
 				let (owner, x, y) = {
-					let unit = &gs.units[u];
+					let unit = &gs.units[unit_ref];
 					(unit.owner, unit.x, unit.y)
 				};
-				if owner == id && territory(gs, x, y) == q as i32 {
+				if owner == id && territory(gs, x, y) == other_player as i32 {
 					theirs_entered = true;
 				}
-				let seen = owner_seen_by(gs, id, u);
-				if seen == q as i32
-					&& Unit::is_visible_to(gs, u, id, 1)
+				let seen = owner_seen_by(gs, id, unit_ref);
+				if seen == other_player as i32
+					&& Unit::is_visible_to(gs, unit_ref, id, 1)
 					&& territory(gs, x, y) == id
 				{
 					ours_seen = true;
@@ -229,11 +233,11 @@ impl Leader {
 			} else if !ours_seen && weariness > WEARINESS_FLOOR {
 				weariness -= 1;
 			}
-			let p = &mut cx.gs.players[pl];
-			if p.mobilized == MOBILIZED {
+			let leader = &mut cx.gs.players[player_index];
+			if leader.mobilized == MOBILIZED {
 				weariness += 1;
 			}
-			p.war_weariness_by_player[q] = weariness;
+			leader.war_weariness_by_player[other_player] = weariness;
 		}
 		for t in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let half = cx.gs.scenario.map.width >> 1;
@@ -244,22 +248,25 @@ impl Leader {
 				continue;
 			}
 			let invader = military_owner_at(cx.gs, x & 0xFFFF, y & 0xFFFF, id, true);
-			if invader <= 0 || cx.gs.players[pl].at_war[invader as usize] == 0 {
+			if invader <= 0 || cx.gs.players[player_index].at_war[invader as usize] == 0 {
 				continue;
 			}
-			for r in 1..Leader::COUNT as i32 {
-				let ally_id = cx.gs.players[r as usize].id;
+			for third_player in 1..Leader::COUNT as i32 {
+				let ally_id = cx.gs.players[third_player as usize].id;
 				let id = id_of(cx.gs, player);
-				if r == id || r == invader || !game::player_in_game(cx.gs, ally_id) {
-					continue;
-				}
-				let treaty = cx.gs.players[pl].treaties[r as usize];
-				if treaty & (Leader::TREATY_LOCKED_ALLIANCE | Leader::TREATY_PACT) == 0
-					|| cx.gs.players[r as usize].at_war[invader as usize] != 0
+				if third_player == id
+					|| third_player == invader
+					|| !game::player_in_game(cx.gs, ally_id)
 				{
 					continue;
 				}
-				Leader::declare_war(cx, r, invader, id + WAR_REASON_OFFSET);
+				let treaty = cx.gs.players[player_index].treaties[third_player as usize];
+				if treaty & (Leader::TREATY_LOCKED_ALLIANCE | Leader::TREATY_PACT) == 0
+					|| cx.gs.players[third_player as usize].at_war[invader as usize] != 0
+				{
+					continue;
+				}
+				Leader::declare_war(cx, third_player, invader, id + WAR_REASON_OFFSET);
 			}
 		}
 	}
@@ -273,17 +280,17 @@ impl Leader {
 			return;
 		}
 		let turn = cx.gs.game.turn;
-		let p = &mut cx.gs.players[player as usize];
-		p.golden_age_end = turns + turn;
-		let id = p.id;
+		let leader = &mut cx.gs.players[player as usize];
+		leader.golden_age_end = turns + turn;
+		let id = leader.id;
 		each_city(cx, id, |cx, city| City::city_yield(cx.gs, city));
 		if id_of(cx.gs, player) == cx.ui.screen_player() {
 			summary(cx, STR_SUMMARY_GOLDEN_AGE);
 		}
 		let capital = find_city(cx.gs, cx.gs.players[player as usize].capital);
 		if let Some(capital) = capital {
-			let c = &cx.gs.cities[capital];
-			let (x, y) = (i32::from(c.x), i32::from(c.y));
+			let city_data = &cx.gs.cities[capital];
+			let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 			let id = id_of(cx.gs, player);
 			ReplaySystem::log_replay_event(
 				cx.gs,
@@ -301,14 +308,14 @@ impl Leader {
 	/// person's summary, or its end.
 	pub fn trigger_age_of_science(cx: &mut Cx<'_>, player: i32, start: bool) {
 		let turn = cx.gs.game.turn;
-		let p = &mut cx.gs.players[player as usize];
+		let leader = &mut cx.gs.players[player as usize];
 		if !start {
-			p.age_flags &= !1;
+			leader.age_flags &= !1;
 			return;
 		}
-		p.age_flags |= 1;
-		p.science_age_end = turn + SCIENCE_AGE_TURNS;
-		if p.id == cx.ui.screen_player() {
+		leader.age_flags |= 1;
+		leader.science_age_end = turn + SCIENCE_AGE_TURNS;
+		if leader.id == cx.ui.screen_player() {
 			summary(cx, STR_SUMMARY_SCIENCE_AGE);
 		}
 	}
@@ -319,9 +326,9 @@ impl Leader {
 	pub fn city_upkeep(cx: &mut Cx<'_>, player: i32) {
 		let id = id_of(cx.gs, player);
 		each_city(cx, id, City::base_upkeep);
-		let p = &mut cx.gs.players[player as usize];
-		if p.capital_loss_turns > 0 {
-			p.capital_loss_turns -= 1;
+		let leader = &mut cx.gs.players[player as usize];
+		if leader.capital_loss_turns > 0 {
+			leader.capital_loss_turns -= 1;
 		}
 		Leader::age_of_science_upkeep(cx, player);
 		let id = id_of(cx.gs, player);
@@ -335,8 +342,8 @@ impl Leader {
 	}
 	fn age_of_science_upkeep(cx: &mut Cx<'_>, player: i32) {
 		if !Leader::is_age_of_science_active(cx.gs, player) {
-			let p = &cx.gs.players[player as usize];
-			if p.age_flags & 1 != 0 && p.id == cx.ui.screen_player() {
+			let leader = &cx.gs.players[player as usize];
+			if leader.age_flags & 1 != 0 && leader.id == cx.ui.screen_player() {
 				summary(cx, STR_SUMMARY_END_SCIENCE_AGE);
 			}
 			Leader::trigger_age_of_science(cx, player, false);

@@ -67,41 +67,41 @@ impl GameInterface {
 		}
 		for second in [true, false] {
 			destruct_timer(cx, |ui| {
-				let g = ui.windows.part_mut::<GameInterface>(id);
+				let interface = ui.windows.part_mut::<GameInterface>(id);
 				if second {
-					&mut g.second_timer
+					&mut interface.second_timer
 				} else {
-					&mut g.timer
+					&mut interface.timer
 				}
 			});
 		}
-		let g = cx.ui.windows.part::<GameInterface>(id);
-		let sprites: Vec<_> = g
+		let interface = cx.ui.windows.part::<GameInterface>(id);
+		let sprites: Vec<_> = interface
 			.images
 			.iter()
 			.rev()
 			.map(|s| s.0)
-			.chain([g.player_list_divider.0, g.game_end_image.0])
+			.chain([interface.player_list_divider.0, interface.game_end_image.0])
 			.collect();
 		for s in sprites {
 			let mut sprite = std::mem::take(&mut cx.es.sprites[s]);
 			sprite.destruct(cx.es);
 			cx.es.sprites[s] = sprite;
 		}
-		let g = cx.ui.windows.part::<GameInterface>(id);
-		let (progress, notice) = (g.progress.id, g.notice_window.id);
+		let interface = cx.ui.windows.part::<GameInterface>(id);
+		let (progress, notice) = (interface.progress.id, interface.notice_window.id);
 		ProgressBar::destruct(cx, progress);
 		GamePopup::destruct(cx, notice);
 		MiniMap::destruct(cx, id);
-		let g = cx.ui.windows.part::<GameInterface>(id);
-		let mut buttons = vec![g.spare_screen_button.id];
-		buttons.extend(g.screen_buttons.iter().rev().map(|b| b.id));
-		buttons.extend(g.navigator_buttons.iter().rev().map(|b| b.id));
+		let interface = cx.ui.windows.part::<GameInterface>(id);
+		let mut buttons = vec![interface.spare_screen_button.id];
+		buttons.extend(interface.screen_buttons.iter().rev().map(|b| b.id));
+		buttons.extend(interface.navigator_buttons.iter().rev().map(|b| b.id));
 		buttons.extend([
-			g.civilopedia_button.id,
-			g.map_button.id,
-			g.menu_button.id,
-			g.advisors_button.id,
+			interface.civilopedia_button.id,
+			interface.map_button.id,
+			interface.menu_button.id,
+			interface.advisors_button.id,
 		]);
 		for b in buttons {
 			FlatButton::destruct(cx, b);
@@ -157,19 +157,19 @@ impl MapRedrawList {
 pub fn console_fields(ui: &mut InterfaceState, fields: &mut SavedFields<'_>) {
 	let screen = ui.console.id;
 	let mut saved_vtable = ui.saved_hold_timer_vtable;
-	let s = ui.windows.part_mut::<Console>(screen);
-	fields.scalar(0x00, &mut s.screen_player);
-	fields.scalar(0x04, &mut s.site_unit);
-	fields.scalar(0x08, &mut s.site_x);
-	fields.scalar(0x0c, &mut s.site_y);
-	for (tile, sides) in (0u32..).zip(&mut s.site_sides) {
+	let console = ui.windows.part_mut::<Console>(screen);
+	fields.scalar(0x00, &mut console.screen_player);
+	fields.scalar(0x04, &mut console.site_unit);
+	fields.scalar(0x08, &mut console.site_x);
+	fields.scalar(0x0c, &mut console.site_y);
+	for (tile, sides) in (0u32..).zip(&mut console.site_sides) {
 		for (side, value) in (0u32..).zip(sides) {
 			fields.scalar(0x10 + 4 * tile + side, value);
 		}
 	}
-	fields.scalar(0x64, &mut s.units_listed);
-	fields.scalar(0x65, &mut s.left_held);
-	let timer = &mut s.hold_timer;
+	fields.scalar(0x64, &mut console.units_listed);
+	fields.scalar(0x65, &mut console.left_held);
+	let timer = &mut console.hold_timer;
 	fields.file_word(0x68, &mut saved_vtable);
 	fields.scalar(0x70, &mut timer.flags);
 	fields.saved_word(0x74, timer.id);
@@ -202,22 +202,22 @@ pub fn console_fields(ui: &mut InterfaceState, fields: &mut SavedFields<'_>) {
 	timer.posted.set(posted);
 	fields.scalar(0x90, &mut timer.resolution);
 	fields.scalar(0x94, &mut timer.reserved);
-	for (i, bound) in (0u32..).zip(&mut s.dirty_area) {
+	for (i, bound) in (0u32..).zip(&mut console.dirty_area) {
 		fields.scalar(0xa0 + 4 * i, bound);
 	}
-	fields.scalar(0xb4, &mut s.screen_tile_left);
-	fields.scalar(0xb8, &mut s.screen_tile_right);
-	fields.scalar(0xbc, &mut s.screen_tile_top);
-	fields.scalar(0xc0, &mut s.screen_tile_bottom);
-	fields.scalar(0xc4, &mut s.dragging);
-	for (i, end) in (0u32..).zip(&mut s.drag) {
+	fields.scalar(0xb4, &mut console.screen_tile_left);
+	fields.scalar(0xb8, &mut console.screen_tile_right);
+	fields.scalar(0xbc, &mut console.screen_tile_top);
+	fields.scalar(0xc0, &mut console.screen_tile_bottom);
+	fields.scalar(0xc4, &mut console.dragging);
+	for (i, end) in (0u32..).zip(&mut console.drag) {
 		fields.scalar(0xc8 + 4 * i, end);
 	}
-	fields.scalar(0xd8, &mut s.battle_just_ended);
-	fields.scalar(0xd9, &mut s.joining);
-	fields.scalar(0xda, &mut s.joining_ctrl);
-	fields.scalar(0xdc, &mut s.scroll_x);
-	fields.scalar(0xe0, &mut s.scroll_y);
+	fields.scalar(0xd8, &mut console.battle_just_ended);
+	fields.scalar(0xd9, &mut console.joining);
+	fields.scalar(0xda, &mut console.joining_ctrl);
+	fields.scalar(0xdc, &mut console.scroll_x);
+	fields.scalar(0xe0, &mut console.scroll_y);
 	ui.saved_hold_timer_vtable = saved_vtable;
 }
 
@@ -236,30 +236,30 @@ impl Console {
 	/// and block, its 0x4dbc to 0x4e98.
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		GraphicWindow::construct(cx, id);
-		let s = screen_mut(cx, id);
-		s.cnsl.io = DataIOBase::new();
-		for message in &mut s.console_messages {
+		let screen = screen_mut(cx, id);
+		screen.cnsl.io = DataIOBase::new();
+		for message in &mut screen.console_messages {
 			message.construct();
 		}
-		s.current_unit_holder = ConsoleUnit {
+		screen.current_unit_holder = ConsoleUnit {
 			vtable: vtable!(CONSOLE_UNIT_VTABLE),
 			current_unit: None,
 		};
-		s.click_timer = EngineTimer::new();
-		s.hold_timer = EngineTimer::new();
-		let (turn_window, gui) = (s.turn_window.id, s.game_interface.id);
+		screen.click_timer = EngineTimer::new();
+		screen.hold_timer = EngineTimer::new();
+		let (turn_window, gui) = (screen.turn_window.id, screen.game_interface.id);
 		GraphicWindow::construct(cx, turn_window);
 		GameInterface::construct(cx, gui);
-		let s = screen_mut(cx, id);
+		let screen = screen_mut(cx, id);
 		// The selectable units' list, empty, as the original inlines its
 		// constructor.
-		s.selectable.vtable = vtable!(UNIT_IDS_VTABLE);
-		s.selectable.first = None;
-		s.selectable.last = None;
-		s.selectable.count = 0;
-		s.turn_timer = EngineTimer::new();
-		s.map_list.construct();
-		let mut animator = std::mem::take(&mut s.render);
+		screen.selectable.vtable = vtable!(UNIT_IDS_VTABLE);
+		screen.selectable.first = None;
+		screen.selectable.last = None;
+		screen.selectable.count = 0;
+		screen.turn_timer = EngineTimer::new();
+		screen.map_list.construct();
+		let mut animator = std::mem::take(&mut screen.render);
 		animator.construct(cx.es);
 		screen_mut(cx, id).render = animator;
 		cx.ui.windows.window_mut(id).vtable = vtable!(CONSOLE_VTABLE);
@@ -269,41 +269,41 @@ impl Console {
 			.surface
 			.buffer_vtable
 			.vtable = vtable!(CONSOLE_PART_VTABLE);
-		let s = screen_mut(cx, id);
-		s.cnsl.io.vtable = vtable!(CONSOLE_CNSL_VTABLE);
-		s.mouse_x = 0;
-		s.mouse_y = 0;
+		let screen = screen_mut(cx, id);
+		screen.cnsl.io.vtable = vtable!(CONSOLE_CNSL_VTABLE);
+		screen.mouse_x = 0;
+		screen.mouse_y = 0;
 		Console::set_active_unit(cx, id, None, 0);
-		let s = screen_mut(cx, id);
-		s.site_unit = -1;
-		s.site_x = -1;
-		s.site_y = -1;
-		s.site_sides = [[0; 4]; 21];
-		s.left_held = 0;
-		s.drag = [-1; 4];
-		s.dragging = 0;
-		s.turn_waiting = 0;
-		s.loading = 0;
-		s.blink = 0;
-		s.invalid_target_cursor = 0;
-		s.battle_just_ended = 0;
-		s.joining = 0;
-		s.joining_ctrl = 0;
-		s.goto_shown = 0;
-		s.city_site_drawn = 0;
-		s.double_clicked = 0;
-		s.clicked_city = None;
-		s.clicked_unit = None;
-		s.clicked_box_part = -1;
-		s.dirty_area = [-1; 4];
-		s.mode = 0;
-		s.clear_selectable();
-		s.cycle_cursor = None;
-		s.completed_unit_cycle = 0;
+		let screen = screen_mut(cx, id);
+		screen.site_unit = -1;
+		screen.site_x = -1;
+		screen.site_y = -1;
+		screen.site_sides = [[0; 4]; 21];
+		screen.left_held = 0;
+		screen.drag = [-1; 4];
+		screen.dragging = 0;
+		screen.turn_waiting = 0;
+		screen.loading = 0;
+		screen.blink = 0;
+		screen.invalid_target_cursor = 0;
+		screen.battle_just_ended = 0;
+		screen.joining = 0;
+		screen.joining_ctrl = 0;
+		screen.goto_shown = 0;
+		screen.city_site_drawn = 0;
+		screen.double_clicked = 0;
+		screen.clicked_city = None;
+		screen.clicked_unit = None;
+		screen.clicked_box_part = -1;
+		screen.dirty_area = [-1; 4];
+		screen.mode = 0;
+		screen.clear_selectable();
+		screen.cycle_cursor = None;
+		screen.completed_unit_cycle = 0;
 		// CNSL stores 0xe4 bytes (screen_player at 0x4dbc through scroll_y
 		// at 0x4e9c). DataIO transfers these at file widths, the timer's
 		// included.
-		let io = &mut s.cnsl.io;
+		let io = &mut screen.cnsl.io;
 		io.fourcc = record_code(source_literals::STR_CNSL, true);
 		let at = |offset| {
 			Some(BlockBound {
@@ -333,28 +333,28 @@ impl Console {
 			.surface
 			.buffer_vtable
 			.vtable = vtable!(CONSOLE_PART_VTABLE);
-		let s = screen_mut(cx, id);
-		s.cnsl.io.vtable = vtable!(CONSOLE_CNSL_VTABLE);
-		s.map_list.places.clear();
-		s.clear_selectable();
-		let mut animator = std::mem::take(&mut s.render);
+		let screen = screen_mut(cx, id);
+		screen.cnsl.io.vtable = vtable!(CONSOLE_CNSL_VTABLE);
+		screen.map_list.places.clear();
+		screen.clear_selectable();
+		let mut animator = std::mem::take(&mut screen.render);
 		animator.destruct(cx.es);
 		screen_mut(cx, id).render = animator;
 		screen_mut(cx, id).map_list.places = Vec::new();
 		destruct_timer(cx, |ui| &mut ui.windows.part_mut::<Console>(id).turn_timer);
 		let (gui, turn_window) = {
-			let s = screen_mut(cx, id);
-			(s.game_interface.id, s.turn_window.id)
+			let screen = screen_mut(cx, id);
+			(screen.game_interface.id, screen.turn_window.id)
 		};
 		GameInterface::destruct(cx, gui);
 		GraphicWindow::destruct(cx, turn_window);
 		for hold in [true, false] {
 			destruct_timer(cx, |ui| {
-				let s = ui.windows.part_mut::<Console>(id);
+				let console = ui.windows.part_mut::<Console>(id);
 				if hold {
-					&mut s.hold_timer
+					&mut console.hold_timer
 				} else {
-					&mut s.click_timer
+					&mut console.click_timer
 				}
 			});
 		}

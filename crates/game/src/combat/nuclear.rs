@@ -23,49 +23,49 @@ mod source_literals {
 
 use source_literals::*;
 
-fn player_id(gs: &GameState, p: i32) -> u32 {
-	player(gs, p as u32).id as u32
+fn player_id(gs: &GameState, player_slot: i32) -> u32 {
+	player(gs, player_slot as u32).id as u32
 }
-fn alive(gs: &GameState, p: i32) -> bool {
-	gs.game.active_players & 1 << (player_id(gs, p) & 31) != 0
+fn alive(gs: &GameState, player: i32) -> bool {
+	gs.game.active_players & 1 << (player_id(gs, player) & 31) != 0
 }
-fn human(gs: &GameState, p: i32) -> bool {
-	gs.game.human_players & 1 << (player_id(gs, p) & 31) != 0
+fn human(gs: &GameState, player: i32) -> bool {
+	gs.game.human_players & 1 << (player_id(gs, player) & 31) != 0
 }
-fn ours_to_send(cx: &Cx<'_>, u: UnitRef) -> bool {
-	let owner = cx.gs.units[u].owner;
+fn ours_to_send(cx: &Cx<'_>, unit: UnitRef) -> bool {
+	let owner = cx.gs.units[unit].owner;
 	owner == cx.ui.screen_player() || (is_multiplayer_host(cx.gs) && !human(cx.gs, owner))
 }
-fn allied(gs: &GameState, p: i32, q: i32) -> bool {
-	player(gs, p as u32).treaties[q as usize] & Leader::TREATY_LOCKED_ALLIANCE != 0
+fn allied(gs: &GameState, player_slot: i32, other: i32) -> bool {
+	player(gs, player_slot as u32).treaties[other as usize] & Leader::TREATY_LOCKED_ALLIANCE != 0
 }
-fn at_war(gs: &GameState, p: i32, q: i32) -> bool {
-	player(gs, p as u32).is_at_war_with(q as u32)
+fn at_war(gs: &GameState, player_slot: i32, other: i32) -> bool {
+	player(gs, player_slot as u32).is_at_war_with(other as u32)
 }
-fn declare(cx: &mut Cx<'_>, p: i32, q: i32, reason: u32) {
-	Leader::declare_war(cx, p, q, reason as i32);
+fn declare(cx: &mut Cx<'_>, player: i32, other: i32, reason: u32) {
+	Leader::declare_war(cx, player, other, reason as i32);
 }
-fn detach(cx: &mut Cx<'_>, u: UnitRef) {
-	if cx.gs.units[u].container != -1 {
-		Unit::exit_transport(cx, u, -1, -1);
+fn detach(cx: &mut Cx<'_>, unit: UnitRef) {
+	if cx.gs.units[unit].container != -1 {
+		Unit::exit_transport(cx, unit, -1, -1);
 	}
 }
-fn remove_unit(cx: &mut Cx<'_>, u: UnitRef) {
+fn remove_unit(cx: &mut Cx<'_>, unit: UnitRef) {
 	if is_multiplayer(cx.gs) {
-		let id = cx.gs.units[u].id;
+		let id = cx.gs.units[unit].id;
 		cx.ui.send_kill_unit(cx.gs, cx.es, id, 0, 0, 0, 0, 0);
 	} else {
-		Unit::kill(cx, u, 0, false, false, false, false, false, false);
+		Unit::kill(cx, unit, 0, false, false, false, false, false, false);
 	}
 }
-fn watches(cx: &Cx<'_>, u: UnitRef, x: i32, y: i32) -> bool {
-	cx.ui.watches(cx.gs, x, y, u)
+fn watches(cx: &Cx<'_>, unit: UnitRef, x: i32, y: i32) -> bool {
+	cx.ui.watches(cx.gs, x, y, unit)
 }
 fn draw(gs: &mut GameState, n: u32) -> i32 {
 	gs.game.random.draw(n)
 }
-fn hit_points(gs: &GameState, u: UnitRef) -> i32 {
-	(Unit::max_hit_points(gs, u) - gs.units[u].damage).clamp(0, 9999)
+fn hit_points(gs: &GameState, unit: UnitRef) -> i32 {
+	(Unit::max_hit_points(gs, unit) - gs.units[unit].damage).clamp(0, 9999)
 }
 
 /// The tiles of the blast around (x, y), the centre first, that are on the
@@ -98,9 +98,8 @@ fn release_tribe(gs: &mut GameState, tribe: i16) {
 
 impl Unit {
 	pub fn prepare_nuke(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> bool {
-		let u = unit;
 		cx.gs.nuke_victims = [0; 32];
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		for (nx, ny) in blast_area(cx.gs, x, y) {
 			let t = tile_at(cx.gs, nx, ny);
 			let territory = u32::from(cx.gs.tiles[t].territory());
@@ -112,11 +111,11 @@ impl Unit {
 				cx.gs.nuke_victims[holder as usize] = 1;
 			}
 		}
-		for p in 1..32 {
-			if alive(cx.gs, p)
-				&& cx.gs.nuke_victims[p as usize] != 0
+		for player in 1..32 {
+			if alive(cx.gs, player)
+				&& cx.gs.nuke_victims[player as usize] != 0
 				&& !is_multiplayer(cx.gs)
-				&& !Unit::act_of_aggression(cx, u, p, true)
+				&& !Unit::act_of_aggression(cx, unit, player, true)
 			{
 				return false;
 			}
@@ -125,78 +124,82 @@ impl Unit {
 	}
 
 	pub fn nuke(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
-		if !Unit::prepare_nuke(cx, u, x, y) {
+		if !Unit::prepare_nuke(cx, unit, x, y) {
 			return;
 		}
 		let roll = draw(cx.gs, 4);
 		if is_multiplayer(cx.gs) {
-			cx.gs.units[u].status |= 4;
+			cx.gs.units[unit].status |= 4;
 		}
 		let mut sdi = -1;
-		for p in 1..32 {
-			if !alive(cx.gs, p) || cx.gs.nuke_victims[p as usize] == 0 {
+		for player_slot in 1..32 {
+			if !alive(cx.gs, player_slot) || cx.gs.nuke_victims[player_slot as usize] == 0 {
 				continue;
 			}
-			let owner = cx.gs.units[u].owner;
-			if is_multiplayer(cx.gs) && !allied(cx.gs, p, owner) {
-				declare(cx, owner, p, 0);
+			let owner = cx.gs.units[unit].owner;
+			if is_multiplayer(cx.gs) && !allied(cx.gs, player_slot, owner) {
+				declare(cx, owner, player_slot, 0);
 			}
-			Unit::do_act_of_aggression(cx, u, p, true);
-			if Leader::count_wonders_with_small_flag(cx.gs, p, 0x40, None) > 0 {
-				sdi = p;
+			Unit::do_act_of_aggression(cx, unit, player_slot, true);
+			if Leader::count_wonders_with_small_flag(cx.gs, player_slot, 0x40, None) > 0 {
+				sdi = player_slot;
 				// The first SDI owner ends this loop, including the war
 				// handling.
 				break;
 			}
 		}
-		for p in 1..32 {
-			if !alive(cx.gs, p) {
+		for player_slot in 1..32 {
+			if !alive(cx.gs, player_slot) {
 				continue;
 			}
-			let owner = cx.gs.units[u].owner;
-			if cx.gs.nuke_victims[p as usize] != 0 {
-				player_mut(cx.gs, p as u32).relations[owner as usize]
+			let owner = cx.gs.units[unit].owner;
+			if cx.gs.nuke_victims[player_slot as usize] != 0 {
+				player_mut(cx.gs, player_slot as u32).relations[owner as usize]
 					[Leader::NUCLEAR_STRIKES_SUFFERED as usize] += 1;
 				continue;
 			}
-			for q in 1..32 {
-				if !alive(cx.gs, q) || cx.gs.nuke_victims[q as usize] == 0 || at_war(cx.gs, p, q) {
+			for other in 1..32 {
+				if !alive(cx.gs, other)
+					|| cx.gs.nuke_victims[other as usize] == 0
+					|| at_war(cx.gs, player_slot, other)
+				{
 					continue;
 				}
-				let owner = cx.gs.units[u].owner;
-				player_mut(cx.gs, p as u32).relations[owner as usize]
+				let owner = cx.gs.units[unit].owner;
+				player_mut(cx.gs, player_slot as u32).relations[owner as usize]
 					[Leader::NUCLEAR_STRIKES_WITNESSED as usize] += 1;
-				if !human(cx.gs, p)
-					&& player(cx.gs, p as u32).contact[owner as usize] & Leader::HAS_CONTACT != 0
-					&& Leader::ai_is_pissed_off_at(cx.gs, p, owner)
-					&& !allied(cx.gs, p, owner)
+				if !human(cx.gs, player_slot)
+					&& player(cx.gs, player_slot as u32).contact[owner as usize]
+						& Leader::HAS_CONTACT
+						!= 0
+					&& Leader::ai_is_pissed_off_at(cx.gs, player_slot, owner)
+					&& !allied(cx.gs, player_slot, owner)
 				{
-					declare(cx, p, owner, 1);
+					declare(cx, player_slot, owner, 1);
 				}
 				break;
 			}
 		}
-		Unit::animate_nuke_launch(cx, u);
+		Unit::animate_nuke_launch(cx, unit);
 		let intercepted = sdi != -1 && roll != 0;
 		if !is_multiplayer(cx.gs) {
 			let mut victims = cx.gs.nuke_victims;
 			if intercepted {
-				Unit::nuke_intercepted(cx, u, x, y, sdi, &mut victims);
+				Unit::nuke_intercepted(cx, unit, x, y, sdi, &mut victims);
 			} else {
-				Unit::nuke_blast(cx, u, x, y, &mut victims);
+				Unit::nuke_blast(cx, unit, x, y, &mut victims);
 			}
 			return;
 		}
-		detach(cx, u);
-		if watches(cx, u, x, y) {
+		detach(cx, unit);
+		if watches(cx, unit, x, y) {
 			if intercepted {
-				Unit::animate_sdi(cx, u, x, y);
+				Unit::animate_sdi(cx, unit, x, y);
 			} else {
-				Unit::draw_nuke(cx, u, x, y);
+				Unit::draw_nuke(cx, unit, x, y);
 			}
 		}
-		if ours_to_send(cx, u) {
+		if ours_to_send(cx, unit) {
 			// The 32 victims' bytes as the 8 dwords the message copies.
 			let victims: Vec<i32> = cx
 				.gs
@@ -204,7 +207,7 @@ impl Unit {
 				.chunks_exact(4)
 				.map(|word| i32::from_le_bytes([word[0], word[1], word[2], word[3]]))
 				.collect();
-			let id = cx.gs.units[u].id;
+			let id = cx.gs.units[unit].id;
 			cx.ui
 				.send_nuke_detonate(cx.gs, cx.es, id, x, y, sdi, &victims, roll);
 		}
@@ -218,20 +221,19 @@ impl Unit {
 		sdi: i32,
 		victims: &mut [u8],
 	) {
-		let u = unit;
 		let mut popup = Popup::new(cx, PopupKind::Shared);
 		if !is_multiplayer(cx.gs) {
-			detach(cx, u);
-			if watches(cx, u, x, y) {
-				Unit::animate_sdi(cx, u, x, y);
+			detach(cx, unit);
+			if watches(cx, unit, x, y) {
+				Unit::animate_sdi(cx, unit, x, y);
 			}
-			remove_unit(cx, u);
+			remove_unit(cx, unit);
 		} else {
-			let id = cx.gs.units[u].id;
+			let id = cx.gs.units[unit].id;
 			cx.ui.send_kill_unit(cx.gs, cx.es, id, 0, 0, 0, 0, 0);
 		}
 		let screen = cx.ui.screen_player();
-		let key = if cx.gs.units[u].owner == screen {
+		let key = if cx.gs.units[unit].owner == screen {
 			STR_OUR_NUKE_FAILED
 		} else {
 			if victims[screen as usize] == 0 {
@@ -239,7 +241,7 @@ impl Unit {
 				return;
 			}
 			let defended = Leader::count_wonders_with_small_flag(cx.gs, screen, 0x40, None) > 0;
-			let owner = cx.gs.units[u].owner;
+			let owner = cx.gs.units[unit].owner;
 			let attacker = Leader::civ_adjective(cx.gs, owner);
 			text_param_string(cx.es, 0, &attacker, -1, -1);
 			if !defended {
@@ -259,21 +261,22 @@ impl Unit {
 	}
 
 	pub fn nuke_blast(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, victims: &mut [u8]) {
-		let u = unit;
 		if !is_multiplayer(cx.gs) {
-			detach(cx, u);
-			if watches(cx, u, x, y) {
-				Unit::draw_nuke(cx, u, x, y);
+			detach(cx, unit);
+			if watches(cx, unit, x, y) {
+				Unit::draw_nuke(cx, unit, x, y);
 			}
-			remove_unit(cx, u);
-		} else if ours_to_send(cx, u) {
-			remove_unit(cx, u);
+			remove_unit(cx, unit);
+		} else if ours_to_send(cx, unit) {
+			remove_unit(cx, unit);
 		}
 		cx.gs.game.nuclear_events += 1;
 		if let Some(city) = city_at(cx.gs, x, y) {
-			for b in 0..cx.gs.scenario.building_count {
-				if City::has_unprotected_improvement(cx.gs, city, b) && draw(cx.gs, 2) == 0 {
-					City::add_or_remove_improvement(cx, city, b, 0, 0);
+			for building_id in 0..cx.gs.scenario.building_count {
+				if City::has_unprotected_improvement(cx.gs, city, building_id)
+					&& draw(cx.gs, 2) == 0
+				{
+					City::add_or_remove_improvement(cx, city, building_id, 0, 0);
 				}
 			}
 		}
@@ -285,14 +288,14 @@ impl Unit {
 				let count = if nx == x && ny == y { size / 2 } else { 1 };
 				City::decrease_population(cx, city, count, -1, false);
 			}
-			let t = tile_at(cx.gs, nx, ny);
-			if cx.gs.tiles[t].has_colony() {
-				let building = i32::from(cx.gs.tiles[t].satellite_index());
+			let tile = tile_at(cx.gs, nx, ny);
+			if cx.gs.tiles[tile].has_colony() {
+				let building = i32::from(cx.gs.tiles[tile].satellite_index());
 				if let Some(colony) = cx.gs.colony_list.object(building) {
 					MapBuilding::remove_colony(cx, colony, true);
 				}
 			}
-			if cx.gs.tiles[t].has_airfield(0) {
+			if cx.gs.tiles[tile].has_airfield(0) {
 				let mut id = 0;
 				while id <= cx.gs.unit_list.last {
 					if let Some(aircraft) = find_unit(&cx.gs.unit_list, id)
@@ -305,29 +308,29 @@ impl Unit {
 					}
 					id += 1;
 				}
-				let building = i32::from(cx.gs.tiles[t].satellite_index());
+				let building = i32::from(cx.gs.tiles[tile].satellite_index());
 				if let Some(base) = cx.gs.airbase_list.object(building) {
 					MapBuilding::remove_airbase(cx, base, true);
 				}
 			}
-			if cx.gs.tiles[t].has_radar(0) {
+			if cx.gs.tiles[tile].has_radar(0) {
 				Civ3World::clear_tower(cx, nx, ny);
 			}
-			if cx.gs.tiles[t].has_outpost(0) {
+			if cx.gs.tiles[tile].has_outpost(0) {
 				Civ3World::clear_outpost(cx, nx, ny);
 			}
-			if cx.gs.tiles[t].has_barbarian_camp(0) {
-				crate::map::Tile::clear_flags(cx, t, 0, 0x80, -1, -1);
-				let tribe = cx.gs.tiles[t].barbarian_camp_id() as i16;
+			if cx.gs.tiles[tile].has_barbarian_camp(0) {
+				crate::map::Tile::clear_flags(cx, tile, 0, 0x80, -1, -1);
+				let tribe = cx.gs.tiles[tile].barbarian_camp_id() as i16;
 				release_tribe(cx.gs, tribe);
-				cx.gs.tiles[t].set_barbarian_camp_id(-1);
+				cx.gs.tiles[tile].set_barbarian_camp_id(-1);
 			}
-			if !cx.gs.tiles[t].has_city() {
-				crate::map::Tile::clear_flags(cx, t, 0, 3, nx, ny);
+			if !cx.gs.tiles[tile].has_city() {
+				crate::map::Tile::clear_flags(cx, tile, 0, 3, nx, ny);
 			}
-			crate::map::Tile::clear_flags(cx, t, 0, 0x3c, -1, -1);
-			if !cx.gs.tiles[t].has_city() && !cx.gs.tiles[t].is_water() {
-				crate::map::Tile::set_flags(cx, t, 0, 0x40, nx, ny);
+			crate::map::Tile::clear_flags(cx, tile, 0, 0x3c, -1, -1);
+			if !cx.gs.tiles[tile].has_city() && !cx.gs.tiles[tile].is_water() {
+				crate::map::Tile::set_flags(cx, tile, 0, 0x40, nx, ny);
 			}
 			let mut id = 0;
 			while id <= cx.gs.unit_list.last {
@@ -359,17 +362,17 @@ impl Unit {
 				}
 				id += 1;
 			}
-			let terrain = cx.gs.tiles[t].terrain_after_pollution(cx.gs);
+			let terrain = cx.gs.tiles[tile].terrain_after_pollution(cx.gs);
 			if terrain != -1 && terrain < 4 {
 				Civ3World::safe_change_terrain(cx, terrain, nx, ny);
 			}
-			let owner = cx.gs.units[u].owner;
+			let owner = cx.gs.units[unit].owner;
 			Leader::reveal_tile(cx, owner, nx, ny);
 		}
-		for p in 1..32 {
-			if alive(cx.gs, p) && victims[p as usize] != 0 {
-				let owner = cx.gs.units[u].owner;
-				Leader::count_aggression(cx.gs, owner, p, 8);
+		for player in 1..32 {
+			if alive(cx.gs, player) && victims[player as usize] != 0 {
+				let owner = cx.gs.units[unit].owner;
+				Leader::count_aggression(cx.gs, owner, player, 8);
 			}
 		}
 		let screen = cx.ui.screen_player();

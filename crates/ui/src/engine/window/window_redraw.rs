@@ -74,7 +74,7 @@ impl GraphicWindow {
 		let r = surface_bounds(cx, SurfaceAt::Form(id)).unwrap_or_default();
 		let (mut dx, mut dy) = (0, 0);
 		Window::to_screen(cx, id, &mut dx, &mut dy);
-		let r = UiRect {
+		let rect = UiRect {
 			left: r.left + dx,
 			top: r.top + dy,
 			right: r.right + dx,
@@ -83,7 +83,7 @@ impl GraphicWindow {
 		cx.es
 			.window_graphics()
 			.expect("a shown form is presented through the graphics object");
-		JglSystem::invalidate_rect(Some(&r))
+		JglSystem::invalidate_rect(Some(&rect))
 	}
 
 	/// The whole form drawn again: its clip's width (of the second read) and

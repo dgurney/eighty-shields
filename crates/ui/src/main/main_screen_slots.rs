@@ -117,30 +117,30 @@ pub fn pulldown_special_callback(cx: &mut UiCx<'_>, item: i32, menu: WindowId) -
 	let arrow = if scroll.direction < 1 {
 		if scroll.top != scroll.first {
 			let top = scroll.top + scroll.direction;
-			let s = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
-			s.top = top;
-			s.arrow_shown = 0;
+			let dropdown = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
+			dropdown.top = top;
+			dropdown.arrow_shown = 0;
 			PullDown::hide_pos(cx, menu, top + count);
 			PullDown::show_pos(cx, menu, top);
 		}
-		let s = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
-		if s.top != s.first {
+		let dropdown = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
+		if dropdown.top != dropdown.first {
 			return 1;
 		}
-		s.direction = 1;
+		dropdown.direction = 1;
 		cx.ui.menu_scroll_arrows[1]
 	} else {
 		if (scroll.top + count) as u32 <= scroll.last as u32 {
 			PullDown::hide_pos(cx, menu, scroll.top);
 			PullDown::show_pos(cx, menu, scroll.top + count);
-			let s = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
-			s.top += s.direction;
+			let dropdown = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
+			dropdown.top += dropdown.direction;
 		}
-		let s = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
-		if (s.page + s.top) as u32 <= s.last as u32 {
+		let dropdown = &mut cx.ui.windows.part_mut::<Civ3PullDown>(menu).scroll;
+		if (dropdown.page + dropdown.top) as u32 <= dropdown.last as u32 {
 			return 1;
 		}
-		s.direction = -1;
+		dropdown.direction = -1;
 		cx.ui.menu_scroll_arrows[0]
 	};
 	cx.ui
@@ -207,11 +207,11 @@ impl Console {
 	/// End the command and return the mode the cursor showed, including
 	/// the invalid-target override (0x004df5d0).
 	pub fn end_mode(cx: &mut UiCx<'_>, id: WindowId) -> i32 {
-		let s = screen(cx, id);
-		let mode = if s.invalid_target_cursor != 0 {
+		let screen_data = screen(cx, id);
+		let mode = if screen_data.invalid_target_cursor != 0 {
 			Self::INVALID_TARGET
 		} else {
-			s.mode
+			screen_data.mode
 		};
 		if mode == 0 {
 			return 0;

@@ -27,24 +27,24 @@ const MOST_TERRAFORM: i32 = 4;
 const MOST_POINTS: i32 = 9999;
 const MOVED_ID_MARK: i32 = 0x7a120;
 
-fn by_hand(gs: &GameState, u: UnitRef) -> bool {
-	player_is_human(gs, player(gs, gs.units[u].owner as u32).id) && gs.units[u].automated == 0
+fn by_hand(gs: &GameState, unit: UnitRef) -> bool {
+	player_is_human(gs, player(gs, gs.units[unit].owner as u32).id) && gs.units[unit].automated == 0
 }
 
-fn moves_left_now(gs: &GameState, u: UnitRef) -> i32 {
-	let v = Unit::max_move_points(gs, u) - gs.units[u].moves_used;
+fn moves_left_now(gs: &GameState, unit: UnitRef) -> i32 {
+	let v = Unit::max_move_points(gs, unit) - gs.units[unit].moves_used;
 	v.clamp(0, MOST_POINTS)
 }
-fn alive_now(gs: &GameState, u: UnitRef) -> bool {
-	Unit::max_hit_points(gs, u) - gs.units[u].damage > 0
+fn alive_now(gs: &GameState, unit: UnitRef) -> bool {
+	Unit::max_hit_points(gs, unit) - gs.units[unit].damage > 0
 }
-fn give_orders(cx: &mut Cx<'_>, u: UnitRef, orders: i32) {
-	Unit::set_orders(cx, u, orders);
+fn give_orders(cx: &mut Cx<'_>, unit: UnitRef, orders: i32) {
+	Unit::set_orders(cx, unit, orders);
 }
 
-fn tile_index(gs: &GameState, u: UnitRef) -> i32 {
+fn tile_index(gs: &GameState, unit_ref: UnitRef) -> i32 {
 	let map = &gs.scenario.map;
-	let unit = &gs.units[u];
+	let unit = &gs.units[unit_ref];
 	(((map.width >> 1) as u32)
 		.wrapping_mul(unit.y as u32)
 		.wrapping_add((unit.x as u32 & 0xFFFF) >> 1)
@@ -74,38 +74,38 @@ fn clear_visits(gs: &mut GameState, at: i32) {
 	per_tile[at as usize] += 1;
 }
 
-fn go_to_step(cx: &mut Cx<'_>, u: UnitRef, flags: u32) -> i32 {
-	let step = Unit::pop_next_move(cx, u) as i8;
+fn go_to_step(cx: &mut Cx<'_>, unit_ref: UnitRef, flags: u32) -> i32 {
+	let step = Unit::pop_next_move(cx, unit_ref) as i8;
 	if step != 0 {
 		return i32::from(step);
 	}
-	let unit = &cx.gs.units[u];
+	let unit = &cx.gs.units[unit_ref];
 	let (x, y, to_x, to_y, owner) = (unit.x, unit.y, unit.goto_x, unit.goto_y, unit.owner);
-	PathManager::compute_path(cx, x, y, to_x, to_y, Some(u), owner, flags, None)
+	PathManager::compute_path(cx, x, y, to_x, to_y, Some(unit_ref), owner, flags, None)
 }
-fn go_to_search(gs: &GameState, u: UnitRef) -> u32 {
-	GO_TO_FLAGS | if by_hand(gs, u) { BY_HAND_FLAG } else { 0 }
+fn go_to_search(gs: &GameState, unit: UnitRef) -> u32 {
+	GO_TO_FLAGS | if by_hand(gs, unit) { BY_HAND_FLAG } else { 0 }
 }
-fn can_do_job(cx: &mut Cx<'_>, u: UnitRef, job: i32, x: i32, y: i32) -> bool {
-	let owner = cx.gs.units[u].owner;
+fn can_do_job(cx: &mut Cx<'_>, unit: UnitRef, job: i32, x: i32, y: i32) -> bool {
+	let owner = cx.gs.units[unit].owner;
 	Leader::can_terraform(cx, owner, job, x, y, false)
 }
 
-fn step_on(cx: &mut Cx<'_>, u: UnitRef, step: i32) {
+fn step_on(cx: &mut Cx<'_>, unit: UnitRef, step: i32) {
 	if step > 0 {
-		if Unit::ai_move_unit(cx, u, step, false) == 0 {
+		if Unit::ai_move_unit(cx, unit, step, false) == 0 {
 			return;
 		}
-		if !alive_now(cx.gs, u) {
+		if !alive_now(cx.gs, unit) {
 			return;
 		}
 	}
-	give_orders(cx, u, Unit::NO_ORDERS);
+	give_orders(cx, unit, Unit::NO_ORDERS);
 }
 
-/// The next protector of `e` from the start of its protectors.
-fn first_protector(gs: &mut GameState, e: UnitRef, cursor: &mut i32) -> Option<UnitRef> {
-	let id = gs.units[e].next_protector(cursor, true);
+/// The next protector of `unit` from the start of its protectors.
+fn first_protector(gs: &mut GameState, unit: UnitRef, cursor: &mut i32) -> Option<UnitRef> {
+	let id = gs.units[unit].next_protector(cursor, true);
 	find_unit(gs, id)
 }
 
@@ -166,10 +166,10 @@ impl Unit {
 			let mut flees = false;
 			if !Unit::ai_being_protected(cx.gs, unit) {
 				let gs = &mut *cx.gs;
-				let u = &gs.units[unit];
-				let (owner, x, y) = (u.owner, u.x, u.y);
+				let unit_data = &gs.units[unit];
+				let (owner, x, y) = (unit_data.owner, unit_data.x, unit_data.y);
 				let bold = Unit::has_ability(gs, unit, 0x11)
-					|| scenario::unit_type(gs, u.r#type).ai_strategies & 1 << 13 != 0;
+					|| scenario::unit_type(gs, unit_data.r#type).ai_strategies & 1 << 13 != 0;
 				let mut found = 0;
 				flees = Leader::ai_check_for_enemy(
 					gs, owner, x as u32, y as u32, true, !bold, false, true, false, 0x51,
@@ -189,8 +189,8 @@ impl Unit {
 		} else if orders == Unit::AUTO_BOMBARD {
 			Unit::ai_do_auto_bombard(cx, unit);
 		} else if orders == Unit::AUTO_AIR_BOMBARD || orders == Unit::AUTO_PRECISION_STRIKE {
-			let u = &cx.gs.units[unit];
-			let (bx, by) = (u.bombard_x, u.bombard_y);
+			let unit_data = &cx.gs.units[unit];
+			let (bx, by) = (unit_data.bombard_x, unit_data.bombard_y);
 			let holder = holder_at(cx.gs, bx, by, -1, true);
 			let aimed = if orders == Unit::AUTO_AIR_BOMBARD {
 				Unit::valid_artillery_target(cx.gs, unit, bx, by)
@@ -226,9 +226,12 @@ impl Unit {
 			longer - ((dx + dy) / 2 - shorter + 1) / 2
 		};
 		let map = &gs.scenario.map;
-		let (u, o) = (&gs.units[unit], &gs.units[other]);
-		let across = wrapping_abs(map.distance_x(u.x, o.x));
-		let reach = spread(across, wrapping_abs(map.distance_y(u.y, o.y)));
+		let (unit_data, other_unit) = (&gs.units[unit], &gs.units[other]);
+		let across = wrapping_abs(map.distance_x(unit_data.x, other_unit.x));
+		let reach = spread(
+			across,
+			wrapping_abs(map.distance_y(unit_data.y, other_unit.y)),
+		);
 		let hit_points = |gs: &GameState, e: UnitRef| {
 			let v = Unit::max_hit_points(gs, e) - gs.units[e].damage;
 			v.clamp(0, MOST_POINTS)
@@ -262,12 +265,16 @@ impl Unit {
 				&& e != other
 			{
 				let map = &gs.scenario.map;
-				let (u, eu) = (&gs.units[unit], &gs.units[e]);
-				let mut dx = wrapping_abs(u.x - eu.x);
+				let (unit_data, eu) = (&gs.units[unit], &gs.units[e]);
+				let mut dx = wrapping_abs(unit_data.x - eu.x);
 				if map.wrap_flags & Civ3World::WRAPS_X != 0 && dx > map.width / 2 {
 					dx = map.width - dx;
 				}
-				if spread(wrapping_abs(dx), wrapping_abs(map.distance_y(u.y, eu.y))) <= reach {
+				if spread(
+					wrapping_abs(dx),
+					wrapping_abs(map.distance_y(unit_data.y, eu.y)),
+				) <= reach
+				{
 					let their_hp = hit_points(gs, e);
 					let their_bonus = bonus_of(gs, e);
 					let own_hp = hit_points(gs, unit);
@@ -294,13 +301,13 @@ impl Unit {
 		if pass as u32 > 14 {
 			return;
 		}
-		let s = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).ai_strategies;
+		let prototype = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).ai_strategies;
 		let take = if pass < 12 {
-			s >> STRATEGY[pass as usize] & 1 != 0
+			prototype >> STRATEGY[pass as usize] & 1 != 0
 		} else if pass == 12 {
-			s & NAVAL == 0
+			prototype & NAVAL == 0
 		} else if pass == 13 {
-			s & NAVAL != 0
+			prototype & NAVAL != 0
 		} else {
 			true
 		};
@@ -336,12 +343,13 @@ impl Unit {
 			return;
 		}
 		if !by_hand(cx.gs, unit) {
-			let u = &cx.gs.units[unit];
-			let orders = u.orders;
+			let unit_data = &cx.gs.units[unit];
+			let orders = unit_data.orders;
 			if orders == Unit::GO_TO_NEAREST_CITY
 				|| ((orders == Unit::FORTIFIED || orders == Unit::AIR_SUPERIORITY)
-					&& (u.container == -1
-						|| scenario::unit_type(cx.gs, u.r#type).unit_class == UnitPrototype::AIR))
+					&& (unit_data.container == -1
+						|| scenario::unit_type(cx.gs, unit_data.r#type).unit_class
+							== UnitPrototype::AIR))
 			{
 				give_orders(cx, unit, Unit::NO_ORDERS);
 			}
@@ -437,8 +445,8 @@ impl Unit {
 		let step = go_to_step(cx, unit, flags);
 		if step > 0 {
 			if Unit::ai_move_unit(cx, unit, step, false) == 0 {
-				let u = &cx.gs.units[unit];
-				if u.x == u.goto_x && u.y == u.goto_y {
+				let unit_data = &cx.gs.units[unit];
+				if unit_data.x == unit_data.goto_x && unit_data.y == unit_data.goto_y {
 					give_orders(cx, unit, Unit::NO_ORDERS);
 				}
 				return;
@@ -514,8 +522,8 @@ impl Unit {
 				last = at;
 			}
 			if !again {
-				let u = &cx.gs.units[unit];
-				if any && (u.goto_x != u.x || u.goto_y != u.y) {
+				let unit_data = &cx.gs.units[unit];
+				if any && (unit_data.goto_x != unit_data.x || unit_data.goto_y != unit_data.y) {
 					return;
 				}
 				break;
@@ -528,8 +536,8 @@ impl Unit {
 
 	pub fn ai_do_road_to(cx: &mut Cx<'_>, unit: UnitRef) {
 		let can = |cx: &mut Cx<'_>, job: i32| {
-			let u = &cx.gs.units[unit];
-			let (owner, x, y) = (u.owner, u.x, u.y);
+			let unit_data = &cx.gs.units[unit];
+			let (owner, x, y) = (unit_data.owner, unit_data.x, unit_data.y);
 			Leader::can_terraform(cx, owner, job, x, y, false) || cx.gs.units[unit].job == job
 		};
 		let orders = cx.gs.units[unit].orders;
@@ -548,13 +556,15 @@ impl Unit {
 	/// Original barricade check at 0x00462180 is unreachable (requires y ==
 	/// goto_y when y != goto_y).
 	pub fn ai_do_colony_to(cx: &mut Cx<'_>, unit: UnitRef) {
-		let u = &cx.gs.units[unit];
-		if Civ3World::colony_blocked(cx.gs, u.goto_x, u.goto_y, u.owner) != 0 {
+		let unit_data = &cx.gs.units[unit];
+		if Civ3World::colony_blocked(cx.gs, unit_data.goto_x, unit_data.goto_y, unit_data.owner)
+			!= 0
+		{
 			return give_orders(cx, unit, Unit::NO_ORDERS);
 		}
-		let (x, y) = (u.x, u.y);
-		if x == u.goto_x && y == u.goto_y {
-			let owner = u.owner;
+		let (x, y) = (unit_data.x, unit_data.y);
+		if x == unit_data.goto_x && y == unit_data.goto_y {
+			let owner = unit_data.owner;
 			if !player_is_human(cx.gs, player(cx.gs, owner as u32).id)
 				&& (can_do_job(cx, unit, FORTRESS_JOB, x, y)
 					|| cx.gs.units[unit].job == FORTRESS_JOB)
@@ -577,8 +587,8 @@ impl Unit {
 	/// A colony of its owner's built at its place, and the unit gone.
 	/// (0x005b36e0)
 	pub fn build_colony(cx: &mut Cx<'_>, unit: UnitRef) {
-		let u = &cx.gs.units[unit];
-		let (owner, x, y) = (u.owner, u.x, u.y);
+		let unit_data = &cx.gs.units[unit];
+		let (owner, x, y) = (unit_data.owner, unit_data.x, unit_data.y);
 		Leader::init_colony(cx, owner, x, y, -1, true);
 		if cx.ui.unit_on_screen(cx.gs, unit, 0, 0) {
 			let index = tile_index(cx.gs, unit);

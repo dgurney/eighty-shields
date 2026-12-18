@@ -34,44 +34,46 @@ const MASK_WORDS: usize = 5;
 
 /// The scenario's sections emptied, in the original's order, each by its
 /// resize to 0.
-fn empty_rules_sections(s: &mut Scenario) {
-	s.resize_buildings(0);
-	s.resize_citizens(0);
-	s.resize_cultures(0);
-	s.resize_difficulties(0);
-	s.resize_eras(0);
-	s.resize_espionage(0);
-	s.resize_experience(0);
-	s.resources_resize(0);
-	s.resize_governments(0);
-	s.unit_types_resize(0);
-	s.resize_civilizations(0);
-	s.resize_techs(0);
-	s.resize_worker_jobs(0);
-	s.terrains_resize(0);
-	s.resize_world_sizes(0);
+fn empty_rules_sections(scenario: &mut Scenario) {
+	scenario.resize_buildings(0);
+	scenario.resize_citizens(0);
+	scenario.resize_cultures(0);
+	scenario.resize_difficulties(0);
+	scenario.resize_eras(0);
+	scenario.resize_espionage(0);
+	scenario.resize_experience(0);
+	scenario.resources_resize(0);
+	scenario.resize_governments(0);
+	scenario.unit_types_resize(0);
+	scenario.resize_civilizations(0);
+	scenario.resize_techs(0);
+	scenario.resize_worker_jobs(0);
+	scenario.terrains_resize(0);
+	scenario.resize_world_sizes(0);
 }
 
-fn empty_map_sections(s: &mut Scenario) {
-	s.resize_start_locations(0);
-	s.resize_cities(0);
-	s.resize_units(0);
-	s.resize_colonies(0);
+fn empty_map_sections(scenario: &mut Scenario) {
+	scenario.resize_start_locations(0);
+	scenario.resize_cities(0);
+	scenario.resize_units(0);
+	scenario.resize_colonies(0);
 }
 
 /// The default rules that the scenario has are those it loaded last.
-fn rules_current(s: &Scenario) -> bool {
-	s.loaded != 0 && s.rules_kind != 0 && s.default_rules_kind == s.rules_kind
+fn rules_current(scenario: &Scenario) -> bool {
+	scenario.loaded != 0
+		&& scenario.rules_kind != 0
+		&& scenario.default_rules_kind == scenario.rules_kind
 }
 
 /// The BIQ file's write's mask of the sections to write: all but the second
 /// word's (the map's), and none of the first where the rules are current.
-fn write_mask(s: &Scenario, mask: &mut [u32; MASK_WORDS]) {
+fn write_mask(scenario: &Scenario, mask: &mut [u32; MASK_WORDS]) {
 	for word in mask.iter_mut() {
 		*word = NONE;
 	}
 	mask[1] = 0;
-	if rules_current(s) {
+	if rules_current(scenario) {
 		mask[0] = 0;
 	}
 }
@@ -87,11 +89,11 @@ fn progress(cx: &mut Cx<'_>, step: u32) {
 
 /// The leaders, the setup and the map's sections emptied, as both the
 /// set-up and the default rules' load do.
-fn empty_players(s: &mut Scenario) {
-	s.resize_leaders(0);
-	s.first_human_player = -1;
-	s.game_setup.reset();
-	empty_map_sections(s);
+fn empty_players(scenario: &mut Scenario) {
+	scenario.resize_leaders(0);
+	scenario.first_human_player = -1;
+	scenario.game_setup.reset();
+	empty_map_sections(scenario);
 }
 
 /// How the loads end, where the rules were current before them and still
@@ -114,9 +116,14 @@ impl Scenario {
 	/// The "BIC " record's size (0x0059a270): its block from biq_size to the
 	/// file's name, with its header, and the BIQ data's bytes.
 	pub fn total_data_size(cx: &mut Cx<'_>) -> u32 {
-		let s = &mut cx.gs.scenario;
-		s.io.set_block_of(BlockOwner::Global(globals::SCENARIO), &SCENARIO_BLOCK);
-		s.io.block_record_size().wrapping_add(s.biq_size)
+		let scenario = &mut cx.gs.scenario;
+		scenario
+			.io
+			.set_block_of(BlockOwner::Global(globals::SCENARIO), &SCENARIO_BLOCK);
+		scenario
+			.io
+			.block_record_size()
+			.wrapping_add(scenario.biq_size)
 	}
 
 	/// FLAV's object deleted and made anew (0x00595a70).
@@ -131,38 +138,38 @@ impl Scenario {
 	/// count none, FLAV's object made anew, GAME and RULE reset, VER# 12.8
 	/// without a description or title, no section loaded, and no default rules.
 	pub fn reset(cx: &mut Cx<'_>) {
-		let s = &mut cx.gs.scenario;
-		s.old_format = 0;
-		s.set_scenario_folder(ANSI_EMPTY.get());
-		s.biq_size = 0;
-		empty_rules_sections(s);
+		let scenario = &mut cx.gs.scenario;
+		scenario.old_format = 0;
+		scenario.set_scenario_folder(ANSI_EMPTY.get());
+		scenario.biq_size = 0;
+		empty_rules_sections(scenario);
 		cx.gs.expanded_civs = None;
 		Scenario::init_flavors(cx);
-		let s = &mut cx.gs.scenario;
-		s.dated_tech_count = 0;
-		s.base_unit_type_count = 0;
-		s.default_citizen = 0;
-		s.lowest_culture_ratio = 0;
-		s.lowest_culture_ratio_index = -1;
-		s.game_setup.reset();
-		s.default_government = 0;
-		s.transition_government = -1;
-		s.rules.reset();
-		let version = &mut s.version;
+		let scenario = &mut cx.gs.scenario;
+		scenario.dated_tech_count = 0;
+		scenario.base_unit_type_count = 0;
+		scenario.default_citizen = 0;
+		scenario.lowest_culture_ratio = 0;
+		scenario.lowest_culture_ratio_index = -1;
+		scenario.game_setup.reset();
+		scenario.default_government = 0;
+		scenario.transition_government = -1;
+		scenario.rules.reset();
+		let version = &mut scenario.version;
 		version.unread = 0;
 		version.reserved = 0;
 		version.major = 12;
 		version.minor = 8;
 		version.description.assign_padded(ANSI_EMPTY.get());
 		version.title.assign_padded(ANSI_EMPTY.get());
-		for loaded in s.sections_loaded.iter_mut() {
+		for loaded in scenario.sections_loaded.iter_mut() {
 			*loaded = 0;
 		}
-		s.resize_leaders(0);
-		s.first_human_player = -1;
-		s.game_setup.reset();
-		empty_map_sections(s);
-		s.rules_kind = 0;
+		scenario.resize_leaders(0);
+		scenario.first_human_player = -1;
+		scenario.game_setup.reset();
+		empty_map_sections(scenario);
+		scenario.rules_kind = 0;
 	}
 
 	/// Reset the scenario before loading `path` and `mask` (0x0059b480).
@@ -206,32 +213,32 @@ impl Scenario {
 	/// kind's (scenario_rules_file_name, 0x0059b650, with its argument set).
 	pub fn load_default(cx: &mut Cx<'_>, with_third: bool) -> i32 {
 		let mut mask = [0u32; MASK_WORDS];
-		let s = &mut cx.gs.scenario;
-		s.set_scenario_folder(ANSI_EMPTY.get());
-		empty_players(s);
+		let scenario = &mut cx.gs.scenario;
+		scenario.set_scenario_folder(ANSI_EMPTY.get());
+		empty_players(scenario);
 		// The original's loop skips the first word.
-		for loaded in s.sections_loaded[1..].iter_mut() {
+		for loaded in scenario.sections_loaded[1..].iter_mut() {
 			*loaded = 0;
 		}
-		let was_current = rules_current(s);
+		let was_current = rules_current(scenario);
 		let mut r = 0;
-		if !rules_current(s) || s.rules_file[0] != 0 {
-			s.default_rules_kind = s.rules_kind;
+		if !rules_current(scenario) || scenario.rules_file[0] != 0 {
+			scenario.default_rules_kind = scenario.rules_kind;
 			mask = [0; MASK_WORDS];
 			mask[0] = NONE;
 			if with_third {
 				mask[2] = 1;
 			}
-			let file = if s.rules_file[0] != 0 {
-				s.rules_file.view().to_vec()
-			} else if s.rules_kind == 2 {
+			let file = if scenario.rules_file[0] != 0 {
+				scenario.rules_file.view().to_vec()
+			} else if scenario.rules_kind == 2 {
 				STR_CIV3F_BIX.to_vec()
 			} else {
 				STR_CONQUESTS_BIQ.to_vec()
 			};
 			r = Scenario::load_scenario(cx, &file, &mask);
-			let s = &mut cx.gs.scenario;
-			s.default_rules_kind = s.rules_kind;
+			let scenario = &mut cx.gs.scenario;
+			scenario.default_rules_kind = scenario.rules_kind;
 		}
 		// Whatever the load did, by the rules before it.
 		after_load(cx, was_current, &mut mask);
@@ -345,17 +352,20 @@ impl Scenario {
 	/// to 31 (0x00599ef0, a new game's).
 	pub fn validate_players(cx: &mut Cx<'_>) {
 		let mut mask = [0u32; MASK_WORDS];
-		let s = &mut cx.gs.scenario;
-		let mut civs = s.game_setup.playable_civ_count;
+		let scenario = &mut cx.gs.scenario;
+		let mut civs = scenario.game_setup.playable_civ_count;
 		if civs == 0 {
-			civs = s.civilization_count;
+			civs = scenario.civilization_count;
 		}
-		if s.leader_count > 0 && s.first_human_player > -1 && s.leader_count > civs {
-			let old = s.leaders.take();
-			s.resize_leaders(civs);
+		if scenario.leader_count > 0
+			&& scenario.first_human_player > -1
+			&& scenario.leader_count > civs
+		{
+			let old = scenario.leaders.take();
+			scenario.resize_leaders(civs);
 			// The records both arrays have (none of one the heap refused).
-			if let (Some(old), Some(leaders)) = (&old, &mut s.leaders) {
-				let count = s.leader_count.max(0) as usize;
+			if let (Some(old), Some(leaders)) = (&old, &mut scenario.leaders) {
+				let count = scenario.leader_count.max(0) as usize;
 				for (to, from) in leaders.iter_mut().zip(old).take(count) {
 					to.assign(from);
 				}

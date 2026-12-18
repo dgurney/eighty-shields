@@ -22,10 +22,10 @@ const TRAIT_WONDER_KIND: [u32; TRAIT_COUNT as usize] =
 
 /// The shields toward its order.
 fn toward(gs: &GameState, city: CityRef) -> i32 {
-	let c = &gs.cities[city];
-	let shields = c.shields;
-	let extra = if c.order.r#type == City::IMPROVEMENT {
-		c.extra_shields
+	let city_data = &gs.cities[city];
+	let shields = city_data.shields;
+	let extra = if city_data.order.r#type == City::IMPROVEMENT {
+		city_data.extra_shields
 	} else {
 		0
 	};
@@ -113,11 +113,11 @@ impl Leader {
 	/// cities.
 	pub fn wonder_golden_age(cx: &mut Cx<'_>, player: i32) {
 		let gs = &*cx.gs;
-		let p = crate::state::player(gs, player as u32);
-		if p.golden_age_end != -1 {
+		let leader = crate::state::player(gs, player as u32);
+		if leader.golden_age_end != -1 {
 			return;
 		}
-		let civ = scenario::civilization(gs, p.race);
+		let civ = scenario::civilization(gs, leader.race);
 		let (mut traits, mut met) = (0, 0);
 		for t in 0..TRAIT_COUNT {
 			if !civ.has_civ_bonus(t as i32) {
@@ -133,7 +133,7 @@ impl Leader {
 				let Some(city) = find_city(gs, gs.game.wonder_location(b)) else {
 					continue;
 				};
-				if u32::from(gs.cities[city].owner) != p.id as u32 {
+				if u32::from(gs.cities[city].owner) != leader.id as u32 {
 					continue;
 				}
 				if kinds & TRAIT_WONDER_KIND[t as usize] == TRAIT_WONDER_KIND[t as usize] {

@@ -83,34 +83,34 @@ fn io<T>(path: &Path, r: std::io::Result<T>) -> Result<T, String> {
 }
 
 /// The session's overlay as the game finds it at startup.
-fn set_up(s: &Session, o: &Options, overlay: &Path) -> Result<(), String> {
+fn set_up(session: &Session, options: &Options, overlay: &Path) -> Result<(), String> {
 	let conquests = overlay.join("Conquests");
 	io(&conquests, std::fs::create_dir_all(&conquests))?;
 	for f in ["HighScores.cv3", "CampaignRecord.hof"] {
 		let path = conquests.join(f);
 		io(&path, std::fs::write(&path, b""))?;
 	}
-	let mut ini = if let Some(sav) = &s.save {
+	let mut ini = if let Some(sav) = &session.save {
 		let dir = conquests.join("Saves/Golden");
 		io(&dir, std::fs::create_dir_all(&dir))?;
-		let from = o.repo.join(sav);
+		let from = options.repo.join(sav);
 		io(&from, std::fs::copy(&from, dir.join("golden.SAV")))?;
 		b"[Conquests]\r\nLatest Save=C:\\Civ3\\Conquests\\Saves\\Golden\\golden\r\n".to_vec()
 	} else {
 		b"[Conquests]\r\n".to_vec()
 	};
-	for line in &s.ini {
+	for line in &session.ini {
 		ini.extend_from_slice(line.as_bytes());
 		ini.extend_from_slice(b"\r\n");
 	}
 	let path = conquests.join("conquests.ini");
 	io(&path, std::fs::write(&path, ini))?;
 	// The autosaves the overlay starts with, of these years AD.
-	if let Some(seed) = &s.seed {
+	if let Some(seed) = &session.seed {
 		let dir = conquests.join("Saves/Auto");
 		io(&dir, std::fs::create_dir_all(&dir))?;
-		let from = o.repo.join(seed);
-		for year in &s.seeded {
+		let from = options.repo.join(seed);
+		for year in &session.seeded {
 			io(
 				&from,
 				std::fs::copy(&from, dir.join(format!("Conquests Autosave {year} AD.SAV"))),
@@ -223,22 +223,22 @@ fn session_limit() -> Option<std::time::Duration> {
 /// is how many the process plays: a prefix's root plays its group's.
 fn launch(
 	exe: &Path,
-	s: &Session,
-	o: &Options,
+	session: &Session,
+	options: &Options,
 	dir: &Path,
 	prefix: Option<&Path>,
 	sessions: usize,
 ) -> Result<(std::process::ExitStatus, String, PathBuf), String> {
 	let overlay = dir.join("overlay");
-	set_up(s, o, &overlay)?;
+	set_up(session, options, &overlay)?;
 	let log_path = dir.join("log");
 	let log = io(&log_path, std::fs::File::create(&log_path))?;
 	let mut cmd = Command::new(exe);
 	cmd.env("CIV3R_DETERMINISTIC", "1")
 		.env("CIV3R_OVERLAY", &overlay)
 		.env("CIV3R_OVERLAY_HIDE", OVERLAY_HIDE)
-		.env("CIV3R_SCRIPT", &s.script)
-		.env("CIV3_DIR", &o.game)
+		.env("CIV3R_SCRIPT", &session.script)
+		.env("CIV3_DIR", &options.game)
 		.stdin(Stdio::null())
 		.stdout(log.try_clone().map_err(|e| e.to_string())?)
 		.stderr(log);
@@ -248,7 +248,7 @@ fn launch(
 		cmd.env_remove("CIV3R_PREFIX_PLAN");
 	}
 	let settings = overlay.join("eightyshields.ini");
-	if o.watch || s.game_display {
+	if options.watch || session.game_display {
 		// The scripts click where the game's screen is 1024x768, as on the offscreen
 		// display, whatever the window.
 		io(
@@ -258,12 +258,12 @@ fn launch(
 	}
 	cmd.env("CIV3R_SETTINGS", settings);
 	// Refresh and Video Mode must reach the game's startup logic.
-	if s.game_display {
+	if session.game_display {
 		cmd.env("CIV3R_GAME_DISPLAY", "1");
 	} else {
 		cmd.env_remove("CIV3R_GAME_DISPLAY");
 	}
-	if o.watch {
+	if options.watch {
 		cmd.env("CIV3R_WATCH", "1");
 	} else {
 		cmd.env("SDL_VIDEO_DRIVER", "offscreen")
@@ -275,8 +275,8 @@ fn launch(
 		cmd.env("DBUS_SESSION_BUS_ADDRESS", "disabled:")
 			.env("DBUS_SYSTEM_BUS_ADDRESS", "disabled:");
 	}
-	let n = &s.name;
-	let l = &o.logs;
+	let n = &session.name;
+	let l = &options.logs;
 	let file =
 		|dir: &Option<PathBuf>, ext: &str| dir.as_ref().map(|d| d.join(format!("{n}.{ext}")));
 	let folder = |dir: &Option<PathBuf>| -> Result<Option<PathBuf>, String> {
@@ -313,10 +313,15 @@ fn launch(
 	Ok((status, text, overlay))
 }
 
-pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Report, String> {
-	let (status, text, overlay) = launch(exe, s, o, dir, None, 1)?;
+pub fn session(
+	exe: &Path,
+	session: &Session,
+	options: &Options,
+	dir: &Path,
+) -> Result<Report, String> {
+	let (status, text, overlay) = launch(exe, session, options, dir, None, 1)?;
 	if !status.success() {
-		let report = format!("{}\n{}: the game failed", tail(&text), s.name);
+		let report = format!("{}\n{}: the game failed", tail(&text), session.name);
 		let report = if let Some(signal) = status.signal().filter(|&s| fault_signal(s)) {
 			format!("game fault: native signal {signal}\n{report}")
 		} else {
@@ -327,7 +332,7 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
 			error: Some(report),
 		});
 	}
-	report(s, o, &overlay, &text)
+	report(session, options, &overlay, &text)
 }
 
 /// Its value and screen hashes, of which there must be
@@ -335,64 +340,72 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
 /// the Save dialog, of which there must be as many as it expects, and of the Hall of Fame and the campaigns' record that it left, but
 /// an empty one. A session that went otherwise has what it has and an error, as does
 /// one that left the autosave it should have removed.
-fn report(s: &Session, o: &Options, overlay: &Path, log: &str) -> Result<Report, String> {
-	let n = &s.name;
+fn report(
+	session: &Session,
+	options: &Options,
+	overlay: &Path,
+	log: &str,
+) -> Result<Report, String> {
+	let session_name = &session.name;
 	let found = hashes_in(log);
-	let mut r = Report::default();
+	let mut report = Report::default();
 	for (kind, hash) in &found {
-		r.lines.push(format!("{n}: {kind} hash {hash}"));
+		report
+			.lines
+			.push(format!("{session_name}: {kind} hash {hash}"));
 	}
 	let count = |kind: &str| found.iter().filter(|(k, _)| *k == kind).count();
-	if count("value") != s.hashes || count("screen") != s.hashes {
-		r.error = Some(format!(
-			"game output differs: {n}: expected {} value and {} screen hashes, found {} and {}\n{}",
-			s.hashes,
-			s.hashes,
+	if count("value") != session.hashes || count("screen") != session.hashes {
+		report.error = Some(format!(
+			"game output differs: {session_name}: expected {} value and {} screen hashes, found {} and {}\n{}",
+			session.hashes,
+			session.hashes,
 			count("value"),
 			count("screen"),
 			tail(log),
 		));
-		return Ok(r);
+		return Ok(report);
 	}
 	let saves = autosaves(overlay);
-	if saves.len() != s.autosaves {
-		r.error = Some(format!(
-			"game output differs: {n}: expected {} autosaves, found {}",
-			s.autosaves,
+	if saves.len() != session.autosaves {
+		report.error = Some(format!(
+			"game output differs: {session_name}: expected {} autosaves, found {}",
+			session.autosaves,
 			saves.len()
 		));
-		return Ok(r);
+		return Ok(report);
 	}
 	// And those it made through the Save dialog, in the Saves folder, kept as
 	// <session>-saved.SAV or <session>-saved-<k>.SAV.
 	let saved = saves_in(&overlay.join("Conquests/Saves"));
-	if saved.len() != s.saved {
-		r.error = Some(format!(
-			"game output differs: {n}: expected {} saves in Saves, found {}",
-			s.saved,
+	if saved.len() != session.saved {
+		report.error = Some(format!(
+			"game output differs: {session_name}: expected {} saves in Saves, found {}",
+			session.saved,
 			saved.len()
 		));
-		return Ok(r);
+		return Ok(report);
 	}
 	for (k, path) in saves.iter().chain(&saved).enumerate() {
-		let hash = crate::usage::measure("save-normalize-hash", || save::hash(path, o.unset))?;
-		r.lines.push(format!(
-			"{n}: save {hash} {}",
+		let hash =
+			crate::usage::measure("save-normalize-hash", || save::hash(path, options.unset))?;
+		report.lines.push(format!(
+			"{session_name}: save {hash} {}",
 			path.file_name().unwrap().to_string_lossy()
 		));
-		if let Some(keep) = &o.keep_saves {
+		if let Some(keep) = &options.keep_saves {
 			io(keep, std::fs::create_dir_all(keep))?;
 			let name = if k >= saves.len() {
 				let k = k - saves.len();
-				if s.saved == 1 {
-					format!("{n}-saved.SAV")
+				if session.saved == 1 {
+					format!("{session_name}-saved.SAV")
 				} else {
-					format!("{n}-saved-{k}.SAV")
+					format!("{session_name}-saved-{k}.SAV")
 				}
-			} else if s.autosaves == 1 {
-				format!("{n}.SAV")
+			} else if session.autosaves == 1 {
+				format!("{session_name}.SAV")
 			} else {
-				format!("{n}-{k}.SAV")
+				format!("{session_name}-{k}.SAV")
 			};
 			io(path, std::fs::copy(path, keep.join(name)))?;
 		}
@@ -401,18 +414,19 @@ fn report(s: &Session, o: &Options, overlay: &Path, log: &str) -> Result<Report,
 		let path = overlay.join("Conquests").join(f);
 		let data = io(&path, std::fs::read(&path))?;
 		if !data.is_empty() {
-			r.lines
-				.push(format!("{n}: file {} {f}", save::sha256(&data)));
+			report
+				.lines
+				.push(format!("{session_name}: file {} {f}", save::sha256(&data)));
 		}
 	}
-	if let Some(removes) = &s.removes
+	if let Some(removes) = &session.removes
 		&& overlay.join("Conquests/Saves/Auto").join(removes).exists()
 	{
-		r.error = Some(format!(
-			"game output differs: {n}: {removes} is still there"
+		report.error = Some(format!(
+			"game output differs: {session_name}: {removes} is still there"
 		));
 	}
-	Ok(r)
+	Ok(report)
 }
 
 /// A session to play, with the executable that plays it.
@@ -424,36 +438,37 @@ pub struct Job<'a> {
 	pub tag: String,
 }
 
-fn steps(s: &Session) -> Vec<&str> {
-	s.script
+fn steps(session: &Session) -> Vec<&str> {
+	session
+		.script
 		.split(';')
 		.map(str::trim)
 		.filter(|s| !s.is_empty())
 		.collect()
 }
 
-fn same_fixture(a: &Job, b: &Job) -> bool {
-	a.exe == b.exe
-		&& std::ptr::eq(a.options, b.options)
-		&& a.session.save == b.session.save
-		&& a.session.seed == b.session.seed
-		&& a.session.seeded == b.session.seeded
-		&& a.session.ini == b.session.ini
-		&& a.session.game_display == b.session.game_display
-		&& steps(a.session).first() == steps(b.session).first()
+fn same_fixture(job: &Job, b: &Job) -> bool {
+	job.exe == b.exe
+		&& std::ptr::eq(job.options, b.options)
+		&& job.session.save == b.session.save
+		&& job.session.seed == b.session.seed
+		&& job.session.seeded == b.session.seeded
+		&& job.session.ini == b.session.ini
+		&& job.session.game_display == b.session.game_display
+		&& steps(job.session).first() == steps(b.session).first()
 }
 
-fn prefix_rejection(o: &Options) -> Option<String> {
+fn prefix_rejection(options: &Options) -> Option<String> {
 	if !cfg!(target_os = "linux") {
 		return Some("requires Linux".into());
 	}
-	if o.watch {
+	if options.watch {
 		return Some("watch mode".into());
 	}
-	if o.fresh {
+	if options.fresh {
 		return Some("fresh processes requested".into());
 	}
-	let l = &o.logs;
+	let l = &options.logs;
 	if [&l.coverage, &l.value_dump].iter().any(|v| v.is_some()) {
 		return Some("coverage or value logs require fresh processes".into());
 	}
@@ -1001,7 +1016,7 @@ mod tests {
 
 	#[test]
 	fn units_keep_groups_whole_with_the_pool_and_cut_chains_without() {
-		let o = Options::default();
+		let options = Options::default();
 		let mut s: Vec<Session> = "abcde"
 			.chars()
 			.map(|c| session_of(&c.to_string(), 1, &format!("wait idle;hash;key {c};quit")))
@@ -1014,7 +1029,7 @@ mod tests {
 			.map(|s| Job {
 				exe: Path::new("on"),
 				session: s,
-				options: &o,
+				options: &options,
 				tag: String::new(),
 			})
 			.collect();
@@ -1159,7 +1174,7 @@ done
 			std::env::temp_dir().join(format!("civ3-golden-play-{}-{ignores}", std::process::id()));
 		std::fs::create_dir_all(&dir).unwrap();
 		let exe = fake_game(&dir, ignores);
-		let o = Options {
+		let options = Options {
 			work: dir.join("work"),
 			..Options::default()
 		};
@@ -1173,7 +1188,7 @@ done
 			.map(|s| Job {
 				exe: &exe,
 				session: s,
-				options: &o,
+				options: &options,
 				tag: "on-".into(),
 			})
 			.collect();

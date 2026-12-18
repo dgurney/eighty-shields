@@ -22,7 +22,7 @@ pub fn convert(root: &Path, source: &Biq, path: &Path) -> Result<Biq> {
 		// map allocated counters for. Rebuild WMAP from its authored record.
 		let map = if source.has(b"WMAP") { 0xef } else { 0 };
 		let mask = [rules, map, if source.has(b"LEAD") { 3 } else { 1 }, 0, 0];
-		let s = &mut *cx.gs.scenario;
+		let scenario = &mut *cx.gs.scenario;
 		// The engine seeds missing fields with values from conquests.biq
 		// and enables scientific leaders. An editor conversion uses the
 		// defaults for a new scenario, keeping the old options below.
@@ -31,15 +31,15 @@ pub fn convert(root: &Path, source: &Biq, path: &Path) -> Result<Biq> {
 			.first()
 			.map(|g| number(g, 8))
 			.filter(|&n| n > 0)
-			.unwrap_or(s.civilization_count - 1);
-		let visible = s.game_setup.map_visible;
-		s.game_setup = ScenarioGameInfo::new();
-		s.game_setup.set_playable_civ_count(count as u32);
-		s.game_setup.playable_civs = Some((1..=count).collect());
+			.unwrap_or(scenario.civilization_count - 1);
+		let visible = scenario.game_setup.map_visible;
+		scenario.game_setup = ScenarioGameInfo::new();
+		scenario.game_setup.set_playable_civ_count(count as u32);
+		scenario.game_setup.playable_civs = Some((1..=count).collect());
 		if source.has(b"GAME") {
-			s.game_setup.map_visible = visible;
+			scenario.game_setup.map_visible = visible;
 		}
-		s.rules.upgrade_cost = 2;
+		scenario.rules.upgrade_cost = 2;
 		ensure!(
 			Scenario::write_file(cx.gs, b"converted.biq", mask),
 			"Could not upgrade the scenario."

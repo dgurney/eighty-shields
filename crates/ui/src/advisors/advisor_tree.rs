@@ -129,8 +129,8 @@ fn debugging(cx: &UiCx<'_>) -> bool {
 	!is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 4 == 4
 }
 
-fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
-	cx.gs.game.active_players & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0
+fn in_game(cx: &UiCx<'_>, player_slot: i32) -> bool {
+	cx.gs.game.active_players & (1u32 << (player(cx.gs, player_slot as u32).id & 31)) != 0
 }
 
 fn surface(id: WindowId) -> SurfaceAt {
@@ -202,9 +202,9 @@ fn step_labels(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// A player's leader's title, by government and gender.
-fn leader_title_param(cx: &mut UiCx<'_>, index: u32, p: i32) {
-	let gender = Leader::leader_gender(cx.gs, p);
-	let government = player(cx.gs, p as u32).government;
+fn leader_title_param(cx: &mut UiCx<'_>, index: u32, player_slot: i32) {
+	let gender = Leader::leader_gender(cx.gs, player_slot);
+	let government = player(cx.gs, player_slot as u32).government;
 	let title =
 		civ3_game::player::player_names::leader_title(&mut cx.rules(), government, gender).to_vec();
 	text_param_string(cx.es, index, &title, -1, -1);
@@ -275,9 +275,9 @@ fn set_font(cx: &mut UiCx<'_>, id: WindowId, font: TreeFont) {
 		let t = tree(cx, id);
 		(t.fonts[font as usize], t.colours[0])
 	};
-	let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
-	s.set_font(cx.es, font, None, None, None);
-	s.set_text_color(colour, !0, 2, 2);
+	let window = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+	window.set_font(cx.es, font, None, None, None);
+	window.set_text_color(colour, !0, 2, 2);
 }
 
 fn decimal(v: i32) -> Vec<u8> {
@@ -490,8 +490,8 @@ impl TechChooser {
 		let popup = popup_form(cx);
 		tooltip_hide(cx);
 		let thief = tree(cx, id).thief;
-		let all_known = |cx: &UiCx<'_>, p: i32| {
-			player(cx.gs, p as u32).tech_count >= cx.gs.scenario.dated_tech_count
+		let all_known = |cx: &UiCx<'_>, player_slot: i32| {
+			player(cx.gs, player_slot as u32).tech_count >= cx.gs.scenario.dated_tech_count
 		};
 		let mut ask = false;
 		if !is_multiplayer(cx.gs) {
@@ -1096,19 +1096,19 @@ impl TechChooser {
 	/// The screen made ready for a new game: its fade reset, its colours
 	/// and its fonts.
 	pub fn reset_tree(cx: &mut UiCx<'_>, id: WindowId) {
-		let t = tree_mut(cx, id);
-		t.advisor.said_at = 0;
-		t.advisor.faded_at = 0;
-		t.advisor.fade = 0;
-		t.advisor.fading = 0;
+		let tree = tree_mut(cx, id);
+		tree.advisor.said_at = 0;
+		tree.advisor.faded_at = 0;
+		tree.advisor.fade = 0;
+		tree.advisor.fading = 0;
 		// RGB555's colours: the original asks `JGLSys::screen_mask` (slot 0xb4) for
 		// each, even black, which answers 0 (jgl's surface format).
-		t.hover_colour = 0x80005960;
-		t.colours[0] = 0x80000000;
-		t.colours[1] = 0x800018a5;
-		t.colours[3] = 0x800014d2;
-		t.colours[2] = color_from_rgb(0x82, 0x7b, 0);
-		t.colours[4] = color_from_rgb(0, 0x73, 0xb9);
+		tree.hover_colour = 0x80005960;
+		tree.colours[0] = 0x80000000;
+		tree.colours[1] = 0x800018a5;
+		tree.colours[3] = 0x800014d2;
+		tree.colours[2] = color_from_rgb(0x82, 0x7b, 0);
+		tree.colours[4] = color_from_rgb(0, 0x73, 0xb9);
 		const FONTS: [(TreeFont, i32, i32); 7] = [
 			(TreeFont::TitleFont, 0xc, 0),
 			(TreeFont::EraFont, 0x18, 0),
@@ -1170,7 +1170,7 @@ impl TechChooser {
 	/// the shown player may build, the buildings it allows, the thirteen
 	/// worker jobs it allows and the buildings it makes obsolete.
 	pub fn count_rows(cx: &mut UiCx<'_>, id: WindowId) {
-		for t in 0..cx.gs.scenario.tech_count {
+		for tech in 0..cx.gs.scenario.tech_count {
 			let mut n = 0;
 			// A tree built before it has a player (load_art's build, player
 			// none) counts no unit types. The original reads the race of the
@@ -1178,12 +1178,12 @@ impl TechChooser {
 			// its player before describe and draw_icons read the counts.
 			let shown_player = tree(cx, id).player;
 			if shown_player != !0 {
-				for u in 0..cx.gs.scenario.unit_type_count {
-					if scenario::unit_type(cx.gs, u).base_type != -1 {
+				for unit_type in 0..cx.gs.scenario.unit_type_count {
+					if scenario::unit_type(cx.gs, unit_type).base_type != -1 {
 						continue;
 					}
-					if Leader::may_build_unit_type(cx.gs, shown_player as i32, u)
-						&& scenario::unit_type(cx.gs, u).required_tech == t
+					if Leader::may_build_unit_type(cx.gs, shown_player as i32, unit_type)
+						&& scenario::unit_type(cx.gs, unit_type).required_tech == tech
 					{
 						n += 1;
 					}
@@ -1191,29 +1191,29 @@ impl TechChooser {
 			}
 			let built = cx.gs.scenario.building_count;
 			for b in 0..built {
-				if scenario::building(cx.gs, b).required_tech == t {
+				if scenario::building(cx.gs, b).required_tech == tech {
 					n += 1;
 				}
 			}
 			for j in 0..13 {
-				if worker_job_tech(cx.gs, j) == t {
+				if worker_job_tech(cx.gs, j) == tech {
 					n += 1;
 				}
 			}
 			for b in 0..built {
-				if scenario::building(cx.gs, b).obsolete_by == t {
+				if scenario::building(cx.gs, b).obsolete_by == tech {
 					n += 1;
 				}
 			}
-			rows_mut(cx, id)[t as usize].units = n as u32 as i32;
+			rows_mut(cx, id)[tech as usize].units = n as u32 as i32;
 		}
 	}
 
 	/// (0x005a91f0) The tech whose box is under (x, y), where its picture is
 	/// not transparent (0xff), or -1.
 	pub fn hit(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
-		for t in 0..cx.gs.scenario.tech_count {
-			let row = rows(cx, id)[t as usize];
+		for tech in 0..cx.gs.scenario.tech_count {
+			let row = rows(cx, id)[tech as usize];
 			if row.off_chart != 0 {
 				continue;
 			}
@@ -1227,7 +1227,7 @@ impl TechChooser {
 				i32::from(units == 4) + 2
 			};
 			let b = tree(cx, id).boxes[(style * 16 + tree(cx, id).era as i32) as usize].0;
-			let record = scenario::tech(cx.gs, t);
+			let record = scenario::tech(cx.gs, tech);
 			let (left, top) = (record.x, record.y);
 			let sprite = &cx.es.sprites[b];
 			if x < left || x > sprite.width + left || y > sprite.height + top || y < top {
@@ -1253,7 +1253,7 @@ impl TechChooser {
 				&& pixels[(j.pitch() * py as u32 + px as u32) as usize] != 0xff;
 			cx.es.jgl_state.sprites[jgl].release_data(1);
 			if over {
-				return t;
+				return tech;
 			}
 		}
 		-1
@@ -1288,8 +1288,8 @@ impl TechChooser {
 		// Red, RGB555's: the original asks `JGLSys::screen_mask` (slot 0xb4) for each
 		// line, which answers 0 (jgl's surface format).
 		const RED: u32 = 0x80007c00;
-		let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
-		s.line(
+		let window = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+		window.line(
 			cx.es,
 			x as u32,
 			y as u32,
@@ -1297,7 +1297,7 @@ impl TechChooser {
 			(y + 0x1f) as u32,
 			RED,
 		);
-		s.line(
+		window.line(
 			cx.es,
 			x as u32,
 			(y + 0x1f) as u32,
@@ -1330,26 +1330,26 @@ impl TechChooser {
 		};
 		// The units of their own that the shown player may build: their
 		// Civilopedia entry's own picture, else their icon.
-		for u in 0..cx.gs.scenario.unit_type_count {
+		for type_id in 0..cx.gs.scenario.unit_type_count {
 			if !room(cx, slot) {
 				break;
 			}
-			let unit_type = scenario::unit_type(cx.gs, u);
+			let unit_type = scenario::unit_type(cx.gs, type_id);
 			if unit_type.base_type != -1 {
 				continue;
 			}
 			let shown_player = shown(cx, id);
-			if !Leader::may_build_unit_type(cx.gs, shown_player, u) {
+			if !Leader::may_build_unit_type(cx.gs, shown_player, type_id) {
 				continue;
 			}
-			let unit_type = scenario::unit_type(cx.gs, u);
+			let unit_type = scenario::unit_type(cx.gs, type_id);
 			if unit_type.required_tech != tech {
 				continue;
 			}
 			let unit_icon = unit_type.icon;
 			let picture = |cx: &mut UiCx<'_>| {
 				let civilopedia = cx.ui.civilopedia.id;
-				let link = Civilopedia::entry_index(cx.ui, civilopedia, u, 9) as u32;
+				let link = Civilopedia::entry_index(cx.ui, civilopedia, type_id, 9) as u32;
 				small_picture(cx, civilopedia, link as i32)
 			};
 			if picture(cx).first().copied().unwrap_or(0) == 0 {
@@ -1459,8 +1459,9 @@ impl TechChooser {
 			bottom: top + h,
 		};
 		let me = tree(cx, id).player as i32;
-		let has = |cx: &UiCx<'_>, p: i32| Leader::has_tech(cx.gs, p, tech);
-		let researchable = |cx: &UiCx<'_>, p: i32| Leader::tech_available(cx.gs, p, tech);
+		let has = |cx: &UiCx<'_>, player_slot: i32| Leader::has_tech(cx.gs, player_slot, tech);
+		let researchable =
+			|cx: &UiCx<'_>, player_slot: i32| Leader::tech_available(cx.gs, player_slot, tech);
 		// Its box by what the player knows of it, in the colour its text
 		// takes.
 		#[derive(PartialEq)]
@@ -1551,11 +1552,11 @@ impl TechChooser {
 		temp.append(record_name(cx, tech).view());
 		if debugging(cx) {
 			temp.append(b" ");
-			for q in 1..32 {
-				if !in_game(cx, q) || !has(cx, q) {
+			for other in 1..32 {
+				if !in_game(cx, other) || !has(cx, other) {
 					continue;
 				}
-				temp.append(&decimal(q));
+				temp.append(&decimal(other));
 				temp.append(b",");
 			}
 		}
@@ -1785,10 +1786,10 @@ pub fn tech_display_select(
 			tech_display_select(gs, rows, need as usize, order, ring);
 		}
 	}
-	let r = &mut player_mut(gs, ring.0 as u32).research_goals;
-	r.items[ring_index(r.start + r.count)] = tech as i32;
-	r.count += 1;
-	r.changed = 1;
+	let leader = &mut player_mut(gs, ring.0 as u32).research_goals;
+	leader.items[ring_index(leader.start + leader.count)] = tech as i32;
+	leader.count += 1;
+	leader.changed = 1;
 	*order += 1;
 	rows[row].order = *order as i32;
 }
@@ -1797,8 +1798,8 @@ pub fn tech_display_select(
 /// 0x00471790), where the session has others to tell: the message of kind
 /// 0x14, with the player, the ring's type word (its original vtable), its
 /// start, count and items.
-pub fn mp_send_tech_queue_change(cx: &mut UiCx<'_>, p: i32) {
-	let goals = player(cx.gs, p as u32).research_goals.clone();
+pub fn mp_send_tech_queue_change(cx: &mut UiCx<'_>, player_slot: i32) {
+	let goals = player(cx.gs, player_slot as u32).research_goals.clone();
 	let mut head = MessageHead::default();
 	crate::net::message::make(
 		cx,
@@ -1812,7 +1813,7 @@ pub fn mp_send_tech_queue_change(cx: &mut UiCx<'_>, p: i32) {
 	// (0x34), its changed byte and padding (0x38), its start (0x3c), its
 	// count (0x40) and its items (0x44).
 	let mut body = Vec::with_capacity(0x414);
-	body.extend_from_slice(&p.to_le_bytes());
+	body.extend_from_slice(&player_slot.to_le_bytes());
 	body.extend_from_slice(&civ3_base::symbols::globals::TECH_QUEUE_VTABLE.to_le_bytes());
 	body.extend_from_slice(&[1, 0, 0, 0]);
 	body.extend_from_slice(&goals.start.to_le_bytes());

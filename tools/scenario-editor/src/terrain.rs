@@ -214,12 +214,12 @@ impl Terrain {
 		Some(pic)
 	}
 	pub fn load(art: &mut Art, cells: &mut [Cell], structures: &[Option<i32>]) -> Result<Self> {
-		let s = &art.cx.gs.scenario;
-		let (w, h) = (s.map.width, s.map.height);
-		let wrap = s.map.wrap_flags;
-		let seed = s.map.seed;
+		let scenario = &art.cx.gs.scenario;
+		let (w, h) = (scenario.map.width, scenario.map.height);
+		let wrap = scenario.map.wrap_flags;
+		let seed = scenario.map.seed;
 		let tiles: Vec<_> = (0..cells.len())
-			.map(|i| art.cx.gs.tiles[s.map.tile_unchecked(i as i32)].clone())
+			.map(|i| art.cx.gs.tiles[scenario.map.tile_unchecked(i as i32)].clone())
 			.collect();
 		let at = |mut x: i32, mut y: i32| {
 			if wrap & 1 != 0 {
@@ -231,9 +231,14 @@ impl Terrain {
 			((0..w).contains(&x) && (0..h).contains(&y)).then(|| ((y * w + x) / 2) as usize)
 		};
 		let get = |x, y| at(x, y).map(|i| &tiles[i]);
-		let mut b = Builder::default();
+		let mut builder = Builder::default();
 		let mut mini = RgbaImage::new(w as u32 * 8, h as u32 * 4);
-		let icons: Vec<_> = s.resources.iter().flatten().map(|r| r.icon).collect();
+		let icons: Vec<_> = scenario
+			.resources
+			.iter()
+			.flatten()
+			.map(|r| r.icon)
+			.collect();
 		let xy = |i: usize| {
 			let y = 2 * i as i32 / w;
 			(2 * i as i32 % w + y % 2, y)
@@ -242,14 +247,14 @@ impl Terrain {
 		// tile. At the edges some of the other three vertices have no
 		// image in the file. Put solid terrain underneath those diamonds
 		// so their outer portions remain visible and editable.
-		for (i, t) in tiles.iter().enumerate() {
+		for (i, tile) in tiles.iter().enumerate() {
 			let (x, y) = xy(i);
 			let side = wrap & 1 == 0 && (x == 0 || x == w - 1);
 			let bottom = wrap & 2 == 0 && y >= h - 2;
 			if !side && !bottom {
 				continue;
 			}
-			let name = match t.base_terrain() {
+			let name = match tile.base_terrain() {
 				Tile::DESERT => "xdgc",
 				Tile::PLAINS => "xpgc",
 				Tile::TUNDRA => "xtgc",
@@ -258,12 +263,12 @@ impl Terrain {
 				Tile::OCEAN => "wOOO",
 				_ => "xggc",
 			};
-			let name = if t.is_landmark() != 0 {
+			let name = if tile.is_landmark() != 0 {
 				format!("l{name}")
 			} else {
 				name.to_owned()
 			};
-			b.tile(art, LAND, &name, 0, 64, (x * 64, y * 32))?;
+			builder.tile(art, LAND, &name, 0, 64, (x * 64, y * 32))?;
 		}
 		// Wrapped vertices can span opposite edges of the editor. A
 		// vertex has four triangular quarters, one for each adjacent
@@ -293,16 +298,16 @@ impl Terrain {
 				} else {
 					sheet.to_string()
 				};
-				let img = b.cut(art, &name, t.art_vert & 255, 64, hidden)?;
-				b.add(LAND, x * 64, y * 32 - 32, img);
+				let img = builder.cut(art, &name, t.art_vert & 255, 64, hidden)?;
+				builder.add(LAND, x * 64, y * 32 - 32, img);
 			}
 		}
-		for (i, t) in tiles.iter().enumerate() {
+		for (i, tile) in tiles.iter().enumerate() {
 			let (x, y) = xy(i);
 			let color = [
 				0xc3a563, 0xb4a461, 0x899957, 0xc0c5ad, 0xbbae72, 0x98835a, 0x796c59, 0x446744,
 				0x365a3e, 0x697f58, 0x9b6343, 0x407c8b, 0x2d5a74, 0x213f5b,
-			][t.terrain_type() as usize];
+			][tile.terrain_type() as usize];
 			for dy in -4i32..4 {
 				for dx in -8i32..8 {
 					let (a, c) = (x * 8 + 4 + dx, y * 4 + 2 + dy);
@@ -319,7 +324,7 @@ impl Terrain {
 				}
 			}
 		}
-		for (i, t) in tiles.iter().enumerate() {
+		for (i, tile) in tiles.iter().enumerate() {
 			let (x, y) = xy(i);
 			let (px, py) = (64 * x, 32 * y);
 			if wrap & 6 == 4 && (y < 2 || y >= h - 2) {
@@ -328,7 +333,7 @@ impl Terrain {
 				// The ice belongs to the opposite parity column of the
 				// same tile index and starts half a tile to its left.
 				let ice_x = ((x ^ 1) - 1).rem_euclid(w) * 64;
-				b.tile(
+				builder.tile(
 					art,
 					LAND,
 					"polarICEcaps-final",
@@ -365,7 +370,7 @@ impl Terrain {
 				}
 			}
 			if floods != 0 {
-				b.tile(art, LAND, "floodplains", floods, 64, (px, py - 32))?;
+				builder.tile(art, LAND, "floodplains", floods, 64, (px, py - 32))?;
 			}
 			if rivers != 0 || vertex {
 				let delta = if (rivers as u32).is_power_of_two() {
@@ -373,7 +378,7 @@ impl Terrain {
 				} else {
 					floods != 0 || seeded(i, seed, 0x845fed, 4).draw(2) & 1 == 0
 				};
-				b.tile(
+				builder.tile(
 					art,
 					LAND,
 					if delta { "deltaRivers" } else { "mtnRivers" },
@@ -382,9 +387,9 @@ impl Terrain {
 					(px, py - 32),
 				)?;
 			}
-			let high = |t: &Tile| {
+			let high = |tile: &Tile| {
 				matches!(
-					t.terrain_type(),
+					tile.terrain_type(),
 					Tile::HILLS | Tile::MOUNTAINS | Tile::VOLCANO
 				)
 			};
@@ -397,14 +402,14 @@ impl Terrain {
 				}
 				mask
 			};
-			if t.has_irrigation(0) {
+			if tile.has_irrigation(0) {
 				let sheet = [
 					"irrigation DESETT",
 					"irrigation PLAINS",
 					"irrigation",
 					"irrigation TUNDRA",
-				][t.base_terrain().min(3) as usize];
-				b.tile(
+				][tile.base_terrain().min(3) as usize];
+				builder.tile(
 					art,
 					WORKS,
 					sheet,
@@ -413,9 +418,9 @@ impl Terrain {
 					(px, py),
 				)?;
 			}
-			let bonus = t.has_bonus_shield();
+			let bonus = tile.has_bonus_shield();
 			let variant = seeded(i, seed, 64536, 4).draw(3) & 0xffff;
-			let row = match t.terrain_type() {
+			let row = match tile.terrain_type() {
 				Tile::GRASSLAND if bonus => Some(1),
 				Tile::GRASSLAND => Some(0),
 				Tile::PLAINS => Some(2),
@@ -425,21 +430,21 @@ impl Terrain {
 				_ => None,
 			};
 			if let Some(row) = row {
-				b.tile(art, YIELDS, "tnt", row * 3 + variant, 64, (px, py))?;
+				builder.tile(art, YIELDS, "tnt", row * 3 + variant, 64, (px, py))?;
 				if row == 1 {
-					b.tile(art, BONUS, "tnt", 9 + variant, 64, (px, py))?;
+					builder.tile(art, BONUS, "tnt", 9 + variant, 64, (px, py))?;
 				}
 			}
-			if high(t) {
-				let (name, height) = match t.terrain_type() {
-					Tile::HILLS if t.is_landmark() != 0 => ("LMHills", 72),
-					Tile::MOUNTAINS if t.is_landmark() != 0 => ("LMMountains", 88),
+			if high(tile) {
+				let (name, height) = match tile.terrain_type() {
+					Tile::HILLS if tile.is_landmark() != 0 => ("LMHills", 72),
+					Tile::MOUNTAINS if tile.is_landmark() != 0 => ("LMMountains", 88),
 					Tile::HILLS => ("xhills", 72),
 					Tile::VOLCANO => ("Volcanos", 88),
-					_ if t.is_snowy_mountain() => ("Mountains-snow", 88),
+					_ if tile.is_snowy_mountain() => ("Mountains-snow", 88),
 					_ => ("Mountains", 88),
 				};
-				b.tile(
+				builder.tile(
 					art,
 					LAND,
 					name,
@@ -449,23 +454,26 @@ impl Terrain {
 				)?;
 			}
 			let mut rng = seeded(i, seed, 1313, 4);
-			if matches!(t.terrain_type(), Tile::FOREST | Tile::JUNGLE | Tile::MARSH) {
+			if matches!(
+				tile.terrain_type(),
+				Tile::FOREST | Tile::JUNGLE | Tile::MARSH
+			) {
 				let small = (0..4).any(|k| {
 					get(x + 1 - 2 * (k / 2), y - 1 + ((k + 1) & 2)).is_some_and(|n| {
 						n.terrain_type() == Tile::COAST || (k == 0 || k == 3) && high(n)
 					})
 				});
-				let (name, top) = match t.terrain_type() {
+				let (name, top) = match tile.terrain_type() {
 					Tile::MARSH => ("marsh", 0),
 					Tile::JUNGLE => ("grassland forests", 0),
-					_ if t.is_landmark() != 0 => ("LMForests", 0),
+					_ if tile.is_landmark() != 0 => ("LMForests", 0),
 					_ => (
-						match t.base_terrain() {
+						match tile.base_terrain() {
 							1 => "plains forests",
 							3 => "tundra forests",
 							_ => "grassland forests",
 						},
-						if t.is_evergreen_forest() { 704 } else { 352 },
+						if tile.is_evergreen_forest() { 704 } else { 352 },
 					),
 				};
 				let (cols, top) = if top == 704 {
@@ -474,14 +482,14 @@ impl Terrain {
 					(4, top)
 				} else if top == 352 {
 					(5, 528)
-				} else if t.terrain_type() == Tile::MARSH {
+				} else if tile.terrain_type() == Tile::MARSH {
 					(5, 176)
 				} else {
 					(6, 176)
 				};
 				let variant = rng.draw((cols * 2) as u32) & 0xffff;
 				let key = (name.into(), variant, 88, top);
-				let img = if let Some(pic) = b.cuts.get(&key) {
+				let img = if let Some(pic) = builder.cuts.get(&key) {
 					pic.clone()
 				} else {
 					let sheet = art.terrain(name)?;
@@ -495,13 +503,13 @@ impl Terrain {
 						)
 						.to_image(),
 					);
-					b.cuts.insert(key, pic.clone());
+					builder.cuts.insert(key, pic.clone());
 					pic
 				};
-				b.add(LAND, px, py - 12, img);
+				builder.add(LAND, px, py - 12, img);
 			}
-			if t.is_landmark() != 0 {
-				let marker = match t.terrain_type() {
+			if tile.is_landmark() != 0 {
+				let marker = match tile.terrain_type() {
 					Tile::DESERT => 3,
 					Tile::PLAINS => 4,
 					Tile::GRASSLAND => 5,
@@ -510,14 +518,14 @@ impl Terrain {
 					Tile::SEA => 6,
 					_ => 0,
 				};
-				b.tile(art, LAND, "landmark_terrain", marker, 64, (px, py))?;
+				builder.tile(art, LAND, "landmark_terrain", marker, 64, (px, py))?;
 			}
 		}
-		for (i, t) in tiles.iter().enumerate() {
+		for (i, tile) in tiles.iter().enumerate() {
 			let (x, y) = xy(i);
 			let (px, py) = (64 * x, 32 * y);
-			let rail = t.base_has_railroad(0);
-			let road = t.base_has_road(0) || cells[i].city.is_some();
+			let rail = tile.base_has_railroad(0);
+			let road = tile.base_has_road(0) || cells[i].city.is_some();
 			if road || rail {
 				let (mut roads, mut rails) = (0, 0);
 				for k in 1..=8 {
@@ -532,35 +540,35 @@ impl Terrain {
 					}
 				}
 				if roads != 0 || road && !rail && cells[i].city.is_none() {
-					b.tile(art, WORKS, "roads", roads, 64, (px, py))?;
+					builder.tile(art, WORKS, "roads", roads, 64, (px, py))?;
 				}
 				if rail {
-					b.tile(art, WORKS, "railroads", rails, 64, (px, py))?;
+					builder.tile(art, WORKS, "railroads", rails, 64, (px, py))?;
 				}
 			}
-			if t.has_mine(0) {
-				b.tile(art, WORKS, "TerrainBuildings", 6, 64, (px, py))?;
+			if tile.has_mine(0) {
+				builder.tile(art, WORKS, "TerrainBuildings", 6, 64, (px, py))?;
 			}
-			if t.has_fortress(0) {
-				b.tile(art, WORKS, "TerrainBuildings", 0, 64, (px, py))?;
+			if tile.has_fortress(0) {
+				builder.tile(art, WORKS, "TerrainBuildings", 0, 64, (px, py))?;
 			}
-			if t.has_barricade(0) {
-				b.tile(art, WORKS, "TerrainBuildings", 3, 64, (px, py))?;
+			if tile.has_barricade(0) {
+				builder.tile(art, WORKS, "TerrainBuildings", 3, 64, (px, py))?;
 			}
-			if t.has_goody_hut(0) {
-				b.tile(art, SIGNS, "goodyhuts", i as i32 % 6, 64, (px, py))?;
+			if tile.has_goody_hut(0) {
+				builder.tile(art, SIGNS, "goodyhuts", i as i32 % 6, 64, (px, py))?;
 			}
-			if t.has_barbarian_camp(0) {
-				b.tile(art, SIGNS, "TerrainBuildings", 2, 64, (px, py))?;
+			if tile.has_barbarian_camp(0) {
+				builder.tile(art, SIGNS, "TerrainBuildings", 2, 64, (px, py))?;
 			}
-			if t.has_victory_location() {
-				b.tile(art, SIGNS, "x_victory", 0, 64, (px, py))?;
+			if tile.has_victory_location() {
+				builder.tile(art, SIGNS, "x_victory", 0, 64, (px, py))?;
 			}
-			if t.ruins() != 0 {
+			if tile.ruins() != 0 {
 				let variant = seeded(i, seed, 0x20c7d, 4).draw(3) & 0xffff;
 				let sheet = art.sheet(r"Art\Cities\DESTROY.PCX")?;
 				let (w, h) = (sheet.width() / 3, sheet.height());
-				let pic = b
+				let pic = builder
 					.cuts
 					.entry(("ruins".into(), variant, 0, 0))
 					.or_insert_with(|| {
@@ -570,11 +578,11 @@ impl Terrain {
 						)
 					})
 					.clone();
-				b.add(WORKS, px + 64 - w as i32 / 2, py + 32 - h as i32 / 2, pic);
+				builder.add(WORKS, px + 64 - w as i32 / 2, py + 32 - h as i32 / 2, pic);
 			}
 			let mut rng = seeded(i, seed, 21030, 4);
 			for (bit, sheet) in [(Tile::CRATERS, "craters"), (Tile::POLLUTION, "pollution")] {
-				if t.base_get_overlays() & bit == 0 {
+				if tile.base_get_overlays() & bit == 0 {
 					continue;
 				}
 				let mut joined = 0;
@@ -590,11 +598,11 @@ impl Terrain {
 				} else {
 					joined + 9
 				};
-				b.tile(art, WORKS, sheet, variant, 64, (px, py))?;
+				builder.tile(art, WORKS, sheet, variant, 64, (px, py))?;
 			}
 			match structures[i] {
-				Some(0) => b.tile(art, WORKS, "TerrainBuildings", 1, 64, (px, py))?,
-				Some(1) => b.tile(art, WORKS, "x_airfields and detect", 0, 64, (px, py))?,
+				Some(0) => builder.tile(art, WORKS, "TerrainBuildings", 1, 64, (px, py))?,
+				Some(1) => builder.tile(art, WORKS, "x_airfields and detect", 0, 64, (px, py))?,
 				Some(2 | 3) => {
 					let top = if structures[i] == Some(2) { 192 } else { 64 };
 					let img = image::imageops::crop_imm(
@@ -605,14 +613,14 @@ impl Terrain {
 						128,
 					)
 					.to_image();
-					b.add(WORKS, px, py - 64, Rc::new(img));
+					builder.add(WORKS, px, py - 64, Rc::new(img));
 				}
 				_ => {}
 			}
-			if let Some(&icon) = icons.get(t.resource as usize) {
+			if let Some(&icon) = icons.get(tile.resource as usize) {
 				cells[i].missing_icon = true;
 				let key = ("goods".into(), icon, 49, 0);
-				let img = if let Some(pic) = b.cuts.get(&key) {
+				let img = if let Some(pic) = builder.cuts.get(&key) {
 					pic.clone()
 				} else {
 					let Ok(sheet) = art.sheet(r"Art\resources.pcx") else {
@@ -632,15 +640,15 @@ impl Terrain {
 						)
 						.to_image(),
 					);
-					b.cuts.insert(key, pic.clone());
+					builder.cuts.insert(key, pic.clone());
 					pic
 				};
 				cells[i].missing_icon = false;
-				b.add(GOODS, px + 40, py + 8, img);
+				builder.add(GOODS, px + 40, py + 8, img);
 			}
 		}
 		Ok(Self {
-			parts: b.parts,
+			parts: builder.parts,
 			cache: Default::default(),
 			mini: picture(mini),
 		})

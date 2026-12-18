@@ -139,16 +139,16 @@ impl AlphaSave {
 		cx.ui.windows.part_mut::<ListBoxBase>(list).text_indent = folder * 3 / 2;
 		// The palette values use RGB555 as reported by this JGL surface.
 		list_set_normal_text_style(cx, list, 0x80000000_u32 as i32, -1, 1, 1);
-		let b = cx.ui.windows.part_mut::<ListBox>(list);
-		b.selected_text = 0x80007c00_u32 as i32;
-		b.part.fixed_row_height = 0x18;
-		b.part.column_count = 1;
-		b.part.frame_width = 0;
-		b.row_draw = Some(ListRowDraw::AlphaSaveRowIcon);
-		b.selected_frame_width = 2;
-		b.row_color = 0xffffffff;
-		b.selected_tint_percent = 0;
-		b.part.flags &= !4;
+		let list_box = cx.ui.windows.part_mut::<ListBox>(list);
+		list_box.selected_text = 0x80007c00_u32 as i32;
+		list_box.part.fixed_row_height = 0x18;
+		list_box.part.column_count = 1;
+		list_box.part.frame_width = 0;
+		list_box.row_draw = Some(ListRowDraw::AlphaSaveRowIcon);
+		list_box.selected_frame_width = 2;
+		list_box.row_color = 0xffffffff;
+		list_box.selected_tint_percent = 0;
+		list_box.part.flags &= !4;
 		cx.ui.windows.part_mut::<EditBox>(field).background = 0x80007fdb_u32 as i32;
 		cx.ui
 			.windows
@@ -156,11 +156,11 @@ impl AlphaSave {
 			.surface
 			.set_text_color(0x80000000, 0xffffffff, 2, 2);
 		EditBox::set_text_limit(cx, field, 0x40);
-		let f = cx.ui.windows.part_mut::<EditBox>(field);
-		f.frame_light = 0x800056b2_u32 as i32;
-		f.frame_dark = 0x800056b2_u32 as i32;
-		f.selected_text = 0x80000000_u32 as i32;
-		f.selected_background = 0x80005b36_u32 as i32;
+		let edit = cx.ui.windows.part_mut::<EditBox>(field);
+		edit.frame_light = 0x800056b2_u32 as i32;
+		edit.frame_dark = 0x800056b2_u32 as i32;
+		edit.selected_text = 0x80000000_u32 as i32;
+		edit.selected_background = 0x80005b36_u32 as i32;
 		dispatch::on_dialog_focus(cx, field, 1);
 		let font = cx.ui.fonts[24];
 		cx.ui
@@ -189,8 +189,8 @@ impl AlphaSave {
 			dispatch::show(cx, bar, 0);
 			dispatch::redraw(cx, list);
 			dispatch::redraw(cx, field);
-			let w = cx.ui.windows.window(list);
-			for bar in [w.scroll_v, w.scroll_h] {
+			let window = cx.ui.windows.window(list);
+			for bar in [window.scroll_v, window.scroll_h] {
 				if let Some(bar) = bar {
 					dispatch::redraw(cx, bar);
 				}
@@ -237,9 +237,9 @@ impl AlphaSave {
 		if let Some(item) = item {
 			cx.es.name_items[item].name = name;
 		}
-		let f = cx.ui.windows.part_mut::<EditBox>(field);
-		f.selection = 0;
-		f.caret = f.text_len() as i32;
+		let edit = cx.ui.windows.part_mut::<EditBox>(field);
+		edit.selection = 0;
+		edit.caret = edit.text_len() as i32;
 		dispatch::redraw(cx, field);
 		dispatch::redraw(cx, field);
 	}

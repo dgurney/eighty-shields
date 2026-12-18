@@ -455,10 +455,10 @@ impl MiniMap {
 		let mut tiles = vec![MiniMapTile::default(); (map_height * map_width) as u32 as usize];
 		for y in 0..map_height {
 			for x in 0..map_width {
-				let t = &mut tiles[(map_width as u32 * y as u32 + x as u32) as usize];
-				t.x = x as u16;
-				t.y = y as u16;
-				t.dirty = 1;
+				let tile = &mut tiles[(map_width as u32 * y as u32 + x as u32) as usize];
+				tile.x = x as u16;
+				tile.y = y as u16;
+				tile.dirty = 1;
 			}
 		}
 		v.tiles = Some(tiles);
@@ -683,15 +683,15 @@ impl MiniMap {
 			let px = ((tx as u32 * w as u32) as i32) / map.width;
 			Some((px, ((ty as u32 * h as u32) as i32) / (map.height - 1)))
 		};
-		let s = cx.ui.windows.part::<Console>(cx.ui.console.id);
+		let console = cx.ui.windows.part::<Console>(cx.ui.console.id);
 		let (left, top) = (
 			corner(
-				s.screen_tile_left,
+				console.screen_tile_left,
 				map.width,
 				civ3_game::map::Civ3World::WRAPS_X,
 			),
 			corner(
-				s.screen_tile_top,
+				console.screen_tile_top,
 				map.height,
 				civ3_game::map::Civ3World::WRAPS_Y,
 			),
@@ -702,12 +702,12 @@ impl MiniMap {
 		};
 		let (right, bottom) = (
 			corner(
-				s.screen_tile_right,
+				console.screen_tile_right,
 				map.width,
 				civ3_game::map::Civ3World::WRAPS_X,
 			),
 			corner(
-				s.screen_tile_bottom,
+				console.screen_tile_bottom,
 				map.height,
 				civ3_game::map::Civ3World::WRAPS_Y,
 			),

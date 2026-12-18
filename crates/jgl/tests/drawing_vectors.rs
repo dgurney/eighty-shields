@@ -27,9 +27,9 @@ impl Rng {
 	}
 }
 
-fn noise8(p: &mut [u8], seed: u32, keyfrac: u32, key: u32) {
+fn noise8(pixels: &mut [u8], seed: u32, keyfrac: u32, key: u32) {
 	let mut r = Rng(seed);
-	for b in p {
+	for b in pixels {
 		let v = r.next();
 		let sel = (v >> 8) & 15;
 		*b = if sel < keyfrac {
@@ -42,9 +42,9 @@ fn noise8(p: &mut [u8], seed: u32, keyfrac: u32, key: u32) {
 	}
 }
 
-fn noise16(p: &mut [u8], seed: u32, keyfrac: u32, key: u32, mask: u32) {
+fn noise16(pixels: &mut [u8], seed: u32, keyfrac: u32, key: u32, mask: u32) {
 	let mut r = Rng(seed);
-	for pixel in p.as_chunks_mut::<2>().0 {
+	for pixel in pixels.as_chunks_mut::<2>().0 {
 		let v = r.next();
 		let sel = (v >> 16) & 15;
 		let px = if sel < keyfrac { key } else { v & mask } as u16;
@@ -143,20 +143,26 @@ impl Run {
 	}
 
 	fn surface_state(&mut self, name: &str) -> String {
-		let s = self.surface(name);
-		let h = s.with_pixels(|pixels, _| hash(pixels)).unwrap_or(0);
+		let surface = self.surface(name);
+		let h = surface.with_pixels(|pixels, _| hash(pixels)).unwrap_or(0);
 		format!(
 			" {name}={},{},{},{},{},{},{},{h:016x}",
-			s.locks, s.dc_holds, s.clipped, s.clip.left, s.clip.top, s.clip.right, s.clip.bottom
+			surface.locks,
+			surface.dc_holds,
+			surface.clipped,
+			surface.clip.left,
+			surface.clip.top,
+			surface.clip.right,
+			surface.clip.bottom
 		)
 	}
 
 	fn sprite_state(&mut self, name: &str) -> String {
-		let k = self.sprite(name);
-		let h = k.heap_pixels().map_or(0, hash);
+		let sprite = self.sprite(name);
+		let h = sprite.heap_pixels().map_or(0, hash);
 		format!(
 			" {name}={},{},{},{},{},{},{h:016x}",
-			k.key, k.width, k.height, k.pitch, k.bits, k.bytes
+			sprite.key, sprite.width, sprite.height, sprite.pitch, sprite.bits, sprite.bytes
 		)
 	}
 
@@ -219,54 +225,54 @@ impl Run {
 		)
 	}
 
-	fn run(&mut self, a: &[&str]) -> String {
+	fn run(&mut self, args: &[&str]) -> String {
 		let rect = |i: usize| Rect {
-			left: num(a[i]) as i32,
-			top: num(a[i + 1]) as i32,
-			right: num(a[i + 2]) as i32,
-			bottom: num(a[i + 3]) as i32,
+			left: num(args[i]) as i32,
+			top: num(args[i + 1]) as i32,
+			right: num(args[i + 2]) as i32,
+			bottom: num(args[i + 3]) as i32,
 		};
-		let r = |v: u32| format!(" r={v}");
-		match a[0] {
+		let result_text = |v: u32| format!(" r={v}");
+		match args[0] {
 			"palette" => {
 				let p = JglSystem::get_palette_data(&mut self.jgl, None).unwrap();
-				self.palettes.insert(a[1].into(), p);
+				self.palettes.insert(args[1].into(), p);
 				String::new()
 			}
 			"global" => {
-				self.global = (a[1] != "-").then(|| Global {
-					jgl_palette: Some(self.palettes[a[1]]),
+				self.global = (args[1] != "-").then(|| Global {
+					jgl_palette: Some(self.palettes[args[1]]),
 				});
 				String::new()
 			}
 			"palette_reset" => {
 				self.jgl
 					.palettes
-					.get_mut(self.palettes[a[1]])
+					.get_mut(self.palettes[args[1]])
 					.unwrap()
 					.init();
 				String::new()
 			}
 			"palette_set" => {
-				let mut t = vec![0; 3 * num(a[3]) as usize];
-				noise8(&mut t, num(a[4]), 0, 0);
-				let p = self.jgl.palettes.get_mut(self.palettes[a[1]]).unwrap();
-				p.set_entries(&t, num(a[2]), num(a[3]));
+				let mut t = vec![0; 3 * num(args[3]) as usize];
+				noise8(&mut t, num(args[4]), 0, 0);
+				let p = self.jgl.palettes.get_mut(self.palettes[args[1]]).unwrap();
+				p.set_entries(&t, num(args[2]), num(args[3]));
 				String::new()
 			}
 			"palette_get" => {
-				let mut t = vec![0; 3 * num(a[3]) as usize];
-				let p = self.jgl.palettes.get(self.palettes[a[1]]).unwrap();
-				p.get_entries(&mut t, num(a[2]), num(a[3]));
+				let mut t = vec![0; 3 * num(args[3]) as usize];
+				let p = self.jgl.palettes.get(self.palettes[args[1]]).unwrap();
+				p.get_entries(&mut t, num(args[2]), num(args[3]));
 				format!(" {:016x}", hash(&t))
 			}
 			"palette_entry" => {
 				let [red, green, blue] =
-					JglPalette::entry_colour(&mut self.jgl, self.palettes[a[1]], num(a[2]));
+					JglPalette::entry_colour(&mut self.jgl, self.palettes[args[1]], num(args[2]));
 				format!(" {red},{green},{blue}")
 			}
 			"palette_tables" => {
-				let p = self.jgl.palettes.get(self.palettes[a[1]]).unwrap();
+				let p = self.jgl.palettes.get(self.palettes[args[1]]).unwrap();
 				let table = |t: &[u16; 256]| {
 					hash(&t.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>())
 				};
@@ -284,64 +290,77 @@ impl Run {
 			}
 			"surface" => {
 				let s = JglSystem::get_buffer_data(&mut self.jgl, None, 0).unwrap();
-				self.surfaces.insert(a[1].into(), s);
-				let result = JglBuffer::init(&mut self.jgl, s, num(a[2]), num(a[3]), num(a[4]), 0);
-				r(result) + &self.surface_state(a[1])
+				self.surfaces.insert(args[1].into(), s);
+				let result = JglBuffer::init(
+					&mut self.jgl,
+					s,
+					num(args[2]),
+					num(args[3]),
+					num(args[4]),
+					0,
+				);
+				result_text(result) + &self.surface_state(args[1])
 			}
 			"recreate" => {
 				let result = JglBuffer::init(
 					&mut self.jgl,
-					self.surfaces[a[1]],
-					num(a[2]),
-					num(a[3]),
-					num(a[4]),
+					self.surfaces[args[1]],
+					num(args[2]),
+					num(args[3]),
+					num(args[4]),
 					0,
 				);
-				r(result) + &self.surface_state(a[1])
+				result_text(result) + &self.surface_state(args[1])
 			}
 			"surface_palette" => {
-				let p = self.palette(a[2]);
-				let result = JglBuffer::set_current_palette(&mut self.jgl, self.surfaces[a[1]], p);
+				let p = self.palette(args[2]);
+				let result =
+					JglBuffer::set_current_palette(&mut self.jgl, self.surfaces[args[1]], p);
 				(if result != 0 { " r=serial" } else { " r=0" }).to_string()
-					+ &self.surface_state(a[1])
+					+ &self.surface_state(args[1])
 			}
 			"noise" => {
-				let (seed, keyfrac, key) = (num(a[2]), num(a[3]), num(a[4]));
-				let s = self.surface(a[1]);
-				let bits = s.pixel_format.bits;
-				s.with_pixels(|pixels, _| {
+				let (seed, keyfrac, key) = (num(args[2]), num(args[3]), num(args[4]));
+				let surface_data = self.surface(args[1]);
+				let bits = surface_data.pixel_format.bits;
+				surface_data.with_pixels(|pixels, _| {
 					if bits == 16 {
 						noise16(pixels, seed, keyfrac, key, 0x7fff);
 					} else {
 						noise8(pixels, seed, keyfrac, key);
 					}
 				});
-				self.surface_state(a[1])
+				self.surface_state(args[1])
 			}
 			"clip" => {
-				let result = self.surface(a[1]).set_clip(Some(&rect(2)));
-				r(result) + &self.surface_state(a[1])
+				let result = self.surface(args[1]).set_clip(Some(&rect(2)));
+				result_text(result) + &self.surface_state(args[1])
 			}
 			"reset_clip" => {
-				let result = self.surface(a[1]).reset_clip();
-				r(result) + &self.surface_state(a[1])
+				let result = self.surface(args[1]).reset_clip();
+				result_text(result) + &self.surface_state(args[1])
 			}
 			"fill" | "fill_all" => {
-				let (area, colour) = if a[0] == "fill" {
-					(Some(rect(2)), num(a[6]))
+				let (area, colour) = if args[0] == "fill" {
+					(Some(rect(2)), num(args[6]))
 				} else {
-					(None, num(a[2]))
+					(None, num(args[2]))
 				};
-				let s = self.surfaces[a[1]];
+				let s = self.surfaces[args[1]];
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
 				JglBuffer::fill(&mut self.jgl, s, area.as_ref(), colour as i32, global);
-				self.surface_state(a[1])
+				self.surface_state(args[1])
 			}
 			"line" => {
-				let s = self.surfaces[a[1]];
+				let s = self.surfaces[args[1]];
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
-				let (x0, y0, x1, y1, colour) =
-					(num(a[2]), num(a[3]), num(a[4]), num(a[5]), num(a[6]));
+				let (x0, y0, x1, y1, colour) = (
+					num(args[2]),
+					num(args[3]),
+					num(args[4]),
+					num(args[5]),
+					num(args[6]),
+				);
 				JglBuffer::line(
 					&mut self.jgl,
 					s,
@@ -352,15 +371,15 @@ impl Run {
 					colour as i32,
 					global,
 				);
-				self.surface_state(a[1])
+				self.surface_state(args[1])
 			}
 			"tint" | "tint_all" => {
-				let (area, colour, percent) = if a[0] == "tint" {
-					(Some(rect(2)), num(a[6]), num(a[7]))
+				let (area, colour, percent) = if args[0] == "tint" {
+					(Some(rect(2)), num(args[6]), num(args[7]))
 				} else {
-					(None, num(a[2]), num(a[3]))
+					(None, num(args[2]), num(args[3]))
 				};
-				let s = self.surfaces[a[1]];
+				let s = self.surfaces[args[1]];
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
 				let result = JglBuffer::tint(
 					&mut self.jgl,
@@ -370,39 +389,39 @@ impl Run {
 					percent as i32,
 					global,
 				);
-				r(result) + &self.surface_state(a[1])
+				result_text(result) + &self.surface_state(args[1])
 			}
 			"shade" => {
 				let result = JglBuffer::fill_shadow_over_underlay(
 					&mut self.jgl,
-					self.surfaces[a[1]],
+					self.surfaces[args[1]],
 					Some(&rect(2)),
-					self.surfaces[a[6]],
-					num(a[7]) as i32,
+					self.surfaces[args[6]],
+					num(args[7]) as i32,
 					&self.table,
 				);
-				r(result) + &self.surface_state(a[1]) + &self.surface_state(a[6])
+				result_text(result) + &self.surface_state(args[1]) + &self.surface_state(args[6])
 			}
 			"replace" => {
 				let result = JglBuffer::change_color(
 					&mut self.jgl,
-					self.surfaces[a[1]],
+					self.surfaces[args[1]],
 					Some(&rect(2)),
-					num(a[6]),
-					num(a[7]),
+					num(args[6]),
+					num(args[7]),
 				);
-				r(result) + &self.surface_state(a[1])
+				result_text(result) + &self.surface_state(args[1])
 			}
 			"remap" => {
 				let mut t = [0u8; 256];
-				noise8(&mut t, num(a[6]), 0, 0);
-				let result = self.surface(a[1]).map_colors(Some(&rect(2)), Some(&t));
-				r(result) + &self.surface_state(a[1])
+				noise8(&mut t, num(args[6]), 0, 0);
+				let result = self.surface(args[1]).map_colors(Some(&rect(2)), Some(&t));
+				result_text(result) + &self.surface_state(args[1])
 			}
 			"behind" => {
-				let (s, onto) = (self.surfaces[a[1]], self.surfaces[a[2]]);
+				let (s, onto) = (self.surfaces[args[1]], self.surfaces[args[2]]);
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
-				let n: Vec<u32> = a[3..10].iter().map(|v| num(v)).collect();
+				let n: Vec<u32> = args[3..10].iter().map(|v| num(v)).collect();
 				let result = JglBuffer::copy_mask(
 					&mut self.jgl,
 					s,
@@ -416,129 +435,158 @@ impl Run {
 					n[6],
 					global,
 				);
-				r(result) + &self.surface_state(a[1]) + &self.surface_state(a[2])
+				result_text(result) + &self.surface_state(args[1]) + &self.surface_state(args[2])
 			}
 			"copy_rects" => {
 				let result = JglBuffer::copy_rects(
 					&mut self.jgl,
-					self.surfaces[a[1]],
-					Some(self.surfaces[a[2]]),
+					self.surfaces[args[1]],
+					Some(self.surfaces[args[2]]),
 					Some(&rect(3)),
 					Some(&rect(7)),
 				);
-				r(result) + &self.surface_state(a[1]) + &self.surface_state(a[2])
+				result_text(result) + &self.surface_state(args[1]) + &self.surface_state(args[2])
 			}
 			"draw" => {
-				let (s, onto) = (self.surfaces[a[1]], self.surfaces[a[2]]);
+				let (s, onto) = (self.surfaces[args[1]], self.surfaces[args[2]]);
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
-				let result =
-					JglBuffer::draw(&mut self.jgl, s, Some(onto), num(a[3]), num(a[4]), global);
+				let result = JglBuffer::draw(
+					&mut self.jgl,
+					s,
+					Some(onto),
+					num(args[3]),
+					num(args[4]),
+					global,
+				);
 				let objects = self.objects();
-				r(result)
-					+ &self.surface_state(a[1])
-					+ &self.surface_state(a[2])
+				result_text(result)
+					+ &self.surface_state(args[1])
+					+ &self.surface_state(args[2])
 					+ " objects="
 					+ &objects[1..]
 			}
 			"copy_effect" => {
-				let _onto = Some(self.surfaces[a[2]]);
-				let s = self.surface(a[1]);
-				let result = s.draw_mono(1, 2, 3)
-					+ s.draw_dest(1, 2, 3)
-					+ s.draw_multi_table_dest_16(0, 0, 0)
-					+ s.draw_multi_table_dest_8(0, 0, 0);
-				r(result)
+				let _onto = Some(self.surfaces[args[2]]);
+				let surface_data = self.surface(args[1]);
+				let result = surface_data.draw_mono(1, 2, 3)
+					+ surface_data.draw_dest(1, 2, 3)
+					+ surface_data.draw_multi_table_dest_16(0, 0, 0)
+					+ surface_data.draw_multi_table_dest_8(0, 0, 0);
+				result_text(result)
 			}
 			"sprite" => {
 				let k = JglSystem::get_sprite_data(&mut self.jgl, None, 0).unwrap();
-				self.sprites.insert(a[1].into(), k);
-				let (bits, w, h) = (num(a[2]), num(a[3]), num(a[4]));
+				self.sprites.insert(args[1].into(), k);
+				let (bits, w, h) = (num(args[2]), num(args[3]), num(args[4]));
 				let mut px = vec![0u8; (w * h * (bits / 8)) as usize];
 				if bits == 16 {
-					noise16(&mut px, num(a[5]), num(a[6]), num(a[7]), num(a[8]));
+					noise16(
+						&mut px,
+						num(args[5]),
+						num(args[6]),
+						num(args[7]),
+						num(args[8]),
+					);
 				} else {
-					noise8(&mut px, num(a[5]), num(a[6]), num(a[7]));
+					noise8(&mut px, num(args[5]), num(args[6]), num(args[7]));
 				}
-				let p = self.palette(a[9]);
+				let p = self.palette(args[9]);
 				let result = JglSprite::init(&mut self.jgl, k, Some(&px), w, h, bits, 1, p);
-				r(result)
-					+ &self.sprite_state(a[1])
+				result_text(result)
+					+ &self.sprite_state(args[1])
 					+ &format!(" pixels={}", self.jgl.sprite_footprint)
 			}
 			"sprite_noise" => {
-				let (seed, keyfrac, key, mask) = (num(a[2]), num(a[3]), num(a[4]), num(a[5]));
-				let k = self.sprite(a[1]);
-				let bits = k.bits;
-				let pixels = k.heap_pixels_mut().unwrap();
+				let (seed, keyfrac, key, mask) =
+					(num(args[2]), num(args[3]), num(args[4]), num(args[5]));
+				let sprite = self.sprite(args[1]);
+				let bits = sprite.bits;
+				let pixels = sprite.heap_pixels_mut().unwrap();
 				if bits == 16 {
 					noise16(pixels, seed, keyfrac, key, mask);
 				} else {
 					noise8(pixels, seed, keyfrac, key);
 				}
-				self.sprite_state(a[1])
+				self.sprite_state(args[1])
 			}
 			"sprite_palette" => {
-				let p = self.palette(a[2]);
-				self.sprite(a[1]).set_palette(p);
-				self.sprite_state(a[1])
+				let p = self.palette(args[2]);
+				self.sprite(args[1]).set_palette(p);
+				self.sprite_state(args[1])
 			}
 			"sprite_key" => {
-				self.sprite(a[1]).set_seethru(num(a[2]));
-				self.sprite_state(a[1])
+				self.sprite(args[1]).set_seethru(num(args[2]));
+				self.sprite_state(args[1])
 			}
 			"sprite_copy" => {
-				JglSprite::copy_from(&mut self.jgl, self.sprites[a[1]], Some(self.sprites[a[2]]));
-				self.sprite_state(a[1]) + &format!(" pixels={}", self.jgl.sprite_footprint)
+				JglSprite::copy_from(
+					&mut self.jgl,
+					self.sprites[args[1]],
+					Some(self.sprites[args[2]]),
+				);
+				self.sprite_state(args[1]) + &format!(" pixels={}", self.jgl.sprite_footprint)
 			}
 			"sprite_release" => {
-				JglSprite::close(&mut self.jgl, self.sprites[a[1]]);
-				self.sprite_state(a[1]) + &format!(" pixels={}", self.jgl.sprite_footprint)
+				JglSprite::close(&mut self.jgl, self.sprites[args[1]]);
+				self.sprite_state(args[1]) + &format!(" pixels={}", self.jgl.sprite_footprint)
 			}
 			"scale" => {
-				let result =
-					JglSystem::set_sprite_scale(&mut self.jgl, num(a[1]), num(a[2]), num(a[3]));
+				let result = JglSystem::set_sprite_scale(
+					&mut self.jgl,
+					num(args[1]),
+					num(args[2]),
+					num(args[3]),
+				);
 				let (mut x, mut y, mut u) = (0, 0, 0);
 				JglSystem::get_sprite_scale(&self.jgl, &mut x, &mut y, &mut u);
-				r(result) + &format!(" {},{},{}", x as i32, y as i32, u as i32)
+				result_text(result) + &format!(" {},{},{}", x as i32, y as i32, u as i32)
 			}
 			"sdraw" | "sdirect" => {
-				let k = self.sprites[a[1]];
-				let s = (a[2] != "-").then(|| self.surfaces[a[2]]);
-				let p = self.palette(a[5]);
-				let (x, y) = (num(a[3]), num(a[4]));
+				let k = self.sprites[args[1]];
+				let s = (args[2] != "-").then(|| self.surfaces[args[2]]);
+				let palette = self.palette(args[5]);
+				let (x, y) = (num(args[3]), num(args[4]));
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
-				let result = if a[0] == "sdraw" {
-					JglSprite::draw(&mut self.jgl, k, s, x, y, p, global)
+				let result = if args[0] == "sdraw" {
+					JglSprite::draw(&mut self.jgl, k, s, x, y, palette, global)
 				} else {
-					JglSprite::draw_254(&mut self.jgl, k, s, x, y, p, global)
+					JglSprite::draw_254(&mut self.jgl, k, s, x, y, palette, global)
 				};
 				let surface = if s.is_some() {
-					self.surface_state(a[2])
+					self.surface_state(args[2])
 				} else {
 					String::new()
 				};
-				r(result) + &self.sprite_state(a[1]) + &surface
+				result_text(result) + &self.sprite_state(args[1]) + &surface
 			}
 			"skeyed" => {
-				let (k, s, p) = (self.sprites[a[1]], self.surfaces[a[2]], self.palette(a[6]));
+				let (k, s, palette) = (
+					self.sprites[args[1]],
+					self.surfaces[args[2]],
+					self.palette(args[6]),
+				);
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
 				let result = JglSprite::draw_mono(
 					&mut self.jgl,
 					k,
 					Some(s),
-					num(a[3]),
-					num(a[4]),
-					num(a[5]),
-					p,
+					num(args[3]),
+					num(args[4]),
+					num(args[5]),
+					palette,
 					global,
 				);
-				r(result) + &self.sprite_state(a[1]) + &self.surface_state(a[2])
+				result_text(result) + &self.sprite_state(args[1]) + &self.surface_state(args[2])
 			}
 			"sshaded" | "sfiltered" => {
-				let (k, s, p) = (self.sprites[a[1]], self.surfaces[a[2]], self.palette(a[5]));
+				let (k, s, palette) = (
+					self.sprites[args[1]],
+					self.surfaces[args[2]],
+					self.palette(args[5]),
+				);
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
-				let (x, y) = (num(a[3]), num(a[4]));
-				let result = if a[0] == "sshaded" {
+				let (x, y) = (num(args[3]), num(args[4]));
+				let result = if args[0] == "sshaded" {
 					JglSprite::draw_multi_table_dest(
 						&mut self.jgl,
 						k,
@@ -546,7 +594,7 @@ impl Run {
 						x,
 						y,
 						&self.table,
-						p,
+						palette,
 						global,
 					)
 				} else {
@@ -557,33 +605,37 @@ impl Run {
 						x,
 						y,
 						&self.table,
-						p,
+						palette,
 						global,
 					)
 				};
-				r(result) + &self.sprite_state(a[1]) + &self.surface_state(a[2])
+				result_text(result) + &self.sprite_state(args[1]) + &self.surface_state(args[2])
 			}
 			"stint" => {
-				let (k, s, p) = (self.sprites[a[1]], self.surfaces[a[2]], self.palette(a[6]));
-				let level: f32 = a[5].parse().unwrap();
+				let (k, s, palette) = (
+					self.sprites[args[1]],
+					self.surfaces[args[2]],
+					self.palette(args[6]),
+				);
+				let level: f32 = args[5].parse().unwrap();
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
 				let result = JglSprite::draw_translucent(
 					&mut self.jgl,
 					k,
 					Some(s),
-					num(a[3]),
-					num(a[4]),
+					num(args[3]),
+					num(args[4]),
 					level.to_bits(),
-					p,
-					num(a[7]),
+					palette,
+					num(args[7]),
 					global,
 				);
-				r(result) + &self.sprite_state(a[1]) + &self.surface_state(a[2])
+				result_text(result) + &self.sprite_state(args[1]) + &self.surface_state(args[2])
 			}
 			"salpha" => {
-				let (k, alpha) = (self.sprites[a[1]], self.sprites[a[2]]);
-				let (under, onto) = (self.surfaces[a[3]], self.surfaces[a[4]]);
-				let p = self.palette(a[7]);
+				let (k, alpha) = (self.sprites[args[1]], self.sprites[args[2]]);
+				let (under, onto) = (self.surfaces[args[3]], self.surfaces[args[4]]);
+				let palette = self.palette(args[7]);
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
 				let result = JglSprite::draw_antialiased(
 					&mut self.jgl,
@@ -591,77 +643,87 @@ impl Run {
 					Some(alpha),
 					Some(under),
 					Some(onto),
-					num(a[5]),
-					num(a[6]),
-					p,
+					num(args[5]),
+					num(args[6]),
+					palette,
 					global,
 				);
-				r(result)
-					+ &self.sprite_state(a[1])
-					+ &self.surface_state(a[3])
-					+ &self.surface_state(a[4])
+				result_text(result)
+					+ &self.sprite_state(args[1])
+					+ &self.surface_state(args[3])
+					+ &self.surface_state(args[4])
 			}
 			"smasked" => {
-				let (k, mask, s) = (self.sprites[a[1]], self.sprites[a[2]], self.surfaces[a[3]]);
-				let p = self.palette(a[6]);
+				let (k, mask, s) = (
+					self.sprites[args[1]],
+					self.sprites[args[2]],
+					self.surfaces[args[3]],
+				);
+				let palette = self.palette(args[6]);
 				let result = JglSprite::draw_with_alpha(
 					&mut self.jgl,
 					k,
 					Some(mask),
 					Some(s),
-					num(a[4]),
-					num(a[5]),
-					p,
+					num(args[4]),
+					num(args[5]),
+					palette,
 				);
-				r(result) + &self.sprite_state(a[1]) + &self.surface_state(a[3])
+				result_text(result) + &self.sprite_state(args[1]) + &self.surface_state(args[3])
 			}
 			"sblend" => {
-				let (k, under, onto) =
-					(self.sprites[a[1]], self.surfaces[a[2]], self.surfaces[a[3]]);
-				let p = self.palette(a[6]);
+				let (k, under, onto) = (
+					self.sprites[args[1]],
+					self.surfaces[args[2]],
+					self.surfaces[args[3]],
+				);
+				let palette = self.palette(args[6]);
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
 				let result = JglSprite::draw_civ3_units(
 					&mut self.jgl,
 					k,
 					Some(under),
 					Some(onto),
-					num(a[4]),
-					num(a[5]),
+					num(args[4]),
+					num(args[5]),
 					&self.table,
-					p,
+					palette,
 					global,
 				);
-				r(result)
-					+ &self.sprite_state(a[1])
-					+ &self.surface_state(a[2])
-					+ &self.surface_state(a[3])
+				result_text(result)
+					+ &self.sprite_state(args[1])
+					+ &self.surface_state(args[2])
+					+ &self.surface_state(args[3])
 			}
 			"sblend_scaled" => {
-				let (k, under, onto) =
-					(self.sprites[a[1]], self.surfaces[a[2]], self.surfaces[a[3]]);
-				let p = self.palette(a[9]);
+				let (k, under, onto) = (
+					self.sprites[args[1]],
+					self.surfaces[args[2]],
+					self.surfaces[args[3]],
+				);
+				let palette = self.palette(args[9]);
 				let global = self.global.as_mut().map(|g| g as &mut dyn PaletteHolder);
 				let result = JglSprite::draw_civ3_units_scaled(
 					&mut self.jgl,
 					k,
 					Some(under),
 					Some(onto),
-					num(a[4]),
-					num(a[5]),
-					num(a[6]),
-					num(a[7]),
-					num(a[8]),
+					num(args[4]),
+					num(args[5]),
+					num(args[6]),
+					num(args[7]),
+					num(args[8]),
 					&self.table,
-					p,
+					palette,
 					global,
 				);
-				r(result)
-					+ &self.sprite_state(a[1])
-					+ &self.surface_state(a[2])
-					+ &self.surface_state(a[3])
+				result_text(result)
+					+ &self.sprite_state(args[1])
+					+ &self.surface_state(args[2])
+					+ &self.surface_state(args[3])
 			}
 			"measuring" => {
-				if a[1] == "1" {
+				if args[1] == "1" {
 					JglSystem::init_font_system(&mut self.jgl);
 				} else {
 					JglSystem::close_font_system(&mut self.jgl);
@@ -677,68 +739,68 @@ impl Run {
 				)
 				.unwrap();
 				self.holders.0[holder].font = Some(f);
-				self.fonts.insert(a[1].into(), (f, holder));
+				self.fonts.insert(args[1].into(), (f, holder));
 				let result = JglFont::init_from_file(
 					&mut self.jgl,
 					f,
-					a[2].as_bytes(),
-					a[3].as_bytes(),
-					num(a[4]),
-					num(a[5]),
+					args[2].as_bytes(),
+					args[3].as_bytes(),
+					num(args[4]),
+					num(args[5]),
 					Some(&mut self.holders.0[holder]),
 				);
-				r(result) + &self.metrics(holder)
+				result_text(result) + &self.metrics(holder)
 			}
 			"font_make" => {
-				let (f, holder) = self.fonts[a[1]];
+				let (f, holder) = self.fonts[args[1]];
 				let result = JglFont::init(
 					&mut self.jgl,
 					f,
-					a[2].as_bytes(),
-					num(a[3]),
-					num(a[4]),
+					args[2].as_bytes(),
+					num(args[3]),
+					num(args[4]),
 					Some(&mut self.holders.0[holder]),
 				);
-				r(result) + &self.metrics(holder)
+				result_text(result) + &self.metrics(holder)
 			}
-			"width" => r(JglFont::width(
+			"width" => result_text(JglFont::width(
 				&mut self.jgl,
-				self.fonts[a[1]].0,
-				a[2].as_bytes(),
-				a[2].len() as u32,
+				self.fonts[args[1]].0,
+				args[2].as_bytes(),
+				args[2].len() as u32,
 			)),
 			"select" => {
-				let holder = self.fonts[a[2]].1;
+				let holder = self.fonts[args[2]].1;
 				JglBuffer::select_font(
 					&mut self.jgl,
-					self.surfaces[a[1]],
+					self.surfaces[args[1]],
 					self.holders.0[holder].font,
 				);
-				self.surface_state(a[1])
+				self.surface_state(args[1])
 			}
 			"deselect" => {
-				self.surface(a[1]).deselect_font();
-				self.surface_state(a[1])
+				self.surface(args[1]).deselect_font();
+				self.surface_state(args[1])
 			}
 			"text_rgb" => {
-				let (red, green, blue) = (num(a[2]), num(a[3]), num(a[4]));
-				self.surface(a[1]).set_text_rgb(red, green, blue);
-				self.surface_state(a[1])
+				let (red, green, blue) = (num(args[2]), num(args[3]), num(args[4]));
+				self.surface(args[1]).set_text_rgb(red, green, blue);
+				self.surface_state(args[1])
 			}
 			"text_index" => {
-				let index = num(a[2]);
-				self.surface(a[1]).set_text_index(index);
-				self.surface_state(a[1])
+				let index = num(args[2]);
+				self.surface(args[1]).set_text_index(index);
+				self.surface_state(args[1])
 			}
 			"text" => {
-				let (x, y) = (num(a[2]), num(a[3]));
-				self.surface(a[1])
-					.write_text(x, y, a[4].as_bytes(), a[4].len() as u32);
-				self.surface_state(a[1])
+				let (x, y) = (num(args[2]), num(args[3]));
+				self.surface(args[1])
+					.write_text(x, y, args[4].as_bytes(), args[4].len() as u32);
+				self.surface_state(args[1])
 			}
 			"objects" => self.objects(),
 			"delete" => {
-				let n = a[1];
+				let n = args[1];
 				if let Some(&s) = self.surfaces.get(n) {
 					JglSystem::delete_buffer_data(&mut self.jgl, &mut self.holders, Some(s));
 				} else if let Some(&k) = self.sprites.get(n) {

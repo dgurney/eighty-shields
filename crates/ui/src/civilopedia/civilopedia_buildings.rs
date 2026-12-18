@@ -21,10 +21,10 @@ use crate::state::UiCx;
 const STR_LABEL_PER_NUMBER: &[u8] = b"%s %s: %d";
 
 /// A building's kind, as its entry's.
-fn building_kind(b: &Building) -> i32 {
-	if b.characteristics & Building::WONDER != 0 {
+fn building_kind(building: &Building) -> i32 {
+	if building.characteristics & Building::WONDER != 0 {
 		PediaItem::GREAT_WONDER
-	} else if b.characteristics & Building::SMALL_WONDER != 0 {
+	} else if building.characteristics & Building::SMALL_WONDER != 0 {
 		PediaItem::SMALL_WONDER
 	} else {
 		PediaItem::IMPROVEMENT
@@ -56,18 +56,18 @@ impl PediaRecordItem {
 	/// a great wonder's (0xa), a small wonder's (0xb) or an improvement's
 	/// (5).
 	pub fn building(cx: &mut UiCx<'_>, index: i32) -> Entry {
-		let b = scenario::building(cx.gs, index);
+		let building = scenario::building(cx.gs, index);
 		let mut e = PediaItem {
 			vtable: civ3_base::vtable!(PEDIA_IMPROVEMENT_VTABLE),
-			kind: building_kind(b),
+			kind: building_kind(building),
 			record: index,
 			more_count: -1,
 			line_count: -1,
 			..PediaItem::default()
 		};
-		e.name.assign(b.name.view());
+		e.name.assign(building.name.view());
 		e.name.chars[0x3f] = 0;
-		e.key.assign(b.civilopedia.view());
+		e.key.assign(building.civilopedia.view());
 		e.key.chars[0x3f] = 0;
 		Entry::PediaImprovement(PediaRecordItem {
 			entry: e,
@@ -93,7 +93,7 @@ impl Entry {
 			page.more_paragraphs(cx, place, 0x36);
 			return;
 		}
-		let b = scenario::building(cx.gs, record).clone();
+		let building = scenario::building(cx.gs, record).clone();
 		let heading = page.font(cx, page::HEADING_FONT);
 		let plain = page.font(cx, page::TEXT_FONT);
 		let requires = label(cx, labels::REQUIRES_HEADING);
@@ -102,7 +102,7 @@ impl Entry {
 		let advances = label(cx, labels::ADVANCES);
 		page.text_in(cx, plain, advances.as_deref(), 0x33, y - 2);
 		let link = |cx: &UiCx<'_>, kind: i32, index: i32| the_civilopedia(cx).link(kind, index);
-		let tech = link(cx, PediaItem::TECH, b.required_tech);
+		let tech = link(cx, PediaItem::TECH, building.required_tech);
 		if let Some(at) = tech {
 			page.draw_link(cx, at, 0xf2, y, 0);
 			page.add_link(cx, at, 0xf2, y);
@@ -112,7 +112,7 @@ impl Entry {
 		let resources = label(cx, labels::RESOURCES);
 		page.text_in(cx, plain, resources.as_deref(), 0x35, y - 2);
 		// Its resources, up to the first that is none.
-		for (k, &needed) in b.required_resources.iter().enumerate() {
+		for (k, &needed) in building.required_resources.iter().enumerate() {
 			if needed == -1 {
 				break;
 			}
@@ -129,19 +129,19 @@ impl Entry {
 			let text = temp(cx);
 			page.wrapped(cx, &text, 0xb7, y, 0x1a3) + 6
 		};
-		if let Some(at) = link(cx, PediaItem::GOVERNMENT, b.required_government) {
+		if let Some(at) = link(cx, PediaItem::GOVERNMENT, building.required_government) {
 			page.format_link(cx, labels::REQUIRED_GOVERNMENT, at);
 			y = line(cx, y);
 		}
-		page.format_number(cx, labels::COST, b.cost.wrapping_mul(10));
+		page.format_number(cx, labels::COST, building.cost.wrapping_mul(10));
 		let shield = page::shield_icon(cx);
 		page.icon_after_text(cx, shield, 0xb7, y);
 		y = line(cx, y);
-		page.format_number(cx, labels::MAINTENANCE, b.maintenance);
+		page.format_number(cx, labels::MAINTENANCE, building.maintenance);
 		let commerce = page::commerce_icon(cx);
 		page.icon_after_text(cx, commerce, 0xb7, y);
 		y = line(cx, y);
-		if b.culture != 0 {
+		if building.culture != 0 {
 			let per_turn = label(cx, labels::PER_TURN);
 			let culture = label(cx, labels::CULTURE);
 			let text = sprintf(
@@ -149,7 +149,7 @@ impl Entry {
 				&[
 					Arg::Text(culture.as_deref()),
 					Arg::Text(per_turn.as_deref()),
-					Arg::Int(b.culture as u32),
+					Arg::Int(building.culture as u32),
 				],
 			);
 			cx.es.temp_str.assign(&text);
@@ -157,7 +157,7 @@ impl Entry {
 			page.icon_after_text(cx, icon, 0xb7, y);
 			y = line(cx, y);
 		}
-		if let Some(at) = link(cx, PediaItem::TECH, b.obsolete_by) {
+		if let Some(at) = link(cx, PediaItem::TECH, building.obsolete_by) {
 			page.format_link(cx, labels::MADE_OBSOLETE_BY, at);
 			let text = temp(cx);
 			page.wrapped(cx, &text, 0xb7, y, 0x1a3);
@@ -169,15 +169,15 @@ impl Entry {
 	}
 
 	pub fn building_process_prerequisites(cx: &mut UiCx<'_>, place: i32) {
-		let b = scenario::building(cx.gs, record_at(cx, place)).clone();
-		allow_by(cx, place, PediaItem::TECH, b.required_tech);
-		let needed = b.required_building;
+		let building = scenario::building(cx.gs, record_at(cx, place)).clone();
+		allow_by(cx, place, PediaItem::TECH, building.required_tech);
+		let needed = building.required_building;
 		if needed != -1 {
 			let kind = building_kind(scenario::building(cx.gs, needed));
 			allow_by(cx, place, kind, needed);
 		}
 		// Its resources, up to the first that is none.
-		for needed in b.required_resources {
+		for needed in building.required_resources {
 			if needed == -1 {
 				break;
 			}
@@ -186,7 +186,12 @@ impl Entry {
 				allow(cx, place, at);
 			}
 		}
-		allow_by(cx, place, PediaItem::GOVERNMENT, b.required_government);
+		allow_by(
+			cx,
+			place,
+			PediaItem::GOVERNMENT,
+			building.required_government,
+		);
 	}
 
 	pub fn building_display_large_icon(cx: &mut UiCx<'_>, place: i32, x: i32, y: i32) {

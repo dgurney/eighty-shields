@@ -181,10 +181,10 @@ impl Click {
 	}
 
 	fn set_their_message(&self, cx: &mut UiCx<'_>, message: i32, arg: i32, lines: i32) {
-		let f = self.form_mut(cx);
-		f.their_message = message;
-		f.their_message_arg = arg;
-		f.their_message_lines = lines;
+		let form = self.form_mut(cx);
+		form.their_message = message;
+		form.their_message_arg = arg;
+		form.their_message_lines = lines;
 	}
 
 	/// The other's words, one more of them.
@@ -204,10 +204,10 @@ impl Click {
 	/// A side's offers to the other.
 	fn offers<'a>(&self, cx: &'a mut UiCx<'_>, side: Side) -> &'a mut OfferList {
 		let other = self.other(cx) as u32 as usize;
-		let f = self.form_mut(cx);
+		let form = self.form_mut(cx);
 		match side {
-			Side::Theirs => &mut f.their_offers[other],
-			Side::Ours => &mut f.our_offers[other],
+			Side::Theirs => &mut form.their_offers[other],
+			Side::Ours => &mut form.our_offers[other],
 		}
 	}
 
@@ -307,9 +307,9 @@ impl Click {
 	// What the player says.
 
 	fn say_accept(&self, cx: &mut UiCx<'_>) {
-		let f = self.form_mut(cx);
-		f.mode = 1;
-		f.outcome = 0;
+		let form = self.form_mut(cx);
+		form.mode = 1;
+		form.outcome = 0;
 		self.say(cx, reply::THANKS, 0);
 		self.make_deal(cx, true);
 	}
@@ -321,9 +321,9 @@ impl Click {
 		} else if self.form(cx).meeting != 0 {
 			self.leave_meeting(cx);
 		} else {
-			let f = self.form_mut(cx);
-			f.mode = 1;
-			f.outcome = 0;
+			let form = self.form_mut(cx);
+			form.mode = 1;
+			form.outcome = 0;
 			self.say(cx, reply::TAKES_REFUSAL, 0);
 			self.clear_table(cx);
 			self.assemble(cx);
@@ -444,13 +444,13 @@ impl Click {
 	/// Whether the two are at war, with peace alone on the table.
 	fn peace_alone(&self, cx: &UiCx<'_>) -> bool {
 		let (me, other) = (self.me(cx) as u32 as usize, self.other(cx) as u32 as usize);
-		let f = self.form(cx);
+		let form = self.form(cx);
 		cx.gs.players[me].at_war[other] != 0
-			&& f.items[DiplomacyWindow::TREATIES as usize]
+			&& form.items[DiplomacyWindow::TREATIES as usize]
 				.as_ref()
 				.is_some_and(|items| items[0].offered != 0)
-			&& f.their_offers[other].count == 1
-			&& f.our_offers[other].count == 1
+			&& form.their_offers[other].count == 1
+			&& form.our_offers[other].count == 1
 	}
 
 	fn say_ask_for_exchange(&self, cx: &mut UiCx<'_>) {
@@ -523,10 +523,10 @@ impl Click {
 			Leader::ai_create_loan_offer(cx.gs, other, ours, theirs, me, false, true)
 		});
 		if lends {
-			let f = self.form_mut(cx);
-			f.mode = 3;
-			f.their_proposal = 1;
-			f.outcome = 2;
+			let form = self.form_mut(cx);
+			form.mode = 3;
+			form.their_proposal = 1;
+			form.outcome = 2;
 			self.proposed(cx, reply::OFFERS_LOAN);
 		} else {
 			self.refused(cx, choice::ASK_FOR_LOAN, reply::REFUSES_LOAN);
@@ -543,9 +543,9 @@ impl Click {
 		});
 		self.form_mut(cx).can_say[(choice::ASK_FOR_MAPS - choice::ASK_FOR_LOAN) as usize] = 0;
 		if trades {
-			let f = self.form_mut(cx);
-			f.mode = 3;
-			f.their_proposal = 1;
+			let form = self.form_mut(cx);
+			form.mode = 3;
+			form.their_proposal = 1;
 			self.proposed(cx, reply::OFFERS_MAPS);
 		} else {
 			self.say(cx, reply::REFUSES_MAPS, 0);
@@ -563,10 +563,10 @@ impl Click {
 				Leader::ai_create_peace_treaty_offer(cx.gs, me, theirs, ours, other, false)
 			});
 		if yields {
-			let f = self.form_mut(cx);
-			f.mode = 3;
-			f.their_proposal = 1;
-			f.outcome = 2;
+			let form = self.form_mut(cx);
+			form.mode = 3;
+			form.their_proposal = 1;
+			form.outcome = 2;
 			self.proposed(cx, reply::YIELDS_PEACE);
 		} else {
 			self.refused(cx, choice::DEMAND_PEACE, reply::DEFIES_THREAT);
@@ -581,9 +581,9 @@ impl Click {
 			Leader::ai_create_right_of_passage_offer(cx.gs, other, ours, theirs, me, false, true)
 		});
 		if grants {
-			let f = self.form_mut(cx);
-			f.mode = 1;
-			f.outcome = 0;
+			let form = self.form_mut(cx);
+			form.mode = 1;
+			form.outcome = 0;
 			self.say(cx, reply::THANKS, 0);
 			self.make_deal(cx, true);
 		} else {
@@ -632,9 +632,9 @@ impl Click {
 
 	fn say_pay_tribute(&self, cx: &mut UiCx<'_>) {
 		self.raise_relation(cx, Leader::TRIBUTE_PAID);
-		let f = self.form_mut(cx);
-		f.mode = 1;
-		f.outcome = 0;
+		let form = self.form_mut(cx);
+		form.mode = 1;
+		form.outcome = 0;
 		self.say(cx, reply::ACCEPTS_TRIBUTE, 0);
 		self.make_deal(cx, false);
 	}
@@ -651,9 +651,9 @@ impl Click {
 			self.war_by_them(cx);
 			return;
 		}
-		let f = self.form_mut(cx);
-		f.mode = 1;
-		f.outcome = 0;
+		let form = self.form_mut(cx);
+		form.mode = 1;
+		form.outcome = 0;
 		self.say(cx, reply::CALLS_BLUFF, 0);
 		self.clear_table(cx);
 		self.assemble(cx);
@@ -663,9 +663,9 @@ impl Click {
 	}
 
 	fn say_promise_retreat(&self, cx: &mut UiCx<'_>) {
-		let f = self.form_mut(cx);
-		f.mode = 1;
-		f.outcome = 0;
+		let form = self.form_mut(cx);
+		form.mode = 1;
+		form.outcome = 0;
 		self.say(cx, reply::WARNED_OFF, 0);
 		self.reset_choices(cx);
 		self.darken(cx);
@@ -677,9 +677,9 @@ impl Click {
 		if self.bounce(cx, me, other) {
 			cx.gs.players[other as u32 as usize].intruder_threat[me as u32 as usize] = 0;
 		}
-		let f = self.form_mut(cx);
-		f.mode = 1;
-		f.outcome = 0;
+		let form = self.form_mut(cx);
+		form.mode = 1;
+		form.outcome = 0;
 		self.say(cx, reply::OVERLOOKS, 0);
 		self.assemble(cx);
 		self.reset_choices(cx);
@@ -707,8 +707,8 @@ impl Click {
 	}
 
 	fn say_leave(&self, cx: &mut UiCx<'_>) {
-		let f = self.form(cx);
-		if f.meeting == 0 && f.outcome != 5 {
+		let form = self.form(cx);
+		if form.meeting == 0 && form.outcome != 5 {
 			self.close(cx);
 		} else {
 			self.leave_meeting(cx);
@@ -738,11 +738,11 @@ impl Click {
 
 	/// A click among the choices: what the row's choice does.
 	fn click_choice(&self, cx: &mut UiCx<'_>) {
-		let f = self.form(cx);
-		if f.mode == 2 && f.trade_state != DiplomacyWindow::NEW_DEAL {
+		let form = self.form(cx);
+		if form.mode == 2 && form.trade_state != DiplomacyWindow::NEW_DEAL {
 			return;
 		}
-		let choices = f.our_choices.items();
+		let choices = form.our_choices.items();
 		let lines = choices
 			.iter()
 			.map(|item| item[2])
@@ -806,23 +806,27 @@ impl Click {
 	// The lists of what can be traded.
 
 	fn is_open(&self, cx: &UiCx<'_>, ours: bool, k: usize) -> bool {
-		let f = self.form(cx);
-		(if ours { f.our_open[k] } else { f.their_open[k] }) != 0
+		let form = self.form(cx);
+		(if ours {
+			form.our_open[k]
+		} else {
+			form.their_open[k]
+		}) != 0
 	}
 	fn count(&self, cx: &UiCx<'_>, ours: bool, k: usize) -> i32 {
-		let f = self.form(cx);
+		let form = self.form(cx);
 		if ours {
-			f.our_counts[k]
+			form.our_counts[k]
 		} else {
-			f.their_counts[k]
+			form.their_counts[k]
 		}
 	}
 	fn count_mut<'a>(&self, cx: &'a mut UiCx<'_>, ours: bool, k: usize) -> &'a mut i32 {
-		let f = self.form_mut(cx);
+		let form = self.form_mut(cx);
 		if ours {
-			&mut f.our_counts[k]
+			&mut form.our_counts[k]
 		} else {
-			&mut f.their_counts[k]
+			&mut form.their_counts[k]
 		}
 	}
 	/// A side's list's rows: its open categories, and the items of those
@@ -853,15 +857,19 @@ impl Click {
 	/// A click on a side's list, while a deal is being made: on a category,
 	/// or on one of an expanded category's items.
 	fn click_list(&self, cx: &mut UiCx<'_>, ours: bool) {
-		let f = self.form(cx);
-		if f.mode != 2 || f.trade_state != DiplomacyWindow::NEW_DEAL {
+		let form = self.form(cx);
+		if form.mode != 2 || form.trade_state != DiplomacyWindow::NEW_DEAL {
 			return;
 		}
 		// A person's own list is theirs to offer from.
 		if self.person(cx) && !ours {
 			return;
 		}
-		let first = if ours { f.first_ours } else { f.first_theirs };
+		let first = if ours {
+			form.first_ours
+		} else {
+			form.first_theirs
+		};
 		let line = self.line_height(cx);
 		let mut row = checked_div(self.y - 0xe4, line, FUNCTION) + first;
 		for k in 0..DiplomacyWindow::CATEGORY_COUNT as usize {
@@ -894,13 +902,13 @@ impl Click {
 			return;
 		}
 		self.form_mut(cx).expanded[k] = 0;
-		let n = self.rows(cx, true);
-		if self.form(cx).first_ours > n {
-			self.form_mut(cx).first_ours = n - 1;
+		let rows = self.rows(cx, true);
+		if self.form(cx).first_ours > rows {
+			self.form_mut(cx).first_ours = rows - 1;
 		}
-		let n = self.rows(cx, false);
-		if self.form(cx).first_theirs > n {
-			self.form_mut(cx).first_theirs = n - 1;
+		let rows = self.rows(cx, false);
+		if self.form(cx).first_theirs > rows {
+			self.form_mut(cx).first_theirs = rows - 1;
 		}
 	}
 
@@ -1236,9 +1244,11 @@ impl Click {
 		ours_head: OfferNodeRef,
 	) {
 		let (me, other) = (self.me(cx), self.other(cx));
-		let (m, o) = (me as u32 as usize, other as u32 as usize);
-		let theirs_items = cx.gs.players[o].active_deals[m].nodes[theirs_head].item[1];
-		let ours_head_item = cx.gs.players[m].active_deals[o].nodes[ours_head].item;
+		let (my_index, other_index) = (me as u32 as usize, other as u32 as usize);
+		let theirs_items =
+			cx.gs.players[other_index].active_deals[my_index].nodes[theirs_head].item[1];
+		let ours_head_item =
+			cx.gs.players[my_index].active_deals[other_index].nodes[ours_head].item;
 		let ours_items = ours_head_item[1];
 		if ours_head_item[2] > cx.gs.game.turn {
 			return;
@@ -1248,11 +1258,12 @@ impl Click {
 		}
 		let mut at = theirs_head;
 		for _ in 0..theirs_items {
-			let Some(node) = cx.gs.players[o].active_deals[m].nodes[at].next else {
+			let Some(node) = cx.gs.players[other_index].active_deals[my_index].nodes[at].next
+			else {
 				break;
 			};
 			at = node;
-			let item = cx.gs.players[o].active_deals[m].nodes[node].item;
+			let item = cx.gs.players[other_index].active_deals[my_index].nodes[node].item;
 			if item[0] != DiplomacyWindow::TREATIES || item[1] != 0 {
 				continue;
 			}
@@ -1276,14 +1287,14 @@ impl Click {
 			crate::net::senders::send_cancel_peace(cx, me, other);
 			return;
 		}
-		let mut theirs_item = cx.gs.players[o].active_deals[m].delete(theirs_head);
-		let mut ours_item = cx.gs.players[m].active_deals[o].delete(ours_head);
+		let mut theirs_item = cx.gs.players[other_index].active_deals[my_index].delete(theirs_head);
+		let mut ours_item = cx.gs.players[my_index].active_deals[other_index].delete(ours_head);
 		self.clear_table(cx);
 		for _ in 0..theirs_items {
 			let Some(node) = theirs_item else {
 				break;
 			};
-			let item = cx.gs.players[o].active_deals[m].nodes[node].item;
+			let item = cx.gs.players[other_index].active_deals[my_index].nodes[node].item;
 			self.end_item(cx, item, me, other);
 			// A person's items stay in its deals, and each pass ends the same
 			// one.
@@ -1292,13 +1303,13 @@ impl Click {
 			}
 			self.offers(cx, Side::Theirs)
 				.insert_at_end(item[0], item[1], item[2]);
-			theirs_item = cx.gs.players[o].active_deals[m].delete(node);
+			theirs_item = cx.gs.players[other_index].active_deals[my_index].delete(node);
 		}
 		for _ in 0..ours_items {
 			let Some(node) = ours_item else {
 				break;
 			};
-			let item = cx.gs.players[m].active_deals[o].nodes[node].item;
+			let item = cx.gs.players[my_index].active_deals[other_index].nodes[node].item;
 			self.end_item(cx, item, other, me);
 			self.offers(cx, Side::Ours)
 				.insert_at_end(item[0], item[1], item[2]);
@@ -1319,14 +1330,16 @@ impl Click {
 		}
 		frame_popup(cx, |cx, deals_popup| {
 			let (me, other) = (self.me(cx), self.other(cx));
-			let (m, o) = (me as u32 as usize, other as u32 as usize);
+			let (my_index, other_index) = (me as u32 as usize, other as u32 as usize);
 			let line = self.line_height(cx);
 			let mut row = checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_deal;
-			let mut theirs_head = cx.gs.players[o].active_deals[m].head;
-			let mut ours_head = cx.gs.players[m].active_deals[o].head;
+			let mut theirs_head = cx.gs.players[other_index].active_deals[my_index].head;
+			let mut ours_head = cx.gs.players[my_index].active_deals[other_index].head;
 			while let (Some(theirs), Some(ours)) = (theirs_head, ours_head) {
-				let theirs_items = cx.gs.players[o].active_deals[m].nodes[theirs].item[1];
-				let ours_items = cx.gs.players[m].active_deals[o].nodes[ours].item[1];
+				let theirs_items =
+					cx.gs.players[other_index].active_deals[my_index].nodes[theirs].item[1];
+				let ours_items =
+					cx.gs.players[my_index].active_deals[other_index].nodes[ours].item[1];
 				let deal_rows = theirs_items.max(ours_items);
 				if row < deal_rows {
 					self.renegotiate(cx, deals_popup, theirs, ours);
@@ -1335,7 +1348,7 @@ impl Click {
 				row -= deal_rows;
 				let screen = self.me(cx);
 				for _ in 0..(theirs_items as u32).wrapping_add(1) as i32 {
-					theirs_head = cx.gs.players[o].next_deal_node(screen, theirs_head);
+					theirs_head = cx.gs.players[other_index].next_deal_node(screen, theirs_head);
 				}
 				let s = screen as u32 as usize;
 				for _ in 0..(ours_items as u32).wrapping_add(1) as i32 {
@@ -1348,16 +1361,16 @@ impl Click {
 	/// The rows of all the deals in force.
 	fn deals_rows(&self, cx: &mut UiCx<'_>) -> i32 {
 		let (other, screen) = (self.other(cx), self.me(cx));
-		let (o, s) = (other as u32 as usize, screen as u32 as usize);
+		let (other_index, s) = (other as u32 as usize, screen as u32 as usize);
 		let mut total = 0;
-		let mut theirs_head = cx.gs.players[o].first_deal_node(screen);
+		let mut theirs_head = cx.gs.players[other_index].first_deal_node(screen);
 		let mut ours_head = cx.gs.players[s].first_deal_node(other);
 		while let (Some(theirs), Some(ours)) = (theirs_head, ours_head) {
-			let theirs_items = cx.gs.players[o].active_deals[s].nodes[theirs].item[1];
-			let ours_items = cx.gs.players[s].active_deals[o].nodes[ours].item[1];
+			let theirs_items = cx.gs.players[other_index].active_deals[s].nodes[theirs].item[1];
+			let ours_items = cx.gs.players[s].active_deals[other_index].nodes[ours].item[1];
 			total += theirs_items.max(ours_items);
 			for _ in 0..(theirs_items as u32).wrapping_add(1) as i32 {
-				theirs_head = cx.gs.players[o].next_deal_node(screen, theirs_head);
+				theirs_head = cx.gs.players[other_index].next_deal_node(screen, theirs_head);
 			}
 			for _ in 0..(ours_items as u32).wrapping_add(1) as i32 {
 				ours_head = cx.gs.players[s].next_deal_node(other, ours_head);
@@ -1370,8 +1383,8 @@ impl Click {
 
 	/// The table cleared.
 	fn box_clear(&self, cx: &mut UiCx<'_>) {
-		let f = self.form(cx);
-		if f.mode != 2 || f.trade_state != DiplomacyWindow::NEW_DEAL {
+		let form = self.form(cx);
+		if form.mode != 2 || form.trade_state != DiplomacyWindow::NEW_DEAL {
 			return;
 		}
 		let (me, other) = (self.me(cx), self.other(cx));
@@ -1402,16 +1415,20 @@ impl Click {
 	fn scroll_list_down(&self, cx: &mut UiCx<'_>, ours: bool) {
 		let mut below = self.rows(cx, ours);
 		let pixels = self.room(cx, 0x182, 0x193);
-		let f = self.form(cx);
-		let now = if ours { f.first_ours } else { f.first_theirs };
+		let form = self.form(cx);
+		let now = if ours {
+			form.first_ours
+		} else {
+			form.first_theirs
+		};
 		let line = self.line_height(cx);
 		below -= checked_div(pixels, line, FUNCTION);
 		if now < below {
-			let f = self.form_mut(cx);
+			let form = self.form_mut(cx);
 			if ours {
-				f.first_ours = now + 1;
+				form.first_ours = now + 1;
 			} else {
-				f.first_theirs = now + 1;
+				form.first_theirs = now + 1;
 			}
 		}
 	}
@@ -1426,10 +1443,10 @@ impl Click {
 		let shown = checked_div(0x50, line, FUNCTION);
 		let below = self.offers(cx, side).count() - shown;
 		if now < below {
-			let f = self.form_mut(cx);
+			let form = self.form_mut(cx);
 			match side {
-				Side::Theirs => f.first_their_offer = now + 1,
-				Side::Ours => f.first_our_offer = now + 1,
+				Side::Theirs => form.first_their_offer = now + 1,
+				Side::Ours => form.first_our_offer = now + 1,
 			}
 		}
 	}
@@ -1492,18 +1509,19 @@ impl Click {
 			return;
 		}
 		let screen = self.me(cx);
-		let (s, o) = (screen as u32 as usize, other as u32 as usize);
-		let in_game = |cx: &UiCx<'_>, p: i32| civ3_game::player::player::in_game(cx.gs, p);
+		let (s, other_index) = (screen as u32 as usize, other as u32 as usize);
+		let in_game =
+			|cx: &UiCx<'_>, player: i32| civ3_game::player::player::in_game(cx.gs, player);
 		cx.gs.players[s].toggle_hotseat_accepted(other);
 		if cx.gs.players[s].is_hotseat_accepted(other) != 0
-			&& cx.gs.players[o].is_hotseat_accepted(screen) != 0
+			&& cx.gs.players[other_index].is_hotseat_accepted(screen) != 0
 			&& in_game(cx, screen)
 			&& in_game(cx, other)
 		{
 			cx.gs.players[s].toggle_hotseat_accepted(other);
-			cx.gs.players[o].toggle_hotseat_accepted(screen);
+			cx.gs.players[other_index].toggle_hotseat_accepted(screen);
 			cx.gs.players[s].hotseat_offers_to(other).clear();
-			cx.gs.players[o].hotseat_offers_to(screen).clear();
+			cx.gs.players[other_index].hotseat_offers_to(screen).clear();
 			self.make_deal(cx, true);
 		}
 		self.sound(cx, 0xb);
@@ -1533,17 +1551,20 @@ impl Click {
 		match hit.id as i32 {
 			DiplomacyWindow::CLEAR_TABLE_BOX => self.box_clear(cx),
 			DiplomacyWindow::NEW_DEAL_BOX => {
-				let f = self.form(cx);
-				if f.mode == 2
-					&& f.trade_state == DiplomacyWindow::DEALS_IN_FORCE
+				let form = self.form(cx);
+				if form.mode == 2
+					&& form.trade_state == DiplomacyWindow::DEALS_IN_FORCE
 					&& self.has_deals(cx)
 				{
 					self.form_mut(cx).trade_state = DiplomacyWindow::NEW_DEAL;
 				}
 			}
 			DiplomacyWindow::ACTIVE_DEALS_BOX => {
-				let f = self.form(cx);
-				if f.mode == 2 && f.trade_state == DiplomacyWindow::NEW_DEAL && self.has_deals(cx) {
+				let form = self.form(cx);
+				if form.mode == 2
+					&& form.trade_state == DiplomacyWindow::NEW_DEAL
+					&& self.has_deals(cx)
+				{
 					self.form_mut(cx).trade_state = DiplomacyWindow::DEALS_IN_FORCE;
 				}
 			}
@@ -1571,13 +1592,13 @@ impl Click {
 			}
 			DiplomacyWindow::THEIR_OFFERS_DOWN_BOX => self.scroll_offers_down(cx, Side::Theirs),
 			DiplomacyWindow::OUR_OFFERS_UP_BOX => {
-				let f = self.form_mut(cx);
-				if f.trade_state == DiplomacyWindow::NEW_DEAL {
-					if f.first_our_offer > 0 {
-						f.first_our_offer -= 1;
+				let form = self.form_mut(cx);
+				if form.trade_state == DiplomacyWindow::NEW_DEAL {
+					if form.first_our_offer > 0 {
+						form.first_our_offer -= 1;
 					}
-				} else if f.first_deal > 0 {
-					f.first_deal -= 1;
+				} else if form.first_deal > 0 {
+					form.first_deal -= 1;
 				}
 			}
 			DiplomacyWindow::OUR_OFFERS_DOWN_BOX => {
@@ -1646,9 +1667,9 @@ impl Click {
 			.wrapping_add(height.wrapping_mul(3))
 			.wrapping_sub(0x280);
 		let chosen = checked_div(from_top as i32, height.wrapping_add(2) as i32, FUNCTION);
-		let f = self.form_mut(cx);
-		f.hovered_expression = chosen;
-		f.expression = chosen;
+		let form = self.form_mut(cx);
+		form.hovered_expression = chosen;
+		form.expression = chosen;
 		let (screen, other) = (self.me(cx), self.other(cx));
 		crate::net::senders::send_diplo_adjust_mood(cx, screen, other, chosen);
 	}

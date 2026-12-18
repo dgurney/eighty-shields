@@ -20,8 +20,8 @@ const FILTER_SIZE: usize = 0x104;
 
 /// The filter's pairs, up to the empty string after them; a pattern cut
 /// off by the filter's end is empty.
-fn filters(d: &FileBox) -> Vec<Filter> {
-	let mut strings = d.filter.data().split(|&c| c == 0);
+fn filters(file_box: &FileBox) -> Vec<Filter> {
+	let mut strings = file_box.filter.data().split(|&c| c == 0);
 	let mut out = Vec::new();
 	while let Some(description) = strings.next().filter(|s| !s.is_empty()) {
 		let patterns = strings.next().unwrap_or_default();
@@ -33,37 +33,37 @@ fn filters(d: &FileBox) -> Vec<Filter> {
 	out
 }
 
-fn choose(d: &mut FileBox, kind: Kind, name: bool) -> Option<Vec<u8>> {
+fn choose(file_box: &mut FileBox, kind: Kind, name: bool) -> Option<Vec<u8>> {
 	// A name to start at is the file's too.
-	if !d.title.is_empty() {
-		let title = d.title.view().to_vec();
+	if !file_box.title.is_empty() {
+		let title = file_box.title.view().to_vec();
 		// A title of all 0x104 bytes (set_title allows one) fills `file`, and
 		// strcpy's NUL lands on the title's first byte.
 		if title.len() == 0x104 {
-			d.file.assign_n(&title, title.len());
-			d.title.data_mut()[0] = 0;
+			file_box.file.assign_n(&title, title.len());
+			file_box.title.data_mut()[0] = 0;
 		} else {
-			d.file.assign(&title);
+			file_box.file.assign(&title);
 		}
 	}
 	let chosen = dialog::choose(&Request {
 		kind,
-		filters: filters(d),
-		file: d.file.view().to_vec(),
-		folder: d.folder.view().to_vec(),
-		extension: d.extension.view().to_vec(),
+		filters: filters(file_box),
+		file: file_box.file.view().to_vec(),
+		folder: file_box.folder.view().to_vec(),
+		extension: file_box.extension.view().to_vec(),
 	})?;
 	// At most MAX_PATH bytes with the NUL, as the dialog gives, so both fit.
-	d.file.assign(&chosen);
+	file_box.file.assign(&chosen);
 	let name_at = chosen
 		.iter()
 		.rposition(|&c| matches!(c, b'\\' | b'/'))
 		.map_or(0, |slash| slash + 1);
-	d.title.assign(&chosen[name_at..]);
+	file_box.title.assign(&chosen[name_at..]);
 	Some(if name {
-		d.title.view().to_vec()
+		file_box.title.view().to_vec()
 	} else {
-		d.file.view().to_vec()
+		file_box.file.view().to_vec()
 	})
 }
 

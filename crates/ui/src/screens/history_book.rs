@@ -137,8 +137,8 @@ fn rank_page(
 ) {
 	let mut ranking = Vec::new();
 	for k in 1..Leader::COUNT as i32 {
-		let p = &cx.gs.players[k as usize];
-		if cx.gs.game.active_players & 1u32 << (p.id as u32 & 31) == 0 {
+		let leader = &cx.gs.players[k as usize];
+		if cx.gs.game.active_players & 1u32 << (leader.id as u32 & 31) == 0 {
 			continue;
 		}
 		let value = value_of(cx, k);
@@ -334,8 +334,8 @@ impl GreatBooksPopup {
 	/// (Leader::power_rank), by techs known, by happiness and by cities.
 	pub fn rank_wealth(cx: &mut UiCx<'_>, id: WindowId, lines: &mut [Option<Vec<u8>>; 8]) {
 		rank_page(cx, id, lines, |cx, k| {
-			let p = &cx.gs.players[k as usize];
-			(p.gold_rest as u32).wrapping_add(p.gold_key as u32) as i32
+			let leader = &cx.gs.players[k as usize];
+			(leader.gold_rest as u32).wrapping_add(leader.gold_key as u32) as i32
 		});
 	}
 

@@ -33,13 +33,13 @@ use civ3_ui::victory_status::HistographView;
 use crate::harness::{Harness, Record, TestEntry, UiHarness, rule_test};
 
 /// A point's row inside a list part: the middle of shown row `k`.
-fn part_row_y(p: &ListBoxBase, k: i32) -> i32 {
-	p.top_margin + k * (p.row_height + p.gap) + p.row_height / 2
+fn part_row_y(list: &ListBoxBase, k: i32) -> i32 {
+	list.top_margin + k * (list.row_height + list.gap) + list.row_height / 2
 }
 
 /// A point inside a list part's rows, by its margin.
-fn part_row_x(p: &ListBoxBase) -> i32 {
-	p.margin + 4
+fn part_row_x(list: &ListBoxBase) -> i32 {
+	list.margin + 4
 }
 
 fn fixture_name(save: &str) -> &str {
@@ -91,11 +91,11 @@ fn test_capital_landmass(h: &mut Harness) {
 /// Main menu item 6 shows the campaign screen; its paint looks up the next
 /// campaign's file into next_path (campaign_screen_find_next), and Next
 /// leads to CampaignRecordWindow::chosen (0x00550479), which opens that file.
-fn test_campaign_chosen(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_campaign_chosen(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	// The screen, a zero-filled object of the frame.
 	let screen = {
-		let mut cx = h.ui_cx();
+		let mut cx = harness.ui_cx();
 		let screen = cx.ui.windows.make::<CampaignRecordWindow>(cx.es).id;
 		CampaignRecordWindow::construct(&mut cx, screen);
 		screen
@@ -103,23 +103,25 @@ fn test_campaign_chosen(h: &mut Harness) {
 	civ3_game::testing::isolate_scenario_folder(b"Conquests");
 	let file = br"Conquests\Rule Campaign.biq";
 	assert!(civ3_game::scenario::Scenario::write_file(
-		&mut h.gs, file, [0; 5]
+		&mut harness.gs,
+		file,
+		[0; 5]
 	));
 	assert!(CampaignRecordWindow::find_next(
-		&mut h.ui_cx(),
+		&mut harness.ui_cx(),
 		screen,
 		b"Rule Campaign"
 	));
-	let present = CampaignRecordWindow::chosen(&mut h.ui_cx(), screen);
+	let present = CampaignRecordWindow::chosen(&mut harness.ui_cx(), screen);
 	assert!(civ3_io::vfs::remove(file));
-	let removed = CampaignRecordWindow::chosen(&mut h.ui_cx(), screen);
-	h.check(
+	let removed = CampaignRecordWindow::chosen(&mut harness.ui_cx(), screen);
+	harness.check(
 		"file_removed_after_lookup",
 		Record::new()
 			.add("present", present)
 			.add("removed", removed),
 	);
-	let mut cx = h.ui_cx();
+	let mut cx = harness.ui_cx();
 	CampaignRecordWindow::destruct(&mut cx, screen);
 	cx.ui.windows.free(cx.es, screen);
 }
@@ -127,9 +129,9 @@ fn test_campaign_chosen(h: &mut Harness) {
 /// The GameSpy connecting window, set up and opened as
 /// GameSpyWindow::show does before its modal run (0x0053a490),
 /// then given a key (slot 0x8c) or a button press (slot 0xd4).
-fn test_gamespy_connecting(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let window = h.ui.game_spy_window.id;
+fn test_gamespy_connecting(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let window = harness.ui.game_spy_window.id;
 	let show = |h: &mut Harness| {
 		let mut cx = h.ui_cx();
 		GameSpyWindow::initialize(&mut cx, window);
@@ -149,24 +151,24 @@ fn test_gamespy_connecting(h: &mut Harness) {
 		("return", 0x0d),
 		("letter_a", i32::from(b'a')),
 	] {
-		show(h);
-		let result = GameSpyWindow::on_key(&mut h.ui_cx(), window, key);
-		let r = record(h).add("result", result);
-		h.check(name, r);
-		dispatch::hide(&mut h.ui_cx(), window);
+		show(harness);
+		let result = GameSpyWindow::on_key(&mut harness.ui_cx(), window, key);
+		let player_record = record(harness).add("result", result);
+		harness.check(name, player_record);
+		dispatch::hide(&mut harness.ui_cx(), window);
 	}
 	// The window's one button is its cancel button, id 0
 	// (Button::create_button in GameSpyWindow::initialize, 0x0053a2a0).
-	show(h);
-	GameSpyWindow::on_button(&mut h.ui_cx(), window, 0);
-	let r = record(h);
-	h.check_in(
+	show(harness);
+	GameSpyWindow::on_button(&mut harness.ui_cx(), window, 0);
+	let player_record = record(harness);
+	harness.check_in(
 		"gamespy_connecting_on_button",
 		"0x0053a760",
 		"cancel_button",
-		r,
+		player_record,
 	);
-	dispatch::hide(&mut h.ui_cx(), window);
+	dispatch::hide(&mut harness.ui_cx(), window);
 }
 
 /// The scenario screen's list keeps the base ListBox table (0x006718e8;
@@ -223,17 +225,17 @@ impl ScenarioList {
 		part_row_x(self.part(h))
 	}
 
-	fn record(&self, h: &mut Harness) -> Record {
-		let p = self.part(h);
+	fn record(&self, harness: &mut Harness) -> Record {
+		let p = self.part(harness);
 		let (rows, selected, hovered) = (p.rows.list.count, p.selected, p.hovered_row);
-		let top = h.ui.windows.part::<ListBox>(self.list).top;
-		let notice = h.ui.list_box_notice;
-		let s = h.ui.windows.part::<ScenarioScreen>(self.screen);
+		let top = harness.ui.windows.part::<ListBox>(self.list).top;
+		let notice = harness.ui.list_box_notice;
+		let screen = harness.ui.windows.part::<ScenarioScreen>(self.screen);
 		// OK clears the preview data but keeps the file chosen by the player.
 		let matches_selection =
-			s.path.view() == format!(r"Scenarios\Map {selected:02}.biq").as_bytes();
-		let previewed = s.previewed;
-		let shown = Window::shown(&mut h.ui_cx(), self.screen);
+			screen.path.view() == format!(r"Scenarios\Map {selected:02}.biq").as_bytes();
+		let previewed = screen.previewed;
+		let shown = Window::shown(&mut harness.ui_cx(), self.screen);
 		Record::new()
 			.add("rows", rows)
 			.add("top", top)
@@ -243,100 +245,105 @@ impl ScenarioList {
 			.add("matches_selection", matches_selection)
 			.add(
 				"title",
-				std::str::from_utf8(h.gs.scenario.version.title.view()).unwrap(),
+				std::str::from_utf8(harness.gs.scenario.version.title.view()).unwrap(),
 			)
 			.add("previewed", previewed)
 			.add("shown", shown)
 	}
 }
 
-fn test_scenario_list_input(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_scenario_list_input(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	civ3_game::testing::isolate_scenario_folders();
 	const ROWS: i32 = 24;
 	for row in 0..ROWS {
 		let title = format!("Map {row:02}");
 		let path = format!(r"Scenarios\{title}.biq");
-		civ3_game::testing::write_scenario_map(&mut h.gs, path.as_bytes(), title.as_bytes());
+		civ3_game::testing::write_scenario_map(&mut harness.gs, path.as_bytes(), title.as_bytes());
 	}
 	{
-		let s = ScenarioList::new(h);
-		let shown = h.ui.windows.part::<ListBox>(s.list).shown;
-		h.require(
-			s.part(h).rows.list.count > shown,
+		let s = ScenarioList::new(harness);
+		let shown = harness.ui.windows.part::<ListBox>(s.list).shown;
+		harness.require(
+			s.part(harness).rows.list.count > shown,
 			"The Scenarios folders list more files than the list shows",
 		);
-		let r = s.record(h);
-		h.check("opened", r);
+		let record = s.record(harness);
+		harness.check("opened", record);
 		let wheel = |h: &mut Harness, delta: i32| {
 			let (x, y) = (s.row_x(h), s.row_y(h, 0));
 			list_box_input_wheel(&mut h.ui_cx(), s.list, delta, x, y);
 		};
-		wheel(h, 120);
-		let r = s.record(h);
-		h.check("wheel_up_at_top", r);
-		wheel(h, -120);
-		let r = s.record(h);
-		h.check("wheel_down", r);
+		wheel(harness, 120);
+		let record = s.record(harness);
+		harness.check("wheel_up_at_top", record);
+		wheel(harness, -120);
+		let record = s.record(harness);
+		harness.check("wheel_down", record);
 		for _ in 0..=ROWS {
-			wheel(h, -120);
+			wheel(harness, -120);
 		}
-		let r = s.record(h);
-		h.check("wheel_down_to_end", r);
-		wheel(h, 120);
-		let r = s.record(h);
-		h.check("wheel_up", r);
+		let record = s.record(harness);
+		harness.check("wheel_down_to_end", record);
+		wheel(harness, 120);
+		let record = s.record(harness);
+		harness.check("wheel_up", record);
 		for _ in 0..=ROWS {
-			wheel(h, 120);
+			wheel(harness, 120);
 		}
-		let r = s.record(h);
-		h.check("wheel_up_to_top", r);
-		s.end(h);
+		let record = s.record(harness);
+		harness.check("wheel_up_to_top", record);
+		s.end(harness);
 	}
 	// A right press selects the row under it, as a left one does, with
 	// the notice set while it runs; the list tells its parent, whose OK
 	// closes the screen (ScenarioScreen::button). The window's dispatch
 	// reads no result of slot 0x84 (0x00605dfc) or 0x9c (0x006059ec).
 	{
-		let s = ScenarioList::new(h);
-		let (x, y) = (s.row_x(h), s.row_y(h, 2));
-		list_box_right_down(&mut h.ui_cx(), s.list, x, y);
-		let r = s.record(h);
-		h.check_in("list_box_right_down", "0x00619090", "right_press_row_2", r);
-		s.end(h);
+		let s = ScenarioList::new(harness);
+		let (x, y) = (s.row_x(harness), s.row_y(harness, 2));
+		list_box_right_down(&mut harness.ui_cx(), s.list, x, y);
+		let record = s.record(harness);
+		harness.check_in(
+			"list_box_right_down",
+			"0x00619090",
+			"right_press_row_2",
+			record,
+		);
+		s.end(harness);
 	}
 	{
-		let s = ScenarioList::new(h);
-		let (x, y) = (s.row_x(h), s.part(h).top_margin - 1);
-		list_box_right_down(&mut h.ui_cx(), s.list, x, y);
-		let r = s.record(h);
-		h.check_in(
+		let s = ScenarioList::new(harness);
+		let (x, y) = (s.row_x(harness), s.part(harness).top_margin - 1);
+		list_box_right_down(&mut harness.ui_cx(), s.list, x, y);
+		let record = s.record(harness);
+		harness.check_in(
 			"list_box_right_down",
 			"0x00619090",
 			"right_press_above_rows",
-			r,
+			record,
 		);
-		s.end(h);
+		s.end(harness);
 	}
 	// A right double click chooses the row, as a left one does.
 	{
-		let s = ScenarioList::new(h);
-		let (x, y) = (s.row_x(h), s.row_y(h, 1));
-		list_box_right_double_click(&mut h.ui_cx(), s.list, x, y);
-		let chosen = s.record(h);
-		h.check_in(
+		let s = ScenarioList::new(harness);
+		let (x, y) = (s.row_x(harness), s.row_y(harness, 1));
+		list_box_right_double_click(&mut harness.ui_cx(), s.list, x, y);
+		let chosen = s.record(harness);
+		harness.check_in(
 			"list_box_right_double_click",
 			"0x006190c0",
 			"right_double_click_row_1",
 			chosen.clone(),
 		);
-		h.check_in(
+		harness.check_in(
 			"list_box_notify_left_double_click",
 			"0x006187a0",
 			"list_box_right_double_click",
 			chosen,
 		);
-		s.end(h);
+		s.end(harness);
 	}
 }
 
@@ -351,30 +358,30 @@ struct VictoryPages {
 }
 
 impl VictoryPages {
-	fn new(h: &mut Harness) -> Self {
-		let screen = h.ui.histograph_view.id;
-		let picker = h.ui.windows.part::<HistographView>(screen).pickers[0].picker;
-		let drop = h.ui.windows.pickers[picker].picker.list_box.id;
-		HistographView::init(&mut h.ui_cx(), screen, false);
-		let (first, last) = (h.gs.history.first, h.gs.history.last);
-		h.require(
+	fn new(harness: &mut Harness) -> Self {
+		let screen = harness.ui.histograph_view.id;
+		let picker = harness.ui.windows.part::<HistographView>(screen).pickers[0].picker;
+		let drop = harness.ui.windows.pickers[picker].picker.list_box.id;
+		HistographView::init(&mut harness.ui_cx(), screen, false);
+		let (first, last) = (harness.gs.history.first, harness.gs.history.last);
+		harness.require(
 			first.is_some() && last.is_some(),
 			"The saved game has a history range",
 		);
 		let (from, to) = (
-			h.gs.history.turns[first.unwrap()].turn,
-			h.gs.history.turns[last.unwrap()].turn,
+			harness.gs.history.turns[first.unwrap()].turn,
+			harness.gs.history.turns[last.unwrap()].turn,
 		);
-		let v = h.ui.windows.part_mut::<HistographView>(screen);
+		let v = harness.ui.windows.part_mut::<HistographView>(screen);
 		v.range_from = from;
 		v.range_to = to;
-		let mut cx = h.ui_cx();
+		let mut cx = harness.ui_cx();
 		window_show(&mut cx, screen, 0);
 		HistographView::on_redraw(&mut cx, screen);
 		let field = cx.ui.windows.pickers[picker].picker.top_bar.id;
 		ComboBoxTopBar::toggle(&mut cx, field);
 		let shown = Window::shown(&mut cx, drop) != 0;
-		h.require(shown, "The pages' drop list is open");
+		harness.require(shown, "The pages' drop list is open");
 		VictoryPages {
 			screen,
 			picker,
@@ -422,77 +429,82 @@ impl VictoryPages {
 	}
 }
 
-fn test_drop_list_input(h: &mut Harness) {
-	h.load_save("saves/middle_ages_histograph.SAV");
+fn test_drop_list_input(harness: &mut Harness) {
+	harness.load_save("saves/middle_ages_histograph.SAV");
 	{
-		let v = VictoryPages::new(h);
+		let v = VictoryPages::new(harness);
 		// Its four pages fit the list, which has no scroll bar
 		// (ListBox::scrolls_down unset), so the wheel moves nothing.
-		let shown = h.ui.windows.part::<ListBox>(v.drop).shown;
-		h.require(
-			shown == v.part(h).rows.list.count,
+		let shown = harness.ui.windows.part::<ListBox>(v.drop).shown;
+		harness.require(
+			shown == v.part(harness).rows.list.count,
 			"The pages' list shows every page",
 		);
-		let r = v.record(h);
-		h.check("opened", r);
-		let (x, y) = (v.row_x(h), v.row_y(h, 0));
-		drop_list_input_wheel(&mut h.ui_cx(), v.drop, -120, x, y);
-		let r = v.record(h);
-		h.check("wheel_down_without_scroll_bar", r);
-		drop_list_input_wheel(&mut h.ui_cx(), v.drop, 120, x, y);
-		let r = v.record(h);
-		h.check("wheel_up_without_scroll_bar", r);
+		let record = v.record(harness);
+		harness.check("opened", record);
+		let (x, y) = (v.row_x(harness), v.row_y(harness, 0));
+		drop_list_input_wheel(&mut harness.ui_cx(), v.drop, -120, x, y);
+		let record = v.record(harness);
+		harness.check("wheel_down_without_scroll_bar", record);
+		drop_list_input_wheel(&mut harness.ui_cx(), v.drop, 120, x, y);
+		let record = v.record(harness);
+		harness.check("wheel_up_without_scroll_bar", record);
 		// A right press selects the row under it.
-		let y = v.row_y(h, 2);
-		drop_list_right_down(&mut h.ui_cx(), v.drop, x, y);
-		let r = v.record(h);
-		h.check_in("drop_list_right_down", "0x006222d0", "right_press_row_2", r);
-		let y = v.part(h).top_margin - 1;
-		drop_list_right_down(&mut h.ui_cx(), v.drop, x, y);
-		let r = v.record(h);
-		h.check_in(
+		let y = v.row_y(harness, 2);
+		drop_list_right_down(&mut harness.ui_cx(), v.drop, x, y);
+		let record = v.record(harness);
+		harness.check_in(
+			"drop_list_right_down",
+			"0x006222d0",
+			"right_press_row_2",
+			record,
+		);
+		let y = v.part(harness).top_margin - 1;
+		drop_list_right_down(&mut harness.ui_cx(), v.drop, x, y);
+		let record = v.record(harness);
+		harness.check_in(
 			"drop_list_right_down",
 			"0x006222d0",
 			"right_press_above_rows",
-			r,
+			record,
 		);
-		v.end(h);
+		v.end(harness);
 	}
 	// A double click on an item the press selected chooses it: the list
 	// closed, then the list's choice told its parent (list_box_chosen).
 	{
-		let v = VictoryPages::new(h);
-		let (x, y) = (v.row_x(h), v.row_y(h, 3));
-		drop_list_left_button_down(&mut h.ui_cx(), v.drop, x, y);
-		drop_list_left_double_click(&mut h.ui_cx(), v.drop, x, y);
-		let chosen = v.record(h);
-		h.check_in(
+		let v = VictoryPages::new(harness);
+		let (x, y) = (v.row_x(harness), v.row_y(harness, 3));
+		drop_list_left_button_down(&mut harness.ui_cx(), v.drop, x, y);
+		drop_list_left_double_click(&mut harness.ui_cx(), v.drop, x, y);
+		let chosen = v.record(harness);
+		harness.check_in(
 			"drop_list_left_double_click",
 			"0x006222f0",
 			"double_click_row_3",
 			chosen.clone(),
 		);
-		h.check_in(
+		harness.check_in(
 			"drop_list_chosen",
 			"0x00621ea0",
 			"double_click_row_3",
 			chosen,
 		);
-		v.end(h);
+		v.end(harness);
 	}
 	{
-		let v = VictoryPages::new(h);
-		let (x, y) = (v.row_x(h), v.row_y(h, 1));
-		drop_list_right_down(&mut h.ui_cx(), v.drop, x, y);
-		drop_list_right_double_click(&mut h.ui_cx(), v.drop, x, y);
-		let r = v.record(h);
-		h.check_in(
+		let v = VictoryPages::new(harness);
+		let (x, y) = (v.row_x(harness), v.row_y(harness, 1));
+		drop_list_right_down(&mut harness.ui_cx(), v.drop, x, y);
+		drop_list_right_double_click(&mut harness.ui_cx(), v.drop, x, y);
+		let record = v.record(harness);
+		harness.check_in(
 			"drop_list_right_double_click",
 			"0x00622300",
 			"right_double_click_row_1",
-			r,
+			record,
 		);
-		v.end(h);
+		v.end(harness);
 	}
 }
 
@@ -545,17 +557,17 @@ impl NetworkMeeting {
 
 	fn record(&self, h: &Harness) -> Record {
 		let f = self.f(h);
-		let mut r = Record::new().add("me", self.me).add("other", self.other);
+		let mut record = Record::new().add("me", self.me).add("other", self.other);
 		let at = self.other as usize;
 		for (name, list) in [("theirs", &f.their_offers[at]), ("ours", &f.our_offers[at])] {
-			r = r
+			record = record
 				.add(&format!("{name}_count"), list.count)
 				.add(name, items(list));
 		}
 		for (k, (ours, theirs)) in f.our_counts.iter().zip(&f.their_counts).enumerate() {
-			r = r.add(&format!("counts_{k}"), format!("{ours}/{theirs}"));
+			record = record.add(&format!("counts_{k}"), format!("{ours}/{theirs}"));
 		}
-		r
+		record
 	}
 }
 
@@ -595,47 +607,52 @@ fn meeting_other(h: &mut Harness) -> i32 {
 /// At peace (signed through player_make_peace): gold from both people and
 /// a technology only the screen player has, then `act`. The table is set up
 /// anew for each message.
-fn at_peace(h: &mut Harness, act: impl FnOnce(&mut Harness, &NetworkMeeting, i32)) {
-	let other = meeting_other(h);
-	let me = h.ui.screen_player();
-	Leader::make_peace(&mut h.cx(), me, other);
-	let m = NetworkMeeting::new(h, other);
-	let techs = m.f(h).items[DiplomacyWindow::TECHNOLOGIES as usize]
+fn at_peace(harness: &mut Harness, act: impl FnOnce(&mut Harness, &NetworkMeeting, i32)) {
+	let other = meeting_other(harness);
+	let me = harness.ui.screen_player();
+	Leader::make_peace(&mut harness.cx(), me, other);
+	let m = NetworkMeeting::new(harness, other);
+	let techs = m.f(harness).items[DiplomacyWindow::TECHNOLOGIES as usize]
 		.as_ref()
 		.expect("the technologies' items");
-	let tech = (0..h.gs.scenario.tech_count).find(|&t| {
+	let tech = (0..harness.gs.scenario.tech_count).find(|&t| {
 		let item = &techs[t as usize];
 		item.ours_tradable != 0 && item.theirs == 0
 	});
-	h.require(
+	harness.require(
 		tech.is_some(),
 		"The screen player has a technology to offer",
 	);
 	let tech = tech.unwrap();
-	m.put(h, m.me, DiplomacyWindow::GOLD, 0, 10);
-	m.put(h, m.me, DiplomacyWindow::TECHNOLOGIES, tech, 0);
-	m.put(h, other, DiplomacyWindow::GOLD, 0, 5);
-	act(h, &m, tech);
-	m.end(h);
+	m.put(harness, m.me, DiplomacyWindow::GOLD, 0, 10);
+	m.put(harness, m.me, DiplomacyWindow::TECHNOLOGIES, tech, 0);
+	m.put(harness, other, DiplomacyWindow::GOLD, 0, 5);
+	act(harness, &m, tech);
+	m.end(harness);
 }
 
-fn test_network_offers(h: &mut Harness) {
+fn test_network_offers(harness: &mut Harness) {
 	// At war only peace can be offered
 	// (DiplomacyWindow::rebuild_table). Peace put on the table, then
 	// taken back by the other person: a mutual offer withdrawn, which for
 	// peace ends the two parties' deals.
 	{
-		let other = meeting_other(h);
-		let m = NetworkMeeting::new(h, other);
-		h.require(
-			h.gs.players[m.me as usize].at_war[other as usize] != 0,
+		let other = meeting_other(harness);
+		let m = NetworkMeeting::new(harness, other);
+		harness.require(
+			harness.gs.players[m.me as usize].at_war[other as usize] != 0,
 			"The two are at war",
 		);
-		m.put(h, m.me, DiplomacyWindow::TREATIES, 0, 0);
-		let r = m.record(h);
-		h.check_in("diplomacy_form_receive_put", "0x0051bb60", "peace_put", r);
+		m.put(harness, m.me, DiplomacyWindow::TREATIES, 0, 0);
+		let record = m.record(harness);
+		harness.check_in(
+			"diplomacy_form_receive_put",
+			"0x0051bb60",
+			"peace_put",
+			record,
+		);
 		DiplomacyWindow::net_trade_remove(
-			&mut h.ui_cx(),
+			&mut harness.ui_cx(),
 			m.form,
 			other,
 			DiplomacyWindow::TREATIES,
@@ -643,33 +660,33 @@ fn test_network_offers(h: &mut Harness) {
 			0,
 		);
 		let r = m
-			.record(h)
-			.hex("rng", h.game_rng())
-			.hex("crt_rng", h.crt_rng());
-		h.check_in(
+			.record(harness)
+			.hex("rng", harness.game_rng())
+			.hex("crt_rng", harness.crt_rng());
+		harness.check_in(
 			"diplomacy_form_receive_withdraw",
 			"0x0051c060",
 			"other_withdraws_peace",
 			r.clone(),
 		);
-		h.check_in(
+		harness.check_in(
 			"diplomacy_form_withdraw_mutual",
 			"0x0051b930",
 			"other_withdraws_peace",
 			r,
 		);
-		m.end(h);
+		m.end(harness);
 	}
-	at_peace(h, |h, m, _| {
-		let r = m.record(h);
+	at_peace(harness, |h, m, _| {
+		let record = m.record(h);
 		h.check_in(
 			"diplomacy_form_receive_put",
 			"0x0051bb60",
 			"at_peace_table",
-			r,
+			record,
 		);
 	});
-	at_peace(h, |h, m, tech| {
+	at_peace(harness, |h, m, tech| {
 		DiplomacyWindow::net_trade_remove(
 			&mut h.ui_cx(),
 			m.form,
@@ -678,15 +695,15 @@ fn test_network_offers(h: &mut Harness) {
 			tech,
 			1,
 		);
-		let r = m.record(h);
+		let record = m.record(h);
 		h.check_in(
 			"diplomacy_form_receive_withdraw",
 			"0x0051c060",
 			"screen_player_withdraws_tech",
-			r,
+			record,
 		);
 	});
-	at_peace(h, |h, m, _| {
+	at_peace(harness, |h, m, _| {
 		DiplomacyWindow::net_trade_remove(
 			&mut h.ui_cx(),
 			m.form,
@@ -695,15 +712,15 @@ fn test_network_offers(h: &mut Harness) {
 			0,
 			0,
 		);
-		let r = m.record(h);
+		let record = m.record(h);
 		h.check_in(
 			"diplomacy_form_receive_withdraw",
 			"0x0051c060",
 			"other_withdraws_gold",
-			r,
+			record,
 		);
 	});
-	at_peace(h, |h, m, _| {
+	at_peace(harness, |h, m, _| {
 		DiplomacyWindow::net_trade_remove(
 			&mut h.ui_cx(),
 			m.form,
@@ -712,15 +729,15 @@ fn test_network_offers(h: &mut Harness) {
 			0,
 			3,
 		);
-		let r = m.record(h);
+		let record = m.record(h);
 		h.check_in(
 			"diplomacy_form_receive_withdraw",
 			"0x0051c060",
 			"index_past_the_offers",
-			r,
+			record,
 		);
 	});
-	at_peace(h, |h, m, _| {
+	at_peace(harness, |h, m, _| {
 		DiplomacyWindow::net_trade_clear_all(&mut h.ui_cx(), m.form, m.me);
 		let r = m
 			.record(h)
@@ -729,7 +746,7 @@ fn test_network_offers(h: &mut Harness) {
 			.hex("crt_rng", h.crt_rng());
 		h.check("screen_player_clears", r);
 	});
-	at_peace(h, |h, m, _| {
+	at_peace(harness, |h, m, _| {
 		DiplomacyWindow::net_trade_clear_all(&mut h.ui_cx(), m.form, m.other);
 		let r = m
 			.record(h)
@@ -743,27 +760,31 @@ fn test_network_offers(h: &mut Harness) {
 /// Kind 0x5e (mp_send_end_deals, sent by DiplomacyWindow::send_new_deal at
 /// 0x0051c3cf) arrives while a diplomacy screen is open with a table, in a
 /// meeting or not (DiplomacyWindow::start_diplomacy's argument).
-fn test_network_clear_deal(h: &mut Harness) {
+fn test_network_clear_deal(harness: &mut Harness) {
 	for (name, meeting) in [("without_meeting", 0u8), ("in_meeting", 1)] {
-		let other = meeting_other(h);
-		let me = h.ui.screen_player();
-		Leader::make_peace(&mut h.cx(), me, other);
-		let m = NetworkMeeting::new(h, other);
-		m.put(h, m.me, DiplomacyWindow::GOLD, 0, 10);
-		m.put(h, other, DiplomacyWindow::GOLD, 0, 5);
-		h.ui.windows.part_mut::<DiplomacyWindow>(m.form).meeting = meeting;
-		DiplomacyWindow::clear_deal(&mut h.ui_cx(), m.form);
-		let f = m.f(h);
+		let other = meeting_other(harness);
+		let me = harness.ui.screen_player();
+		Leader::make_peace(&mut harness.cx(), me, other);
+		let m = NetworkMeeting::new(harness, other);
+		m.put(harness, m.me, DiplomacyWindow::GOLD, 0, 10);
+		m.put(harness, other, DiplomacyWindow::GOLD, 0, 5);
+		harness
+			.ui
+			.windows
+			.part_mut::<DiplomacyWindow>(m.form)
+			.meeting = meeting;
+		DiplomacyWindow::clear_deal(&mut harness.ui_cx(), m.form);
+		let f = m.f(harness);
 		let r = m
-			.record(h)
+			.record(harness)
 			.add("meeting", f.meeting)
 			.add("their_proposal", f.their_proposal)
 			.add("first_their_offer", f.first_their_offer)
 			.add("drawn", f.drawn)
-			.hex("rng", h.game_rng())
-			.hex("crt_rng", h.crt_rng());
-		h.check(name, r);
-		m.end(h);
+			.hex("rng", harness.game_rng())
+			.hex("crt_rng", harness.crt_rng());
+		harness.check(name, r);
+		m.end(harness);
 	}
 }
 
@@ -849,15 +870,15 @@ impl CitizenMenu {
 	}
 }
 
-fn test_context_menu_right_button(h: &mut Harness) {
-	h.load_save("saves/iroquois_growth_limit.SAV");
+fn test_context_menu_right_button(harness: &mut Harness) {
+	harness.load_save("saves/iroquois_growth_limit.SAV");
 	for (name, x, row) in [("press_on_item", 10, 0), ("press_outside", -5, 0)] {
-		let m = CitizenMenu::new(h);
-		let y = m.row_y(h, row);
-		PullDown::on_right_down(&mut h.ui_cx(), m.menu, x as u32, y as u32);
-		let r = m.record(h);
-		h.check(name, r);
-		m.end(h);
+		let m = CitizenMenu::new(harness);
+		let y = m.row_y(harness, row);
+		PullDown::on_right_down(&mut harness.ui_cx(), m.menu, x as u32, y as u32);
+		let record = m.record(harness);
+		harness.check(name, record);
+		m.end(harness);
 	}
 	for (name, x, row) in [
 		("release_on_first_item", 10, 0),
@@ -865,12 +886,12 @@ fn test_context_menu_right_button(h: &mut Harness) {
 		("release_outside", -5, 0),
 		("release_below_items", 10, 5),
 	] {
-		let m = CitizenMenu::new(h);
-		let y = m.row_y(h, row);
-		PullDown::on_right_up(&mut h.ui_cx(), m.menu, x as u32, y as u32);
-		let r = m.record(h);
-		h.check_in("context_menu_right_up", "0x0061aa80", name, r);
-		m.end(h);
+		let m = CitizenMenu::new(harness);
+		let y = m.row_y(harness, row);
+		PullDown::on_right_up(&mut harness.ui_cx(), m.menu, x as u32, y as u32);
+		let record = m.record(harness);
+		harness.check_in("context_menu_right_up", "0x0061aa80", name, record);
+		m.end(harness);
 	}
 }
 
@@ -880,30 +901,39 @@ fn test_context_menu_right_button(h: &mut Harness) {
 /// of the save's player. The city screen's slots 0x108 and 0x10c, which a
 /// list's choice tells its parent, are method_noop_2 (0x004c1e80) and
 /// method_noop_1 (0x00402010) (city_management_window_vtable 0x006658b0).
-fn test_city_lists(h: &mut Harness) {
-	h.load_save("saves/iroquois_wonders.SAV");
-	let form = h.ui.city_management.id;
-	let capital = h.gs.players[1].capital;
-	let city = h.gs.city_list.object(capital);
-	h.require(city.is_some(), "The player has a capital");
+fn test_city_lists(harness: &mut Harness) {
+	harness.load_save("saves/iroquois_wonders.SAV");
+	let form = harness.ui.city_management.id;
+	let capital = harness.gs.players[1].capital;
+	let city = harness.gs.city_list.object(capital);
+	harness.require(city.is_some(), "The player has a capital");
 	// CityManagementWindow::show_city_management opens the screen's window before its first draw.
-	h.ui.windows.part_mut::<CityManagementWindow>(form).city = city;
-	dispatch::show(&mut h.ui_cx(), form, 0);
-	CityManagementWindow::show_city_improvements(&mut h.ui_cx(), form);
-	let list =
-		h.ui.windows
-			.part::<CityManagementWindow>(form)
-			.improvements_list
-			.id;
-	h.require(
-		h.ui.windows.part::<ListBoxBase>(list).rows.list.count > 1,
+	harness
+		.ui
+		.windows
+		.part_mut::<CityManagementWindow>(form)
+		.city = city;
+	dispatch::show(&mut harness.ui_cx(), form, 0);
+	CityManagementWindow::show_city_improvements(&mut harness.ui_cx(), form);
+	let list = harness
+		.ui
+		.windows
+		.part::<CityManagementWindow>(form)
+		.improvements_list
+		.id;
+	harness.require(
+		harness.ui.windows.part::<ListBoxBase>(list).rows.list.count > 1,
 		"The capital has several improvements",
 	);
 	let row_y = |h: &Harness, k: i32| part_row_y(h.ui.windows.part::<ListBoxBase>(list), k) as u32;
-	let x = part_row_x(h.ui.windows.part::<ListBoxBase>(list)) as u32;
+	let x = part_row_x(harness.ui.windows.part::<ListBoxBase>(list)) as u32;
 	let record = |h: &mut Harness| {
-		let p = h.ui.windows.part::<ListBoxBase>(list);
-		let (rows, selected, hovered) = (p.rows.list.count, p.selected, p.hovered_row);
+		let list_box = h.ui.windows.part::<ListBoxBase>(list);
+		let (rows, selected, hovered) = (
+			list_box.rows.list.count,
+			list_box.selected,
+			list_box.hovered_row,
+		);
 		let top = h.ui.windows.part::<ListBox>(list).top;
 		let notice = h.ui.list_box_notice;
 		let shown = Window::shown(&mut h.ui_cx(), list);
@@ -915,45 +945,49 @@ fn test_city_lists(h: &mut Harness) {
 			.add("notice", notice)
 			.add("shown", shown)
 	};
-	let r = record(h);
-	h.check("filled", r);
+	let player_record = record(harness);
+	harness.check("filled", player_record);
 	use civ3_ui::city::city_form_life::{
 		improvements_list_left_button_up, improvements_list_right_down,
 		tagged_list_box_left_double_click, tagged_list_box_right_double_click,
 	};
 	// A release of the left button over the list does nothing.
-	let y1 = row_y(h, 1);
-	improvements_list_left_button_up(&mut h.ui_cx(), list, x, y1);
-	let r = record(h);
-	h.check_in(
+	let y1 = row_y(harness, 1);
+	improvements_list_left_button_up(&mut harness.ui_cx(), list, x, y1);
+	let player_record = record(harness);
+	harness.check_in(
 		"improvements_list_left_button_up",
 		"0x00427090",
 		"left_release_on_row_1",
-		r,
+		player_record,
 	);
 	// A left double click chooses the row the first press selected, a right
 	// one as well with the notice set.
-	improvements_list_right_down(&mut h.ui_cx(), list, x, y1);
-	tagged_list_box_left_double_click(&mut h.ui_cx(), list, x, y1);
-	let r = record(h);
-	h.check_in(
+	improvements_list_right_down(&mut harness.ui_cx(), list, x, y1);
+	tagged_list_box_left_double_click(&mut harness.ui_cx(), list, x, y1);
+	let player_record = record(harness);
+	harness.check_in(
 		"tagged_list_box_left_double_click",
 		"0x00427010",
 		"left_double_click_row_1",
-		r,
+		player_record,
 	);
-	let y0 = row_y(h, 0);
-	tagged_list_box_right_double_click(&mut h.ui_cx(), list, x, y0);
-	let r = record(h);
-	h.check_in(
+	let y0 = row_y(harness, 0);
+	tagged_list_box_right_double_click(&mut harness.ui_cx(), list, x, y0);
+	let player_record = record(harness);
+	harness.check_in(
 		"tagged_list_box_right_double_click",
 		"0x00427020",
 		"right_double_click_row_0",
-		r,
+		player_record,
 	);
-	dispatch::hide(&mut h.ui_cx(), list);
-	dispatch::hide(&mut h.ui_cx(), form);
-	h.ui.windows.part_mut::<CityManagementWindow>(form).city = None;
+	dispatch::hide(&mut harness.ui_cx(), list);
+	dispatch::hide(&mut harness.ui_cx(), form);
+	harness
+		.ui
+		.windows
+		.part_mut::<CityManagementWindow>(form)
+		.city = None;
 }
 
 pub const TESTS: &[TestEntry] = &[

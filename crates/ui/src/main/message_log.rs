@@ -63,14 +63,14 @@ impl GameInterface {
 	/// and has no place. A line longer than its slot is cut to it, where
 	/// the original's copy runs on into the next slot.
 	pub fn add_chat(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], player: i32) {
-		let g = gui_mut(cx, id);
-		let next = g.next_message as usize;
-		g.messages[next].assign_truncated(text);
-		g.message_from[next] = player;
-		g.message_time[next] = milliseconds();
-		g.next_message += 1;
-		if g.next_message >= MESSAGES_KEPT {
-			g.next_message = 0;
+		let gui = gui_mut(cx, id);
+		let next = gui.next_message as usize;
+		gui.messages[next].assign_truncated(text);
+		gui.message_from[next] = player;
+		gui.message_time[next] = milliseconds();
+		gui.next_message += 1;
+		if gui.next_message >= MESSAGES_KEPT {
+			gui.next_message = 0;
 		}
 		dispatch::redraw(cx, id);
 	}

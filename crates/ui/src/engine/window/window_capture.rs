@@ -17,12 +17,12 @@ impl Window {
 		match requested {
 			Some(requested) => cx.ui.mouse_confines_rect = *requested,
 			None => {
-				let w = cx.ui.windows.window(id);
+				let window = cx.ui.windows.window(id);
 				let mut bounds = UiRect {
-					left: w.area_left,
-					top: w.area_top,
-					right: w.area_right,
-					bottom: w.area_bottom,
+					left: window.area_left,
+					top: window.area_top,
+					right: window.area_right,
+					bottom: window.area_bottom,
 				};
 				Window::invalidate(cx, id, &mut bounds);
 				cx.ui.mouse_confines_rect = bounds;

@@ -1477,17 +1477,17 @@ impl Editor {
 		combo: Option<Pixels>,
 		cx: &mut Context<Self>,
 	) -> Div {
-		let p = book.picker.as_ref().unwrap();
-		let field = p.field.map(|i| &book.fields[i]);
+		let picker = book.picker.as_ref().unwrap();
+		let field = picker.field.map(|i| &book.fields[i]);
 		let many = book.multiple();
 		let choices = book.matching(&self.inputs);
 		let active = self.inputs.active;
-		let current = choices.get(p.active).map(|p| p.0);
+		let current = choices.get(picker.active).map(|p| p.0);
 		let mut list = col()
 			.pr(px(14.))
 			.gap(px(2.))
 			.id("options")
-			.track_scroll(&p.scroll)
+			.track_scroll(&picker.scroll)
 			.overflow_y_scroll()
 			.min_h_0();
 		if choices.is_empty() {
@@ -1504,9 +1504,9 @@ impl Editor {
 			|f| f.preview,
 		);
 		for (i, (id, name)) in choices.into_iter().enumerate() {
-			let (selected, picture) = if let Some(items) = &p.suggestions {
+			let (selected, picture) = if let Some(items) = &picker.suggestions {
 				let item = &items[id as usize];
-				let selected = p.field.is_some_and(|index| {
+				let selected = picker.field.is_some_and(|index| {
 					self.inputs
 						.field(Field::Property(index))
 						.text
@@ -1521,13 +1521,13 @@ impl Editor {
 			} else {
 				(
 					field.map_or(
-						p.replacements.is_none() && id == book.record_id() as i32,
+						picker.replacements.is_none() && id == book.record_id() as i32,
 						|f| f.selected(id),
 					),
 					self.sample(preview, id, "", 29.),
 				)
 			};
-			let missing = p.requirement(id);
+			let missing = picker.requirement(id);
 			let item = if let Some(team) =
 				field.and_then(|f| forms::alliances::other_team(&book.fields, f, id))
 			{
@@ -1587,8 +1587,8 @@ impl Editor {
 					.min_h(px(34.))
 					.py(px(4.))
 					.gap(px(10.))
-					.focus_ring(i == p.active && active == Field::List, cx)
-					.when(i == p.active, |b| {
+					.focus_ring(i == picker.active && active == Field::List, cx)
+					.when(i == picker.active, |b| {
 						b.bg(rgb(ACTIVE)).child(selection_marker(cx))
 					})
 					.when(many, |b| b.child(properties::mark(cx, selected)))
@@ -1599,9 +1599,9 @@ impl Editor {
 					}),
 			);
 		}
-		let title = if p.field.is_none() && p.suggestions.is_some() {
+		let title = if picker.field.is_none() && picker.suggestions.is_some() {
 			"Choose a source for missing artwork".into()
-		} else if p.replacements.is_some() {
+		} else if picker.replacements.is_some() {
 			format!("Replace uses of {}", book.records[book.id].1)
 		} else {
 			field.map_or_else(|| book.topic.title().to_string(), |f| f.label.clone())
@@ -1616,7 +1616,7 @@ impl Editor {
 			.relative()
 			.min_h_0()
 			.child(list)
-			.child(scrollbar("choices-track", &p.scroll));
+			.child(scrollbar("choices-track", &picker.scroll));
 		let panel = col()
 			.bg(rgb(BG))
 			.border_1()
@@ -1711,12 +1711,13 @@ impl Editor {
 					})
 					.child(help_button(cx)),
 			)
-			.when(!p.filter.hint().is_empty(), |b| {
-				b.child(muted(p.filter.hint()).flex_none())
+			.when(!picker.filter.hint().is_empty(), |b| {
+				b.child(muted(picker.filter.hint()).flex_none())
 			})
-			.when(p.replacements.is_some() && !book.message.is_empty(), |b| {
-				b.child(div().flex_none().child(book.message.clone()))
-			})
+			.when(
+				picker.replacements.is_some() && !book.message.is_empty(),
+				|b| b.child(div().flex_none().child(book.message.clone())),
+			)
 			.child(search)
 			.child(list.h(px((height - 245.).clamp(160., 480.).min(
 				match field.map(|f| &f.control) {

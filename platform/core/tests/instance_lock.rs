@@ -133,23 +133,23 @@ fn fork(child: impl FnOnce() -> bool) -> libc::pid_t {
 
 #[cfg(unix)]
 fn contend(root: &Path) {
-	let a = std::fs::canonicalize(root.join("overlay_a")).unwrap();
-	let b = std::fs::canonicalize(root.join("overlay_b")).unwrap();
+	let overlay_a = std::fs::canonicalize(root.join("overlay_a")).unwrap();
+	let overlay_b = std::fs::canonicalize(root.join("overlay_b")).unwrap();
 	let runtime = root.join("runtime");
 
 	// Holding the lock blocks a second process on the same overlay, not on
 	// another.
-	assert!(instance_lock::acquire(NAME, &a));
+	assert!(instance_lock::acquire(NAME, &overlay_a));
 	assert!(instance_lock::descriptor() >= 0);
-	assert!(!child_can_acquire(root, &a));
-	assert!(child_can_acquire(root, &b));
+	assert!(!child_can_acquire(root, &overlay_a));
+	assert!(child_can_acquire(root, &overlay_b));
 
 	// Moving the lock in a forked child keeps the parent's lock held and
 	// locks the new overlay.
 	let moved = fork(|| {
-		instance_lock::move_to_overlay(&b);
-		let a_blocked = !child_can_acquire(root, &a);
-		let b_blocked = !child_can_acquire(root, &b);
+		instance_lock::move_to_overlay(&overlay_b);
+		let a_blocked = !child_can_acquire(root, &overlay_a);
+		let b_blocked = !child_can_acquire(root, &overlay_b);
 		instance_lock::release();
 		a_blocked && b_blocked
 	});
@@ -161,7 +161,7 @@ fn contend(root: &Path) {
 
 	instance_lock::release();
 	assert_eq!(instance_lock::descriptor(), -1);
-	assert!(child_can_acquire(root, &a));
+	assert!(child_can_acquire(root, &overlay_a));
 
 	// Killing a holder with SIGKILL releases the lock at once and, on Linux,
 	// leaves no lock file behind in XDG_RUNTIME_DIR. The holder is forked
@@ -171,7 +171,7 @@ fn contend(root: &Path) {
 	assert_eq!(unsafe { libc::pipe(ends.as_mut_ptr()) }, 0);
 	let [read_end, write_end] = ends;
 	let holder = fork(|| {
-		let held = [b'0' + u8::from(instance_lock::acquire(NAME, &a))];
+		let held = [b'0' + u8::from(instance_lock::acquire(NAME, &overlay_a))];
 		// SAFETY: writes one byte to the pipe's end, then waits to be killed.
 		unsafe {
 			libc::write(write_end, held.as_ptr().cast(), 1);
@@ -188,14 +188,14 @@ fn contend(root: &Path) {
 		libc::close(read_end);
 	}
 	assert_eq!(held, *b"1", "the holder took the lock");
-	assert!(!instance_lock::acquire(NAME, &a));
+	assert!(!instance_lock::acquire(NAME, &overlay_a));
 	// SAFETY: kills the holder this process forked.
 	assert_eq!(unsafe { libc::kill(holder, libc::SIGKILL) }, 0);
 	let status = wait(holder);
 	assert!(libc::WIFSIGNALED(status) && libc::WTERMSIG(status) == libc::SIGKILL);
 	#[cfg(target_os = "linux")]
 	assert!(is_empty(&runtime));
-	assert!(instance_lock::acquire(NAME, &a));
+	assert!(instance_lock::acquire(NAME, &overlay_a));
 	instance_lock::release();
 	assert!(is_empty(&runtime));
 }

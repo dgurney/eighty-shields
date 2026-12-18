@@ -13,12 +13,12 @@ fn file_hash(path: &Path) -> Result<String, String> {
 /// The staleness key of a single-player session for `tools/tests/golden-hashes.txt`:
 /// hashes only the session's own expanded definition and its referenced save
 /// and seed files.
-pub fn session_key(s: &Session, repo: &Path) -> Result<String, String> {
-	let mut lines = vec![format!("sp\t{}\t{}", s.name, s.hashes)];
-	for (k, v) in &s.args {
+pub fn session_key(session: &Session, repo: &Path) -> Result<String, String> {
+	let mut lines = vec![format!("sp\t{}\t{}", session.name, session.hashes)];
+	for (k, v) in &session.args {
 		lines.push(format!("arg\t{k}={v}"));
 	}
-	for f in [&s.save, &s.seed].into_iter().flatten() {
+	for f in [&session.save, &session.seed].into_iter().flatten() {
 		lines.push(format!("file\t{f}\t{}", file_hash(&repo.join(f))?));
 	}
 	Ok(sha256(lines.join("\n").as_bytes()))

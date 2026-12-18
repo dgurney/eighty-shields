@@ -52,10 +52,10 @@ fn oldest_end(gs: &GameState) -> usize {
 }
 
 fn read_unit_record(gs: &mut GameState, unit: UnitRef, range: &SavedRange, bytes: &[u8]) -> u32 {
-	let u = &mut gs.units[unit];
-	let mut io = u.io;
-	let n = read_record_at(&mut io, place_of(unit), &mut *u, range, bytes);
-	u.io = io;
+	let unit_data = &mut gs.units[unit];
+	let mut io = unit_data.io;
+	let n = read_record_at(&mut io, place_of(unit), &mut *unit_data, range, bytes);
+	unit_data.io = io;
 	n
 }
 
@@ -85,7 +85,7 @@ impl Unit {
 	pub fn new_base(es: &mut EngineState, unit: UnitRef) -> Self {
 		// Of the base's own fields, those not set here it sets to 0, as
 		// Default leaves them.
-		let mut u = Unit {
+		let mut unit_ref = Unit {
 			io: DataIOBase::new(),
 			item_vtable: UNIT_BASE_ITEM_VTABLE,
 			protectors: IdList::new(),
@@ -104,31 +104,31 @@ impl Unit {
 			record_version: Unit::CURRENT_RECORD_VERSION,
 			..Unit::default()
 		};
-		u.io.vtable = vtable!(UNIT_BASE_VTABLE);
-		u.io.fourcc = record_code(STR_UNIT, true);
+		unit_ref.io.vtable = vtable!(UNIT_BASE_VTABLE);
+		unit_ref.io.fourcc = record_code(STR_UNIT, true);
 		// The block of the records of the save formats 0x13 to 0x17, which
 		// write and read set again.
-		set_block_at(&mut u.io, place_of(unit), &RECORD_THROUGH_CHARM);
-		u
+		set_block_at(&mut unit_ref.io, place_of(unit), &RECORD_THROUGH_CHARM);
+		unit_ref
 	}
 
 	/// The record's size: the UNIT record's, and the protectors', through their
 	/// vtable.
 	pub fn record_size(gs: &mut GameState, unit: UnitRef) -> u32 {
-		let u = &mut gs.units[unit];
-		set_block_at(&mut u.io, place_of(unit), &RECORD);
-		let n = u.io.block_record_size();
+		let unit_data = &mut gs.units[unit];
+		set_block_at(&mut unit_data.io, place_of(unit), &RECORD);
+		let n = unit_data.io.block_record_size();
 		n.wrapping_add(IdList::record_size(gs, unit))
 	}
 
 	/// write(bytes): the UNIT record, of today's version, then the protectors'
 	/// after it, even after a failed write. Returns the bytes written.
 	pub fn write(gs: &mut GameState, unit: UnitRef, bytes: &mut [u8]) -> u32 {
-		let u = &mut gs.units[unit];
-		u.record_version = Unit::CURRENT_RECORD_VERSION;
-		let mut io = u.io;
-		let n = write_record_at(&mut io, place_of(unit), &*u, &RECORD, bytes);
-		u.io = io;
+		let unit_data = &mut gs.units[unit];
+		unit_data.record_version = Unit::CURRENT_RECORD_VERSION;
+		let mut io = unit_data.io;
+		let n = write_record_at(&mut io, place_of(unit), &*unit_data, &RECORD, bytes);
+		unit_data.io = io;
 		n.wrapping_add(IdList::write(gs, unit, &mut bytes[n as usize..]))
 	}
 
@@ -153,10 +153,10 @@ impl Unit {
 		let major = cx.gs.save_major;
 		if major >= FIRST_MAJOR_WITH_PROTECTORS {
 			let n = read_unit_record(cx.gs, unit, &RECORD, bytes);
-			let u = &mut cx.gs.units[unit];
-			if u.record_version < Unit::CURRENT_RECORD_VERSION {
-				u.old_protector = -1;
-				u.protected_unit_id = -1;
+			let unit_data = &mut cx.gs.units[unit];
+			if unit_data.record_version < Unit::CURRENT_RECORD_VERSION {
+				unit_data.old_protector = -1;
+				unit_data.protected_unit_id = -1;
 				return n;
 			}
 			return n.wrapping_add(IdList::read(cx.gs, unit, save_tail(bytes, n)));
@@ -179,25 +179,25 @@ impl Unit {
 		// is, its size the block's.
 		read_unit_record(cx.gs, unit, &OLDEST_RECORD, bytes);
 		let end = oldest_end(cx.gs);
-		let u = &mut cx.gs.units[unit];
-		let mut n = u.io.block_record_size();
+		let unit_data = &mut cx.gs.units[unit];
+		let mut record_size = unit_data.io.block_record_size();
 		// Copies the range from bytes + n, by the block's size, and adds that
 		// size to n.
-		let mut copy = |u: &mut Unit, r: &SavedRange| {
-			set_block_at(&mut u.io, place_of(unit), r);
-			let size = u.io.block_size();
-			copy_saved(u, r, &save_block(bytes, n, size), size);
-			n += size;
+		let mut copy = |unit_data: &mut Unit, r: &SavedRange| {
+			set_block_at(&mut unit_data.io, place_of(unit), r);
+			let size = unit_data.io.block_size();
+			copy_saved(unit_data, r, &save_block(bytes, record_size, size), size);
+			record_size += size;
 		};
 		if major >= FIRST_MAJOR_WITH_LONG_PATH {
-			copy(u, &OLDEST_GOTO[end]);
+			copy(unit_data, &OLDEST_GOTO[end]);
 		} else {
-			copy(u, &OLDEST_GOTO_AND_SHORT_PATH);
-			copy(u, &OLDEST_PATH_LENGTH[end]);
+			copy(unit_data, &OLDEST_GOTO_AND_SHORT_PATH);
+			copy(unit_data, &OLDEST_PATH_LENGTH[end]);
 		}
 		let old = cx.gs.units[unit].old_protector;
 		Unit::add_protector(cx, unit, old);
-		n
+		record_size
 	}
 
 	/// The unit `unit` will be: the base's, then the unit's vtables.
@@ -212,12 +212,12 @@ impl Unit {
 	/// in a free slot, or a new one after the last, the list grown where it is
 	/// full; a list without slots leaves the tile with none (-1). A move's
 	/// arrival and the save's reader inline it.
-	pub fn enter(gs: &mut GameState, unit: UnitRef, t: TileRef) {
+	pub fn enter(gs: &mut GameState, unit: UnitRef, tile: TileRef) {
 		let id = gs.units[unit].id;
-		let first = gs.tiles[t].stack_index();
+		let first = gs.tiles[tile].stack_index();
 		let list = &mut gs.tile_units;
 		let Some(slots) = list.slots.as_mut() else {
-			gs.tiles[t].stack_index = -1;
+			gs.tiles[tile].stack_index = -1;
 			return;
 		};
 		if list.last == list.capacity - 1 && list.free_count == 0 {
@@ -244,7 +244,7 @@ impl Unit {
 		};
 		slots[slot as usize].next = first;
 		slots[slot as usize].unit = id;
-		gs.tiles[t].stack_index = slot;
+		gs.tiles[tile].stack_index = slot;
 	}
 }
 

@@ -181,12 +181,12 @@ fn screen_player(cx: &UiCx<'_>) -> i32 {
 	cx.ui.screen_player()
 }
 
-fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
-	cx.gs.game.active_players & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0
+fn in_game(cx: &UiCx<'_>, player_slot: i32) -> bool {
+	cx.gs.game.active_players & (1u32 << (player(cx.gs, player_slot as u32).id & 31)) != 0
 }
 
-fn met(cx: &UiCx<'_>, p: i32) -> bool {
-	player(cx.gs, screen_player(cx) as u32).contact[p as usize] & 1 != 0
+fn met(cx: &UiCx<'_>, player_slot: i32) -> bool {
+	player(cx.gs, screen_player(cx) as u32).contact[player_slot as usize] & 1 != 0
 }
 
 fn rand(cx: &mut UiCx<'_>) -> i32 {
@@ -280,7 +280,8 @@ impl AdvisorAi {
 		let mut line_at = Vec::new();
 		let (mut other_at, mut value_at) = (0, 0);
 		let me = screen_player(cx);
-		let adjective = |cx: &mut UiCx<'_>, p: i32| Leader::civ_adjective(cx.gs, p);
+		let adjective =
+			|cx: &mut UiCx<'_>, player_slot: i32| Leader::civ_adjective(cx.gs, player_slot);
 		let skipping = |cx: &mut UiCx<'_>, name: &[u8]| {
 			advisor_say_skipping(cx, name, text);
 			true
@@ -332,13 +333,13 @@ impl AdvisorAi {
 					return false;
 				}
 				let mut pick = rand(cx) % count;
-				for g in 0..goods(cx) {
-					if amount(cx, g) <= 1 {
+				for good_id in 0..goods(cx) {
+					if amount(cx, good_id) <= 1 {
 						continue;
 					}
 					if way == 2
 						&& !Leader::can_import_resource_from(
-							cx.gs, other, me, g, false, false, true,
+							cx.gs, other, me, good_id, false, false, true,
 						) {
 						continue;
 					}
@@ -346,9 +347,9 @@ impl AdvisorAi {
 						pick -= 1;
 						continue;
 					}
-					let good = scenario::resource(cx.gs, g).name;
+					let good = scenario::resource(cx.gs, good_id).name;
 					if way == 2 {
-						let n = amount(cx, g);
+						let n = amount(cx, good_id);
 						let noun = Leader::civ_noun(&mut cx.rules(), other);
 						param(cx, 0, &noun);
 						param(cx, 1, good.view());
@@ -551,18 +552,18 @@ impl AdvisorAi {
 				4 => {
 					let mut said = false;
 					if advisor == 2 {
-						for b in 0..cx.gs.scenario.building_count {
+						for building_id in 0..cx.gs.scenario.building_count {
 							if let Some(seen) = city
-								&& City::improvement_obsolete(cx.gs, seen, b)
+								&& City::improvement_obsolete(cx.gs, seen, building_id)
 							{
 								continue;
 							}
-							let record = scenario::building(cx.gs, b);
+							let record = scenario::building(cx.gs, building_id);
 							let (wonder_flags, characteristics) =
 								(record.wonder_flags, record.characteristics);
 							if wonder_flags & 0x100 != 0 {
 								if characteristics & 4 == 4 {
-									if cx.gs.game.has_wonder_been_built(b) != 0 {
+									if cx.gs.game.has_wonder_been_built(building_id) != 0 {
 										said = true;
 									}
 								} else if characteristics & 8 == 8 {
@@ -570,7 +571,7 @@ impl AdvisorAi {
 										city = cx.gs.city_list.object(id);
 										if let Some(c) = city
 											&& i32::from(cx.gs.cities[c].owner) == me
-											&& City::has_improvement(cx.gs, c, b, true)
+											&& City::has_improvement(cx.gs, c, building_id, true)
 										{
 											said = true;
 										}
@@ -964,8 +965,8 @@ impl SorenAdvisor {
 			screen.count = 0;
 		}
 		let me = screen_player(cx);
-		for p in 1..32 {
-			if !in_game(cx, p) || p == me {
+		for player in 1..32 {
+			if !in_game(cx, player) || player == me {
 				continue;
 			}
 			// Its reset fills 16 dwords, but the list holds 32 halfwords.
@@ -973,7 +974,8 @@ impl SorenAdvisor {
 			let at = screen.count as usize;
 			let word = &mut screen.players[at / 2];
 			let shift = 16 * (at % 2);
-			*word = ((*word as u32 & !(0xffff << shift)) | ((p as u32 & 0xffff) << shift)) as i32;
+			*word =
+				((*word as u32 & !(0xffff << shift)) | ((player as u32 & 0xffff) << shift)) as i32;
 			screen.count += 1;
 		}
 		let (back, next, first, count) = {
@@ -1175,13 +1177,13 @@ impl MilitaryAdvisor {
 				}
 				cx.gs.game.debug_bits & 4 == 4
 			};
-			for p in 1..32 {
+			for player in 1..32 {
 				let me = screen_player(cx);
-				if !in_game(cx, p) || p == me {
+				if !in_game(cx, player) || player == me {
 					continue;
 				}
-				if met(cx, p) || (!is_multiplayer(cx.gs) && debug(cx)) {
-					shown = p;
+				if met(cx, player) || (!is_multiplayer(cx.gs) && debug(cx)) {
+					shown = player;
 					break;
 				}
 			}
@@ -1339,26 +1341,29 @@ impl ForeignAdvisor {
 			screen.record.compared_flags[k] = 0;
 			screen.spoken[k] = 0;
 		}
-		let listable = |cx: &UiCx<'_>, p: i32| {
-			in_game(cx, p) && player(cx.gs, p as u32).id != 0 && p != me && met(cx, p)
+		let listable = |cx: &UiCx<'_>, player_slot: i32| {
+			in_game(cx, player_slot)
+				&& player(cx.gs, player_slot as u32).id != 0
+				&& player_slot != me
+				&& met(cx, player_slot)
 		};
-		let listed = |cx: &UiCx<'_>, p: i32| {
+		let listed = |cx: &UiCx<'_>, player_slot: i32| {
 			cx.ui
 				.windows
 				.part::<ForeignAdvisor>(id)
 				.record
 				.compared
-				.contains(&p)
+				.contains(&player_slot)
 		};
 		let complete = (0..32).all(|p| !listable(cx, p) || listed(cx, p));
 		if !complete {
-			for p in 0..32 {
-				if !listable(cx, p) || listed(cx, p) {
+			for player_slot in 0..32 {
+				if !listable(cx, player_slot) || listed(cx, player_slot) {
 					continue;
 				}
 				let compared = &mut cx.ui.windows.part_mut::<ForeignAdvisor>(id).record.compared;
 				if let Some(slot) = compared.iter_mut().find(|slot| **slot == -1) {
-					*slot = p;
+					*slot = player_slot;
 				}
 			}
 		}

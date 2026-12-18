@@ -164,13 +164,13 @@ impl Console {
 	pub fn set_message(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, key: &[u8], flag: i32) {
 		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 0x17);
 		for k in 0..50 {
-			let m = &mut screen_mut(cx, id).console_messages[k];
-			if m.shown != 0 {
+			let screen = &mut screen_mut(cx, id).console_messages[k];
+			if screen.shown != 0 {
 				// Shown its time: unsigned, as the clock wraps.
-				if milliseconds().wrapping_sub(m.shown_at) <= m.duration {
+				if milliseconds().wrapping_sub(screen.shown_at) <= screen.duration {
 					continue;
 				}
-				m.shown = 0;
+				screen.shown = 0;
 			}
 			ConsoleMessage::set(cx, id, k, x, y, key, flag != 0);
 			return;
@@ -190,33 +190,35 @@ impl Console {
 		let mut start = screen(cx, id).cycle_cursor;
 		let mut found = None;
 		loop {
-			let s = screen_mut(cx, id);
-			match s.cycle_cursor {
+			let screen_data = screen_mut(cx, id);
+			match screen_data.cycle_cursor {
 				None => {
-					s.cycle_cursor = s.selectable.first;
-					start = s.selectable.last;
+					screen_data.cycle_cursor = screen_data.selectable.first;
+					start = screen_data.selectable.last;
 				}
-				Some(cursor) if Some(cursor) == s.selectable.last => {
-					s.completed_unit_cycle = 1;
-					s.cycle_cursor = s.selectable.first;
+				Some(cursor) if Some(cursor) == screen_data.selectable.last => {
+					screen_data.completed_unit_cycle = 1;
+					screen_data.cycle_cursor = screen_data.selectable.first;
 				}
-				Some(cursor) => s.cycle_cursor = s.selectable.nodes[cursor].next,
+				Some(cursor) => {
+					screen_data.cycle_cursor = screen_data.selectable.nodes[cursor].next
+				}
 			}
-			let Some(cursor) = s.cycle_cursor else {
+			let Some(cursor) = screen_data.cycle_cursor else {
 				break;
 			};
-			let node_id = s.selectable.nodes[cursor].id;
-			let screen_player = s.screen_player;
-			if let Some(u) = find_unit(cx.gs, node_id)
-				&& cx.gs.units[u].owner == screen_player
-				&& Unit::can_move(cx.gs, u)
+			let node_id = screen_data.selectable.nodes[cursor].id;
+			let screen_player = screen_data.screen_player;
+			if let Some(unit) = find_unit(cx.gs, node_id)
+				&& cx.gs.units[unit].owner == screen_player
+				&& Unit::can_move(cx.gs, unit)
 			{
-				found = Some(u);
+				found = Some(unit);
 				break;
 			}
-			let s = screen_mut(cx, id);
-			if s.cycle_cursor == start {
-				s.completed_unit_cycle = 1;
+			let screen_data = screen_mut(cx, id);
+			if screen_data.cycle_cursor == start {
+				screen_data.completed_unit_cycle = 1;
 				break;
 			}
 		}
@@ -270,21 +272,21 @@ impl Console {
 	/// by hand.
 	pub fn update_ready_units(cx: &mut UiCx<'_>, id: WindowId) {
 		for unit_id in 0..=cx.gs.unit_list.last {
-			if let Some(u) = find_unit(cx.gs, unit_id) {
-				cx.gs.units[u].in_selection_cycle = 0;
+			if let Some(unit_ref) = find_unit(cx.gs, unit_id) {
+				cx.gs.units[unit_ref].in_selection_cycle = 0;
 			}
 		}
-		let s = screen_mut(cx, id);
-		let mut node = s.selectable.first;
+		let screen_data = screen_mut(cx, id);
+		let mut node = screen_data.selectable.first;
 		while let Some(n) = node {
-			let next = s.selectable.nodes[n].next;
+			let next = screen_data.selectable.nodes[n].next;
 			// A node's slot 0, its deleting destructor.
-			UnitIdNode::delete_with(&mut s.selectable.nodes, n, true);
+			UnitIdNode::delete_with(&mut screen_data.selectable.nodes, n, true);
 			node = next;
 		}
-		s.selectable.first = None;
-		s.selectable.last = None;
-		s.selectable.count = 0;
+		screen_data.selectable.first = None;
+		screen_data.selectable.last = None;
+		screen_data.selectable.count = 0;
 		let mut prev: Option<UnitRef> = None;
 		loop {
 			let (mut px, py);
@@ -294,9 +296,9 @@ impl Console {
 			} else {
 				// The middle of the tiles shown, moved onto a tile (x and y
 				// of the same parity): the original moves x for both.
-				let s = screen(cx, id);
-				px = (s.screen_tile_right + s.screen_tile_left) / 2;
-				py = (s.screen_tile_bottom + s.screen_tile_top) / 2;
+				let screen_data = screen(cx, id);
+				px = (screen_data.screen_tile_right + screen_data.screen_tile_left) / 2;
+				py = (screen_data.screen_tile_bottom + screen_data.screen_tile_top) / 2;
 				if (px ^ py) & 1 != 0 {
 					if px & 1 != 0 {
 						px -= 1;
@@ -312,10 +314,10 @@ impl Console {
 			let (mut bombarder, mut other) = (false, false);
 			let mut best_distance = 9999;
 			for unit_id in 0..=cx.gs.unit_list.last {
-				let Some(u) = find_unit(cx.gs, unit_id) else {
+				let Some(unit_ref) = find_unit(cx.gs, unit_id) else {
 					continue;
 				};
-				let unit = &cx.gs.units[u];
+				let unit = &cx.gs.units[unit_ref];
 				if unit.owner != screen_player || unit.in_selection_cycle != 0 {
 					continue;
 				}
@@ -347,7 +349,7 @@ impl Console {
 					other = true;
 				}
 				best_distance = d;
-				best = Some(u);
+				best = Some(unit_ref);
 			}
 			let Some(best) = best else {
 				break;
@@ -357,9 +359,9 @@ impl Console {
 			screen_mut(cx, id).selectable.insert_at_end(best_id);
 			prev = Some(best);
 		}
-		let s = screen_mut(cx, id);
-		s.cycle_cursor = None;
-		s.completed_unit_cycle = 0;
+		let screen_data = screen_mut(cx, id);
+		screen_data.cycle_cursor = None;
+		screen_data.completed_unit_cycle = 0;
 	}
 
 	/// `unit` selected (0x004dba70, C3X's
@@ -373,8 +375,8 @@ impl Console {
 		if screen(cx, id).current_unit_holder.current_unit == unit {
 			return;
 		}
-		if let Some(u) = unit
-			&& cx.gs.units[u].stack_move != 0
+		if let Some(unit_ref) = unit
+			&& cx.gs.units[unit_ref].stack_move != 0
 			&& is_multiplayer(cx.gs)
 		{
 			return;
@@ -382,20 +384,22 @@ impl Console {
 		if let Some(old) = screen(cx, id).current_unit_holder.current_unit {
 			cx.gs.units[old].selected = 0;
 		}
-		if let Some(u) = unit {
-			cx.gs.units[u].selected = 1;
+		if let Some(unit_ref) = unit {
+			cx.gs.units[unit_ref].selected = 1;
 		}
-		let s = screen_mut(cx, id);
-		s.current_unit_holder.current_unit = unit;
-		s.site_unit = -1;
-		if s.dragging != 0 {
-			s.dragging = 0;
-			s.render.keep_cursor = 1;
+		let screen_data = screen_mut(cx, id);
+		screen_data.current_unit_holder.current_unit = unit;
+		screen_data.site_unit = -1;
+		if screen_data.dragging != 0 {
+			screen_data.dragging = 0;
+			screen_data.render.keep_cursor = 1;
 		}
-		s.drag = [-1; 4];
+		screen_data.drag = [-1; 4];
 		// The debug unit's mode outlasts the selection, which the turn's
 		// loop also changes, so one popup can place several units.
-		if s.invalid_target_cursor != 0 || (s.mode != 0 && s.mode != CREATE_UNIT) {
+		if screen_data.invalid_target_cursor != 0
+			|| (screen_data.mode != 0 && screen_data.mode != CREATE_UNIT)
+		{
 			Console::mode_reset(cx, id);
 			if screen(cx, id).mode != 0 {
 				let (hot_x, hot_y) = (cx.ui.cursor_hot_x[0], cx.ui.cursor_hot_y[0]);
@@ -430,13 +434,13 @@ impl Console {
 			crate::engine::window::message_pump::game_prepare_screens(cx);
 		}
 		let cur_id = cx.gs.units[cur].id;
-		let s = screen_mut(cx, id);
-		s.cycle_cursor = s.selectable.first;
+		let screen_data = screen_mut(cx, id);
+		screen_data.cycle_cursor = screen_data.selectable.first;
 		if regroup & 0xff == 0 {
-			while let Some(c) = s.cycle_cursor
-				&& s.selectable.nodes[c].id != cur_id
+			while let Some(c) = screen_data.cycle_cursor
+				&& screen_data.selectable.nodes[c].id != cur_id
 			{
-				s.cycle_cursor = s.selectable.nodes[c].next;
+				screen_data.cycle_cursor = screen_data.selectable.nodes[c].next;
 			}
 			return;
 		}
@@ -447,30 +451,35 @@ impl Console {
 			let node_id = screen(cx, id).selectable.nodes[n].id;
 			let on_tile = find_unit(cx.gs, node_id)
 				.is_some_and(|u| cx.gs.units[u].x == cur_x && cx.gs.units[u].y == cur_y);
-			let s = screen_mut(cx, id);
+			let screen_data = screen_mut(cx, id);
 			if on_tile {
-				let cursor = s.cycle_cursor;
-				s.selectable.insert_before(cur_id, cursor);
-				s.cycle_cursor = s.cycle_cursor.and_then(|c| s.selectable.nodes[c].prev);
+				let cursor = screen_data.cycle_cursor;
+				screen_data.selectable.insert_before(cur_id, cursor);
+				screen_data.cycle_cursor = screen_data
+					.cycle_cursor
+					.and_then(|c| screen_data.selectable.nodes[c].prev);
 				break;
 			}
-			s.cycle_cursor = s.selectable.nodes[n].next;
+			screen_data.cycle_cursor = screen_data.selectable.nodes[n].next;
 		}
-		let s = screen_mut(cx, id);
-		let Some(cursor) = s.cycle_cursor else {
+		let screen_data = screen_mut(cx, id);
+		let Some(cursor) = screen_data.cycle_cursor else {
 			return;
 		};
-		let mut node = s.selectable.nodes[cursor].next;
+		let mut node = screen_data.selectable.nodes[cursor].next;
 		while let Some(n) = node
-			&& s.selectable.nodes[n].id != cur_id
+			&& screen_data.selectable.nodes[n].id != cur_id
 		{
-			node = s.selectable.nodes[n].next;
+			node = screen_data.selectable.nodes[n].next;
 		}
 		let Some(n) = node else {
 			return;
 		};
-		let (prev, next) = (s.selectable.nodes[n].prev, s.selectable.nodes[n].next);
-		let list = &mut s.selectable;
+		let (prev, next) = (
+			screen_data.selectable.nodes[n].prev,
+			screen_data.selectable.nodes[n].next,
+		);
+		let list = &mut screen_data.selectable;
 		if let Some(prev) = prev {
 			list.nodes[prev].next = next;
 			if let Some(next) = next {
@@ -802,11 +811,11 @@ impl Console {
 				GameInterface::hide_interface(cx, gui, 0);
 			} else {
 				let buttons = {
-					let g = cx.ui.windows.part::<GameInterface>(gui);
+					let interface = cx.ui.windows.part::<GameInterface>(gui);
 					[
-						g.civilopedia_button.id,
-						g.menu_button.id,
-						g.advisors_button.id,
+						interface.civilopedia_button.id,
+						interface.menu_button.id,
+						interface.advisors_button.id,
 					]
 				};
 				for b in buttons {
@@ -892,9 +901,9 @@ impl Console {
 			let adjective = Leader::civ_adjective(cx.gs, killer);
 			text_param_string(cx.es, 1, &adjective, -1, -1);
 		}
-		let s = screen(cx, id).screen_player;
-		let gov = cx.gs.players[s as usize].government;
-		let gender = Leader::leader_gender(cx.gs, s);
+		let screen_data = screen(cx, id).screen_player;
+		let gov = cx.gs.players[screen_data as usize].government;
+		let gender = Leader::leader_gender(cx.gs, screen_data);
 		let title =
 			civ3_game::player::player_names::leader_title(&mut cx.rules(), gov, gender).to_vec();
 		text_param_string(cx.es, 2, &title, -1, -1);
@@ -939,7 +948,9 @@ impl Console {
 			});
 		} else {
 			let met = killer > 0
-				&& cx.gs.players[s as usize].contact[killer as usize] & Leader::HAS_CONTACT != 0;
+				&& cx.gs.players[screen_data as usize].contact[killer as usize]
+					& Leader::HAS_CONTACT
+					!= 0;
 			key.assign(if met {
 				source_literals::STR_CIV_DESTROYED_BY_CIV
 			} else {
@@ -1148,20 +1159,20 @@ impl Console {
 		list.destruct(cx.es);
 	}
 
-	/// The popup of the cities `u` can go to (Console::go_to_city's,
+	/// The popup of the cities `unit` can go to (Console::go_to_city's,
 	/// 0x004eb9c0); the one picked is its go-to's end, or an air unit's
 	/// base: a land unit's on its landmass; a sea unit's beside a water
 	/// landmass of those beside it, or beside its own where it is on one but
 	/// none beside it is; an air unit's it can rebase to (GOTO_CITY, by name,
 	/// a name list on the stack sorting them).
-	pub fn goto_city_dialog(cx: &mut UiCx<'_>, id: WindowId, u: Option<UnitRef>) {
+	pub fn goto_city_dialog(cx: &mut UiCx<'_>, id: WindowId, unit: Option<UnitRef>) {
 		const SEA_LABEL: u32 = 0x7e8;
 		const AIR_LABEL: u32 = 0x7e0;
 		const LAND_LABEL: u32 = 0x7e4;
 		let mut landmasses = [0i32; 8];
 		let mut list = NameList::default();
 		name_list_construct(cx.es, &mut list);
-		let Some(u) = u else {
+		let Some(unit) = unit else {
 			list.destruct(cx.es);
 			return;
 		};
@@ -1180,8 +1191,8 @@ impl Console {
 			let map = &cx.gs.scenario.map;
 			(map.wrap_x(x + offset_x), map.wrap_y(y + offset_y))
 		};
-		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-		let kind = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
+		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+		let kind = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
 		let mut count = 0usize;
 		// A sea unit off the land's waters: the water landmasses beside it.
 		let largest_sea = cx.gs.scenario.map.largest_sea;
@@ -1252,7 +1263,7 @@ impl Console {
 						}
 					}
 				} else if kind == UnitPrototype::AIR
-					&& Unit::valid_rebase_target(cx.gs, u, city_x, city_y)
+					&& Unit::valid_rebase_target(cx.gs, unit, city_x, city_y)
 				{
 					add(cx, &mut list);
 				}
@@ -1294,17 +1305,17 @@ impl Console {
 				);
 				if kind == UnitPrototype::AIR {
 					if is_multiplayer(cx.gs) {
-						let unit_id = cx.gs.units[u].id;
+						let unit_id = cx.gs.units[unit].id;
 						crate::net::senders::send_cursor_action(cx, unit_id, city_x, city_y, 4);
 					} else {
-						Unit::rebase(&mut cx.rules(), u, city_x, city_y);
+						Unit::rebase(&mut cx.rules(), unit, city_x, city_y);
 					}
 				} else if is_multiplayer(cx.gs) {
-					crate::net::senders::send_goto(cx, u, city_x, city_y);
+					crate::net::senders::send_goto(cx, unit, city_x, city_y);
 				} else {
-					Unit::set_orders(&mut cx.rules(), u, Unit::GO_TO);
-					cx.gs.units[u].goto_x = city_x;
-					cx.gs.units[u].goto_y = city_y;
+					Unit::set_orders(&mut cx.rules(), unit, Unit::GO_TO);
+					cx.gs.units[unit].goto_x = city_x;
+					cx.gs.units[unit].goto_y = city_y;
 				}
 			}
 		});
@@ -1369,9 +1380,9 @@ fn stop_notice_timer(cx: &mut UiCx<'_>, notice: WindowId) {
 /// The tile of a unit, by map_tile's index.
 fn tile_of(cx: &UiCx<'_>, unit: UnitRef) -> civ3_game::map::TileRef {
 	let map = &cx.gs.scenario.map;
-	let u = &cx.gs.units[unit];
-	let index = (((map.width >> 1) as u32).wrapping_mul(u.y as u32)
-		+ (((u.x as u32) & 0xffff) >> 1))
+	let unit_data = &cx.gs.units[unit];
+	let index = (((map.width >> 1) as u32).wrapping_mul(unit_data.y as u32)
+		+ (((unit_data.x as u32) & 0xffff) >> 1))
 		& 0xffff;
 	map.tile(cx.gs, index as i32)
 }
@@ -1600,9 +1611,9 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			// meanwhile.
 			let Some(cur) = cur else { return 1 };
 			let cls = unit_class(cx, cur);
-			let s = screen_mut(cx, id);
-			s.joining = 1;
-			s.joining_ctrl = u8::from(ctrl);
+			let screen_data = screen_mut(cx, id);
+			screen_data.joining = 1;
+			screen_data.joining_ctrl = u8::from(ctrl);
 			issue_for(
 				cx,
 				if cls == UnitPrototype::AIR {
@@ -1826,9 +1837,9 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 		}
 		b'Z' | b'z' => {
 			// The map zoomed in or out about the middle of the tiles shown.
-			let s = screen(cx, id);
-			let mut x = (s.screen_tile_right + s.screen_tile_left) / 2;
-			let y = (s.screen_tile_bottom + s.screen_tile_top) / 2;
+			let screen_data = screen(cx, id);
+			let mut x = (screen_data.screen_tile_right + screen_data.screen_tile_left) / 2;
+			let y = (screen_data.screen_tile_bottom + screen_data.screen_tile_top) / 2;
 			if (x ^ y) & 1 != 0 {
 				if x & 1 != 0 {
 					x -= 1;
@@ -1854,8 +1865,8 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 			// The debug treasury: 100 more, its key part a number of the
 			// clock.
 			let player = screen(cx, id).screen_player;
-			let p = &mut cx.gs.players[player as usize];
-			let mut total = p.gold_rest + p.gold_key + 100;
+			let leader = &mut cx.gs.players[player as usize];
+			let mut total = leader.gold_rest + leader.gold_key + 100;
 			let part;
 			if total > 0 {
 				part = milliseconds() % (total as u32) - 0x3039;
@@ -1863,28 +1874,28 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 				total = 0;
 				part = milliseconds() % 0xd431 - 0x8235;
 			}
-			p.gold_key = part as i32;
-			p.gold_rest = total - part as i32;
+			leader.gold_key = part as i32;
+			leader.gold_rest = total - part as i32;
 			dispatch::redraw(cx, gui);
 		}
 		b'-' | b'_' => {
-			let s = screen_mut(cx, id);
-			let v = s.scroll_speed - 1;
-			s.scroll_speed = v.clamp(0, 2);
+			let screen_data = screen_mut(cx, id);
+			let v = screen_data.scroll_speed - 1;
+			screen_data.scroll_speed = v.clamp(0, 2);
 		}
 		b'+' | b'=' => {
-			let s = screen_mut(cx, id);
-			let v = s.scroll_speed + 1;
-			s.scroll_speed = v.clamp(0, 2);
+			let screen_data = screen_mut(cx, id);
+			let v = screen_data.scroll_speed + 1;
+			screen_data.scroll_speed = v.clamp(0, 2);
 		}
 		b' ' => {
-			let s = screen_mut(cx, id);
-			if s.dragging != 0 {
-				s.dragging = 0;
-				s.render.keep_cursor = 1;
+			let screen_data = screen_mut(cx, id);
+			if screen_data.dragging != 0 {
+				screen_data.dragging = 0;
+				screen_data.render.keep_cursor = 1;
 			}
-			s.drag = [-1; 4];
-			if s.invalid_target_cursor != 0 || s.mode != 0 {
+			screen_data.drag = [-1; 4];
+			if screen_data.invalid_target_cursor != 0 || screen_data.mode != 0 {
 				let redraw = cx.gs.scenario.map.renderer.range_shown != 0;
 				if screen(cx, id).mode != 0 {
 					end_mode(cx, id);
@@ -1923,9 +1934,9 @@ fn on_character(cx: &mut UiCx<'_>, id: WindowId, ch: i32, ctrl: bool) -> i32 {
 
 /// A mode ended by a key: no mode, the arrow, and the cursor shown anew.
 fn end_mode(cx: &mut UiCx<'_>, id: WindowId) {
-	let s = screen_mut(cx, id);
-	s.mode = 0;
-	s.invalid_target_cursor = 0;
+	let screen = screen_mut(cx, id);
+	screen.mode = 0;
+	screen.invalid_target_cursor = 0;
 	Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 	crate::engine::window::message_pump::cursor_update(cx);
 }
@@ -1960,11 +1971,11 @@ pub fn player_change_password(cx: &mut UiCx<'_>, player: i32) {
 	}
 	let me = cx.ui.screen_player() as u32 as usize;
 	let name = |cx: &mut UiCx<'_>| {
-		let p = &cx.gs.players[me];
-		if p.custom_formal_name.chars[0] != 0 {
-			return p.custom_formal_name.view().to_vec();
+		let leader = &cx.gs.players[me];
+		if leader.custom_formal_name.chars[0] != 0 {
+			return leader.custom_formal_name.view().to_vec();
 		}
-		let race = p.race;
+		let race = leader.race;
 		scenario::civilization(cx.gs, race).name(cx.es).to_vec()
 	};
 	if cx.gs.players[player as usize].password.view() != literals::STR_NONE {

@@ -19,52 +19,52 @@ use crate::state::{Cx, GameState};
 impl WorldCharacteristics {
 	/// The world's settings and size (map+4).
 	pub fn write_biq(&self, file: &mut CrtFile) {
-		let mut r = RecordWriter::new(file);
-		r.one_field(&self.aridity);
-		r.one_field(&self.final_aridity);
-		r.one_field(&self.chosen_barbarian_activity);
-		r.one_field(&self.barbarian_activity);
-		r.one_field(&self.landmass);
-		r.one_field(&self.final_landmass);
-		r.one_field(&self.ocean_coverage);
-		r.one_field(&self.final_ocean_coverage);
-		r.one_field(&self.temperature);
-		r.one_field(&self.final_temperature);
-		r.one_field(&self.age);
-		r.one_field(&self.final_age);
-		r.one_field(&self.world_size);
-		r.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.aridity);
+		writer.one_field(&self.final_aridity);
+		writer.one_field(&self.chosen_barbarian_activity);
+		writer.one_field(&self.barbarian_activity);
+		writer.one_field(&self.landmass);
+		writer.one_field(&self.final_landmass);
+		writer.one_field(&self.ocean_coverage);
+		writer.one_field(&self.final_ocean_coverage);
+		writer.one_field(&self.temperature);
+		writer.one_field(&self.final_temperature);
+		writer.one_field(&self.age);
+		writer.one_field(&self.final_age);
+		writer.one_field(&self.world_size);
+		writer.finish();
 	}
 
 	/// Its 13 fields, as far as the record holds them. The length is in the
 	/// argument's slot, and the calls below the two saved registers.
 	pub fn read_biq(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, 0);
-		r.read_length();
-		let _ = r.field_of(&mut self.aridity)
-			&& r.field_of(&mut self.final_aridity)
-			&& r.field_of(&mut self.chosen_barbarian_activity)
-			&& r.field_of(&mut self.barbarian_activity)
-			&& r.field_of(&mut self.landmass)
-			&& r.field_of(&mut self.final_landmass)
-			&& r.field_of(&mut self.ocean_coverage)
-			&& r.field_of(&mut self.final_ocean_coverage)
-			&& r.field_of(&mut self.temperature)
-			&& r.field_of(&mut self.final_temperature)
-			&& r.field_of(&mut self.age)
-			&& r.field_of(&mut self.final_age)
-			&& r.field_of(&mut self.world_size);
-		r.finish();
+		let mut reader = RecordReader::new(file, 0);
+		reader.read_length();
+		let _ = reader.field_of(&mut self.aridity)
+			&& reader.field_of(&mut self.final_aridity)
+			&& reader.field_of(&mut self.chosen_barbarian_activity)
+			&& reader.field_of(&mut self.barbarian_activity)
+			&& reader.field_of(&mut self.landmass)
+			&& reader.field_of(&mut self.final_landmass)
+			&& reader.field_of(&mut self.ocean_coverage)
+			&& reader.field_of(&mut self.final_ocean_coverage)
+			&& reader.field_of(&mut self.temperature)
+			&& reader.field_of(&mut self.final_temperature)
+			&& reader.field_of(&mut self.age)
+			&& reader.field_of(&mut self.final_age)
+			&& reader.field_of(&mut self.world_size);
+		reader.finish();
 	}
 }
 
 impl Continent {
 	/// A landmass.
 	pub fn write_biq(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.is_land);
-		w.one_field(&self.tile_count);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.is_land);
+		writer.one_field(&self.tile_count);
+		writer.finish();
 	}
 }
 
@@ -75,22 +75,22 @@ impl Tile {
 	/// the territory and version bytes.
 	pub fn write_biq(&mut self, file: &mut CrtFile) {
 		self.version = Tile::CURRENT_VERSION;
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.rivers);
-		w.one_field(&self.territory);
-		w.one_field(&self.resource);
-		w.one_field(&self.art_vert);
-		w.one_field(&self.old_flags);
-		w.one_field(&self.barbarian_camp_id);
-		w.one_field(&self.city_index);
-		w.one_field(&self.satellite_index);
-		w.one_field(&self.continent);
-		w.one_field(&self.version);
-		w.one_field(&self.victory_location);
-		w.one_field(&self.ruins);
-		w.one_field(&self.flags);
-		w.one_field(&self.volcano_state);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.rivers);
+		writer.one_field(&self.territory);
+		writer.one_field(&self.resource);
+		writer.one_field(&self.art_vert);
+		writer.one_field(&self.old_flags);
+		writer.one_field(&self.barbarian_camp_id);
+		writer.one_field(&self.city_index);
+		writer.one_field(&self.satellite_index);
+		writer.one_field(&self.continent);
+		writer.one_field(&self.version);
+		writer.one_field(&self.victory_location);
+		writer.one_field(&self.ruins);
+		writer.one_field(&self.flags);
+		writer.one_field(&self.volcano_state);
+		writer.finish();
 	}
 
 	/// The tile reset to ocean and its record read, as far as the record
@@ -111,40 +111,40 @@ impl Tile {
 	) -> bool {
 		// The reset's type: ocean.
 		const OCEAN: i32 = 0xd;
-		let mut r = RecordReader::new(file, 0);
-		r.read_length();
+		let mut reader = RecordReader::new(file, 0);
+		reader.read_length();
 		Tile::reset(cx, tile, OCEAN);
-		let t = &mut cx.gs.tiles[tile];
-		let reset_terrain = t.flags[Tile::TERRAIN];
-		let _ = r.field_of(&mut t.rivers) && r.field_of(&mut t.territory);
-		let _ = r.field_of(&mut t.resource)
-			&& r.field_of(&mut t.art_vert)
-			&& r.field_of(&mut t.old_flags);
-		let _ = r.field_of(&mut t.barbarian_camp_id)
-			&& r.field_of(&mut t.city_index)
-			&& r.field_of(&mut t.satellite_index)
-			&& r.field_of(&mut t.continent);
-		if !r.field_of(&mut t.version) || old_version {
-			t.version = 2;
+		let tile_data = &mut cx.gs.tiles[tile];
+		let reset_terrain = tile_data.flags[Tile::TERRAIN];
+		let _ = reader.field_of(&mut tile_data.rivers) && reader.field_of(&mut tile_data.territory);
+		let _ = reader.field_of(&mut tile_data.resource)
+			&& reader.field_of(&mut tile_data.art_vert)
+			&& reader.field_of(&mut tile_data.old_flags);
+		let _ = reader.field_of(&mut tile_data.barbarian_camp_id)
+			&& reader.field_of(&mut tile_data.city_index)
+			&& reader.field_of(&mut tile_data.satellite_index)
+			&& reader.field_of(&mut tile_data.continent);
+		if !reader.field_of(&mut tile_data.version) || old_version {
+			tile_data.version = 2;
 		}
-		r.field_of(&mut t.victory_location);
-		r.field_of(&mut t.ruins);
-		r.field_of(&mut t.flags);
-		r.field_of(&mut t.volcano_state);
+		reader.field_of(&mut tile_data.victory_location);
+		reader.field_of(&mut tile_data.ruins);
+		reader.field_of(&mut tile_data.flags);
+		reader.field_of(&mut tile_data.volcano_state);
 		Tile::convert_old_bit_data(cx, tile, old_format);
 		let terrain_count = cx.gs.scenario.terrain_count;
-		let t = &mut cx.gs.tiles[tile];
+		let tile_data = &mut cx.gs.tiles[tile];
 		let bound = if terrain_count == 0 {
 			Tile::ANY
 		} else {
 			terrain_count
 		};
-		if !t.has_valid_terrain(bound) {
-			t.flags[Tile::TERRAIN] = reset_terrain;
+		if !tile_data.has_valid_terrain(bound) {
+			tile_data.flags[Tile::TERRAIN] = reset_terrain;
 			return false;
 		}
-		t.version = Tile::CURRENT_VERSION;
-		r.finish() == 0
+		tile_data.version = Tile::CURRENT_VERSION;
+		reader.finish() == 0
 	}
 }
 
@@ -161,28 +161,28 @@ impl Civ3World {
 	pub fn write_biq(gs: &GameState, file: &mut CrtFile) {
 		// The count is in the frame's dword below the entry, which fwrite
 		// reads, and the calls below it.
-		let mut w = RecordWriter::new(file);
+		let mut writer = RecordWriter::new(file);
 		let lookup = gs.scenario.map.capture_scenario_record();
 		let count = lookup.call(gs, Resource::TAG, -1, None);
-		w.one_field(&count);
+		writer.one_field(&count);
 		let map = &gs.scenario.map;
 		if count != 0
 			&& let Some(counts) = &map.resource_counts
 		{
 			let k = (count as usize).min(counts.len());
-			w.items(&counts[..k]);
+			writer.items(&counts[..k]);
 		}
-		w.one_field(&map.largest_sea);
-		w.one_field(&map.height);
-		w.one_field(&map.civ_distance);
-		w.one_field(&map.civ_count);
-		w.one_field(&map.tile_count_sqrt);
-		w.one_field(&map.reserved_map_word);
-		w.one_field(&map.width);
-		w.one_field(&map.start_locations);
-		w.one_field(&map.seed);
-		w.one_field(&map.wrap_flags);
-		w.finish();
+		writer.one_field(&map.largest_sea);
+		writer.one_field(&map.height);
+		writer.one_field(&map.civ_distance);
+		writer.one_field(&map.civ_count);
+		writer.one_field(&map.tile_count_sqrt);
+		writer.one_field(&map.reserved_map_word);
+		writer.one_field(&map.width);
+		writer.one_field(&map.start_locations);
+		writer.one_field(&map.seed);
+		writer.one_field(&map.wrap_flags);
+		writer.finish();
 	}
 
 	/// WMAP defaults to a 100-by-100 world with horizontal wrapping and polar icecaps.
@@ -206,9 +206,9 @@ impl Civ3World {
 	/// lacks are the address's. The calls are below five saved dwords.
 	pub fn read_biq(&mut self, file: &mut CrtFile) {
 		let mut count: u32 = globals::MAP;
-		let mut r = RecordReader::new(file, 0);
-		r.read_length();
-		if r.field_of(&mut count) {
+		let mut reader = RecordReader::new(file, 0);
+		reader.read_length();
+		if reader.field_of(&mut count) {
 			self.resource_counts = if count != 0 {
 				new_block(count, 0)
 			} else {
@@ -216,21 +216,21 @@ impl Civ3World {
 			};
 		}
 		if count != 0
-			&& r.left() >= count.wrapping_mul(4)
+			&& reader.left() >= count.wrapping_mul(4)
 			&& let Some(counts) = self.resource_counts.as_mut()
 		{
 			let k = (count as usize).min(counts.len());
-			r.read_items(&mut counts[..k]);
+			reader.read_items(&mut counts[..k]);
 		}
-		let _ = r.field_of(&mut self.largest_sea)
-			&& r.field_of(&mut self.height)
-			&& r.field_of(&mut self.civ_distance)
-			&& r.field_of(&mut self.civ_count)
-			&& r.field_of(&mut self.tile_count_sqrt)
-			&& r.field_of(&mut self.reserved_map_word)
-			&& r.field_of(&mut self.width);
-		r.field_of(&mut self.start_locations);
-		let _ = r.field_of(&mut self.seed) && r.field_of(&mut self.wrap_flags);
-		r.finish();
+		let _ = reader.field_of(&mut self.largest_sea)
+			&& reader.field_of(&mut self.height)
+			&& reader.field_of(&mut self.civ_distance)
+			&& reader.field_of(&mut self.civ_count)
+			&& reader.field_of(&mut self.tile_count_sqrt)
+			&& reader.field_of(&mut self.reserved_map_word)
+			&& reader.field_of(&mut self.width);
+		reader.field_of(&mut self.start_locations);
+		let _ = reader.field_of(&mut self.seed) && reader.field_of(&mut self.wrap_flags);
+		reader.finish();
 	}
 }

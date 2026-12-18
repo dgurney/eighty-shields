@@ -96,10 +96,10 @@ fn label(cx: &UiCx<'_>, offset: u32) -> Vec<u8> {
 /// `JGLSys::screen_mask` before it answers 0: every surface is RGB555).
 fn log_label(cx: &mut UiCx<'_>, id: WindowId, offset: u32) {
 	let text = label(cx, offset);
-	let s = session_mut(cx, id);
-	s.text.chars[0] = 0;
-	s.text.append(&text);
-	let line = s.text.view().to_vec();
+	let session = session_mut(cx, id);
+	session.text.chars[0] = 0;
+	session.text.append(&text);
+	let line = session.text.view().to_vec();
 	NetSetupWindow::add_chat(cx, id, &line, NetSetupWindow::LOG_BLACK);
 }
 
@@ -255,9 +255,9 @@ impl NetSetupWindow {
 		line.append_truncated(STR_COLON_SPACE);
 		line.append_truncated(cx.gs.scenario.file.view());
 		NetSetupWindow::add_chat(cx, id, &line.view().to_vec(), 0);
-		let s = session_mut(cx, id);
-		s.sends_scenario = 1;
-		s.from_save = 0;
+		let session = session_mut(cx, id);
+		session.sends_scenario = 1;
+		session.from_save = 0;
 	}
 
 	/// (0x00493a30, mp_receive_save_file) The host's saved game written to
@@ -282,9 +282,9 @@ impl NetSetupWindow {
 			Scenario::load_default(&mut cx.rules(), false);
 		}
 		cx.gs.game.preferences = preferences;
-		let s = session_mut(cx, id);
-		s.sends_scenario = 0;
-		s.from_save = 1;
+		let session = session_mut(cx, id);
+		session.sends_scenario = 0;
+		session.from_save = 1;
 		let _ = civ3_io::file::remove(civ3_base::text::until_nul(name));
 	}
 }
@@ -322,8 +322,10 @@ pub fn scenario_write_temp(cx: &mut UiCx<'_>, path: Option<&[u8]>) {
 	// The writer's mask, where the original's frame has it: the LEAD records
 	// left out (its first word clear) where the scenario loaded default
 	// rules of its own kind.
-	let s = &cx.gs.scenario;
-	let own_rules = s.loaded != 0 && s.rules_kind != 0 && s.default_rules_kind == s.rules_kind;
+	let scenario = &cx.gs.scenario;
+	let own_rules = scenario.loaded != 0
+		&& scenario.rules_kind != 0
+		&& scenario.default_rules_kind == scenario.rules_kind;
 	let mask = [if own_rules { 0 } else { !0 }, 0, !0, !0, !0];
 	let to = match path {
 		Some(path) if path.first().is_some_and(|&b| b != 0) => path.to_vec(),

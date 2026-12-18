@@ -133,14 +133,14 @@ fn write_vtables(cx: &mut UiCx<'_>, id: WindowId) {
 fn set_looks(cx: &mut UiCx<'_>, id: WindowId) {
 	let look = cx.ui.list_box_look.clone();
 	let settings = cx.ui.list_box_settings.clone();
-	let b = cx.ui.windows.part_mut::<ListBox>(id);
-	b.selected_frame_light = look.frame_light;
-	b.selected_frame_dark = settings.frame_dark;
-	b.selected_frame_width = look.frame_width;
-	b.selected_text = look.selected_text;
-	b.row_color = look.selected_fill;
-	b.selected_tint_percent = settings.selected_tint_percent;
-	b.hover_sound = settings.hover_sound;
+	let list = cx.ui.windows.part_mut::<ListBox>(id);
+	list.selected_frame_light = look.frame_light;
+	list.selected_frame_dark = settings.frame_dark;
+	list.selected_frame_width = look.frame_width;
+	list.selected_text = look.selected_text;
+	list.row_color = look.selected_fill;
+	list.selected_tint_percent = settings.selected_tint_percent;
+	list.hover_sound = settings.hover_sound;
 }
 
 impl ListBox {
@@ -152,30 +152,30 @@ impl ListBox {
 		write_vtables(cx, id);
 		let look = cx.ui.list_box_look.clone();
 		let settings = cx.ui.list_box_settings.clone();
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		b.mouse_x = -1;
-		b.mouse_y = -1;
-		b.frame = None;
-		b.multi_select = 0;
-		b.selecting = 0;
-		b.selected_text = look.selected_text;
-		b.row_color = look.selected_fill;
-		b.selected_tint_percent = settings.selected_tint_percent;
-		b.hover_sound = settings.hover_sound;
-		b.top = 0;
-		b.shown = 0;
-		b.lines = 0;
-		b.selected_frame_light = look.frame_light;
-		b.selected_frame_dark = settings.frame_dark;
-		b.row_draw = None;
-		b.selected_frame_width = look.frame_width;
-		b.draw_entire_row = None;
-		b.draw_row_background = None;
-		b.on_select = None;
-		b.on_chosen = None;
-		b.part.frame_width = 1;
-		b.layout = 0;
-		b.look = 0;
+		let list = cx.ui.windows.part_mut::<ListBox>(id);
+		list.mouse_x = -1;
+		list.mouse_y = -1;
+		list.frame = None;
+		list.multi_select = 0;
+		list.selecting = 0;
+		list.selected_text = look.selected_text;
+		list.row_color = look.selected_fill;
+		list.selected_tint_percent = settings.selected_tint_percent;
+		list.hover_sound = settings.hover_sound;
+		list.top = 0;
+		list.shown = 0;
+		list.lines = 0;
+		list.selected_frame_light = look.frame_light;
+		list.selected_frame_dark = settings.frame_dark;
+		list.row_draw = None;
+		list.selected_frame_width = look.frame_width;
+		list.draw_entire_row = None;
+		list.draw_row_background = None;
+		list.on_select = None;
+		list.on_chosen = None;
+		list.part.frame_width = 1;
+		list.layout = 0;
+		list.look = 0;
 	}
 
 	/// The destructor: its vtables back and its clear, then its virtual
@@ -218,10 +218,10 @@ impl ListBox {
 		} else {
 			1
 		};
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		b.lines += lines;
+		let list = cx.ui.windows.part_mut::<ListBox>(id);
+		list.lines += lines;
 		let row_lines = if single & 0xff != 0 { 1 } else { lines };
-		b.part
+		list.part
 			.rows
 			.add_named(cx.es, text, row_id, 0, row_lines as u32);
 		0
@@ -254,23 +254,23 @@ impl ListBox {
 	pub fn close(cx: &mut UiCx<'_>, id: WindowId) {
 		GraphicWindow::close(cx, id);
 		list_part_reset(cx, id);
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		b.mouse_x = -1;
-		b.mouse_y = -1;
-		b.multi_select = 0;
-		b.selecting = 0;
-		b.top = 0;
-		b.shown = 0;
-		b.lines = 0;
+		let list = cx.ui.windows.part_mut::<ListBox>(id);
+		list.mouse_x = -1;
+		list.mouse_y = -1;
+		list.multi_select = 0;
+		list.selecting = 0;
+		list.top = 0;
+		list.shown = 0;
+		list.lines = 0;
 		set_looks(cx, id);
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		b.part.frame_width = 1;
-		b.row_draw = None;
-		b.draw_entire_row = None;
-		b.draw_row_background = None;
-		b.on_select = None;
-		b.on_chosen = None;
-		b.layout = 0;
+		let list = cx.ui.windows.part_mut::<ListBox>(id);
+		list.part.frame_width = 1;
+		list.row_draw = None;
+		list.draw_entire_row = None;
+		list.draw_row_background = None;
+		list.on_select = None;
+		list.on_chosen = None;
+		list.layout = 0;
 	}
 
 	/// The row of `row_id` selected (0x00615f20), or none where no row has
@@ -292,26 +292,26 @@ impl ListBox {
 	/// the id and `list_box_notice`, and its selection's sound), and the box
 	/// redrawn.
 	pub fn set_selected_pos(cx: &mut UiCx<'_>, id: WindowId, row: i32, notify: i32) {
-		let b = cx.ui.windows.part_mut::<ListBox>(id);
-		if row == b.part.selected && b.selecting == 0 {
+		let list = cx.ui.windows.part_mut::<ListBox>(id);
+		if row == list.part.selected && list.selecting == 0 {
 			return;
 		}
-		b.part.selected = row;
+		list.part.selected = row;
 		if row >= 0 {
 			let mut moved = false;
-			while b.part.selected < b.top {
-				b.top = (b.top - b.part.step()).max(0);
+			while list.part.selected < list.top {
+				list.top = (list.top - list.part.step()).max(0);
 				moved = true;
 			}
-			if b.part.rows.list.count <= b.shown {
-				b.top = 0;
+			if list.part.rows.list.count <= list.shown {
+				list.top = 0;
 			} else {
-				while b.part.selected >= b.top + b.shown {
-					b.top += b.part.step();
+				while list.part.selected >= list.top + list.shown {
+					list.top += list.part.step();
 					moved = true;
 				}
 			}
-			let (count, shown, top) = (b.part.rows.list.count, b.shown, b.top);
+			let (count, shown, top) = (list.part.rows.list.count, list.shown, list.top);
 			if moved && count > shown {
 				scroll_to(cx, id, top);
 			}
@@ -342,12 +342,12 @@ impl ListBox {
 		let shown = Window::shown(cx, id);
 		// Its side effect: the rows' cursor on the selected row.
 		list_box_selected_id(cx, id);
-		let b = cx.ui.windows.part::<ListBox>(id);
-		let (layout, selected) = (b.layout, b.part.selected);
+		let list = cx.ui.windows.part::<ListBox>(id);
+		let (layout, selected) = (list.layout, list.part.selected);
 		ListBox::calculate_dimensions(cx, id);
 		if layout != cx.ui.windows.part::<ListBox>(id).layout {
-			let w = cx.ui.windows.window(id);
-			let (parent, flags) = (w.parent, w.flags);
+			let window = cx.ui.windows.window(id);
+			let (parent, flags) = (window.parent, window.flags);
 			let error = ListBox::set_up(cx, id, parent, flags);
 			if error != 0 {
 				return error;
@@ -418,17 +418,17 @@ pub fn list_box_attach(
 		part.columns = 1;
 		part.column_rows = 1;
 	}
-	let b = cx.ui.windows.part_mut::<ListBox>(id);
-	b.part.x = x;
-	b.part.y = y;
-	if b.lines > b.shown {
-		flags |= if b.part.columns > 1 {
+	let list = cx.ui.windows.part_mut::<ListBox>(id);
+	list.part.x = x;
+	list.part.y = y;
+	if list.lines > list.shown {
+		flags |= if list.part.columns > 1 {
 			ListBox::SCROLLS_ACROSS
 		} else {
 			ListBox::SCROLLS_DOWN
 		};
 	}
-	let (width, height) = (b.part.window_width, b.part.window_height);
+	let (width, height) = (list.part.window_width, list.part.window_height);
 	if cx.ui.windows.window(parent).flags & ListBox::PARENT_FLAG == 0 {
 		flags |= ListBox::REGISTER_CONTROL;
 	}
@@ -452,27 +452,27 @@ pub fn list_box_attach(
 		return error as i32;
 	}
 	scroll_ranges(cx, id, flags);
-	let b = cx.ui.windows.part_mut::<ListBox>(id);
-	if b.part.rows.list.count == 0 {
-		b.top = 0;
+	let list = cx.ui.windows.part_mut::<ListBox>(id);
+	if list.part.rows.list.count == 0 {
+		list.top = 0;
 	} else {
-		while b.part.selected >= b.top + b.shown {
-			b.top += b.part.step();
+		while list.part.selected >= list.top + list.shown {
+			list.top += list.part.step();
 		}
 	}
-	let (lines, shown, top) = (b.lines, b.shown, b.top);
+	let (lines, shown, top) = (list.lines, list.shown, list.top);
 	if lines > shown {
 		scroll_to(cx, id, top);
 	}
-	let b = cx.ui.windows.part_mut::<ListBox>(id);
-	let surface = &mut b.form.surface;
-	surface.text_colors[..3].copy_from_slice(&b.part.text_colors);
-	surface.shadow_colors[..3].copy_from_slice(&b.part.shadow_colors);
-	surface.shadow_dx[..3].copy_from_slice(&b.part.shadow_dx);
-	surface.shadow_dy[..3].copy_from_slice(&b.part.shadow_dy);
+	let list = cx.ui.windows.part_mut::<ListBox>(id);
+	let surface = &mut list.form.surface;
+	surface.text_colors[..3].copy_from_slice(&list.part.text_colors);
+	surface.shadow_colors[..3].copy_from_slice(&list.part.shadow_colors);
+	surface.shadow_dx[..3].copy_from_slice(&list.part.shadow_dx);
+	surface.shadow_dy[..3].copy_from_slice(&list.part.shadow_dy);
 	set_part_font(cx, id);
-	let b = cx.ui.windows.part::<ListBox>(id);
-	let (top, columns) = (b.top, b.part.columns);
+	let list = cx.ui.windows.part::<ListBox>(id);
+	let (top, columns) = (list.top, list.part.columns);
 	Window::scroll_v_to(cx, id, top);
 	Window::scroll_h_to(cx, id, checked_div(top, columns, "list_box_attach"));
 	0

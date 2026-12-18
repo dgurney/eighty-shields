@@ -219,13 +219,13 @@ fn edge_scroll_drop_height(cx: &UiCx<'_>, id: WindowId) -> i32 {
 }
 
 fn pickers(cx: &UiCx<'_>, id: WindowId) -> [ComboBoxRef; 5] {
-	let d = dialog(cx, id);
+	let dialog_data = dialog(cx, id);
 	[
-		d.science_picker,
-		d.luxury_picker,
-		d.scale_picker,
-		d.menu_music_picker,
-		d.edge_scroll_picker,
+		dialog_data.science_picker,
+		dialog_data.luxury_picker,
+		dialog_data.scale_picker,
+		dialog_data.menu_music_picker,
+		dialog_data.edge_scroll_picker,
 	]
 }
 
@@ -233,12 +233,12 @@ fn box_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	if !(PAD_X - 2..=CLIENT_W - PAD_X).contains(&x) {
 		return -1;
 	}
-	let d = dialog(cx, id);
+	let dialog_data = dialog(cx, id);
 	for i in 0..BOX_COUNT {
-		if !d.shown[i] {
+		if !dialog_data.shown[i] {
 			continue;
 		}
-		let r = d.box_rows[i];
+		let r = dialog_data.box_rows[i];
 		if y >= r.y - ROW_GAP / 2 && y < r.y + r.h + ROW_GAP / 2 {
 			return i as i32;
 		}
@@ -279,85 +279,85 @@ impl RemasterSettingsDialog {
 		let menu_music_drop_h = menu_music_drop_height(cx, id);
 		let edge_scroll_drop_h = edge_scroll_drop_height(cx, id);
 		let rates_drop_h = drop_height(cx, RATE_CHOICES);
-		let d = dialog_mut(cx, id);
+		let dialog = dialog_mut(cx, id);
 		let mut y = PAD_TOP;
 		let mut next = |h: i32| {
 			let row = Row { y, h };
 			y += h + ROW_GAP;
 			row
 		};
-		d.science_row = next(picker_h);
-		d.luxury_row = next(picker_h);
-		d.rates_note_y = d.luxury_row.y + d.luxury_row.h + NOTE_GAP;
-		y = d.rates_note_y + note_line + ROW_GAP;
+		dialog.science_row = next(picker_h);
+		dialog.luxury_row = next(picker_h);
+		dialog.rates_note_y = dialog.luxury_row.y + dialog.luxury_row.h + NOTE_GAP;
+		y = dialog.rates_note_y + note_line + ROW_GAP;
 		let mut next = |h: i32| {
 			let row = Row { y, h };
 			y += h + ROW_GAP;
 			row
 		};
-		if d.shown[FULLSCREEN_BOX] {
-			d.box_rows[FULLSCREEN_BOX] = next(box_h);
+		if dialog.shown[FULLSCREEN_BOX] {
+			dialog.box_rows[FULLSCREEN_BOX] = next(box_h);
 		}
-		d.scale_row = next(picker_h);
-		if d.scale_fixed {
-			d.scale_note_y = d.scale_row.y + d.scale_row.h + NOTE_GAP;
-			y = d.scale_note_y + note_line + ROW_GAP;
+		dialog.scale_row = next(picker_h);
+		if dialog.scale_fixed {
+			dialog.scale_note_y = dialog.scale_row.y + dialog.scale_row.h + NOTE_GAP;
+			y = dialog.scale_note_y + note_line + ROW_GAP;
 		}
 		let mut next = |h: i32| {
 			let row = Row { y, h };
 			y += h + ROW_GAP;
 			row
 		};
-		d.box_rows[SKIP_INTRO_BOX] = next(box_h);
-		if d.shown[FILE_DIALOG_BOX] {
-			d.box_rows[FILE_DIALOG_BOX] = next(box_h);
+		dialog.box_rows[SKIP_INTRO_BOX] = next(box_h);
+		if dialog.shown[FILE_DIALOG_BOX] {
+			dialog.box_rows[FILE_DIALOG_BOX] = next(box_h);
 		}
-		d.box_rows[MUTE_ON_FOCUS_LOSS_BOX] = next(box_h);
-		if d.menu_music_shown {
-			d.menu_music_row = next(picker_h);
+		dialog.box_rows[MUTE_ON_FOCUS_LOSS_BOX] = next(box_h);
+		if dialog.menu_music_shown {
+			dialog.menu_music_row = next(picker_h);
 		}
-		d.edge_scroll_row = next(picker_h);
-		d.button_y = y - ROW_GAP + BUTTONS_GAP;
-		d.client_h = d.button_y + ok_h + PAD_BOTTOM;
+		dialog.edge_scroll_row = next(picker_h);
+		dialog.button_y = y - ROW_GAP + BUTTONS_GAP;
+		dialog.client_h = dialog.button_y + ok_h + PAD_BOTTOM;
 		// The pickers' lists drop inside the popup, which clips them: the
 		// popup grows to hold the lowest, its buttons kept at the bottom.
 		let mut list_bottom = [
-			(d.science_row, rates_drop_h),
-			(d.luxury_row, rates_drop_h),
-			(d.scale_row, scale_drop_h),
-			(d.edge_scroll_row, edge_scroll_drop_h),
+			(dialog.science_row, rates_drop_h),
+			(dialog.luxury_row, rates_drop_h),
+			(dialog.scale_row, scale_drop_h),
+			(dialog.edge_scroll_row, edge_scroll_drop_h),
 		]
 		.into_iter()
 		.map(|(row, drop_h)| row.centred(picker_h) + drop_h + PAD_BOTTOM)
 		.fold(0, i32::max);
-		if d.menu_music_shown {
+		if dialog.menu_music_shown {
 			list_bottom = list_bottom
-				.max(d.menu_music_row.centred(picker_h) + menu_music_drop_h + PAD_BOTTOM);
+				.max(dialog.menu_music_row.centred(picker_h) + menu_music_drop_h + PAD_BOTTOM);
 		}
-		if d.client_h < list_bottom {
-			d.button_y += list_bottom - d.client_h;
-			d.client_h = list_bottom;
+		if dialog.client_h < list_bottom {
+			dialog.button_y += list_bottom - dialog.client_h;
+			dialog.client_h = list_bottom;
 		}
 	}
 
 	fn init_options(cx: &mut UiCx<'_>, id: WindowId) {
 		let cfg = civ3_io::config::current();
 		let file_dialog_was = civ3_game::prefs::peek_int(cx.gs, STR_WINDOWS_FILE_BOX, 0) != 0;
-		let d = dialog_mut(cx, id);
-		d.shown[FULLSCREEN_BOX] = !civ3_window::display::fullscreen_only();
-		d.shown[SKIP_INTRO_BOX] = true;
-		d.shown[MUTE_ON_FOCUS_LOSS_BOX] = true;
-		d.shown[FILE_DIALOG_BOX] = civ3_window::dialog::has_file_box();
-		d.checked[FULLSCREEN_BOX] = civ3_window::display::fullscreen();
-		d.checked[SKIP_INTRO_BOX] = cfg.skip_intro;
-		d.checked[MUTE_ON_FOCUS_LOSS_BOX] = cfg.mute_on_focus_loss;
-		d.file_dialog_was = file_dialog_was;
-		d.checked[FILE_DIALOG_BOX] = d.file_dialog_was;
-		d.science_choice = cfg.start_science / 10;
-		d.luxury_choice = cfg.start_luxury / 10;
-		d.game_display = civ3_io::config::game_chooses_display();
-		d.scale_fixed = d.game_display || (cfg.game_width > 0 && cfg.game_height > 0);
-		d.scale_options = [
+		let dialog = dialog_mut(cx, id);
+		dialog.shown[FULLSCREEN_BOX] = !civ3_window::display::fullscreen_only();
+		dialog.shown[SKIP_INTRO_BOX] = true;
+		dialog.shown[MUTE_ON_FOCUS_LOSS_BOX] = true;
+		dialog.shown[FILE_DIALOG_BOX] = civ3_window::dialog::has_file_box();
+		dialog.checked[FULLSCREEN_BOX] = civ3_window::display::fullscreen();
+		dialog.checked[SKIP_INTRO_BOX] = cfg.skip_intro;
+		dialog.checked[MUTE_ON_FOCUS_LOSS_BOX] = cfg.mute_on_focus_loss;
+		dialog.file_dialog_was = file_dialog_was;
+		dialog.checked[FILE_DIALOG_BOX] = dialog.file_dialog_was;
+		dialog.science_choice = cfg.start_science / 10;
+		dialog.luxury_choice = cfg.start_luxury / 10;
+		dialog.game_display = civ3_io::config::game_chooses_display();
+		dialog.scale_fixed = dialog.game_display || (cfg.game_width > 0 && cfg.game_height > 0);
+		dialog.scale_options = [
 			(0.0, &b"Desktop (auto)"[..]),
 			(1.0, b"1x"),
 			(1.25, b"1.25x"),
@@ -370,32 +370,32 @@ impl RemasterSettingsDialog {
 			label: label.to_vec(),
 		})
 		.collect();
-		d.scale_choice = -1;
-		for (i, option) in d.scale_options.iter().enumerate() {
+		dialog.scale_choice = -1;
+		for (i, option) in dialog.scale_options.iter().enumerate() {
 			if (option.value - cfg.scale).abs() < 1e-4 {
-				d.scale_choice = i as i32;
+				dialog.scale_choice = i as i32;
 				break;
 			}
 		}
-		if d.scale_choice < 0 {
+		if dialog.scale_choice < 0 {
 			let label = format!("{}x", cfg.scale).into_bytes();
-			d.scale_choice = d.scale_options.len() as i32;
-			d.scale_options.push(ScaleOption {
+			dialog.scale_choice = dialog.scale_options.len() as i32;
+			dialog.scale_options.push(ScaleOption {
 				value: cfg.scale,
 				label,
 			});
 		}
-		d.menu_music_options = available_menu_music()
+		dialog.menu_music_options = available_menu_music()
 			.into_iter()
 			.map(|(value, label)| MenuMusicOption { value, label })
 			.collect();
-		d.menu_music_shown = d.menu_music_options.len() > 1;
-		d.menu_music_choice = d
+		dialog.menu_music_shown = dialog.menu_music_options.len() > 1;
+		dialog.menu_music_choice = dialog
 			.menu_music_options
 			.iter()
 			.position(|option| option.value == cfg.menu_music)
 			.unwrap_or(0) as i32;
-		d.edge_scroll_options = if civ3_window::display::fullscreen_only() {
+		dialog.edge_scroll_options = if civ3_window::display::fullscreen_only() {
 			vec![
 				EdgeScrollOption {
 					value: EdgeScroll::Always,
@@ -422,7 +422,7 @@ impl RemasterSettingsDialog {
 				},
 			]
 		};
-		d.edge_scroll_choice = d
+		dialog.edge_scroll_choice = dialog
 			.edge_scroll_options
 			.iter()
 			.position(|option| option.value == cfg.edge_scroll)
@@ -440,13 +440,13 @@ impl RemasterSettingsDialog {
 		enabled: bool,
 	) {
 		let picker = {
-			let d = dialog(cx, id);
+			let dialog_data = dialog(cx, id);
 			match setting {
-				PickerSetting::Science => d.science_picker,
-				PickerSetting::Luxury => d.luxury_picker,
-				PickerSetting::Scale => d.scale_picker,
-				PickerSetting::MenuMusic => d.menu_music_picker,
-				PickerSetting::EdgeScroll => d.edge_scroll_picker,
+				PickerSetting::Science => dialog_data.science_picker,
+				PickerSetting::Luxury => dialog_data.luxury_picker,
+				PickerSetting::Scale => dialog_data.scale_picker,
+				PickerSetting::MenuMusic => dialog_data.menu_music_picker,
+				PickerSetting::EdgeScroll => dialog_data.edge_scroll_picker,
 			}
 		};
 		let own = picker_fields(cx, picker);
@@ -485,8 +485,13 @@ impl RemasterSettingsDialog {
 	fn setup_pickers(cx: &mut UiCx<'_>, id: WindowId) {
 		let rates: Vec<Vec<u8>> = (0..RATE_CHOICES).map(rate_label).collect();
 		let (science_row, luxury_row, scale_row, fixed) = {
-			let d = dialog(cx, id);
-			(d.science_row, d.luxury_row, d.scale_row, d.scale_fixed)
+			let dialog_data = dialog(cx, id);
+			(
+				dialog_data.science_row,
+				dialog_data.luxury_row,
+				dialog_data.scale_row,
+				dialog_data.scale_fixed,
+			)
 		};
 		let scales: Vec<Vec<u8>> = dialog(cx, id)
 			.scale_options
@@ -529,14 +534,18 @@ impl RemasterSettingsDialog {
 	/// would pass the whole, as the domestic advisor's sliders lower it, its
 	/// picker showing it.
 	fn choose_rate(cx: &mut UiCx<'_>, id: WindowId, science: bool, tenths: i32) {
-		let d = dialog_mut(cx, id);
+		let dialog = dialog_mut(cx, id);
 		let (chosen, other, other_picker) = if science {
-			(&mut d.science_choice, &mut d.luxury_choice, d.luxury_picker)
+			(
+				&mut dialog.science_choice,
+				&mut dialog.luxury_choice,
+				dialog.luxury_picker,
+			)
 		} else {
 			(
-				&mut d.luxury_choice,
-				&mut d.science_choice,
-				d.science_picker,
+				&mut dialog.luxury_choice,
+				&mut dialog.science_choice,
+				dialog.science_picker,
 			)
 		};
 		*chosen = tenths;
@@ -581,13 +590,13 @@ impl RemasterSettingsDialog {
 		if cx.ui.window_frame_defaults[0].is_some() {
 			style |= 0x1000_0000;
 		}
-		let w = cx.ui.windows.window(id);
+		let window = cx.ui.windows.window(id);
 		let metrics = WindowFrameMetrics {
-			title_height: w.frame_width,
-			border: w.frame_top,
-			bottom_border: w.frame_bottom,
+			title_height: window.frame_width,
+			border: window.frame_top,
+			bottom_border: window.frame_bottom,
 		};
-		if w.frame_top == 0 {
+		if window.frame_top == 0 {
 			style &= !1;
 		}
 		const TITLE: &[u8] = b"Remaster Settings";
@@ -645,19 +654,19 @@ impl RemasterSettingsDialog {
 			menu_music_choice,
 			edge_scroll_choice,
 		) = {
-			let d = dialog(cx, id);
+			let dialog_data = dialog(cx, id);
 			(
-				d.science_picker,
-				d.luxury_picker,
-				d.scale_picker,
-				d.menu_music_picker,
-				d.edge_scroll_picker,
-				d.science_choice,
-				d.luxury_choice,
-				d.scale_choice,
-				d.menu_music_shown,
-				d.menu_music_choice,
-				d.edge_scroll_choice,
+				dialog_data.science_picker,
+				dialog_data.luxury_picker,
+				dialog_data.scale_picker,
+				dialog_data.menu_music_picker,
+				dialog_data.edge_scroll_picker,
+				dialog_data.science_choice,
+				dialog_data.luxury_choice,
+				dialog_data.scale_choice,
+				dialog_data.menu_music_shown,
+				dialog_data.menu_music_choice,
+				dialog_data.edge_scroll_choice,
 			)
 		};
 		ComboBox::set_selected_id(cx, science_picker, science_choice);
@@ -683,31 +692,36 @@ impl RemasterSettingsDialog {
 		dispatch::reset(cx, cancel);
 		GraphicWindow::close(cx, id);
 
-		let d = dialog(cx, id);
-		if !d.accepted {
+		let dialog_data = dialog(cx, id);
+		if !dialog_data.accepted {
 			return;
 		}
 		// Hidden controls keep what eightyshields.ini has.
 		let current = civ3_io::config::current();
 		let next = RemasterSettings {
-			fullscreen: if d.shown[FULLSCREEN_BOX] {
-				d.checked[FULLSCREEN_BOX]
+			fullscreen: if dialog_data.shown[FULLSCREEN_BOX] {
+				dialog_data.checked[FULLSCREEN_BOX]
 			} else {
 				current.fullscreen
 			},
-			scale: d.scale_options[d.scale_choice as usize].value,
-			skip_intro: d.checked[SKIP_INTRO_BOX],
-			mute_on_focus_loss: d.checked[MUTE_ON_FOCUS_LOSS_BOX],
-			menu_music: if d.menu_music_shown {
-				d.menu_music_options[d.menu_music_choice as usize].value
+			scale: dialog_data.scale_options[dialog_data.scale_choice as usize].value,
+			skip_intro: dialog_data.checked[SKIP_INTRO_BOX],
+			mute_on_focus_loss: dialog_data.checked[MUTE_ON_FOCUS_LOSS_BOX],
+			menu_music: if dialog_data.menu_music_shown {
+				dialog_data.menu_music_options[dialog_data.menu_music_choice as usize].value
 			} else {
 				current.menu_music
 			},
-			edge_scroll: d.edge_scroll_options[d.edge_scroll_choice as usize].value,
-			start_science: d.science_choice * 10,
-			start_luxury: d.luxury_choice * 10,
+			edge_scroll: dialog_data.edge_scroll_options[dialog_data.edge_scroll_choice as usize]
+				.value,
+			start_science: dialog_data.science_choice * 10,
+			start_luxury: dialog_data.luxury_choice * 10,
 		};
-		let (shown, checked, was) = (d.shown, d.checked, d.file_dialog_was);
+		let (shown, checked, was) = (
+			dialog_data.shown,
+			dialog_data.checked,
+			dialog_data.file_dialog_was,
+		);
 		civ3_io::config::save_remaster(next);
 		civ3_window::apply_focus_mute();
 		if next.menu_music != current.menu_music {
@@ -759,16 +773,16 @@ impl RemasterSettingsDialog {
 			Buffer::draw_text(cx, at, text, x as u32, y as u32, text.len() as i32);
 		};
 		for i in 0..BOX_COUNT {
-			let d = dialog(cx, id);
-			if !d.shown[i] {
+			let dialog_data = dialog(cx, id);
+			if !dialog_data.shown[i] {
 				continue;
 			}
-			let state = if d.checked[i] {
+			let state = if dialog_data.checked[i] {
 				2
 			} else {
-				usize::from(d.hovered_box == i as i32)
+				usize::from(dialog_data.hovered_box == i as i32)
 			};
-			let row = d.box_rows[i];
+			let row = dialog_data.box_rows[i];
 			let sprite = cx.ui.check_box_sprites[state];
 			let box_h = cx.es.sprites[sprite].height;
 			draw_sprite(
@@ -782,8 +796,12 @@ impl RemasterSettingsDialog {
 			let y = row.text_y(cx, body);
 			draw_text(cx, body, COLOR_INK, BOX_LABELS[i], LABEL_X, y);
 		}
-		let d = dialog(cx, id);
-		let (science_row, luxury_row, rates_note_y) = (d.science_row, d.luxury_row, d.rates_note_y);
+		let dialog_data = dialog(cx, id);
+		let (science_row, luxury_row, rates_note_y) = (
+			dialog_data.science_row,
+			dialog_data.luxury_row,
+			dialog_data.rates_note_y,
+		);
 		for (row, label) in [
 			(science_row, &b"Starting Science"[..]),
 			(luxury_row, b"Starting Luxuries"),
@@ -799,9 +817,13 @@ impl RemasterSettingsDialog {
 			PAD_X,
 			rates_note_y,
 		);
-		let d = dialog(cx, id);
-		let (fixed, game_display, scale_row, note_y) =
-			(d.scale_fixed, d.game_display, d.scale_row, d.scale_note_y);
+		let dialog_data = dialog(cx, id);
+		let (fixed, game_display, scale_row, note_y) = (
+			dialog_data.scale_fixed,
+			dialog_data.game_display,
+			dialog_data.scale_row,
+			dialog_data.scale_note_y,
+		);
 		let y = scale_row.text_y(cx, body);
 		draw_text(
 			cx,
@@ -819,9 +841,9 @@ impl RemasterSettingsDialog {
 			};
 			draw_text(cx, note, COLOR_MUTED, reason, PAD_X, note_y);
 		}
-		let d = dialog(cx, id);
-		if d.menu_music_shown {
-			let y = d.menu_music_row.text_y(cx, body);
+		let dialog_data = dialog(cx, id);
+		if dialog_data.menu_music_shown {
+			let y = dialog_data.menu_music_row.text_y(cx, body);
 			draw_text(cx, body, COLOR_INK, b"Menu Music", PAD_X, y);
 		}
 		let edge_scroll_y = dialog(cx, id).edge_scroll_row.text_y(cx, body);
@@ -862,8 +884,8 @@ impl RemasterSettingsDialog {
 		}
 		let b = box_at(cx, id, x, y);
 		if b != -1 {
-			let d = dialog_mut(cx, id);
-			d.checked[b as usize] = !d.checked[b as usize];
+			let dialog = dialog_mut(cx, id);
+			dialog.checked[b as usize] = !dialog.checked[b as usize];
 			play_civ_sound(&mut cx.rules(), SOUND_CHECKBOX);
 			dispatch::redraw(cx, id);
 		}
@@ -909,8 +931,8 @@ impl RemasterSettingsDialog {
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		GraphicWindow::construct(cx, id);
 		let (ok, cancel) = {
-			let d = dialog(cx, id);
-			(d.ok_button.id, d.cancel_button.id)
+			let dialog_data = dialog(cx, id);
+			(dialog_data.ok_button.id, dialog_data.cancel_button.id)
 		};
 		for picker in pickers(cx, id) {
 			ComboBox::construct(cx, picker);
@@ -918,50 +940,50 @@ impl RemasterSettingsDialog {
 		}
 		FlatButton::construct(cx, ok);
 		FlatButton::construct(cx, cancel);
-		let d = dialog_mut(cx, id);
-		d.scale_options = Vec::new();
-		d.menu_music_options = Vec::new();
-		d.edge_scroll_options = Vec::new();
-		d.checked = [false; BOX_COUNT];
-		d.shown = [false; BOX_COUNT];
-		d.file_dialog_was = false;
-		d.scale_fixed = false;
-		d.game_display = false;
-		d.menu_music_shown = false;
-		d.science_choice = 0;
-		d.luxury_choice = 0;
-		d.scale_choice = 0;
-		d.menu_music_choice = 0;
-		d.edge_scroll_choice = 0;
-		d.hovered_box = -1;
-		d.accepted = false;
-		d.box_rows = [Row::default(); BOX_COUNT];
-		d.science_row = Row::default();
-		d.luxury_row = Row::default();
-		d.rates_note_y = 0;
-		d.scale_row = Row::default();
-		d.scale_note_y = 0;
-		d.menu_music_row = Row::default();
-		d.edge_scroll_row = Row::default();
-		d.button_y = 0;
-		d.client_h = 0;
+		let dialog_data = dialog_mut(cx, id);
+		dialog_data.scale_options = Vec::new();
+		dialog_data.menu_music_options = Vec::new();
+		dialog_data.edge_scroll_options = Vec::new();
+		dialog_data.checked = [false; BOX_COUNT];
+		dialog_data.shown = [false; BOX_COUNT];
+		dialog_data.file_dialog_was = false;
+		dialog_data.scale_fixed = false;
+		dialog_data.game_display = false;
+		dialog_data.menu_music_shown = false;
+		dialog_data.science_choice = 0;
+		dialog_data.luxury_choice = 0;
+		dialog_data.scale_choice = 0;
+		dialog_data.menu_music_choice = 0;
+		dialog_data.edge_scroll_choice = 0;
+		dialog_data.hovered_box = -1;
+		dialog_data.accepted = false;
+		dialog_data.box_rows = [Row::default(); BOX_COUNT];
+		dialog_data.science_row = Row::default();
+		dialog_data.luxury_row = Row::default();
+		dialog_data.rates_note_y = 0;
+		dialog_data.scale_row = Row::default();
+		dialog_data.scale_note_y = 0;
+		dialog_data.menu_music_row = Row::default();
+		dialog_data.edge_scroll_row = Row::default();
+		dialog_data.button_y = 0;
+		dialog_data.client_h = 0;
 	}
 
 	/// Its destructor: its members', the last first, then its form's.
 	pub fn destruct(cx: &mut UiCx<'_>, id: WindowId) {
 		let (ok, cancel) = {
-			let d = dialog(cx, id);
-			(d.ok_button.id, d.cancel_button.id)
+			let dialog_data = dialog(cx, id);
+			(dialog_data.ok_button.id, dialog_data.cancel_button.id)
 		};
 		FlatButton::destruct(cx, cancel);
 		FlatButton::destruct(cx, ok);
 		for picker in pickers(cx, id).into_iter().rev() {
 			ComboBox::destruct(cx, picker);
 		}
-		let d = dialog_mut(cx, id);
-		d.scale_options = Vec::new();
-		d.menu_music_options = Vec::new();
-		d.edge_scroll_options = Vec::new();
+		let dialog_data = dialog_mut(cx, id);
+		dialog_data.scale_options = Vec::new();
+		dialog_data.menu_music_options = Vec::new();
+		dialog_data.edge_scroll_options = Vec::new();
 		GraphicWindow::destruct(cx, id);
 	}
 }

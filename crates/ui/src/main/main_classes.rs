@@ -27,22 +27,22 @@ impl GameInterface {
 		GameInterface::drop_hand_cursor(cx, id);
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		GameInterface::button_press(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		GameInterface::button_press(cx, id, button);
 		0
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		GameInterface::r#move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		GameInterface::r#move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		GameInterface::left_up(cx, id, a0, a1);
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		GameInterface::left_up(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		GameInterface::left_down(cx, id, a0, a1);
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		GameInterface::left_down(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_left_up(int32_t, int32_t)`.
@@ -55,46 +55,46 @@ impl GameInterface {
 // Console: console_vtable, 0x0066b3d8, console_part_vtable, 0x0066b3c4
 impl Console {
 	/// `uint32_t on_mouse_wheel(int32_t, int32_t, int32_t)`, slot 0x64.
-	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		Console::wheel(cx, id, a0);
+	pub fn on_mouse_wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32) -> u32 {
+		Console::wheel(cx, id, delta);
 		0
 	}
 	/// `void on_key(uint32_t, uint32_t)`.
-	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		Console::route_key(cx, id, a0 as i32, a1 as i32);
+	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: u32, down: u32) {
+		Console::route_key(cx, id, key as i32, down as i32);
 	}
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		Console::r#move(cx, id, a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		Console::r#move(cx, id, x as i32, y as i32);
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		Console::left_up(cx, id, a0, a1);
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		Console::left_up(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		Console::left_down(cx, id, a0, a1);
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		Console::left_down(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_left_double_click(int32_t, int32_t)`, slot 0x98.
-	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		Console::double_click(cx, id, a0, a1);
+	pub fn on_left_double_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		Console::double_click(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		Console::handle_key_click(cx, id, a0 as i32, a1);
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
+		Console::handle_key_click(cx, id, character as i32, key);
 		1
 	}
 	/// `uint32_t on_left_up(int32_t, int32_t)`.
-	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		Console::handle_left_up(cx, id, a0, a1);
+	pub fn on_left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		Console::handle_left_up(cx, id, x, y);
 		0
 	}
 	/// `void on_right_click(uint32_t, uint32_t)`.
-	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		Console::handle_right_click(cx, id, a0 as i32, a1 as i32);
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		Console::handle_right_click(cx, id, x as i32, y as i32);
 	}
 	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
 	pub fn on_right_down() {}
@@ -103,8 +103,8 @@ impl Console {
 // MainMenu: main_menu_vtable, 0x0066dd80, main_menu_part_vtable, 0x0066dd6c
 impl MainMenu {
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: i32) -> u32 {
-		MainMenu::on_key(cx, id, a0, a1 as u32)
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, character: u32, key: i32) -> u32 {
+		MainMenu::on_key(cx, id, character, key as u32)
 	}
 }
 
@@ -135,22 +135,22 @@ impl TileStatsWindow {
 		form_poll_network(cx)
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		TileStatsWindow::command(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		TileStatsWindow::command(cx, id, button);
 		0
 	}
 	/// `uint32_t on_left_down(int32_t, int32_t)`, slot 0x78.
-	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		TileStatsWindow::click(cx, id, a0, a1);
+	pub fn on_left_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		TileStatsWindow::click(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_key_click(uint32_t, int32_t)`, slot 0x8c.
-	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _a0: u32, a1: i32) -> u32 {
-		TileStatsWindow::on_key(cx, id, a1 as u32)
+	pub fn on_key_click(cx: &mut UiCx<'_>, id: WindowId, _character: u32, key: i32) -> u32 {
+		TileStatsWindow::on_key(cx, id, key as u32)
 	}
 	/// `void on_right_down(uint32_t, uint32_t)`, slot 0x84.
-	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		TileStatsWindow::click(cx, id, a0 as i32, a1 as i32);
+	pub fn on_right_down(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
+		TileStatsWindow::click(cx, id, x as i32, y as i32);
 	}
 }
 

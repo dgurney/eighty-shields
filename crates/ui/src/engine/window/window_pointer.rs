@@ -115,21 +115,21 @@ pub fn window_at_pointer(cx: &mut UiCx<'_>, px: &mut i32, py: &mut i32) -> Optio
 }
 
 /// The window's outer rectangle or client area.
-fn outer(w: &Window) -> UiRect {
+fn outer(window: &Window) -> UiRect {
 	UiRect {
-		left: w.left,
-		top: w.top,
-		right: w.right,
-		bottom: w.bottom,
+		left: window.left,
+		top: window.top,
+		right: window.right,
+		bottom: window.bottom,
 	}
 }
 
-fn area(w: &Window) -> UiRect {
+fn area(window: &Window) -> UiRect {
 	UiRect {
-		left: w.area_left,
-		top: w.area_top,
-		right: w.area_right,
-		bottom: w.area_bottom,
+		left: window.area_left,
+		top: window.area_top,
+		right: window.area_right,
+		bottom: window.area_bottom,
 	}
 }
 
@@ -182,14 +182,14 @@ impl Window {
 		let over = |cx: &mut UiCx<'_>, px: &mut i32, py: &mut i32, framed: bool| {
 			let count = cx.ui.windows.window(id).descendant_count;
 			for i in 0..count {
-				let w = cx.ui.windows.window(id);
-				if Some(id) != w.routing_root {
+				let window = cx.ui.windows.window(id);
+				if Some(id) != window.routing_root {
 					continue;
 				}
-				let child = descendant(w, i);
-				let f = cx.ui.windows.window(child).flags;
-				if (f & 0x8000 != 0) == framed
-					&& f & 0x20 != 0
+				let child = descendant(window, i);
+				let window_data = cx.ui.windows.window(child).flags;
+				if (window_data & 0x8000 != 0) == framed
+					&& window_data & 0x20 != 0
 					&& let Some(hit) = Window::hit_test(cx, child, px, py)
 				{
 					return Some(hit);
@@ -197,17 +197,17 @@ impl Window {
 			}
 			None
 		};
-		let w = cx.ui.windows.window(id);
-		if w.style & Window::CHILD == 0 {
-			if !rect_contains(*px, *py, &area(w)) {
+		let window = cx.ui.windows.window(id);
+		if window.style & Window::CHILD == 0 {
+			if !rect_contains(*px, *py, &area(window)) {
 				return restore(px, py);
 			}
-			shift(px, py, w.area_left, w.area_top);
+			shift(px, py, window.area_left, window.area_top);
 		} else {
-			if !rect_contains(*px, *py, &outer(w)) {
+			if !rect_contains(*px, *py, &outer(window)) {
 				return restore(px, py);
 			}
-			shift(px, py, w.left, w.top);
+			shift(px, py, window.left, window.top);
 			if let Some(r) = over(cx, px, py, true) {
 				return Some(r);
 			}
@@ -216,13 +216,18 @@ impl Window {
 				if dispatch::is_graphic_window(cx, id)
 					&& cx.ui.windows.window(id).flags & 0x10000000 != 0
 				{
-					let w = cx.ui.windows.window(id);
-					let (top, bottom) = (frame_top(w), frame_bottom(w));
+					let window = cx.ui.windows.window(id);
+					let (top, bottom) = (frame_top(window), frame_bottom(window));
 					let at_y = *py;
 					let x = *px;
-					let surfaces = w.frame_surfaces;
-					let (wl, wt, wr, wb, frame_top) =
-						(w.left, w.top, w.right, w.bottom, w.frame_top);
+					let surfaces = window.frame_surfaces;
+					let (wl, wt, wr, wb, frame_top) = (
+						window.left,
+						window.top,
+						window.right,
+						window.bottom,
+						window.frame_top,
+					);
 					let surface = |i: usize| {
 						SurfaceAt::Engine(
 							surfaces[i].expect("a made window has its frame's surfaces"),
@@ -245,8 +250,8 @@ impl Window {
 				cx.ui.window_system.mouse_nonclient = 1;
 				return Some(id);
 			}
-			let w = cx.ui.windows.window(id);
-			shift(px, py, w.area_left, w.area_top);
+			let window = cx.ui.windows.window(id);
+			shift(px, py, window.area_left, window.area_top);
 		}
 		cx.ui.window_system.mouse_nonclient = 0;
 		if let Some(r) = over(cx, px, py, false) {
@@ -328,7 +333,7 @@ pub fn window_cursor_update(
 			let (cx_, cy) = (lx - hotspot.x, ly - hotspot.y);
 			let sprite = &cx.es.sprites[image];
 			let (cw, ch) = (sprite.width as u32, sprite.height as u32);
-			let r = UiRect {
+			let pointer_rect = UiRect {
 				left: cx_,
 				top: cy,
 				right: cx_ + cw as i32,
@@ -346,9 +351,13 @@ pub fn window_cursor_update(
 					window_cursor_erase(cx, true);
 					cx.ui.current_cursor_sprite = None;
 				}
-				let old = cx.ui.native_cursor_rect.replace(r).unwrap_or_default();
+				let old = cx
+					.ui
+					.native_cursor_rect
+					.replace(pointer_rect)
+					.unwrap_or_default();
 				JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
-				civ3_window::display::charge_cursor_blit(r.united(old).into());
+				civ3_window::display::charge_cursor_blit(pointer_rect.united(old).into());
 				return;
 			}
 			if let Some(old) = cx.ui.native_cursor_rect.take() {
@@ -365,7 +374,7 @@ pub fn window_cursor_update(
 				&& cx.ui.bubble_text.is_none()
 			{
 				JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
-				civ3_window::display::charge_cursor_blit(r.into());
+				civ3_window::display::charge_cursor_blit(pointer_rect.into());
 				return;
 			}
 			window_cursor_erase(cx, false);
@@ -398,7 +407,7 @@ pub fn window_cursor_update(
 					ch,
 				);
 			});
-			cx.ui.cursor_dirty_rect = r.united(cx.ui.cursor_dirty_rect);
+			cx.ui.cursor_dirty_rect = pointer_rect.united(cx.ui.cursor_dirty_rect);
 			if !present {
 				return;
 			}

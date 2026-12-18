@@ -83,14 +83,14 @@ fn explored(gs: &GameState, player: i32, x: i32, y: i32) -> bool {
 }
 /// Whether it sees it now.
 fn in_sight(gs: &GameState, player: i32, x: i32, y: i32) -> bool {
-	let t = &gs.tiles[gs.scenario.map.tile_at(gs, x, y)];
+	let tile = &gs.tiles[gs.scenario.map.tile_at(gs, x, y)];
 	let at = &gs.tiles[map::tile_at(gs, x, y)];
-	let seen = t.visible[0] | t.visible[1] | at.visible[2] | at.visible_by_recon;
+	let seen = tile.visible[0] | tile.visible[1] | at.visible[2] | at.visible_by_recon;
 	seen & id_bit(gs, player) != 0
 }
 
-fn ability(gs: &GameState, u: UnitRef, which: u32) -> bool {
-	Unit::has_ability(gs, u, which as i32)
+fn ability(gs: &GameState, unit: UnitRef, which: u32) -> bool {
+	Unit::has_ability(gs, unit, which as i32)
 }
 fn knows(gs: &GameState, player: i32, flags: u32) -> bool {
 	Leader::has_tech_flag(gs, player, flags)
@@ -100,15 +100,15 @@ fn safe_at_sea(gs: &GameState, player: i32) -> bool {
 }
 /// Whether the unit may enter the territory of a player it meets there (the
 /// unit's virtual ai_attack_whom).
-fn enemy_of(gs: &mut GameState, u: UnitRef, other: i32, entering: bool) -> bool {
-	Unit::ai_attack_whom(gs, u, other, entering)
+fn enemy_of(gs: &mut GameState, unit: UnitRef, other: i32, entering: bool) -> bool {
+	Unit::ai_attack_whom(gs, unit, other, entering)
 }
 
 /// Its moves left this turn, as clamp_int(max_move_points - moves_used, 0,
 /// 9999) gives them.
-fn inlined_moves_left(gs: &GameState, u: UnitRef) -> i32 {
-	let used = gs.units[u].moves_used;
-	let v = (Unit::max_move_points(gs, u) as u32).wrapping_sub(used as u32) as i32;
+fn inlined_moves_left(gs: &GameState, unit: UnitRef) -> i32 {
+	let used = gs.units[unit].moves_used;
+	let v = (Unit::max_move_points(gs, unit) as u32).wrapping_sub(used as u32) as i32;
 	v.clamp(0, MOST_MOVES)
 }
 
@@ -152,15 +152,15 @@ fn ring(n: i32) -> i32 {
 /// found slots, which movement_cost reads after both searches.
 fn enemy_near(
 	gs: &mut GameState,
-	u: UnitRef,
+	unit: UnitRef,
 	player: i32,
 	x: i32,
 	y: i32,
 	reach: i32,
 	found: &mut i32,
 ) -> bool {
-	let at_war_only = !Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
-		&& scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & SETTLE == 0;
+	let at_war_only = !Unit::has_ability(gs, unit, UnitPrototype::HIDDEN_NATIONALITY as i32)
+		&& scenario::unit_type(gs, gs.units[unit].r#type).ai_strategies & SETTLE == 0;
 	Leader::find_enemy_near_memo(
 		gs,
 		player,
@@ -265,20 +265,26 @@ struct SearchContext {
 }
 
 impl SearchContext {
-	fn new(gs: &mut GameState, unit: Option<UnitRef>, p: i32, f: u32, goal: i32) -> SearchContext {
-		let player_bit = id_bit(gs, p);
+	fn new(
+		gs: &mut GameState,
+		unit: Option<UnitRef>,
+		player: i32,
+		flags: u32,
+		goal: i32,
+	) -> SearchContext {
+		let player_bit = id_bit(gs, player);
 		let player_is_human = gs.game.human_players & player_bit != 0;
-		let rules = f & PathFlag::TERRAIN_ONLY == 0;
+		let rules = flags & PathFlag::TERRAIN_ONLY == 0;
 		let mut ctx = SearchContext {
 			goal,
 			rate: gs.scenario.rules.road_movement_rate,
-			player: p,
+			player,
 			player_bit,
 			player_is_human,
 			ai: !player_is_human,
-			flags: f,
+			flags,
 			rules,
-			roads: f & PathFlag::ROADS_ONLY != 0,
+			roads: flags & PathFlag::ROADS_ONLY != 0,
 			knows_bridges: None,
 			player_sea_trade: None,
 			player_ocean_trade: None,
@@ -305,32 +311,32 @@ impl SearchContext {
 			enemy_of_leaving: [0; 32],
 			enemy_of_entering: [0; 32],
 		};
-		let Some(u) = unit else {
+		let Some(unit_ref) = unit else {
 			return ctx;
 		};
-		ctx.u_owner = gs.units[u].owner;
+		ctx.u_owner = gs.units[unit_ref].owner;
 		let human = is_human(gs, ctx.u_owner);
-		ctx.by_sight = human && gs.units[u].automated == 0;
-		ctx.u_type = gs.units[u].r#type;
+		ctx.by_sight = human && gs.units[unit_ref].automated == 0;
+		ctx.u_type = gs.units[unit_ref].r#type;
 		ctx.u_class = scenario::unit_type(gs, ctx.u_type).unit_class;
-		let of_army = Unit::army_type(gs, u);
+		let of_army = Unit::army_type(gs, unit_ref);
 		let has_ab = |gs: &GameState, ab: u32| {
 			scenario::unit_type(gs, ctx.u_type).has_ability(ab as i32)
 				|| (of_army != -1 && scenario::unit_type(gs, of_army).has_ability(ab as i32))
 		};
-		ctx.u_attack = Unit::attack_strength(gs, u);
-		let defence = Unit::defence_strength(gs, u);
-		ctx.u_max_moves = Unit::max_move_points(gs, u);
-		let v = (ctx.u_max_moves as u32).wrapping_sub(gs.units[u].moves_used as u32) as i32;
+		ctx.u_attack = Unit::attack_strength(gs, unit_ref);
+		let defence = Unit::defence_strength(gs, unit_ref);
+		ctx.u_max_moves = Unit::max_move_points(gs, unit_ref);
+		let v = (ctx.u_max_moves as u32).wrapping_sub(gs.units[unit_ref].moves_used as u32) as i32;
 		ctx.u_moves_left = v.clamp(0, MOST_MOVES);
 		ctx.u_all_terrain_as_roads = has_ab(gs, UnitPrototype::ALL_TERRAIN_AS_ROADS);
 		ctx.u_wheeled = has_ab(gs, UnitPrototype::WHEELED);
 		let hidden = has_ab(gs, UnitPrototype::HIDDEN_NATIONALITY);
 		ctx.u_sinks_at_sea = has_ab(gs, UnitPrototype::SINKS_AT_SEA);
 		ctx.u_sinks_in_ocean = has_ab(gs, UnitPrototype::SINKS_IN_OCEAN);
-		let unit = &gs.units[u];
+		let unit = &gs.units[unit_ref];
 		ctx.u_checks_enemies = rules
-			&& f & PathFlag::NEAR_ENEMIES == 0
+			&& flags & PathFlag::NEAR_ENEMIES == 0
 			&& defence == 0
 			&& (!human || unit.automated != 0 || unit.orders == Unit::EXPLORE);
 		let strategies = scenario::unit_type(gs, ctx.u_type).ai_strategies;
@@ -758,8 +764,8 @@ impl SearchContext {
 	/// Whether another player's presence prevents departure or arrival.
 	/// In fog the human checks every known obstacle on departure, but only
 	/// the first of city, building and camp on arrival.
-	fn occupation(&mut self, gs: &mut GameState, t: TileRef) -> (bool, bool) {
-		let tile = &gs.tiles[t];
+	fn occupation(&mut self, gs: &mut GameState, tile_ref: TileRef) -> (bool, bool) {
+		let tile = &gs.tiles[tile_ref];
 		let player = self.player;
 		if !tile.has_city()
 			&& !tile.has_units()
@@ -804,7 +810,12 @@ impl SearchContext {
 		let leave = self.rules
 			&& (!can_attack
 				|| !self.unit_enemy_of(gs, h, false)
-				|| has_defender(gs, &gs.tiles[t], player, i32::from(gs.tiles[t].is_water())));
+				|| has_defender(
+					gs,
+					&gs.tiles[tile_ref],
+					player,
+					i32::from(gs.tiles[tile_ref].is_water()),
+				));
 		(leave, !can_attack || !self.unit_enemy_of(gs, h, true))
 	}
 
@@ -812,7 +823,7 @@ impl SearchContext {
 	fn price_tile(
 		&mut self,
 		gs: &mut GameState,
-		t: TileRef,
+		tile_ref: TileRef,
 		x: i32,
 		y: i32,
 		goal: bool,
@@ -827,9 +838,9 @@ impl SearchContext {
 		*to = Arrival::default();
 		let mut blocked = false;
 		if unit {
-			(from.blocked, blocked) = self.occupation(gs, t);
+			(from.blocked, blocked) = self.occupation(gs, tile_ref);
 		}
-		let tile = &gs.tiles[t];
+		let tile = &gs.tiles[tile_ref];
 		let water = tile.is_water();
 		let terrain = tile.terrain_type();
 		let held = i32::from(tile.territory());
@@ -932,15 +943,15 @@ impl SearchContext {
 				}
 			}
 			if self.rules && flags & PathFlag::NO_WAR_UNITS != 0 {
-				let o = combat_occupier_at(gs, x, y, player, false);
-				if o >= 0 && at_war(gs, player, o) {
+				let occupier = combat_occupier_at(gs, x, y, player, false);
+				if occupier >= 0 && at_war(gs, player, occupier) {
 					return;
 				}
 			}
 			// Enemy scans start at neighbour 1. The original ring comparison
 			// therefore compares two zeroes even for AWAY_FROM_ENEMIES.
 			if self.u_checks_enemies
-				&& !has_defender(gs, &gs.tiles[t], -1, i32::from(water))
+				&& !has_defender(gs, &gs.tiles[tile_ref], -1, i32::from(water))
 				&& Leader::find_enemy_near_memo(
 					gs,
 					player,
@@ -976,12 +987,12 @@ impl SearchContext {
 				{
 					self.rate
 				} else {
-					gs.tiles[t].movement_cost(gs) * self.rate
+					gs.tiles[tile_ref].movement_cost(gs) * self.rate
 				};
 			}
 		}
 
-		let tile = &gs.tiles[t];
+		let tile = &gs.tiles[tile_ref];
 		to.railroad = rail;
 		let ground = if held == player {
 			1u32
@@ -1167,7 +1178,7 @@ fn full_step_price(
 	there: i32,
 	to: i32,
 	direction: i32,
-	u: Option<UnitRef>,
+	unit: Option<UnitRef>,
 	player: i32,
 	flags: u32,
 ) -> StepPrice {
@@ -1182,7 +1193,7 @@ fn full_step_price(
 		pos.y,
 		nx,
 		ny,
-		u,
+		unit,
 		player,
 		flags,
 		direction,
@@ -1197,9 +1208,9 @@ fn full_step_price(
 	let gs = &*cx.gs;
 	let at_cost = steps_of(&gs.path_manager, kept)[here as usize].cost;
 	let here_tile = gs.scenario.map.tile(gs, here);
-	let t = gs.scenario.map.tile(gs, there);
+	let tile = gs.scenario.map.tile(gs, there);
 	let roads = flags & PathFlag::ROADS_ONLY != 0;
-	let full_held = i32::from(gs.tiles[t].territory());
+	let full_held = i32::from(gs.tiles[tile].territory());
 	let full_ground = if full_held == player {
 		1
 	} else if full_held == 0 || has_passage(gs, player, full_held) {
@@ -1208,7 +1219,7 @@ fn full_step_price(
 		3
 	};
 	let full_ai = !is_human(gs, player);
-	let full_crowd = match u {
+	let full_crowd = match unit {
 		Some(u)
 			if full_ai
 				&& scenario::unit_type(gs, gs.units[u].r#type).ai_strategies & OFFENCE != 0 =>
@@ -1229,14 +1240,14 @@ fn full_step_price(
 		}
 		let buildings = building_defence_bonus_at(gs, nx, ny, player);
 		let lack = ((river as u32)
-			.wrapping_sub(gs.tiles[t].defence_bonus(gs) as u32)
+			.wrapping_sub(gs.tiles[tile].defence_bonus(gs) as u32)
 			.wrapping_sub(buildings as u32)
 			.wrapping_add(100) as i32)
 			/ 5;
 		full_exposed = lack.clamp(0, 40);
 	}
 	let full_terrain = if flags & PathFlag::BY_TERRAIN != 0 {
-		gs.tiles[t].movement_cost(gs) as u32
+		gs.tiles[tile].movement_cost(gs) as u32
 	} else {
 		0
 	};
@@ -1246,7 +1257,7 @@ fn full_step_price(
 		.wrapping_add(full_exposed as u32)
 		.wrapping_add(full_crowd as u32)
 		.wrapping_add(full_ground as u32);
-	let railroad = gs.tiles[t].has_railroad(gs, 0)
+	let railroad = gs.tiles[tile].has_railroad(gs, 0)
 		&& !(full_held > 0 && full_held != player && !has_passage(gs, player, full_held));
 	StepPrice {
 		cost,
@@ -1328,10 +1339,10 @@ impl PathManager {
 		seen[start as usize / 64] |= 1 << (start & 63);
 		let mut stack = vec![start as u16];
 		while let Some(i) = stack.pop() {
-			let t = map.tile_unchecked(i32::from(i));
-			cx.gs.tiles[t].connected_city[player as usize] = city as i16;
+			let tile = map.tile_unchecked(i32::from(i));
+			cx.gs.tiles[tile].connected_city[player as usize] = city as i16;
 			if let Some(trade) = &mut cx.gs.scenario_trade {
-				trade.roads[city as usize].push(t);
+				trade.roads[city as usize].push(tile);
 			}
 			for &j in &grid[i as usize].adjacent {
 				let word = &mut seen[j as usize / 64];
@@ -1408,21 +1419,21 @@ impl PathManager {
 		};
 		// Whether a human player's unit acts as the player sees it: one not
 		// automated.
-		let by_sight = |gs: &GameState, u: UnitRef| {
-			is_human(gs, gs.units[u].owner) && gs.units[u].automated == 0
+		let by_sight = |gs: &GameState, unit_ref: UnitRef| {
+			is_human(gs, gs.units[unit_ref].owner) && gs.units[unit_ref].automated == 0
 		};
 
 		if rules {
-			if let Some(u) = unit {
+			if let Some(unit_ref) = unit {
 				// Whether it may leave its tile: one held by another player it
 				// can only fight its way out of.
 				let gs = &mut *cx.gs;
-				if !by_sight(gs, u) {
+				if !by_sight(gs, unit_ref) {
 					let h = holder_at(gs, x, y, player, true);
 					if h >= 0 && h != player {
 						if flags & PathFlag::MAY_ATTACK == 0
-							|| !enemy_of(gs, u, h, false)
-							|| Unit::attack_strength(gs, u) == 0
+							|| !enemy_of(gs, unit_ref, h, false)
+							|| Unit::attack_strength(gs, unit_ref) == 0
 						{
 							return -1;
 						}
@@ -1455,11 +1466,11 @@ impl PathManager {
 				// player it has no right of passage from for its moves left
 				// this turn, if more.
 				if flags & PathFlag::CAP_UNEXPLORED_COST != 0 {
-					let owner = gs.units[u].owner;
-					let safe = (!ability(gs, u, UnitPrototype::SINKS_AT_SEA)
+					let owner = gs.units[unit_ref].owner;
+					let safe = (!ability(gs, unit_ref, UnitPrototype::SINKS_AT_SEA)
 						|| knows(gs, owner, Tech::SEA_TRADE)
 						|| safe_at_sea(gs, owner))
-						&& (!ability(gs, u, UnitPrototype::SINKS_IN_OCEAN)
+						&& (!ability(gs, unit_ref, UnitPrototype::SINKS_IN_OCEAN)
 							|| knows(gs, owner, Tech::OCEAN_TRADE));
 					if safe && !explored(gs, player, to_x, to_y) {
 						let mut most = step_of(gs);
@@ -1470,9 +1481,9 @@ impl PathManager {
 						if gs.tiles[there].has_barricade(0)
 							&& i32::from(gs.tiles[there].territory()) != player
 							&& !has_passage(gs, player, held)
-							&& inlined_moves_left(gs, u) * rate > most
+							&& inlined_moves_left(gs, unit_ref) * rate > most
 						{
-							return inlined_moves_left(gs, u) * rate;
+							return inlined_moves_left(gs, unit_ref) * rate;
 						}
 						return most;
 					}
@@ -1492,14 +1503,14 @@ impl PathManager {
 				return -1;
 			}
 			if flags & PathFlag::NO_WAR_UNITS != 0 {
-				let o = combat_occupier_at(gs, to_x, to_y, player, false);
-				if o >= 0 && at_war(gs, player, o) {
+				let occupier = combat_occupier_at(gs, to_x, to_y, player, false);
+				if occupier >= 0 && at_war(gs, player, occupier) {
 					return -1;
 				}
 			}
 		}
 
-		if let Some(u) = unit {
+		if let Some(unit_ref) = unit {
 			let gs = &mut *cx.gs;
 			// Units that cannot defend themselves keep away from the enemies
 			// they fear: those near the destination, unless the step leaves
@@ -1507,14 +1518,15 @@ impl PathManager {
 			// rings are all 0, so no such step is allowed].
 			if rules
 				&& flags & PathFlag::NEAR_ENEMIES == 0
-				&& Unit::defence_strength(gs, u) == 0
-				&& (!is_human(gs, gs.units[u].owner)
-					|| gs.units[u].automated != 0
-					|| gs.units[u].orders == Unit::EXPLORE)
+				&& Unit::defence_strength(gs, unit_ref) == 0
+				&& (!is_human(gs, gs.units[unit_ref].owner)
+					|| gs.units[unit_ref].automated != 0
+					|| gs.units[unit_ref].orders == Unit::EXPLORE)
 			{
 				let water = i32::from(gs.tiles[there].is_water());
 				if count_units_at(gs, to_x, to_y, DEFENDERS, -1, water, -1) == 0 {
-					let strategies = scenario::unit_type(gs, gs.units[u].r#type).ai_strategies;
+					let strategies =
+						scenario::unit_type(gs, gs.units[unit_ref].r#type).ai_strategies;
 					let reach = if strategies & TERRAFORM != 0 {
 						WORKER_NEIGHBOURS
 					} else {
@@ -1522,11 +1534,11 @@ impl PathManager {
 					};
 					let mut to_found = 0;
 					let mut from_found = 0;
-					if enemy_near(gs, u, player, to_x, to_y, reach, &mut to_found) {
+					if enemy_near(gs, unit_ref, player, to_x, to_y, reach, &mut to_found) {
 						if flags & PathFlag::AWAY_FROM_ENEMIES == 0 {
 							return -1;
 						}
-						if !enemy_near(gs, u, player, x, y, reach, &mut from_found) {
+						if !enemy_near(gs, unit_ref, player, x, y, reach, &mut from_found) {
 							return -1;
 						}
 						let ring_from = ring(from_found);
@@ -1540,7 +1552,7 @@ impl PathManager {
 			// only to attack, a human's unit as its owner sees the tile and
 			// only a player it is at war with.
 			let mut h = -1;
-			let sees = by_sight(gs, u);
+			let sees = by_sight(gs, unit_ref);
 			if sees {
 				if in_sight(gs, player, to_x, to_y) {
 					h = holder_at(gs, to_x, to_y, player, true);
@@ -1563,15 +1575,15 @@ impl PathManager {
 				if if sees {
 					!at_war(gs, player, h)
 				} else {
-					!enemy_of(gs, u, h, true)
+					!enemy_of(gs, unit_ref, h, true)
 				} {
 					return -1;
 				}
-				if Unit::attack_strength(gs, u) == 0 {
+				if Unit::attack_strength(gs, unit_ref) == 0 {
 					return -1;
 				}
 			}
-			if Unit::cannot_get_to(cx, u, x, y, to_x, to_y, false) != 0 {
+			if Unit::cannot_get_to(cx, unit_ref, x, y, to_x, to_y, false) != 0 {
 				return -1;
 			}
 		}
@@ -1581,7 +1593,9 @@ impl PathManager {
 		let held_there = i32::from(gs.tiles[there].territory());
 		// Another player's territory that the player has no right of passage
 		// into.
-		let foreign = |gs: &GameState, o: i32| o > 0 && o != player && !has_passage(gs, player, o);
+		let foreign = |gs: &GameState, tile_owner: i32| {
+			tile_owner > 0 && tile_owner != player && !has_passage(gs, player, tile_owner)
+		};
 		if rules {
 			if flags & PathFlag::OWN_GROUND != 0
 				&& !foreign(gs, held_here)
@@ -1609,11 +1623,11 @@ impl PathManager {
 				if held_there > 0 && at_war(gs, player, held_there) {
 					return -1;
 				}
-				let port = |t: TileRef| gs.tiles[t].is_water() || gs.tiles[t].has_city();
+				let port = |tile: TileRef| gs.tiles[tile].is_water() || gs.tiles[tile].has_city();
 				if !port(here) || !port(there) {
 					return -1;
 				}
-				let terrain = |t: TileRef| gs.tiles[t].terrain_type();
+				let terrain = |tile: TileRef| gs.tiles[tile].terrain_type();
 				if (terrain(here) == Tile::SEA || terrain(there) == Tile::SEA)
 					&& !knows(gs, player, Tech::SEA_TRADE)
 					&& !safe_at_sea(gs, player)
@@ -1654,24 +1668,24 @@ impl PathManager {
 		};
 		let terrain_cost = |gs: &GameState| gs.tiles[there].movement_cost(gs) * rate;
 		let unit_cost = |gs: &mut GameState, by_sea: bool| {
-			let Some(u) = unit else {
+			let Some(unit_ref) = unit else {
 				return terrain_cost(gs);
 			};
-			if ability(gs, u, UnitPrototype::ALL_TERRAIN_AS_ROADS) {
+			if ability(gs, unit_ref, UnitPrototype::ALL_TERRAIN_AS_ROADS) {
 				return 1;
 			}
-			let cls = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
+			let cls = scenario::unit_type(gs, gs.units[unit_ref].r#type).unit_class;
 			if by_sea
 				&& cls == UnitPrototype::SEA
 				&& !gs.tiles[map::tile_at(gs, to_x, to_y)].is_water()
 			{
 				return rate;
 			}
-			if scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitPrototype::AIR {
+			if scenario::unit_type(gs, gs.units[unit_ref].r#type).unit_class == UnitPrototype::AIR {
 				return rate;
 			}
 			let terrain = gs.tiles[there].terrain_type();
-			if Unit::ignores_movement_cost(gs, u, terrain) != 0 {
+			if Unit::ignores_movement_cost(gs, unit_ref, terrain) != 0 {
 				return rate;
 			}
 			terrain_cost(gs)
@@ -1695,15 +1709,15 @@ impl PathManager {
 		};
 		// Into a barricade of a player it has no right of passage from, all
 		// its moves left.
-		if let Some(u) = unit
+		if let Some(unit_ref) = unit
 			&& held_there != player
 			&& !has_passage(gs, player, held_there)
 			&& gs.tiles[there].has_barricade(0)
 		{
-			cost = inlined_moves_left(gs, u) * rate;
+			cost = inlined_moves_left(gs, unit_ref) * rate;
 		}
 
-		let Some(u) = unit else {
+		let Some(unit_ref) = unit else {
 			return cost;
 		};
 		if !rules || steps_kept.is_none() {
@@ -1712,9 +1726,9 @@ impl PathManager {
 		// Onto a sea or ocean it may sink in, only with more moves left than
 		// the step costs; and never more than the moves left.
 		let left = step_of(gs);
-		let owner = gs.units[u].owner;
+		let owner = gs.units[unit_ref].owner;
 		if gs.tiles[there].terrain_type() == Tile::SEA
-			&& ability(gs, u, UnitPrototype::SINKS_AT_SEA)
+			&& ability(gs, unit_ref, UnitPrototype::SINKS_AT_SEA)
 			&& !knows(gs, owner, Tech::SEA_TRADE)
 			&& !safe_at_sea(gs, owner)
 			&& left <= cost
@@ -1722,7 +1736,7 @@ impl PathManager {
 			return -1;
 		}
 		if gs.tiles[there].terrain_type() == Tile::OCEAN
-			&& ability(gs, u, UnitPrototype::SINKS_IN_OCEAN)
+			&& ability(gs, unit_ref, UnitPrototype::SINKS_IN_OCEAN)
 			&& !knows(gs, owner, Tech::OCEAN_TRADE)
 			&& left <= cost
 		{
@@ -1772,16 +1786,16 @@ impl PathManager {
 		{
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
-			if let Some(u) = unit
+			if let Some(unit_ref) = unit
 				&& to_x >= 0
 				&& to_x < map.width
 				&& to_y >= 0
 				&& to_y < map.height
 			{
-				let owner = gs.units[u].owner;
+				let owner = gs.units[unit_ref].owner;
 				let terrain = gs.tiles[tile(gs, to)].terrain_type();
 				if terrain == Tile::SEA
-					&& Unit::has_ability(gs, u, UnitPrototype::SINKS_AT_SEA as i32)
+					&& Unit::has_ability(gs, unit_ref, UnitPrototype::SINKS_AT_SEA as i32)
 					&& !Leader::has_tech_flag(gs, owner, Tech::SEA_TRADE)
 					&& Leader::count_wonders_with_flag(gs, owner, Building::SAFE_SEA_TRAVEL, None)
 						== 0
@@ -1789,7 +1803,7 @@ impl PathManager {
 					return 0;
 				}
 				if gs.tiles[tile(gs, to)].terrain_type() == Tile::OCEAN
-					&& Unit::has_ability(gs, u, UnitPrototype::SINKS_IN_OCEAN as i32)
+					&& Unit::has_ability(gs, unit_ref, UnitPrototype::SINKS_IN_OCEAN as i32)
 					&& !Leader::has_tech_flag(gs, owner, Tech::OCEAN_TRADE)
 				{
 					return 0;
@@ -1973,13 +1987,13 @@ impl PathManager {
 					let left = i32::from(current.moves_left());
 					let mut moves = left - cost;
 					if moves == 0
-						&& let Some(u) = unit
+						&& let Some(unit_ref) = unit
 					{
 						moves = match &cached {
 							Some(search) => search.ctx.u_max_moves,
-							None => Unit::max_move_points(cx.gs, u),
+							None => Unit::max_move_points(cx.gs, unit_ref),
 						};
-						if check && moves != Unit::max_move_points(cx.gs, u) {
+						if check && moves != Unit::max_move_points(cx.gs, unit_ref) {
 							fatal(format_args!("path search memo: max_move_points disagreed"));
 						}
 					}
@@ -2005,7 +2019,7 @@ impl PathManager {
 					let back =
 						((OPPOSITE[direction as usize] - 1) as u32 & 7) << PathStep::BACK_SHIFT;
 
-					let a = arrays(&mut cx.gs.path_manager, kept);
+					let path_arrays = arrays(&mut cx.gs.path_manager, kept);
 					let listed = next.flags & PathStep::IN_FRONTIER != 0;
 					let mut flags = (next.flags & 0xf8ff_ffff) | back | PathStep::IN_FRONTIER;
 					if unit.is_some() {
@@ -2018,38 +2032,38 @@ impl PathManager {
 						estimate,
 						..next
 					};
-					a.steps[there as usize] = step;
+					path_arrays.steps[there as usize] = step;
 
 					// Its frontier item: the one it has, taken out of the list,
 					// or a free one.
 					let i;
 					if listed {
 						let before_rm = u32::from(next.link);
-						i = u32::from(a.frontier[before_rm as usize].next);
+						i = u32::from(path_arrays.frontier[before_rm as usize].next);
 						if let Some(frontier_index) =
 							cached.as_mut().and_then(CachedSearch::frontier_index)
 						{
-							let old = a.frontier[i as usize].estimate;
-							frontier_index.on_remove(a.frontier, i, before_rm, old);
+							let old = path_arrays.frontier[i as usize].estimate;
+							frontier_index.on_remove(path_arrays.frontier, i, before_rm, old);
 						}
-						let after = a.frontier[i as usize].next;
+						let after = path_arrays.frontier[i as usize].next;
 						if after != 0 {
-							let link = a.frontier[after as usize].link;
-							a.steps[link as usize].link = before_rm as u16;
+							let link = path_arrays.frontier[after as usize].link;
+							path_arrays.steps[link as usize].link = before_rm as u16;
 						}
-						a.frontier[before_rm as usize].next = after;
+						path_arrays.frontier[before_rm as usize].next = after;
 					} else {
-						i = *a.free as u32;
+						i = *path_arrays.free as u32;
 						cx.gs.path_tile_memos.writes[kept as usize]
 							.record(there as usize, i as usize);
-						let spare = a.frontier[i as usize].next;
-						*a.free = if spare != 0 {
+						let spare = path_arrays.frontier[i as usize].next;
+						*path_arrays.free = if spare != 0 {
 							i32::from(spare)
 						} else {
 							(i + 1) as i32
 						};
 					}
-					a.frontier[i as usize] = PathStep {
+					path_arrays.frontier[i as usize] = PathStep {
 						link: there as u16,
 						..step
 					};
@@ -2057,34 +2071,39 @@ impl PathManager {
 					// the estimate.
 					let mut before = 0;
 					if roads {
-						a.steps[there as usize].link = 0;
-						let head_next = a.frontier[0].next;
-						let link = a.frontier[head_next as usize].link;
-						a.steps[link as usize].link = i as u16;
+						path_arrays.steps[there as usize].link = 0;
+						let head_next = path_arrays.frontier[0].next;
+						let link = path_arrays.frontier[head_next as usize].link;
+						path_arrays.steps[link as usize].link = i as u16;
 					} else {
 						if let Some(frontier_index) =
 							cached.as_mut().and_then(CachedSearch::frontier_index)
 						{
-							before = frontier_index.find_before_and_insert(a.frontier, i, estimate);
+							before = frontier_index.find_before_and_insert(
+								path_arrays.frontier,
+								i,
+								estimate,
+							);
 							if check {
-								check_frontier_before(a.frontier, estimate, before);
+								check_frontier_before(path_arrays.frontier, estimate, before);
 							}
 						} else {
-							let mut j = u32::from(a.frontier[0].next);
-							while j != 0 && estimate >= a.frontier[j as usize].estimate {
+							let mut j = u32::from(path_arrays.frontier[0].next);
+							while j != 0 && estimate >= path_arrays.frontier[j as usize].estimate {
 								before = j;
-								j = u32::from(a.frontier[j as usize].next);
+								j = u32::from(path_arrays.frontier[j as usize].next);
 							}
 						}
-						a.steps[there as usize].link = before as u16;
-						let after = a.frontier[before as usize].next;
+						path_arrays.steps[there as usize].link = before as u16;
+						let after = path_arrays.frontier[before as usize].next;
 						if after != 0 {
-							let link = a.frontier[after as usize].link;
-							a.steps[link as usize].link = i as u16;
+							let link = path_arrays.frontier[after as usize].link;
+							path_arrays.steps[link as usize].link = i as u16;
 						}
 					}
-					a.frontier[i as usize].next = a.frontier[before as usize].next;
-					a.frontier[before as usize].next = i as u16;
+					path_arrays.frontier[i as usize].next =
+						path_arrays.frontier[before as usize].next;
+					path_arrays.frontier[before as usize].next = i as u16;
 				}
 				if !needs_expansion(&cx.gs.path_manager) {
 					break;
@@ -2111,14 +2130,14 @@ impl PathManager {
 				0
 			}
 		};
-		let Some(u) = unit else {
+		let Some(unit_ref) = unit else {
 			return OPPOSITE[back(&steps[index(to_x, to_y) as usize]) as usize];
 		};
 		// The way back from the destination: the unit's path is the steps
 		// after the first, which it gives.
 		let write = flags & PathFlag::NEW_PATH != 0;
 		if write {
-			cx.gs.units[u].path_length = 0;
+			cx.gs.units[unit_ref].path_length = 0;
 		}
 		let mut px = to_x;
 		let mut py = to_y;
@@ -2137,7 +2156,7 @@ impl PathManager {
 				return OPPOSITE[d as usize];
 			}
 			if write {
-				cx.gs.units[u].add_path_step(OPPOSITE[d as usize] as i8);
+				cx.gs.units[unit_ref].add_path_step(OPPOSITE[d as usize] as i8);
 			}
 			if n > MOST_STEPS {
 				return OPPOSITE[d as usize];
@@ -2346,16 +2365,16 @@ mod tests {
 
 	#[test]
 	fn add_path_step_drops_the_first_when_full() {
-		let mut u = Unit::default();
+		let mut unit = Unit::default();
 		for d in 0..0x100 {
-			u.add_path_step((d % 8 + 1) as i8);
+			unit.add_path_step((d % 8 + 1) as i8);
 		}
-		assert_eq!(u.path_length, 0x100);
-		u.add_path_step(5);
-		assert_eq!(u.path_length, 0x100);
-		assert_eq!(u.path[0], 2);
-		assert_eq!(u.path[0xfe], 8);
-		assert_eq!(u.path[0xff], 5);
+		assert_eq!(unit.path_length, 0x100);
+		unit.add_path_step(5);
+		assert_eq!(unit.path_length, 0x100);
+		assert_eq!(unit.path[0], 2);
+		assert_eq!(unit.path[0xfe], 8);
+		assert_eq!(unit.path[0xff], 5);
 	}
 
 	#[test]

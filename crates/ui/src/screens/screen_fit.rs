@@ -45,10 +45,18 @@ const DEPTH_BITS: i32 = 16;
 /// The window moved by (dx, dy), its frame's corner where it has one, else
 /// its client area's, as Window::move takes it.
 fn shift(cx: &mut UiCx<'_>, window: WindowId, dx: i32, dy: i32) {
-	let w = cx.ui.windows.window(window);
-	let framed = w.style & Window::CHILD != 0;
-	let x = if framed { w.left } else { w.area_left };
-	let y = if framed { w.top } else { w.area_top };
+	let window_data = cx.ui.windows.window(window);
+	let framed = window_data.style & Window::CHILD != 0;
+	let x = if framed {
+		window_data.left
+	} else {
+		window_data.area_left
+	};
+	let y = if framed {
+		window_data.top
+	} else {
+		window_data.area_top
+	};
 	Window::r#move(cx, window, (x + dx) as u32, (y + dy) as u32);
 }
 
@@ -170,34 +178,37 @@ pub(crate) fn fit_city_form(
 /// laid out again (keeping whether it lists its rows) and its maps' views
 /// laid out again.
 fn fit_game_interface(cx: &mut UiCx<'_>, gui: WindowId, width: u32, height: u32) {
-	let g = cx.ui.windows.part::<GameInterface>(gui);
-	let (status_x, status_y) = (g.status_left, g.status_top);
-	let (map_x, map_y) = (g.boxes[0][0], g.boxes[0][1]);
+	let interface = cx.ui.windows.part::<GameInterface>(gui);
+	let (status_x, status_y) = (interface.status_left, interface.status_top);
+	let (map_x, map_y) = (interface.boxes[0][0], interface.boxes[0][1]);
 	GameInterface::place_boxes(cx, gui);
 	resize(cx, gui, width, height);
 	GameInterface::clear(cx, gui);
 	GameInterface::remake_command_buttons(cx, gui);
-	let g = cx.ui.windows.part::<GameInterface>(gui);
-	let (map_button, map_box) = (g.map_button.id, g.boxes[0]);
+	let interface = cx.ui.windows.part::<GameInterface>(gui);
+	let (map_button, map_box) = (interface.map_button.id, interface.boxes[0]);
 	shift(cx, map_button, map_box[0] - map_x, map_box[1] - map_y);
-	let g = cx.ui.windows.part::<GameInterface>(gui);
-	let (dx, dy) = (g.status_left - status_x, g.status_top - status_y);
-	let others: Vec<WindowId> = g
+	let interface = cx.ui.windows.part::<GameInterface>(gui);
+	let (dx, dy) = (
+		interface.status_left - status_x,
+		interface.status_top - status_y,
+	);
+	let others: Vec<WindowId> = interface
 		.screen_buttons
 		.iter()
-		.chain(std::iter::once(&g.spare_screen_button))
-		.chain(g.navigator_buttons.iter())
+		.chain(std::iter::once(&interface.spare_screen_button))
+		.chain(interface.navigator_buttons.iter())
 		.map(|b| b.id)
 		.collect();
 	for button in others {
 		shift(cx, button, dx, dy);
 	}
-	let g = cx.ui.windows.part::<GameInterface>(gui);
-	let (expanded, hovered) = (g.players_expanded, g.toggle_hovered);
+	let interface = cx.ui.windows.part::<GameInterface>(gui);
+	let (expanded, hovered) = (interface.players_expanded, interface.toggle_hovered);
 	GameInterface::init_player_list(cx, gui);
-	let g = cx.ui.windows.part_mut::<GameInterface>(gui);
-	g.players_expanded = expanded;
-	g.toggle_hovered = hovered;
+	let interface = cx.ui.windows.part_mut::<GameInterface>(gui);
+	interface.players_expanded = expanded;
+	interface.toggle_hovered = hovered;
 	// As a game's start lays them out (GameInterface::init, control_game). A load
 	// in a game (views_steps) also draws them again, which a fresh start
 	// does not: the cities' marks would come out otherwise.
@@ -292,9 +303,9 @@ pub fn screen_fit_on_map(cx: &mut UiCx<'_>) {
 	};
 	// The map pixel in the screen's middle, which stays there. Centring on
 	// the middle tile instead would move the map a tile at every resize.
-	let s = cx.ui.windows.part::<Console>(screen);
-	let middle_x = s.scroll_x + cx.gs.scenario.screen_width / 2;
-	let middle_y = s.scroll_y + cx.gs.scenario.screen_height / 2;
+	let console = cx.ui.windows.part::<Console>(screen);
+	let middle_x = console.scroll_x + cx.gs.scenario.screen_width / 2;
+	let middle_y = console.scroll_y + cx.gs.scenario.screen_height / 2;
 	fit_screens(cx, size.width, size.height);
 	let gui = cx.ui.game_interface();
 	fit_game_interface(cx, gui, size.width, size.height);

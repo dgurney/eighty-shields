@@ -165,22 +165,22 @@ impl<'a> UiCx<'a> {
 		})
 	}
 
-	/// `f` run on the two different surfaces at `a` and `b`, both lent out
+	/// `f` run on the two different surfaces at `surface` and `target`, both lent out
 	/// of their places, and the engine's state, as `engine`: what copies
 	/// from one surface to another take.
 	pub fn with_surfaces<T>(
 		&mut self,
-		a: SurfaceAt,
-		b: SurfaceAt,
+		surface: SurfaceAt,
+		target: SurfaceAt,
 		f: impl FnOnce(&mut EngineCalls<'_>, &mut Buffer, &mut Buffer) -> T,
 	) -> T {
-		assert_ne!(a, b, "a surface lent twice");
+		assert_ne!(surface, target, "a surface lent twice");
 		self.engine(|calls, ui| {
-			let mut first = take_surface(calls, ui, a);
-			let mut second = take_surface(calls, ui, b);
+			let mut first = take_surface(calls, ui, surface);
+			let mut second = take_surface(calls, ui, target);
 			let result = f(calls, &mut first, &mut second);
-			*surface_place(calls, ui, b) = second;
-			*surface_place(calls, ui, a) = first;
+			*surface_place(calls, ui, target) = second;
+			*surface_place(calls, ui, surface) = first;
 			result
 		})
 	}

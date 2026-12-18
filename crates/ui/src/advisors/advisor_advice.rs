@@ -67,19 +67,23 @@ fn param_text(cx: &mut UiCx<'_>, index: u32, text: &[u8]) {
 }
 
 /// Whether a player's id is among the game's players.
-fn in_game(gs: &GameState, p: usize) -> bool {
-	gs.game.active_players & civ3_base::x86::bit(gs.players[p].id) != 0
+fn in_game(gs: &GameState, player_index: usize) -> bool {
+	gs.game.active_players & civ3_base::x86::bit(gs.players[player_index].id) != 0
 }
 
 /// A unit's weight in the military advisor's rank: its attack by its hit
 /// points left, thrice, its type's bombard strength, and twice its defence
 /// with its fortification's bonus by its hit points left.
-fn military_weight(gs: &mut GameState, u: UnitRef) -> i32 {
-	let hp = clamp_int(Unit::max_hit_points(gs, u) - gs.units[u].damage, 0, 9999);
-	let bonus = Unit::fortification_bonus(gs, u);
-	let defence = Unit::defence_strength(gs, u);
-	let bombard = scenario::unit_type(gs, gs.units[u].r#type).bombard_strength;
-	let attack = Unit::attack_strength(gs, u);
+fn military_weight(gs: &mut GameState, unit: UnitRef) -> i32 {
+	let hp = clamp_int(
+		Unit::max_hit_points(gs, unit) - gs.units[unit].damage,
+		0,
+		9999,
+	);
+	let bonus = Unit::fortification_bonus(gs, unit);
+	let defence = Unit::defence_strength(gs, unit);
+	let bombard = scenario::unit_type(gs, gs.units[unit].r#type).bombard_strength;
+	let attack = Unit::attack_strength(gs, unit);
 	// The products and sums wrap, as the original's imul and add do.
 	let fortified = (bonus + 100) * defence * hp / 100;
 	attack * hp * 3 + bombard + fortified * 2
@@ -221,15 +225,15 @@ impl AdvisorAi {
 		match cx.ui.advisor_ai.message_index[5] {
 			0 => {
 				let (mut ahead, mut behind) = (0, 0);
-				for p in 1..32 {
-					if !in_game(cx.gs, p) {
+				for player in 1..32 {
+					if !in_game(cx.gs, player) {
 						continue;
 					}
 					let mine = &cx.gs.players[me];
-					if mine.contact[p] & Leader::HAS_CONTACT == 0 {
+					if mine.contact[player] & Leader::HAS_CONTACT == 0 {
 						continue;
 					}
-					if mine.tech_count < cx.gs.players[p].tech_count {
+					if mine.tech_count < cx.gs.players[player].tech_count {
 						ahead += 1;
 					} else {
 						behind += 1;
@@ -301,14 +305,14 @@ impl AdvisorAi {
 				}
 				let (mut mine, mut theirs) = (0i32, 0i32);
 				for k in 0..=cx.gs.unit_list.last {
-					let Some(u) = cx.gs.unit_list.object(k) else {
+					let Some(unit) = cx.gs.unit_list.object(k) else {
 						continue;
 					};
-					let owner = cx.gs.units[u].owner;
+					let owner = cx.gs.units[unit].owner;
 					if owner == shown {
-						theirs = theirs.wrapping_add(military_weight(cx.gs, u));
+						theirs = theirs.wrapping_add(military_weight(cx.gs, unit));
 					} else if owner == me {
-						mine = mine.wrapping_add(military_weight(cx.gs, u));
+						mine = mine.wrapping_add(military_weight(cx.gs, unit));
 					}
 				}
 				let four_fifths = |v: i32| v.wrapping_mul(4) / 5;

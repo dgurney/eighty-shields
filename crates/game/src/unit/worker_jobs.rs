@@ -102,8 +102,8 @@ fn text_param(es: &mut EngineState, text: &[u8]) {
 
 /// Whether the screen player has explored (x, y) where the unit is on the
 /// screen: then the map is redrawn.
-fn redraw_if_seen(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32) {
-	if !cx.ui.unit_on_screen(cx.gs, u, 0, 0) {
+fn redraw_if_seen(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
+	if !cx.ui.unit_on_screen(cx.gs, unit, 0, 0) {
 		return;
 	}
 	if cx.gs.tiles[map::tile_at(cx.gs, x, y)].explored & bit(screen_id(cx)) != 0 {
@@ -122,12 +122,12 @@ impl Unit {
 	/// for a civilization of fast workers, stored as a float before the rest
 	/// of the arithmetic.
 	pub fn job_rate(gs: &mut GameState, unit: UnitRef) -> i32 {
-		let u = &gs.units[unit];
-		let owner = u.owner;
-		let p = player(gs, owner as u32);
-		let government = scenario::government(gs, p.government);
+		let unit_data = &gs.units[unit];
+		let owner = unit_data.owner;
+		let leader = player(gs, owner as u32);
+		let government = scenario::government(gs, leader.government);
 		let mut rate = f64::from(government.worker_rate) as f32;
-		let civ = scenario::civilization(gs, p.race);
+		let civ = scenario::civilization(gs, leader.race);
 		if civ.has_civ_bonus(GameRace::INDUSTRIOUS) {
 			rate = (f64::from(rate) * f64::from(FLOAT_1_5)) as f32;
 		}
@@ -136,10 +136,10 @@ impl Unit {
 		if doubled {
 			work += work;
 		}
-		if p.race != u.race {
+		if leader.race != unit_data.race {
 			work *= f64::from(FLOAT_HALF);
 		}
-		let r#type = scenario::unit_type(gs, u.r#type);
+		let r#type = scenario::unit_type(gs, unit_data.r#type);
 		let v = ftol(work * f64::from(r#type.worker_strength.get()));
 		if v < 1 { 1 } else { v }
 	}
@@ -153,28 +153,28 @@ impl Unit {
 		let (x, y) = (gs.units[unit].x, gs.units[unit].y);
 		let cost = gs.tiles[map::tile_at(gs, x, y)].movement_cost(gs);
 		let mut left = job_of(gs, map_job(gs, job).worker_job).turns * cost;
-		let moves_left = |gs: &GameState, v: UnitRef| {
-			let used = gs.units[v].moves_used;
-			Unit::max_move_points(gs, v) - used > 0
+		let moves_left = |gs: &GameState, other_unit: UnitRef| {
+			let used = gs.units[other_unit].moves_used;
+			Unit::max_move_points(gs, other_unit) - used > 0
 		};
 		let mut rates = Unit::job_rate(gs, unit);
 		if moves_left(gs, unit) {
 			left -= rates;
 		}
 		for id in walk(gs, x, y) {
-			let Some(v) = find_unit(gs, id) else {
+			let Some(other_unit) = find_unit(gs, id) else {
 				continue;
 			};
-			if gs.units[v].job != job {
+			if gs.units[other_unit].job != job {
 				continue;
 			}
-			left -= gs.units[v].job_progress;
-			if v == unit {
+			left -= gs.units[other_unit].job_progress;
+			if other_unit == unit {
 				continue;
 			}
-			let rate = Unit::job_rate(gs, v);
+			let rate = Unit::job_rate(gs, other_unit);
 			rates += rate;
-			if moves_left(gs, v) {
+			if moves_left(gs, other_unit) {
 				left -= rate;
 			}
 		}
@@ -187,9 +187,11 @@ impl Unit {
 	}
 
 	pub fn ai_do_terraform(cx: &mut Cx<'_>, unit: UnitRef, job: i32) {
-		let u = &cx.gs.units[unit];
-		let (x, y, owner) = (u.x, u.y, u.owner);
-		let stop = |cx: &mut Cx<'_>, v: UnitRef| Unit::set_orders(cx, v, Unit::NO_ORDERS);
+		let unit_data = &cx.gs.units[unit];
+		let (x, y, owner) = (unit_data.x, unit_data.y, unit_data.owner);
+		let stop = |cx: &mut Cx<'_>, other_unit: UnitRef| {
+			Unit::set_orders(cx, other_unit, Unit::NO_ORDERS)
+		};
 		if cx.gs.tiles[map::tile_at(cx.gs, x, y)].has_city() {
 			stop(cx, unit);
 			return;
@@ -219,17 +221,17 @@ impl Unit {
 			}
 		}
 
-		let t = map::tile_at(cx.gs, x, y);
-		let movement = cx.gs.tiles[t].movement_cost(cx.gs);
+		let tile = map::tile_at(cx.gs, x, y);
+		let movement = cx.gs.tiles[tile].movement_cost(cx.gs);
 		let cost = job_of(cx.gs, map_job(cx.gs, job).worker_job).turns * movement;
-		cx.gs.tiles[t].terrain_type();
+		cx.gs.tiles[tile].terrain_type();
 		let progress = cx.gs.units[unit].job_progress;
 		let rate = Unit::job_rate(cx.gs, unit);
 		let max = Unit::max_move_points(cx.gs, unit);
-		let u = &mut cx.gs.units[unit];
-		u.job_progress = rate + progress;
-		u.job = job;
-		u.moves_used = max;
+		let unit_data = &mut cx.gs.units[unit];
+		unit_data.job_progress = rate + progress;
+		unit_data.job = job;
+		unit_data.moves_used = max;
 		if cx.gs.game.active_players & bit(screen_id(cx)) != 0 {
 			UnitArt::set_worker_animation(cx, unit, job as u32);
 		}
@@ -237,10 +239,10 @@ impl Unit {
 		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		let mut done = 0;
 		for id in walk(cx.gs, ux, uy) {
-			if let Some(v) = find_unit(cx.gs, id)
-				&& cx.gs.units[v].job == job
+			if let Some(other_unit) = find_unit(cx.gs, id)
+				&& cx.gs.units[other_unit].job == job
 			{
-				done += cx.gs.units[v].job_progress;
+				done += cx.gs.units[other_unit].job_progress;
 			}
 		}
 		if done < cost {
@@ -253,54 +255,55 @@ impl Unit {
 		if cx.gs.scenario.map.in_bounds(ux, uy) {
 			let mut id = Stack { next: &mut next }.first(cx.gs, map::tile_at(cx.gs, ux, uy));
 			while id != -1 {
-				if let Some(v) = find_unit(cx.gs, id) {
-					let vu = &mut cx.gs.units[v];
+				if let Some(other_unit) = find_unit(cx.gs, id) {
+					let vu = &mut cx.gs.units[other_unit];
 					if vu.job == job {
 						vu.job_progress = 0;
 						vu.job = -1;
 					}
 					if vu.orders == job + Unit::FIRST_JOB {
-						stop(cx, v);
+						stop(cx, other_unit);
 					}
 				}
 				id = Stack { next: &mut next }.after(cx.gs);
 			}
 		}
 
-		let was_forest = cx.gs.tiles[t].terrain_type() == FOREST;
+		let was_forest = cx.gs.tiles[tile].terrain_type() == FOREST;
 		let mut removes = map_job(cx.gs, job).removes;
 		let adds = map_job(cx.gs, job).adds;
-		if scenario::terrain(cx.gs, cx.gs.tiles[t].terrain_type()).worker_job == job {
-			if job == TerraformImprovement::PLANT_FOREST && cx.gs.tiles[t].base_terrain() == TUNDRA
+		if scenario::terrain(cx.gs, cx.gs.tiles[tile].terrain_type()).worker_job == job {
+			if job == TerraformImprovement::PLANT_FOREST
+				&& cx.gs.tiles[tile].base_terrain() == TUNDRA
 			{
-				Tile::set_flags(cx, t, FEATURES, PINE_BIT, -1, -1);
+				Tile::set_flags(cx, tile, FEATURES, PINE_BIT, -1, -1);
 			}
-			let to = cx.gs.tiles[t].terrain_after_worker_job(cx.gs);
+			let to = cx.gs.tiles[tile].terrain_after_worker_job(cx.gs);
 			Civ3World::safe_change_terrain(cx, to, x, y);
 		}
 		// A fortress or barricade takes the place of an airfield, radar tower
 		// or outpost.
 		if (job == TerraformImprovement::FORTRESS || job == TerraformImprovement::BARRICADE)
-			&& cx.gs.tiles[t].has_satellite()
+			&& cx.gs.tiles[tile].has_satellite()
 		{
-			if cx.gs.tiles[t].has_airfield(0) {
-				let id = cx.gs.tiles[t].satellite_index();
+			if cx.gs.tiles[tile].has_airfield(0) {
+				let id = cx.gs.tiles[tile].satellite_index();
 				if let Some(b) = cx.gs.airbase_list.object(i32::from(id)) {
 					MapBuilding::remove_airbase(cx, b, true);
 				}
 			}
-			if cx.gs.tiles[t].has_radar(0) {
+			if cx.gs.tiles[tile].has_radar(0) {
 				Civ3World::clear_tower(cx, x, y);
 			}
-			if cx.gs.tiles[t].has_outpost(0) {
+			if cx.gs.tiles[tile].has_outpost(0) {
 				Civ3World::clear_outpost(cx, x, y);
 			}
 		}
 		if (TerraformImprovement::PLANT_FOREST..=TerraformImprovement::CLEAR_WETLANDS)
 			.contains(&job)
-			&& cx.gs.tiles[t].is_landmark() as u8 != 0
+			&& cx.gs.tiles[tile].is_landmark() as u8 != 0
 		{
-			cx.gs.tiles[t].set_landmark(false);
+			cx.gs.tiles[tile].set_landmark(false);
 		}
 		match job {
 			TerraformImprovement::MINE
@@ -312,24 +315,24 @@ impl Unit {
 			| TerraformImprovement::PLANT_FOREST
 			| TerraformImprovement::AIRFIELD
 			| TerraformImprovement::RADAR_TOWER
-			| TerraformImprovement::OUTPOST => cx.gs.tiles[t].set_ruins(0),
+			| TerraformImprovement::OUTPOST => cx.gs.tiles[tile].set_ruins(0),
 			_ => {}
 		}
 		if job == TerraformImprovement::CLEAR_DAMAGE
-			&& !cx.gs.tiles[t].has_pollution(0)
-			&& cx.gs.tiles[t].has_craters(0)
+			&& !cx.gs.tiles[tile].has_pollution(0)
+			&& cx.gs.tiles[tile].has_craters(0)
 		{
 			removes |= CRATERS_BIT;
 		}
-		Tile::clear_flags(cx, t, 0, removes, x, y);
+		Tile::clear_flags(cx, tile, 0, removes, x, y);
 		let at = map::tile_at(cx.gs, x, y);
 		Tile::set_flags_by(cx, at, 0, adds, x, y, Some(unit));
 
 		// A forest's first harvest gives its shields to a city of the owner's
 		// near that takes them.
 		if was_forest
-			&& cx.gs.tiles[t].terrain_type() != FOREST
-			&& cx.gs.tiles[t].features() & HARVESTED_BIT == 0
+			&& cx.gs.tiles[tile].terrain_type() != FOREST
+			&& cx.gs.tiles[tile].features() & HARVESTED_BIT == 0
 		{
 			let map = &cx.gs.scenario.map;
 			let (width, height, wraps) = (map.width, map.height, map.wrap_flags);
@@ -367,7 +370,7 @@ impl Unit {
 					cx.ui.map_message(cx.gs, cx.es, x, y, STR_HARVEST_FOREST, 1);
 				}
 			}
-			Tile::set_flags(cx, t, FEATURES, HARVESTED_BIT, -1, -1);
+			Tile::set_flags(cx, tile, FEATURES, HARVESTED_BIT, -1, -1);
 		}
 		redraw_if_seen(cx, unit, x, y);
 		UnitArt::clear_worker_animation(cx.gs, unit);
@@ -375,8 +378,8 @@ impl Unit {
 
 	/// The worker's player's new building at its place, then the worker gone.
 	pub fn build_airfield(cx: &mut Cx<'_>, unit: UnitRef) {
-		let u = &cx.gs.units[unit];
-		let (owner, x, y) = (u.owner, u.x, u.y);
+		let unit_data = &cx.gs.units[unit];
+		let (owner, x, y) = (unit_data.owner, unit_data.x, unit_data.y);
 		Leader::init_airbase(cx, owner, x, y, NONE as i32, true);
 		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		redraw_if_seen(cx, unit, x, y);
@@ -384,8 +387,8 @@ impl Unit {
 	}
 
 	pub fn build_radar_tower(cx: &mut Cx<'_>, unit: UnitRef) {
-		let u = &cx.gs.units[unit];
-		let (owner, x, y) = (u.owner, u.x, u.y);
+		let unit_data = &cx.gs.units[unit];
+		let (owner, x, y) = (unit_data.owner, unit_data.x, unit_data.y);
 		Leader::init_radar_tower(cx, owner, x, y, NONE as i32);
 		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		redraw_if_seen(cx, unit, x, y);
@@ -393,8 +396,8 @@ impl Unit {
 	}
 
 	pub fn build_outpost(cx: &mut Cx<'_>, unit: UnitRef) {
-		let u = &cx.gs.units[unit];
-		let (owner, x, y) = (u.owner, u.x, u.y);
+		let unit_data = &cx.gs.units[unit];
+		let (owner, x, y) = (unit_data.owner, unit_data.x, unit_data.y);
 		Leader::init_outpost(cx, owner, x, y, NONE as i32);
 		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		redraw_if_seen(cx, unit, x, y);
@@ -659,10 +662,10 @@ impl Civ3World {
 		let neighbours = |cx: &mut Cx<'_>, set: bool| {
 			for k in 1..9 {
 				let (dx, dy) = neighbor_offset(k);
-				let m = &cx.gs.scenario.map;
-				let nx = wrap_coord(dx + x, m.width, m.wrap_flags & Civ3World::WRAPS_X != 0);
-				let ny = wrap_coord(dy + y, m.height, m.wrap_flags & Civ3World::WRAPS_Y != 0);
-				if !m.in_bounds(nx, ny) {
+				let map = &cx.gs.scenario.map;
+				let nx = wrap_coord(dx + x, map.width, map.wrap_flags & Civ3World::WRAPS_X != 0);
+				let ny = wrap_coord(dy + y, map.height, map.wrap_flags & Civ3World::WRAPS_Y != 0);
+				if !map.in_bounds(nx, ny) {
 					continue;
 				}
 				let neighbor = map::tile_at(cx.gs, nx, ny);
@@ -685,13 +688,13 @@ impl Civ3World {
 	/// an array of 14 on its frame, which a base terrain of 14 or 15, of no
 	/// TERR record, would run past.
 	pub fn corner_base_terrains(gs: &GameState, x: i32, y: i32) -> i32 {
-		let m = &gs.scenario.map;
+		let map = &gs.scenario.map;
 		let mut counts = [0i32; 16];
 		for i in 0..4 {
 			let (tx, ty) = (x + i / 2 - (i & 1), y + (i + 1) / 2 - 1);
 			let mut base = COAST;
-			if m.in_bounds(tx, ty) {
-				base = gs.tiles[m.tile_xy(tx, ty)].base_terrain();
+			if map.in_bounds(tx, ty) {
+				base = gs.tiles[map.tile_xy(tx, ty)].base_terrain();
 			}
 			counts[(base as u32 & 15) as usize] += 1;
 		}

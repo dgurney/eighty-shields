@@ -21,45 +21,45 @@ use crate::state::EngineState;
 /// What the constructor and `close` write to the fields after `jgl_flags`,
 /// but for the first font and those that only the constructor clears, which
 /// the code writes itself.
-fn reset_fields(s: &mut Buffer, markup: u32) {
-	s.draw_text_hook = None;
-	s.paragraph_hook = None;
-	s.indent = 0;
-	s.pending_indent = 0;
-	s.lines = 0;
-	s.kind = 0;
-	s.unused_24 = 0;
-	s.pixel_format_set = 0;
-	s.unused_2c = -1;
-	s.draw_style = 0;
-	s.wrap_style = 0;
-	s.measure_style = 0;
-	s.tag = 0;
-	s.markup = markup;
-	s.dropdown = -1;
-	s.wrap_dropdown = 0;
-	s.measure_dropdown = 0;
-	s.draw_dropdown = 0;
+fn reset_fields(buffer: &mut Buffer, markup: u32) {
+	buffer.draw_text_hook = None;
+	buffer.paragraph_hook = None;
+	buffer.indent = 0;
+	buffer.pending_indent = 0;
+	buffer.lines = 0;
+	buffer.kind = 0;
+	buffer.unused_24 = 0;
+	buffer.pixel_format_set = 0;
+	buffer.unused_2c = -1;
+	buffer.draw_style = 0;
+	buffer.wrap_style = 0;
+	buffer.measure_style = 0;
+	buffer.tag = 0;
+	buffer.markup = markup;
+	buffer.dropdown = -1;
+	buffer.wrap_dropdown = 0;
+	buffer.measure_dropdown = 0;
+	buffer.draw_dropdown = 0;
 	for k in 0..4 {
 		if k != 0 {
-			s.fonts[k] = None;
+			buffer.fonts[k] = None;
 		}
-		s.text_colors[k] = if k != 0 { -1 } else { 0 };
-		s.shadow_colors[k] = -1;
-		s.shadow_dx[k] = 2;
-		s.shadow_dy[k] = 2;
+		buffer.text_colors[k] = if k != 0 { -1 } else { 0 };
+		buffer.shadow_colors[k] = -1;
+		buffer.shadow_dx[k] = 2;
+		buffer.shadow_dy[k] = 2;
 	}
 }
 
 /// The flags that init makes the jgl surface with: its own, or the
 /// surface's, or 1 if neither is given.
-fn jgl_flags(s: &mut Buffer, flags: u32) -> u32 {
+fn jgl_flags(buffer: &mut Buffer, flags: u32) -> u32 {
 	if flags != 0 {
-		s.jgl_flags = flags;
-	} else if s.jgl_flags == 0 {
-		s.jgl_flags = 1;
+		buffer.jgl_flags = flags;
+	} else if buffer.jgl_flags == 0 {
+		buffer.jgl_flags = 1;
 	}
-	s.jgl_flags
+	buffer.jgl_flags
 }
 
 /// The reader's search for the extension's dot, back from the end of the

@@ -22,13 +22,13 @@ civ3_base::string!(STR_COMMA = b",");
 civ3_base::string!(STR_STAR = b"*");
 
 /// The unit's army or transport, by the unit list's look-up, or none.
-fn container_of(gs: &GameState, u: UnitRef) -> Option<UnitRef> {
-	find_unit(gs, gs.units[u].container)
+fn container_of(gs: &GameState, unit: UnitRef) -> Option<UnitRef> {
+	find_unit(gs, gs.units[unit].container)
 }
 
 /// Its name, or its type's where it has none.
-fn name_of(gs: &GameState, u: UnitRef) -> Vec<u8> {
-	let unit = &gs.units[u];
+fn name_of(gs: &GameState, unit_ref: UnitRef) -> Vec<u8> {
+	let unit = &gs.units[unit_ref];
 	if unit.name.data()[0] != 0 {
 		unit.name.view().to_vec()
 	} else {
@@ -58,37 +58,37 @@ fn compare_text(a: &[u8], b: &[u8]) -> i32 {
 const NETWORK_CLEARED: u32 = 0x0c;
 const REVEAL_ALL: u32 = 0x08;
 
-/// Whether `u` is a military great leader: a leader's type (ability 0x13), of
+/// Whether `unit` is a military great leader: a leader's type (ability 0x13), of
 /// the unit or its army's type, and the leader's kind.
-pub fn unit_is_military_leader(gs: &GameState, u: UnitRef) -> bool {
-	let army = Unit::army_type(gs, u);
-	let r#type = gs.units[u].r#type;
+pub fn unit_is_military_leader(gs: &GameState, unit: UnitRef) -> bool {
+	let army = Unit::army_type(gs, unit);
+	let r#type = gs.units[unit].r#type;
 	let leader = if army != -1 {
 		scenario::unit_type(gs, r#type).has_ability(0x13)
 			|| scenario::unit_type(gs, army).has_ability(0x13)
 	} else {
 		scenario::unit_type(gs, r#type).has_ability(0x13)
 	};
-	leader && gs.units[u].leader_kind & Unit::MILITARY_LEADER != 0
+	leader && gs.units[unit].leader_kind & Unit::MILITARY_LEADER != 0
 }
 
-/// The item's constructor (0x004e7ae0): of the unit `u`, or of none.
-pub fn menu_unit_item_construct(gs: &GameState, item: &mut MenuUnitItem, u: Option<UnitRef>) {
-	item.unit = u;
+/// The item's constructor (0x004e7ae0): of `unit`, or of none.
+pub fn menu_unit_item_construct(gs: &GameState, item: &mut MenuUnitItem, unit: Option<UnitRef>) {
+	item.unit = unit;
 	item.depth = 0;
 	item.in_army = 0;
 	item.colored = 0;
 	item.idle = 1;
-	let Some(u) = u else {
+	let Some(unit) = unit else {
 		return;
 	};
-	if Unit::has_ability(gs, u, 0xd) {
+	if Unit::has_ability(gs, unit, 0xd) {
 		item.colored = 1;
 	}
-	item.idle = u8::from(gs.units[u].orders == 0);
+	item.idle = u8::from(gs.units[unit].orders == 0);
 	// The containers it is in, one in another, and whether one is an army
 	// (ability 0x12).
-	let mut within = container_of(gs, u);
+	let mut within = container_of(gs, unit);
 	while let Some(container) = within {
 		if Unit::has_ability(gs, container, 0x12) {
 			item.in_army = 1;
@@ -348,17 +348,17 @@ impl MenuUnitItem {
 		for _ in 0..self.depth {
 			append_literal(cx, STR_INDENT);
 		}
-		let u = self.unit.expect("a menu's item of a unit");
+		let unit_ref = self.unit.expect("a menu's item of a unit");
 		let screen = cx
 			.ui
 			.windows
 			.part::<Console>(cx.ui.console.id)
 			.screen_player;
-		let army = |cx: &mut UiCx<'_>| Unit::containing_army(cx.gs, u).is_some();
-		let owner = cx.gs.units[u].owner;
+		let army = |cx: &mut UiCx<'_>| Unit::containing_army(cx.gs, unit_ref).is_some();
+		let owner = cx.gs.units[unit_ref].owner;
 		if owner == screen {
 			if !army(cx) {
-				let orders = if cx.gs.units[u].orders == Unit::FORTIFIED {
+				let orders = if cx.gs.units[unit_ref].orders == Unit::FORTIFIED {
 					0x400
 				} else {
 					0x3fc
@@ -366,7 +366,7 @@ impl MenuUnitItem {
 				let text = label(cx, orders);
 				append(cx, &text);
 			}
-			let race = cx.gs.units[u].race;
+			let race = cx.gs.units[unit_ref].race;
 			if race != player(cx.gs, screen as u32).race {
 				let of = scenario::civilization(cx.gs, race).player(cx.gs) as u32;
 				append_literal(cx, source::STR_SPACE);
@@ -378,7 +378,7 @@ impl MenuUnitItem {
 		} else if owner == 0 {
 			// The tribe's name as the original reads it, a C string from
 			// its entry.
-			let tribe = cx.gs.units[u].barbarian_tribe;
+			let tribe = cx.gs.units[unit_ref].barbarian_tribe;
 			let names = scenario::civilization(cx.gs, 0)
 				.city_names
 				.as_deref()
@@ -392,7 +392,7 @@ impl MenuUnitItem {
 			// its owner only where the debug bits reveal all, which a network
 			// game clears.
 			let mut shown = true;
-			if Unit::has_ability(cx.gs, u, 0x11) && screen != -1 && screen != 0 {
+			if Unit::has_ability(cx.gs, unit_ref, 0x11) && screen != -1 && screen != 0 {
 				if is_multiplayer(cx.gs) {
 					cx.gs.game.debug_bits &= !NETWORK_CLEARED;
 				}
@@ -400,7 +400,7 @@ impl MenuUnitItem {
 			}
 			if shown {
 				// Where the screen player sees the tile, the label before it.
-				let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+				let (x, y) = (cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 				let tile = &cx.gs.tiles[map::tile_at(cx.gs, x, y)];
 				let (v0, v1, v2) = (tile.visible[0], tile.visible[1], tile.visible[2]);
 				let recon = tile.visible_by_recon;
@@ -416,14 +416,15 @@ impl MenuUnitItem {
 			}
 		}
 		append_literal(cx, source::STR_SPACE);
-		if Unit::attack_strength(cx.gs, u) > 0 || Unit::defence_strength(cx.gs, u) > 0 {
-			let experience = cx.gs.units[u].experience;
+		if Unit::attack_strength(cx.gs, unit_ref) > 0 || Unit::defence_strength(cx.gs, unit_ref) > 0
+		{
+			let experience = cx.gs.units[unit_ref].experience;
 			let name = scenario::record(cx.gs.scenario.experience.as_deref(), experience)
 				.name
 				.view()
 				.to_vec();
 			append(cx, &name);
-			if cx.gs.units[u].status & Unit::MADE_LEADER != 0 {
+			if cx.gs.units[unit_ref].status & Unit::MADE_LEADER != 0 {
 				append_literal(cx, STR_STAR);
 			}
 			append_literal(cx, source::STR_SPACE);
@@ -431,20 +432,20 @@ impl MenuUnitItem {
 				append_literal(cx, source::STR_OPEN_PAREN);
 				// The clamp's bounds are pushed before the hit points are
 				// asked.
-				let most = Unit::max_hit_points(cx.gs, u);
-				let left = clamp_int(most - cx.gs.units[u].damage, 0, 9999);
+				let most = Unit::max_hit_points(cx.gs, unit_ref);
+				let left = clamp_int(most - cx.gs.units[unit_ref].damage, 0, 9999);
 				number(cx, &mut digits, left);
 				append_literal(cx, source::STR_SLASH);
-				let most = Unit::max_hit_points(cx.gs, u);
+				let most = Unit::max_hit_points(cx.gs, unit_ref);
 				number(cx, &mut digits, most);
 				append_literal(cx, source::STR_CLOSE_PAREN);
 				append_literal(cx, source::STR_SPACE);
 			}
 		}
-		let name = name_of(cx.gs, u);
+		let name = name_of(cx.gs, unit_ref);
 		append(cx, &name);
 		append_literal(cx, source::STR_SPACE);
-		if let Some(within) = container_of(cx.gs, u) {
+		if let Some(within) = container_of(cx.gs, unit_ref) {
 			let text = label(cx, 0x304);
 			append(cx, &text);
 			append_literal(cx, source::STR_SPACE);
@@ -453,31 +454,31 @@ impl MenuUnitItem {
 			append_literal(cx, source::STR_SPACE);
 		}
 		append_literal(cx, source::STR_OPEN_PAREN);
-		let attack = Unit::attack_strength(cx.gs, u);
+		let attack = Unit::attack_strength(cx.gs, unit_ref);
 		number(cx, &mut digits, attack);
-		let bombard = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_strength;
+		let bombard = scenario::unit_type(cx.gs, cx.gs.units[unit_ref].r#type).bombard_strength;
 		if bombard > 0 {
 			append_literal(cx, source::STR_OPEN_PAREN);
 			number(cx, &mut digits, bombard);
 			append_literal(cx, source::STR_CLOSE_PAREN);
 		}
 		append_literal(cx, source::STR_DOT);
-		let defence = Unit::defence_strength(cx.gs, u);
+		let defence = Unit::defence_strength(cx.gs, unit_ref);
 		number(cx, &mut digits, defence);
 		// Its moves, but for an immobile unit or one in an army: those left
 		// of the screen player's, and its most, in whole moves.
-		if !Unit::has_ability(cx.gs, u, UnitPrototype::IMMOBILE as i32) && !army(cx) {
+		if !Unit::has_ability(cx.gs, unit_ref, UnitPrototype::IMMOBILE as i32) && !army(cx) {
 			append_literal(cx, source::STR_DOT);
 			if owner == screen {
-				let used = cx.gs.units[u].moves_used;
-				let left = Unit::max_move_points(cx.gs, u) - used;
+				let used = cx.gs.units[unit_ref].moves_used;
+				let left = Unit::max_move_points(cx.gs, unit_ref) - used;
 				let now = left.clamp(0, 9999);
 				let rate = cx.gs.scenario.rules.road_movement_rate as u32 as i32;
 				number(cx, &mut digits, (rate + now - 1) / rate);
 				append_literal(cx, source::STR_SLASH);
 			}
 			let rate = cx.gs.scenario.rules.road_movement_rate as u32 as i32;
-			let most = Unit::max_move_points(cx.gs, u);
+			let most = Unit::max_move_points(cx.gs, unit_ref);
 			number(cx, &mut digits, most / rate);
 		}
 		append_literal(cx, source::STR_CLOSE_PAREN);

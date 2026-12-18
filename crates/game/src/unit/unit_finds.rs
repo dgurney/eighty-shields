@@ -137,9 +137,9 @@ fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
 }
 /// What the original inlines of has_ability: the unit's type's ability, or
 /// that of its army's units.
-fn type_or_army_has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
-	let of_army = Unit::army_type(gs, u);
-	if type_has(gs, gs.units[u].r#type, ability) {
+fn type_or_army_has(gs: &GameState, unit: UnitRef, ability: u32) -> bool {
+	let of_army = Unit::army_type(gs, unit);
+	if type_has(gs, gs.units[unit].r#type, ability) {
 		return true;
 	}
 	of_army != -1 && type_has(gs, of_army, ability)
@@ -148,8 +148,8 @@ fn type_or_army_has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
 fn text_param(cx: &mut Cx<'_>, index: u32, text: &[u8]) {
 	text_param_string(cx.es, index, text, NONE as i32, NONE as i32);
 }
-fn sound(cx: &mut Cx<'_>, p: i32, effect: u32) {
-	if cx.ui.screen_player() == player(cx.gs, p as u32).id {
+fn sound(cx: &mut Cx<'_>, player_slot: i32, effect: u32) {
+	if cx.ui.screen_player() == player(cx.gs, player_slot as u32).id {
 		play_civ_sound(cx, effect);
 	}
 }
@@ -166,15 +166,17 @@ fn screen_explored(cx: &Cx<'_>, x: i32, y: i32) -> bool {
 /// Whether the screen player sees (x, y): the first of the tile's bits by
 /// its index, the others by tile_at.
 fn screen_sees(cx: &Cx<'_>, x: i32, y: i32) -> bool {
-	let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
-	(t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon) & bit(screen_id(cx)) != 0
+	let tile = &cx.gs.tiles[tile_at(cx.gs, x, y)];
+	(tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon)
+		& bit(screen_id(cx))
+		!= 0
 }
 
 fn draw(gs: &mut GameState, limit: u32) -> i32 {
 	gs.game.random.draw(limit) & 0xffff
 }
-fn has_civ_bonus(gs: &GameState, p: i32, t: i32) -> bool {
-	let race = player(gs, p as u32).race;
+fn has_civ_bonus(gs: &GameState, player_slot: i32, t: i32) -> bool {
+	let race = player(gs, player_slot as u32).race;
 	scenario::civilization(gs, race).has_civ_bonus(t)
 }
 
@@ -182,9 +184,9 @@ fn has_civ_bonus(gs: &GameState, p: i32, t: i32) -> bool {
 /// player's civilization's culture group, from one drawn, or none. A tribe
 /// past the game's bytes of the tribes in use, of an edited scenario's
 /// culture group, is not one to name.
-fn hut_tribe(gs: &mut GameState, p: i32) -> i32 {
+fn hut_tribe(gs: &mut GameState, player_slot: i32) -> i32 {
 	let from = draw(gs, TRIBES_PER_GROUP);
-	let race = player(gs, p as u32).race;
+	let race = player(gs, player_slot as u32).race;
 	let base = scenario::civilization(gs, race)
 		.culture_group
 		.wrapping_mul(TRIBES_PER_GROUP as i32);
@@ -265,21 +267,20 @@ impl Leader {
 	}
 
 	/// The outcome at (x, y), drawn again until one comes about and its
-	/// message is told; `u` the unit that takes the hut, none for a city's.
+	/// message is told; `unit` the unit that takes the hut, none for a city's.
 	pub fn apply_goody_hut_outcome(
 		cx: &mut Cx<'_>,
 		player_: i32,
 		x: i32,
 		y: i32,
 		mut kind: i32,
-		u: Option<UnitRef>,
+		unit: Option<UnitRef>,
 	) {
-		let p = player_;
 		let message = |cx: &mut Cx<'_>, id: i32, tribe: i32, outcome: i32, value: HutValue<'_>| {
 			cx.ui
 				.hut_message(cx.gs, cx.es, id, x, y, tribe, outcome, value, 0);
 		};
-		let id_of = |gs: &GameState| player(gs, p as u32).id;
+		let id_of = |gs: &GameState| player(gs, player_ as u32).id;
 		let landmass = i32::from(cx.gs.tiles[tile_at(cx.gs, x, y)].continent());
 		// For its distances to the nearest city, which the city's outcome
 		// reads.
@@ -294,13 +295,13 @@ impl Leader {
 			None,
 		);
 		if cx.gs.game.flags & NO_HUT_CITIES != 0 && kind == outcome::CITY {
-			kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+			kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 		}
 		loop {
 			match kind {
 				outcome::GOLD => {
 					if cx.gs.tiles[tile_at(cx.gs, x, y)].resource() != -1 {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					}
 					let amount = if cx.gs.game.turn >= LATE_TURN {
@@ -308,7 +309,7 @@ impl Leader {
 					} else {
 						EARLY_GOLD
 					};
-					let q = &mut cx.gs.players[p as u32 as usize];
+					let q = &mut cx.gs.players[player_ as u32 as usize];
 					let gold = q.gold_rest + amount + q.gold_key;
 					q.set_treasury(gold);
 					let resource = cx.gs.scenario.rules.default_money_resource;
@@ -319,9 +320,9 @@ impl Leader {
 						let count = cx.gs.scenario.map.resource_count(r) as u32;
 						cx.gs.scenario.map.set_resource_count(r, (count + 1) as i32);
 					}
-					sound(cx, p, SOUND_GOLD);
+					sound(cx, player_, SOUND_GOLD);
 					let id = id_of(cx.gs);
-					let tribe = hut_tribe(cx.gs, p);
+					let tribe = hut_tribe(cx.gs, player_);
 					message(cx, id, tribe, outcome::GOLD, HutValue::Count(amount as u32));
 					break;
 				}
@@ -334,34 +335,34 @@ impl Leader {
 						if !map.in_bounds(nx, ny) {
 							continue;
 						}
-						let t = &cx.gs.tiles[tile_at(cx.gs, nx, ny)];
-						if i32::from(t.continent()) != landmass && t.terrain_type() != COAST {
+						let tile = &cx.gs.tiles[tile_at(cx.gs, nx, ny)];
+						if i32::from(tile.continent()) != landmass && tile.terrain_type() != COAST {
 							continue;
 						}
 						if draw(cx.gs, MAP_DRAW) != 0 {
-							Leader::reveal_tile(cx, p, nx, ny);
+							Leader::reveal_tile(cx, player_, nx, ny);
 						}
 					}
 					cx.ui.redraw_sight();
-					sound(cx, p, SOUND_HUT);
+					sound(cx, player_, SOUND_HUT);
 					let id = id_of(cx.gs);
-					let tribe = hut_tribe(cx.gs, p);
+					let tribe = hut_tribe(cx.gs, player_);
 					message(cx, id, tribe, outcome::MAP_AROUND, HutValue::Count(0));
 					break;
 				}
 				outcome::CITY => {
 					let id = id_of(cx.gs);
-					let refuse = !has_civ_bonus(cx.gs, p, GameRace::EXPANSIONIST)
-						|| player(cx.gs, p as u32).city_count > cities_each(cx.gs)
+					let refuse = !has_civ_bonus(cx.gs, player_, GameRace::EXPANSIONIST)
+						|| player(cx.gs, player_ as u32).city_count > cities_each(cx.gs)
 						|| cx.gs.nearest_city_distance < HUT_CITY_MIN_DISTANCE
-						|| player(cx.gs, p as u32).city_count == 0
+						|| player(cx.gs, player_ as u32).city_count == 0
 						|| Game::ai_site_value(cx.gs, x, y, id, false, None) as u32 == 0
 						|| cx.gs.game.flags & NO_HUT_CITIES != 0;
 					if refuse {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					}
-					let made = Leader::create_city(cx, p, x, y, -1, -1, b"", true);
+					let made = Leader::create_city(cx, player_, x, y, -1, -1, b"", true);
 					// The original reads the city's id for the network
 					// game's messages before it asks whether there is one.
 					if is_multiplayer(cx.gs)
@@ -377,7 +378,7 @@ impl Leader {
 						}
 					}
 					let Some(made) = made else {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					};
 					if cx.gs.game.turn > LATE_TURN {
@@ -388,30 +389,30 @@ impl Leader {
 						// The original's further two arguments, 3 and 0, are unread.
 						cx.ui.draw_tile(cx.gs, cx.es, x, y);
 					}
-					sound(cx, p, SOUND_HUT);
+					sound(cx, player_, SOUND_HUT);
 					let id = id_of(cx.gs);
-					let tribe = hut_tribe(cx.gs, p);
+					let tribe = hut_tribe(cx.gs, player_);
 					message(cx, id, tribe, outcome::CITY, HutValue::Count(0));
 					break;
 				}
 				outcome::NOTHING => {
 					let id = id_of(cx.gs);
-					let tribe = hut_tribe(cx.gs, p);
+					let tribe = hut_tribe(cx.gs, player_);
 					message(cx, id, tribe, outcome::NOTHING, HutValue::Count(0));
 					break;
 				}
 				outcome::SETTLER => {
-					let q = player(cx.gs, p as u32);
+					let q = player(cx.gs, player_ as u32);
 					if i32::from(q.units_in_production[13]) + i32::from(q.units_by_strategy[13]) > 0
 						|| q.city_count > cities_each(cx.gs)
 					{
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					}
 					let start = cx.gs.scenario.rules.start_unit_1;
 					let made = Leader::spawn_unit(
 						cx,
-						p,
+						player_,
 						start,
 						x,
 						y,
@@ -422,26 +423,26 @@ impl Leader {
 						NONE as i32,
 					);
 					if made.is_none() {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					}
-					sound(cx, p, SOUND_HUT);
+					sound(cx, player_, SOUND_HUT);
 					let r#type = cx.gs.scenario.rules.start_unit_1;
-					let tribe = hut_tribe(cx.gs, p);
+					let tribe = hut_tribe(cx.gs, player_);
 					let id = id_of(cx.gs);
 					let name = type_name(cx.gs, r#type);
 					message(cx, id, tribe, outcome::SETTLER, HutValue::Text(&name));
 					break;
 				}
 				outcome::UNIT => {
-					let r#type = Leader::determine_goody_unit(cx.gs, p, x, y);
+					let r#type = Leader::determine_goody_unit(cx.gs, player_, x, y);
 					if r#type == cx.gs.scenario.unit_type_count {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					}
 					let made = Leader::spawn_unit(
 						cx,
-						p,
+						player_,
 						r#type,
 						x,
 						y,
@@ -452,21 +453,21 @@ impl Leader {
 						NONE as i32,
 					);
 					let Some(made) = made else {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					};
 					cx.gs.units[made].experience = 0;
-					sound(cx, p, SOUND_HUT);
+					sound(cx, player_, SOUND_HUT);
 					let id = id_of(cx.gs);
-					let tribe = hut_tribe(cx.gs, p);
+					let tribe = hut_tribe(cx.gs, player_);
 					let name = type_name(cx.gs, r#type);
 					message(cx, id, tribe, outcome::UNIT, HutValue::Text(&name));
 					break;
 				}
 				outcome::TECH => {
-					let era_now = player(cx.gs, p as u32).era;
+					let era_now = player(cx.gs, player_ as u32).era;
 					if era_now > 0 {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					}
 					let mut best = None;
@@ -485,16 +486,16 @@ impl Leader {
 						}
 						let record = scenario::tech(cx.gs, tech);
 						let (era, prerequisites) = (record.era, record.prerequisites);
-						if era > player(cx.gs, p as u32).era || era == -1 {
+						if era > player(cx.gs, player_ as u32).era || era == -1 {
 							continue;
 						}
 						let ready = prerequisites
 							.iter()
-							.all(|&prerequisite| Leader::has_tech(cx.gs, p, prerequisite));
+							.all(|&prerequisite| Leader::has_tech(cx.gs, player_, prerequisite));
 						if !ready || era > MOST_TECH_ERA {
 							continue;
 						}
-						if player(cx.gs, p as u32).research == tech {
+						if player(cx.gs, player_ as u32).research == tech {
 							researching = Some(tech);
 							continue;
 						}
@@ -502,18 +503,19 @@ impl Leader {
 							continue;
 						}
 						let chance = draw(cx.gs, TECH_DRAW);
-						let score = Leader::ai_tech_value(cx.gs, p, tech, false, false) + chance;
+						let score =
+							Leader::ai_tech_value(cx.gs, player_, tech, false, false) + chance;
 						if score < best_score {
 							best = Some(tech);
 							best_score = score;
 						}
 					}
 					let Some(best) = best.or(researching) else {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					};
-					sound(cx, p, SOUND_HUT);
-					let tribe = hut_tribe(cx.gs, p);
+					sound(cx, player_, SOUND_HUT);
+					let tribe = hut_tribe(cx.gs, player_);
 					let id = id_of(cx.gs);
 					let name = scenario::tech(cx.gs, best).name.view().to_vec();
 					cx.ui.hut_message(
@@ -530,24 +532,24 @@ impl Leader {
 					if is_multiplayer(cx.gs) {
 						cx.ui.send_tech_achieved(cx.gs, cx.es, id, best, 0, 1, 1);
 					} else {
-						Leader::tech_achieved(cx, p, best, false, 1, true);
+						Leader::tech_achieved(cx, player_, best, false, 1, true);
 					}
 					break;
 				}
 				outcome::BARBARIANS => {
-					let q = player(cx.gs, p as u32);
+					let q = player(cx.gs, player_ as u32);
 					let (cities, military) = (q.city_count, q.military_unit_count);
-					if has_civ_bonus(cx.gs, p, GameRace::EXPANSIONIST)
+					if has_civ_bonus(cx.gs, player_, GameRace::EXPANSIONIST)
 						|| cx.gs.nearest_city_steps < BARBARIAN_CITY_DISTANCE
 						|| cities == 0
 						|| military == 0
-						|| u.is_some_and(|u| {
+						|| unit.is_some_and(|u| {
 							Unit::has_ability(cx.gs, u, UnitPrototype::ALL_TERRAIN_AS_ROADS as i32)
 						}) {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					}
-					let tribe = hut_tribe(cx.gs, p);
+					let tribe = hut_tribe(cx.gs, player_);
 					let (mut spawned, mut left, mut r#type) = (0, BARBARIAN_UNITS, 0);
 					for k in 1..9 {
 						let direction = (cx.gs.game.turn + k) % 8 + 1;
@@ -589,10 +591,10 @@ impl Leader {
 						cx.ui.redraw_explored_tile(cx.gs, cx.es, nx, ny);
 					}
 					if spawned == 0 {
-						kind = Leader::roll_goody_hut_outcome(cx.gs, p);
+						kind = Leader::roll_goody_hut_outcome(cx.gs, player_);
 						continue;
 					}
-					sound(cx, p, SOUND_HUT);
+					sound(cx, player_, SOUND_HUT);
 					let id = id_of(cx.gs);
 					let name = type_name(cx.gs, r#type);
 					message(cx, id, tribe, outcome::BARBARIANS, HutValue::Text(&name));
@@ -603,11 +605,10 @@ impl Leader {
 		}
 	}
 
-	/// A hut taken by `u` (none: a city's), off its tile, unless the
+	/// A hut taken by `unit` (none: a city's), off its tile, unless the
 	/// player is the barbarians.
-	pub fn goody_hut(cx: &mut Cx<'_>, player_: i32, x: i32, y: i32, u: Option<UnitRef>) {
-		let p = player_;
-		if player(cx.gs, p as u32).id == 0 {
+	pub fn goody_hut(cx: &mut Cx<'_>, player_: i32, x: i32, y: i32, unit: Option<UnitRef>) {
+		if player(cx.gs, player_ as u32).id == 0 {
 			return;
 		}
 		let t = tile_at(cx.gs, x, y);
@@ -615,13 +616,13 @@ impl Leader {
 		if on_screen(cx, x, y) && screen_explored(cx, x, y) {
 			cx.ui.redraw_explored_tile(cx.gs, cx.es, x, y);
 		}
-		let kind = if u.is_some() {
-			Leader::roll_goody_hut_outcome(cx.gs, p)
+		let kind = if unit.is_some() {
+			Leader::roll_goody_hut_outcome(cx.gs, player_)
 		} else {
 			outcome::CITY
 		};
-		Leader::apply_goody_hut_outcome(cx, p, x, y, kind, u);
-		if player(cx.gs, p as u32).id == cx.ui.screen_player() {
+		Leader::apply_goody_hut_outcome(cx, player_, x, y, kind, unit);
+		if player(cx.gs, player_ as u32).id == cx.ui.screen_player() {
 			update_build_music(cx);
 		}
 	}
@@ -631,11 +632,10 @@ impl Leader {
 	/// tribe is past the tribes, of an edited scenario's map, has no name
 	/// and frees none.
 	pub fn capture_barbarian_camp(cx: &mut Cx<'_>, player_: i32, x: i32, y: i32) {
-		let p = player_;
-		let q = &mut cx.gs.players[p as u32 as usize];
+		let q = &mut cx.gs.players[player_ as u32 as usize];
 		let gold = q.gold_key + q.gold_rest + CAMP_GOLD;
 		q.set_treasury(gold);
-		if cx.ui.screen_player() == player(cx.gs, p as u32).id {
+		if cx.ui.screen_player() == player(cx.gs, player_ as u32).id {
 			let tribe = cx.gs.tiles[tile_at(cx.gs, x, y)].barbarian_camp_id() as i16;
 			let name = scenario::civilization(cx.gs, 0)
 				.city_names
@@ -712,7 +712,6 @@ impl Leader {
 	/// first), and that every other player in the game has or can build. The
 	/// count where none is.
 	pub fn determine_goody_unit(gs: &mut GameState, player_: i32, x: i32, y: i32) -> i32 {
-		let p = player_;
 		let map = &gs.scenario.map;
 		let index = ((((map.width >> 1) as u32).wrapping_mul(y as u32)
 			+ (((x as u32) & 0xFFFF) >> 1))
@@ -721,7 +720,10 @@ impl Leader {
 		let count = gs.scenario.unit_type_count;
 		let step = if count % 3 != 0 { 3 } else { 1 };
 		let mut t = gs.game.random.draw(count as u32) & 0xffff;
-		let (race, era) = (player(gs, p as u32).race, player(gs, p as u32).era);
+		let (race, era) = (
+			player(gs, player_ as u32).race,
+			player(gs, player_ as u32).era,
+		);
 		for _ in 0..count {
 			let r#type = scenario::unit_type(gs, t);
 			let tech = r#type.required_tech;
@@ -781,13 +783,13 @@ impl Unit {
 		{
 			return false;
 		}
-		let t = &gs.tiles[tile_at(gs, x, y)];
-		if t.has_city() || t.has_colony() {
+		let tile = &gs.tiles[tile_at(gs, x, y)];
+		if tile.has_city() || tile.has_colony() {
 			return false;
 		}
 		// The buildings alone (airfield, radar tower, outpost) leave nothing to
 		// pillage.
-		t.overlays(0) & PILLAGEABLE != 0
+		tile.overlays(0) & PILLAGEABLE != 0
 	}
 
 	/// Its pillage of (x, y), or with `bombard` its bombard where the roll
@@ -800,17 +802,17 @@ impl Unit {
 		y: i32,
 		player_: i32,
 	) {
-		let u = unit;
 		let map_message =
 			|cx: &mut Cx<'_>, key: &[u8]| cx.ui.map_message(cx.gs, cx.es, x, y, key, 1);
-		let is_air = |gs: &GameState| scenario::unit_type(gs, gs.units[u].r#type).unit_class == AIR;
-		if bombard && !BattleManager::bombard_destroy_attack(cx.gs, Some(u), x, y) {
-			Unit::draw_artillery_impact(cx, u, x, y, false);
+		let is_air =
+			|gs: &GameState| scenario::unit_type(gs, gs.units[unit].r#type).unit_class == AIR;
+		if bombard && !BattleManager::bombard_destroy_attack(cx.gs, Some(unit), x, y) {
+			Unit::draw_artillery_impact(cx, unit, x, y, false);
 			let screen = cx.ui.screen_player();
-			if cx.gs.units[u].owner != screen && player_ != screen {
+			if cx.gs.units[unit].owner != screen && player_ != screen {
 				return;
 			}
-			let own = cx.gs.units[u].owner == screen;
+			let own = cx.gs.units[unit].owner == screen;
 			if is_air(cx.gs) {
 				map_message(
 					cx,
@@ -832,39 +834,39 @@ impl Unit {
 			}
 			return;
 		}
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		Leader::count_aggression(cx.gs, owner, player_, AGGRESSION_PILLAGE);
-		let t: TileRef = tile_at(cx.gs, x, y);
-		let overlays = |gs: &GameState| gs.tiles[t].overlays(0);
-		if cx.gs.tiles[t].has_barricade(0) {
+		let tile: TileRef = tile_at(cx.gs, x, y);
+		let overlays = |gs: &GameState| gs.tiles[tile].overlays(0);
+		if cx.gs.tiles[tile].has_barricade(0) {
 			// A barricade falls back to a fortress; the rest stays.
 			let kept = overlays(cx.gs);
-			Tile::clear_flags(cx, t, 0, PILLAGED, x, y);
-			Tile::set_flags(cx, t, 0, (kept & !BARRICADE_BIT) | FORTRESS_BIT, x, y);
-		} else if cx.gs.tiles[t].has_railroad(cx.gs, 0) {
-			Tile::clear_flags(cx, t, 0, RAILROAD_BIT, x, y);
+			Tile::clear_flags(cx, tile, 0, PILLAGED, x, y);
+			Tile::set_flags(cx, tile, 0, (kept & !BARRICADE_BIT) | FORTRESS_BIT, x, y);
+		} else if cx.gs.tiles[tile].has_railroad(cx.gs, 0) {
+			Tile::clear_flags(cx, tile, 0, RAILROAD_BIT, x, y);
 		} else if overlays(cx.gs) & LAND_IMPROVEMENTS != 0 {
-			Tile::clear_flags(cx, t, 0, LAND_IMPROVEMENTS, x, y);
+			Tile::clear_flags(cx, tile, 0, LAND_IMPROVEMENTS, x, y);
 		} else {
-			if cx.gs.tiles[t].has_airfield(0) {
-				let id = cx.gs.tiles[t].satellite_index();
+			if cx.gs.tiles[tile].has_airfield(0) {
+				let id = cx.gs.tiles[tile].satellite_index();
 				if let Some(base) = cx.gs.airbase_list.object(i32::from(id)) {
 					crate::tile::MapBuilding::remove_airbase(cx, base, true);
 				}
 			}
-			if cx.gs.tiles[t].has_outpost(0) {
+			if cx.gs.tiles[tile].has_outpost(0) {
 				Civ3World::clear_outpost(cx, x, y);
 			}
-			if cx.gs.tiles[t].has_radar(0) {
+			if cx.gs.tiles[tile].has_radar(0) {
 				Civ3World::clear_tower(cx, x, y);
 			}
-			Tile::clear_flags(cx, t, 0, PILLAGED, x, y);
+			Tile::clear_flags(cx, tile, 0, PILLAGED, x, y);
 		}
 		let owner_id = player(cx.gs, owner as u32).id;
 		if cx.gs.tiles[tile_at(cx.gs, x, y)].explored & bit(owner_id) != 0 {
 			Leader::reveal_tile(cx, owner, x, y);
 		}
-		Unit::draw_artillery_impact(cx, u, x, y, true);
+		Unit::draw_artillery_impact(cx, unit, x, y, true);
 		let screen = cx.ui.screen_player();
 		if (owner == screen || player_ == screen) && bombard {
 			let own = owner == screen;
@@ -921,11 +923,11 @@ impl Unit {
 			cx.ui.redraw_map();
 		}
 		if bombard
-			&& scenario::unit_type(cx.gs, cx.gs.units[u].r#type).creates_craters != 0
+			&& scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).creates_craters != 0
 			&& overlays(cx.gs) & PILLAGED == 0
 		{
 			let with_craters = overlays(cx.gs) | CRATERS_BIT;
-			Tile::set_flags(cx, t, 0, with_craters, x, y);
+			Tile::set_flags(cx, tile, 0, with_craters, x, y);
 		}
 	}
 
@@ -937,15 +939,14 @@ impl Unit {
 	/// it; the attack and its moves; then the tile's improvements destroyed (a
 	/// network game's host sends it), or with none only the animation.
 	pub fn attack_tile(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, bombard: bool) {
-		let u = unit;
-		let t = tile_at(cx.gs, x, y);
-		if cx.gs.tiles[t].has_city() || cx.gs.tiles[t].has_colony() {
+		let tile = tile_at(cx.gs, x, y);
+		if cx.gs.tiles[tile].has_city() || cx.gs.tiles[tile].has_colony() {
 			return;
 		}
-		let territory = i32::from(cx.gs.tiles[t].territory());
-		let owner = cx.gs.units[u].owner;
+		let territory = i32::from(cx.gs.tiles[tile].territory());
+		let owner = cx.gs.units[unit].owner;
 		if territory > 0 {
-			if !is_multiplayer(cx.gs) && !Unit::act_of_aggression(cx, u, territory, true) {
+			if !is_multiplayer(cx.gs) && !Unit::act_of_aggression(cx, unit, territory, true) {
 				return;
 			}
 			if is_multiplayer(cx.gs)
@@ -953,33 +954,35 @@ impl Unit {
 			{
 				Leader::declare_war(cx, owner, territory, 0);
 			}
-			Unit::do_act_of_aggression(cx, u, territory, true);
+			Unit::do_act_of_aggression(cx, unit, territory, true);
 		} else {
 			// Outside anyone's territory, each player near the tile counts it.
-			for p in 1..Leader::COUNT as i32 {
-				if cx.gs.game.active_players & bit(player(cx.gs, p as u32).id) == 0 || p == owner {
+			for player_slot in 1..Leader::COUNT as i32 {
+				if cx.gs.game.active_players & bit(player(cx.gs, player_slot as u32).id) == 0
+					|| player_slot == owner
+				{
 					continue;
 				}
-				if Civ3World::on_or_adjacent_to_territory(cx.gs, x, y, p) {
-					cx.gs.players[p as usize].relations[owner as u32 as usize]
+				if Civ3World::on_or_adjacent_to_territory(cx.gs, x, y, player_slot) {
+					cx.gs.players[player_slot as usize].relations[owner as u32 as usize]
 						[Leader::INCIDENTS as usize] += 1;
 				}
 			}
 		}
-		let kind = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
-		if kind == AIR && Unit::try_flying_over_tile(cx, u, x, y) {
+		let kind = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
+		if kind == AIR && Unit::try_flying_over_tile(cx, unit, x, y) {
 			return;
 		}
 		if kind == AIR {
-			if cx.ui.watches(cx.gs, x, y, u) {
-				Unit::draw_bombing_run(cx, u, x, y);
+			if cx.ui.watches(cx.gs, x, y, unit) {
+				Unit::draw_bombing_run(cx, unit, x, y);
 			}
 		} else {
 			let screen = cx.ui.screen_player();
 			if is_multiplayer(cx.gs) {
 				cx.gs.game.debug_bits &= !0x0c;
 			}
-			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+			let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 			let seen = cx.gs.game.debug_bits & 8 != 0
 				|| Leader::sees_tile(cx.gs, screen, ux, uy)
 				|| player(cx.gs, screen as u32).contact[owner as u32 as usize]
@@ -990,33 +993,33 @@ impl Unit {
 				&& !is_multiplayer(cx.gs)
 			{
 				cx.ui.show_tile(cx.gs, cx.es, x, y);
-				cx.gs.units[u].animating_action = 1;
+				cx.gs.units[unit].animating_action = 1;
 				let facing = direction(cx.gs, x - ux, y - uy);
-				Unit::draw_artillery_attack(cx, u, facing);
-				cx.gs.units[u].animating_action = 0;
+				Unit::draw_artillery_attack(cx, unit, facing);
+				cx.gs.units[unit].animating_action = 0;
 			}
 		}
 		// It spends all its moves on a barricade and a road move's elsewhere;
 		// an army spends them only on a barricade.
-		let barricade = |gs: &GameState| gs.tiles[t].has_barricade(0);
-		if !type_has(cx.gs, cx.gs.units[u].r#type, UnitPrototype::ARMY) || barricade(cx.gs) {
-			cx.gs.units[u].status |= HAS_ATTACKED;
+		let barricade = |gs: &GameState| gs.tiles[tile].has_barricade(0);
+		if !type_has(cx.gs, cx.gs.units[unit].r#type, UnitPrototype::ARMY) || barricade(cx.gs) {
+			cx.gs.units[unit].status |= HAS_ATTACKED;
 			if barricade(cx.gs) {
-				cx.gs.units[u].moves_used = Unit::max_move_points(cx.gs, u);
+				cx.gs.units[unit].moves_used = Unit::max_move_points(cx.gs, unit);
 			} else {
-				cx.gs.units[u].moves_used += cx.gs.scenario.rules.road_movement_rate;
+				cx.gs.units[unit].moves_used += cx.gs.scenario.rules.road_movement_rate;
 			}
 		}
-		if cx.gs.tiles[t].overlays(0) & PILLAGED == 0 {
-			Unit::draw_artillery_impact(cx, u, x, y, false);
+		if cx.gs.tiles[tile].overlays(0) & PILLAGED == 0 {
+			Unit::draw_artillery_impact(cx, unit, x, y, false);
 			return;
 		}
 		if !is_multiplayer(cx.gs) {
-			Unit::destroy_tile_improvements(cx, u, bombard, x, y, territory);
+			Unit::destroy_tile_improvements(cx, unit, bombard, x, y, territory);
 			return;
 		}
 		if is_multiplayer_host(cx.gs) {
-			let id = cx.gs.units[u].id;
+			let id = cx.gs.units[unit].id;
 			cx.ui
 				.send_complete_bombard(cx.gs, cx.es, id, u8::from(bombard), x, y, territory);
 		}
@@ -1025,20 +1028,20 @@ impl Unit {
 	/// The units of `player` on (x, y) its battle's win captures or destroys;
 	/// whether none were.
 	pub fn capture_units(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, player_: i32) -> bool {
-		let u = unit;
 		// The player of a race, the whole of eax but in a flag's return,
 		// which takes its low byte.
 		let race_player = |gs: &GameState, race: i32| scenario::civilization(gs, race).player(gs);
-		let princess_player = |gs: &GameState, v: UnitRef| {
-			let race = i32::from(gs.units[v].princess_race);
+		let princess_player = |gs: &GameState, other_unit: UnitRef| {
+			let race = i32::from(gs.units[other_unit].princess_race);
 			if race == -1 {
 				-1
 			} else {
 				i32::from(race_player(gs, race) as i8)
 			}
 		};
-		let flag =
-			|gs: &GameState, v: UnitRef| Unit::has_ability(gs, v, UnitPrototype::FLAG_UNIT as i32);
+		let flag = |gs: &GameState, other_unit: UnitRef| {
+			Unit::has_ability(gs, other_unit, UnitPrototype::FLAG_UNIT as i32)
+		};
 		let spawn = |cx: &mut Cx<'_>, owner: i32, r#type: i32, race: i32| {
 			Leader::spawn_unit(
 				cx,
@@ -1056,7 +1059,7 @@ impl Unit {
 		// 0x005b70b3 pushes the race's full player result. The other two
 		// paths push the attacker's owner dword (0x005b7154, 0x005b7818).
 		let replay = |gs: &mut GameState, who: i32| {
-			let (ux, uy) = (gs.units[u].x, gs.units[u].y);
+			let (ux, uy) = (gs.units[unit].x, gs.units[unit].y);
 			ReplaySystem::log_replay_event(gs, REPLAY_FLAG, who, ux, uy, None, 0);
 		};
 		let at_capital = |cx: &mut Cx<'_>, who: i32, r#type: i32| {
@@ -1065,30 +1068,31 @@ impl Unit {
 		// The battle's animation of a unit of a kind, where the screen player
 		// watches: the network game's queue, or played here with the unit
 		// facing the attacker.
-		let animate = |cx: &mut Cx<'_>, v: UnitRef, kind: u32| {
+		let animate = |cx: &mut Cx<'_>, other_unit: UnitRef, kind: u32| {
 			if is_multiplayer(cx.gs) {
-				let id = cx.gs.units[v].id;
+				let id = cx.gs.units[other_unit].id;
 				let now = civ3_core::timer::milliseconds();
 				mp::queue_animation(cx.gs, id, kind as i32, -1, now, !0, !0, !0, 0);
 				return;
 			}
-			let (vx, vy) = (cx.gs.units[v].x, cx.gs.units[v].y);
+			let (vx, vy) = (cx.gs.units[other_unit].x, cx.gs.units[other_unit].y);
 			cx.ui.show_tile(cx.gs, cx.es, vx, vy);
 			cx.ui.set_animating(true);
-			cx.gs.units[v].animating_action = 1;
-			let facing = direction(cx.gs, cx.gs.units[u].x - vx, cx.gs.units[u].y - vy);
-			cx.gs.units[v].animation.status.required_direction = facing;
-			cx.ui.play_unit(cx.gs, cx.es, v, kind as i32, false);
-			cx.gs.units[v].animating_action = 0;
+			cx.gs.units[other_unit].animating_action = 1;
+			let facing = direction(cx.gs, cx.gs.units[unit].x - vx, cx.gs.units[unit].y - vy);
+			cx.gs.units[other_unit].animation.status.required_direction = facing;
+			cx.ui
+				.play_unit(cx.gs, cx.es, other_unit, kind as i32, false);
+			cx.gs.units[other_unit].animating_action = 0;
 			cx.ui.set_animating(false);
 		};
-		let watched = |cx: &Cx<'_>, v: UnitRef, art: bool| {
-			let (vx, vy) = (cx.gs.units[v].x, cx.gs.units[v].y);
-			let class = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
+		let watched = |cx: &Cx<'_>, other_unit: UnitRef, art: bool| {
+			let (vx, vy) = (cx.gs.units[other_unit].x, cx.gs.units[other_unit].y);
+			let class = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
 			screen_sees(cx, vx, vy)
 				&& Game::preferences_for(cx.gs, class) & Game::ANIMATE_BATTLES != 0
 				&& (!art || {
-					let info = cx.gs.units[v]
+					let info = cx.gs.units[other_unit]
 						.animation
 						.info
 						.expect("a unit's animation has its art");
@@ -1100,24 +1104,26 @@ impl Unit {
 		// The flags of a flag game the units of `player` carry go home.
 		if cx.gs.game.flags & FLAG_GAMES != 0 {
 			walk_each(cx, x, y, &mut |cx, id| {
-				let Some(v) = find_unit(cx.gs, id) else {
+				let Some(other_unit) = find_unit(cx.gs, id) else {
 					return;
 				};
-				if cx.gs.units[v].owner != player_ || cx.gs.units[v].princess_race == -1 {
+				if cx.gs.units[other_unit].owner != player_
+					|| cx.gs.units[other_unit].princess_race == -1
+				{
 					return;
 				}
 				if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
-					let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+					let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 					// 0x005b6e33 sign-extends the captive player's byte before the
 					// push.
-					let who = princess_player(cx.gs, v);
+					let who = princess_player(cx.gs, other_unit);
 					ReplaySystem::log_replay_event(cx.gs, REPLAY_FLAG, who, ux, uy, None, 0);
-					let r#type = cx.gs.units[v].princess_type;
-					let who = princess_player(cx.gs, v);
+					let r#type = cx.gs.units[other_unit].princess_type;
+					let who = princess_player(cx.gs, other_unit);
 					at_capital(cx, who, i32::from(r#type));
 				} else {
-					let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
-					let princess_type = i32::from(cx.gs.units[v].princess_type);
+					let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+					let princess_type = i32::from(cx.gs.units[other_unit].princess_type);
 					let made = Leader::spawn_unit(
 						cx,
 						player_,
@@ -1131,11 +1137,11 @@ impl Unit {
 						NONE as i32,
 					);
 					if let Some(made) = made {
-						cx.gs.units[made].race = i32::from(cx.gs.units[v].princess_race);
+						cx.gs.units[made].race = i32::from(cx.gs.units[other_unit].princess_race);
 					}
 				}
-				cx.gs.units[v].princess_race = -1;
-				cx.gs.units[v].princess_type = -1;
+				cx.gs.units[other_unit].princess_race = -1;
+				cx.gs.units[other_unit].princess_type = -1;
 			});
 		}
 		let mut several_captured = false;
@@ -1144,15 +1150,15 @@ impl Unit {
 		let mut captured = None;
 		let mut destroyed = None;
 		walk_each(cx, x, y, &mut |cx, id| {
-			let Some(v) = find_unit(cx.gs, id) else {
+			let Some(target_unit) = find_unit(cx.gs, id) else {
 				return;
 			};
-			let u_owner = cx.gs.units[u].owner;
-			if cx.gs.units[v].owner != player_ || u_owner == player_ {
+			let u_owner = cx.gs.units[unit].owner;
+			if cx.gs.units[target_unit].owner != player_ || u_owner == player_ {
 				return;
 			}
-			if Unit::defence_strength(cx.gs, v) != 0
-				&& scenario::unit_type(cx.gs, cx.gs.units[v].r#type).unit_class != AIR
+			if Unit::defence_strength(cx.gs, target_unit) != 0
+				&& scenario::unit_type(cx.gs, cx.gs.units[target_unit].r#type).unit_class != AIR
 			{
 				return;
 			}
@@ -1166,15 +1172,15 @@ impl Unit {
 			// A capture into units of the attacker's: of the unit's type, or the
 			// RULE section's captured unit for each of its population cost.
 			let (v_type, v_race, v_owner) = (
-				cx.gs.units[v].r#type,
-				cx.gs.units[v].race,
-				cx.gs.units[v].owner,
+				cx.gs.units[target_unit].r#type,
+				cx.gs.units[target_unit].race,
+				cx.gs.units[target_unit].owner,
 			);
 			let mut capture = |cx: &mut Cx<'_>, art: bool, count_captured: &mut dyn FnMut(i32)| {
 				nothing_captured = false;
 				count_captured(v_type);
-				if watched(cx, v, art) {
-					animate(cx, v, KIND_CAPTURED);
+				if watched(cx, target_unit, art) {
+					animate(cx, target_unit, KIND_CAPTURED);
 				}
 				spawn(cx, u_owner, v_type, v_race);
 			};
@@ -1185,7 +1191,7 @@ impl Unit {
 				let game_flags = cx.gs.game.flags;
 				let water = cx.gs.tiles[tile_at(cx.gs, x, y)].is_water();
 				if water && scenario::unit_type(cx.gs, v_type).unit_class != UnitPrototype::SEA {
-					if game_flags & FLAG_GAMES == 0 || !flag(cx.gs, v) {
+					if game_flags & FLAG_GAMES == 0 || !flag(cx.gs, target_unit) {
 						break 'outcome;
 					}
 					let who = race_player(cx.gs, v_race);
@@ -1194,7 +1200,7 @@ impl Unit {
 					at_capital(cx, who, v_type);
 					break 'outcome;
 				}
-				if game_flags & CAPTURE_THE_FLAG != 0 && flag(cx.gs, v) {
+				if game_flags & CAPTURE_THE_FLAG != 0 && flag(cx.gs, target_unit) {
 					if v_race == player(cx.gs, u_owner as u32).race
 						&& cx.gs.scenario.game_setup.capture_any_flag == 0
 					{
@@ -1205,11 +1211,13 @@ impl Unit {
 					capture(cx, true, &mut count_captured);
 					break 'outcome;
 				}
-				if game_flags & RETURN_THE_FLAG != 0 && flag(cx.gs, v) {
+				if game_flags & RETURN_THE_FLAG != 0 && flag(cx.gs, target_unit) {
 					if cx.gs.scenario.game_setup.capture_any_flag == 0 {
 						let gs = &*cx.gs;
 						let setup = &gs.scenario.game_setup;
-						let alliance = |p: i32| setup.civ_alliance(player(gs, p as u32).race);
+						let alliance = |player_slot: i32| {
+							setup.civ_alliance(player(gs, player_slot as u32).race)
+						};
 						let same = if alliance(v_owner) == 0 {
 							player(gs, v_owner as u32).race == player(gs, u_owner as u32).race
 						} else {
@@ -1226,14 +1234,14 @@ impl Unit {
 					capture(cx, true, &mut count_captured);
 					break 'outcome;
 				}
-				if Unit::defence_strength(cx.gs, v) != 0 {
+				if Unit::defence_strength(cx.gs, target_unit) != 0 {
 					break 'outcome;
 				}
 				let population_cost = scenario::unit_type(cx.gs, v_type).population_cost;
 				if population_cost > 0 {
 					nothing_captured = false;
-					if watched(cx, v, false) {
-						animate(cx, v, KIND_CAPTURED);
+					if watched(cx, target_unit, false) {
+						animate(cx, target_unit, KIND_CAPTURED);
 					}
 					for _ in 0..population_cost {
 						count_captured(v_type);
@@ -1245,9 +1253,9 @@ impl Unit {
 				if !Leader::can_build_unit(cx.gs, u_owner, v_type, false) {
 					break 'outcome;
 				}
-				if type_or_army_has(cx.gs, v, UnitPrototype::NUCLEAR)
+				if type_or_army_has(cx.gs, target_unit, UnitPrototype::NUCLEAR)
 					|| type_has(cx.gs, v_type, UnitPrototype::ARMY)
-					|| Unit::has_ability(cx.gs, v, UnitPrototype::GREAT_LEADER as i32)
+					|| Unit::has_ability(cx.gs, target_unit, UnitPrototype::GREAT_LEADER as i32)
 				{
 					break 'outcome;
 				}
@@ -1259,25 +1267,25 @@ impl Unit {
 			let game_flags = cx.gs.game.flags;
 			if u_owner == 0
 				&& game_flags & FLAG_GAMES != 0
-				&& flag(cx.gs, v)
+				&& flag(cx.gs, target_unit)
 				&& cx.gs.scenario.game_setup.respawn_flag_units == 1
 			{
 				let who = race_player(cx.gs, v_race);
 				at_capital(cx, who, v_type);
 			}
 			if destroyed.is_none() {
-				if game_flags & FLAG_GAMES == 0 || !flag(cx.gs, v) {
+				if game_flags & FLAG_GAMES == 0 || !flag(cx.gs, target_unit) {
 					destroyed = Some(v_type);
 				}
 			} else {
 				several_destroyed = true;
 			}
-			let (vx, vy) = (cx.gs.units[v].x, cx.gs.units[v].y);
-			let class = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class;
+			let (vx, vy) = (cx.gs.units[target_unit].x, cx.gs.units[target_unit].y);
+			let class = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class;
 			let shown = screen_sees(cx, vx, vy)
 				&& captured.is_none()
-				&& !type_or_army_has(cx.gs, v, UnitPrototype::NUCLEAR)
-				&& !type_or_army_has(cx.gs, v, UnitPrototype::TACTICAL_MISSILE)
+				&& !type_or_army_has(cx.gs, target_unit, UnitPrototype::NUCLEAR)
+				&& !type_or_army_has(cx.gs, target_unit, UnitPrototype::TACTICAL_MISSILE)
 				&& Game::preferences_for(cx.gs, class) & Game::ANIMATE_BATTLES != 0;
 			if is_multiplayer(cx.gs) {
 				if let Some(dying) = dying {
@@ -1285,27 +1293,42 @@ impl Unit {
 					let now = civ3_core::timer::milliseconds();
 					mp::queue_animation(cx.gs, id, KIND_DEATH as i32, u_owner, now, !0, !0, !0, 0);
 				}
-				dying = Some(v);
+				dying = Some(target_unit);
 			} else if shown {
 				cx.ui.show_tile(cx.gs, cx.es, vx, vy);
 				cx.ui.set_animating(true);
-				cx.gs.units[v].animating_action = 1;
-				let facing = direction(cx.gs, cx.gs.units[u].x - vx, cx.gs.units[u].y - vy);
-				cx.gs.units[v].animation.status.required_direction = facing;
-				cx.ui.play_unit(cx.gs, cx.es, v, KIND_DEATH as i32, false);
-				cx.gs.units[v].animating_action = 0;
+				cx.gs.units[target_unit].animating_action = 1;
+				let facing = direction(cx.gs, cx.gs.units[unit].x - vx, cx.gs.units[unit].y - vy);
+				cx.gs.units[target_unit].animation.status.required_direction = facing;
+				cx.ui
+					.play_unit(cx.gs, cx.es, target_unit, KIND_DEATH as i32, false);
+				cx.gs.units[target_unit].animating_action = 0;
 				cx.ui.set_animating(false);
 			}
 			Leader::count_aggression(cx.gs, u_owner, v_owner, 1);
 			if !is_multiplayer(cx.gs) {
-				Unit::kill(cx, v, u_owner, false, false, false, false, false, false);
+				Unit::kill(
+					cx,
+					target_unit,
+					u_owner,
+					false,
+					false,
+					false,
+					false,
+					false,
+					false,
+				);
 			}
 		});
-		let u_owner = cx.gs.units[u].owner;
+		let u_owner = cx.gs.units[unit].owner;
 		if is_multiplayer(cx.gs) {
 			if let Some(dying) = dying {
 				let now = civ3_core::timer::milliseconds();
-				let (ux, uy, u_id) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].id);
+				let (ux, uy, u_id) = (
+					cx.gs.units[unit].x,
+					cx.gs.units[unit].y,
+					cx.gs.units[unit].id,
+				);
 				let facing =
 					direction(cx.gs, cx.gs.units[dying].x - ux, cx.gs.units[dying].y - uy) as u32;
 				let id = cx.gs.units[dying].id;
@@ -1331,9 +1354,10 @@ impl Unit {
 						*f = 0;
 					}
 				}
-				let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+				let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 				let facing = direction(cx.gs, x - ux, y - uy) as u32;
-				cx.ui.send_move_ignore_blitz(cx.gs, cx.es, u, facing as i32);
+				cx.ui
+					.send_move_ignore_blitz(cx.gs, cx.es, unit, facing as i32);
 				nothing_captured = false;
 			}
 		}

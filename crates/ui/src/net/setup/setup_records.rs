@@ -50,11 +50,23 @@ impl NetSetupWindow {
 	/// game's paths close their pickers.
 	pub fn close_setup_pickers(cx: &mut UiCx<'_>, id: WindowId) {
 		let (settings, players, civs) = {
-			let s = session(cx, id);
+			let session_data = session(cx, id);
 			(
-				s.settings.iter().map(|p| p.picker).collect::<Vec<_>>(),
-				s.players.iter().map(|p| p.picker).collect::<Vec<_>>(),
-				s.civs.iter().map(|p| p.picker).collect::<Vec<_>>(),
+				session_data
+					.settings
+					.iter()
+					.map(|p| p.picker)
+					.collect::<Vec<_>>(),
+				session_data
+					.players
+					.iter()
+					.map(|p| p.picker)
+					.collect::<Vec<_>>(),
+				session_data
+					.civs
+					.iter()
+					.map(|p| p.picker)
+					.collect::<Vec<_>>(),
 			)
 		};
 		for picker in settings {
@@ -87,11 +99,11 @@ pub fn setup_scenario_leader_info(cx: &mut UiCx<'_>) {
 		if (k + 1) as u32 >= mp_player::COUNT {
 			continue;
 		}
-		let r = cx.ui.net.record_mut((k + 1) as u32);
+		let record = cx.ui.net.record_mut((k + 1) as u32);
 		if !name.view().is_empty() {
-			r.name.assign(name.view());
+			record.name.assign(name.view());
 		}
-		r.gender = gender;
+		record.gender = gender;
 	}
 }
 
@@ -114,17 +126,17 @@ impl NetSetupWindow {
 			if at >= mp_player::COUNT {
 				continue;
 			}
-			let r = cx.ui.net.record(at);
-			let kind = r.kind;
+			let record = cx.ui.net.record(at);
+			let kind = record.kind;
 			if kind != mp_player::REMOTE && kind != mp_player::AI && kind != mp_player::PERSON {
 				continue;
 			}
 			// The record's leader counts from 1 (0x00493eef: [leaders + 0x6c *
 			// player - 0x14], the civ of the one before).
-			let Some(civ) = leader(cx.gs, r.player.wrapping_sub(1)).map(|l| l.civ) else {
+			let Some(civ) = leader(cx.gs, record.player.wrapping_sub(1)).map(|l| l.civ) else {
 				continue;
 			};
-			let record_id = r.id;
+			let record_id = record.id;
 			cx.ui.net.record_mut(at).civ = civ;
 			if let Some(picker) = session(cx, id)
 				.civs
@@ -145,29 +157,29 @@ impl NetSetupWindow {
 /// (0x00493f40, mp_setup_take_game_rules) The scenario's GAME record's
 /// limits and victory conditions into the setup.
 pub fn setup_scenario_game_rules(cx: &mut UiCx<'_>) {
-	let g = &cx.gs.scenario.game_setup;
-	let s = &mut cx.ui.net.mp_setup;
-	if g.use_time_limit != 0 {
-		s.turn_limit = g.turn_limit;
-		s.time_limit = g.minute_time_limit;
+	let game_setup = &cx.gs.scenario.game_setup;
+	let setup = &mut cx.ui.net.mp_setup;
+	if game_setup.use_time_limit != 0 {
+		setup.turn_limit = game_setup.turn_limit;
+		setup.time_limit = game_setup.minute_time_limit;
 	}
-	s.victory_points = g.victory_point_limit;
+	setup.victory_points = game_setup.victory_point_limit;
 	// The GAME record's conditions from the cities' elimination count to the
 	// special unit's points, then the gold for its capture.
-	s.victory = [
-		g.city_elimination_count,
-		g.one_city_culture_win_limit,
-		g.all_cities_culture_win_limit,
-		g.domination_terrain_percent,
-		g.domination_population_percent,
-		g.wonder_vp,
-		g.defeating_unit_vp,
-		g.advancement_vp,
-		g.city_conquest_vp,
-		g.victory_location_vp,
-		g.capture_special_unit_vp,
+	setup.victory = [
+		game_setup.city_elimination_count,
+		game_setup.one_city_culture_win_limit,
+		game_setup.all_cities_culture_win_limit,
+		game_setup.domination_terrain_percent,
+		game_setup.domination_population_percent,
+		game_setup.wonder_vp,
+		game_setup.defeating_unit_vp,
+		game_setup.advancement_vp,
+		game_setup.city_conquest_vp,
+		game_setup.victory_location_vp,
+		game_setup.capture_special_unit_vp,
 	];
-	s.gold_for_capture = g.gold_for_capture;
+	setup.gold_for_capture = game_setup.gold_for_capture;
 }
 
 impl NetSetupWindow {
@@ -175,18 +187,22 @@ impl NetSetupWindow {
 	/// GAME record's, unless it keeps the default rules and victory
 	/// conditions; and every rule on for a saved game's start.
 	pub fn take_rules_flags(cx: &mut UiCx<'_>, id: WindowId) {
-		let g = &cx.gs.scenario.game_setup;
-		let default_rules = g.use_default_rules != 0;
-		if !(g.default_victory_conditions != 0 && default_rules) {
+		let game_setup = &cx.gs.scenario.game_setup;
+		let default_rules = game_setup.use_default_rules != 0;
+		if !(game_setup.default_victory_conditions != 0 && default_rules) {
 			// The victory conditions' bits (0x1001f) are the record's unless
 			// it keeps the default conditions, the other rules' (0x6ffe0)
 			// unless it keeps the default rules.
-			let victory = (if g.default_victory_conditions != 0 {
+			let victory = (if game_setup.default_victory_conditions != 0 {
 				0
 			} else {
-				g.rules
+				game_setup.rules
 			}) & 0x1001f;
-			let others = (if default_rules { victory } else { g.rules }) & 0x6ffe0;
+			let others = (if default_rules {
+				victory
+			} else {
+				game_setup.rules
+			}) & 0x6ffe0;
 			cx.ui.net.mp_setup.rules = victory | others;
 		}
 		if session(cx, id).from_save != 0 {
@@ -251,18 +267,18 @@ impl NetSetupWindow {
 		}
 		let k = slot as usize;
 		{
-			let s = session_mut(cx, id);
-			s.joined[k] = 0;
-			s.joined_at[k] = !0;
+			let session_data = session_mut(cx, id);
+			session_data.joined[k] = 0;
+			session_data.joined_at[k] = !0;
 		}
 		crate::popup::popup::popup_form(cx);
 		if slot < 1 {
 			return;
 		}
 		if slot == local_slot(cx) && slot != 1 {
-			let s = session_mut(cx, id);
-			s.leaving = 1;
-			s.result = KICKED;
+			let session_data = session_mut(cx, id);
+			session_data.leaving = 1;
+			session_data.result = KICKED;
 			crate::dispatch::release_modal(cx, id);
 		}
 		cx.ui.net.mp_setup.machine_count -= 1;
@@ -272,10 +288,10 @@ impl NetSetupWindow {
 		if slot == 1 {
 			// The host gone: every record emptied, the setup's type reset.
 			{
-				let s = session_mut(cx, id);
-				s.leaving = 1;
-				s.joined[1] = 0;
-				s.joined_at[1] = !0;
+				let session_data = session_mut(cx, id);
+				session_data.leaving = 1;
+				session_data.joined[1] = 0;
+				session_data.joined_at[1] = !0;
 			}
 			for r in 0..mp_player::RECORDS {
 				cx.ui.net.record_mut(r).reset();
@@ -285,10 +301,10 @@ impl NetSetupWindow {
 			crate::dispatch::release_modal(cx, id);
 			return;
 		}
-		let s = session_mut(cx, id);
-		s.hosting = 1;
-		if s.leaving == 0 {
-			s.redraw = 1;
+		let session_data = session_mut(cx, id);
+		session_data.hosting = 1;
+		if session_data.leaving == 0 {
+			session_data.redraw = 1;
 		}
 	}
 
@@ -298,17 +314,17 @@ impl NetSetupWindow {
 	pub fn add_chat(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], colour: u32) {
 		// The ring's indices wrap as the original's `% 256` of a signed int.
 		let wrap = |v: i32| v % 0x100;
-		let s = session_mut(cx, id);
-		let at = s.last_message as u32;
-		s.messages[at as usize].assign_truncated(text);
-		s.message_colors[at as usize] = colour as i32;
-		s.message_lines[at as usize] = -1;
-		let count = s.messages_scroll + 1;
-		s.last_message = wrap(s.last_message + 1);
-		s.messages_scroll = if count > 0xff { 0xff } else { count };
-		let shown = wrap(s.last_message - s.first_message + 0x100);
-		let bar = s.messages_bar.id;
-		let scroll = s.messages_scroll;
+		let session = session_mut(cx, id);
+		let at = session.last_message as u32;
+		session.messages[at as usize].assign_truncated(text);
+		session.message_colors[at as usize] = colour as i32;
+		session.message_lines[at as usize] = -1;
+		let count = session.messages_scroll + 1;
+		session.last_message = wrap(session.last_message + 1);
+		session.messages_scroll = if count > 0xff { 0xff } else { count };
+		let shown = wrap(session.last_message - session.first_message + 0x100);
+		let bar = session.messages_bar.id;
+		let scroll = session.messages_scroll;
 		if shown < 5 {
 			crate::dispatch::hide(cx, bar);
 			return;

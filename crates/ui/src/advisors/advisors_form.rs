@@ -42,8 +42,8 @@ fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut AdvisorWindow {
 
 /// The screen shown, where its place has one.
 fn screen(cx: &UiCx<'_>, id: WindowId) -> Option<WindowId> {
-	let f = form(cx, id);
-	f.screens[f.current as usize]
+	let form_data = form(cx, id);
+	form_data.screens[form_data.current as usize]
 }
 
 /// The screen shown, which the callers have found there: the places are
@@ -121,7 +121,7 @@ fn choose(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
 /// A mouse event sent on to the screen, where `test`, its x or y, is on the
 /// form: at a large screen's, the form's coordinates are the screen's.
 fn pass_mouse(cx: &mut UiCx<'_>, id: WindowId, slot: u32, test: i32, x: i32, y: i32) {
-	let Some(s) = screen(cx, id) else {
+	let Some(screen_data) = screen(cx, id) else {
 		return;
 	};
 	if test < 0 {
@@ -129,7 +129,7 @@ fn pass_mouse(cx: &mut UiCx<'_>, id: WindowId, slot: u32, test: i32, x: i32, y: 
 	}
 	let (mut x, mut y) = (x, y);
 	if cx.gs.scenario.screen_width <= 0x400 {
-		Window::from_screen(cx, s, &mut x, &mut y);
+		Window::from_screen(cx, screen_data, &mut x, &mut y);
 	}
 	let target = shown_screen(cx, id);
 	match slot {
@@ -428,16 +428,20 @@ impl AdvisorWindow {
 		GraphicWindow::construct(cx, id);
 		AdvisorWindow::set_class(cx, id);
 		let (before, dismiss, pictures) = {
-			let f = form(cx, id);
-			let before: Vec<_> = f
+			let form_data = form(cx, id);
+			let before: Vec<_> = form_data
 				.background_sprites
 				.iter()
-				.chain(f.tab_sprites.iter().flatten())
-				.chain(&f.close_pictures)
+				.chain(form_data.tab_sprites.iter().flatten())
+				.chain(&form_data.close_pictures)
 				.map(|sprite| sprite.0)
 				.collect();
-			let pictures: Vec<_> = f.advisor_pictures.iter().map(|sprite| sprite.0).collect();
-			(before, f.dismiss_button.id, pictures)
+			let pictures: Vec<_> = form_data
+				.advisor_pictures
+				.iter()
+				.map(|sprite| sprite.0)
+				.collect();
+			(before, form_data.dismiss_button.id, pictures)
 		};
 		for sprite in before {
 			cx.es.sprites[sprite] = Sprite::new();
@@ -455,35 +459,35 @@ impl AdvisorWindow {
 			Some(cx.ui.culture_advisor.id),
 			Some(cx.ui.tech_chooser.id),
 		];
-		let f = form_mut(cx, id);
+		let form_data = form_mut(cx, id);
 		for k in 0..10 {
-			f.loaded_backgrounds[k].data_mut()[0] = 0;
+			form_data.loaded_backgrounds[k].data_mut()[0] = 0;
 		}
 		for k in 0..6 {
-			f.loaded_pictures[k].data_mut()[0] = 0;
+			form_data.loaded_pictures[k].data_mut()[0] = 0;
 		}
-		f.loaded_tabs.data_mut()[0] = 0;
-		f.loaded_close.data_mut()[0] = 0;
-		f.loaded_labels.data_mut()[0] = 0;
-		f.screens[0] = screens[0];
-		f.screens[6] = None;
-		f.screens[1] = screens[1];
-		f.screens[2] = screens[2];
-		f.screens[3] = screens[3];
-		f.screens[4] = screens[4];
-		f.screens[5] = screens[5];
-		f.screens[7] = None;
+		form_data.loaded_tabs.data_mut()[0] = 0;
+		form_data.loaded_close.data_mut()[0] = 0;
+		form_data.loaded_labels.data_mut()[0] = 0;
+		form_data.screens[0] = screens[0];
+		form_data.screens[6] = None;
+		form_data.screens[1] = screens[1];
+		form_data.screens[2] = screens[2];
+		form_data.screens[3] = screens[3];
+		form_data.screens[4] = screens[4];
+		form_data.screens[5] = screens[5];
+		form_data.screens[7] = None;
 		for k in 0..7 {
-			f.tab_names[k].data_mut()[0] = 0;
+			form_data.tab_names[k].data_mut()[0] = 0;
 		}
 		for k in 0..4 {
-			f.mood_names[k].data_mut()[0] = 0;
+			form_data.mood_names[k].data_mut()[0] = 0;
 		}
-		f.current = 0;
-		f.area_top = 0;
-		f.area_left = 0;
-		f.area_bottom = 0;
-		f.area_right = 0;
+		form_data.current = 0;
+		form_data.area_top = 0;
+		form_data.area_left = 0;
+		form_data.area_bottom = 0;
+		form_data.area_right = 0;
 	}
 
 	/// Its destructor: its members' (its map, its advisors' pictures, its
@@ -493,16 +497,20 @@ impl AdvisorWindow {
 		AdvisorWindow::set_class(cx, id);
 		MiniMap::destruct(cx, id);
 		let (before, dismiss, pictures) = {
-			let f = form(cx, id);
-			let before: Vec<_> = f
+			let form_data = form(cx, id);
+			let before: Vec<_> = form_data
 				.background_sprites
 				.iter()
-				.chain(f.tab_sprites.iter().flatten())
-				.chain(&f.close_pictures)
+				.chain(form_data.tab_sprites.iter().flatten())
+				.chain(&form_data.close_pictures)
 				.map(|sprite| sprite.0)
 				.collect();
-			let pictures: Vec<_> = f.advisor_pictures.iter().map(|sprite| sprite.0).collect();
-			(before, f.dismiss_button.id, pictures)
+			let pictures: Vec<_> = form_data
+				.advisor_pictures
+				.iter()
+				.map(|sprite| sprite.0)
+				.collect();
+			(before, form_data.dismiss_button.id, pictures)
 		};
 		for &sprite in pictures.iter().rev() {
 			destruct_sprite(cx, sprite);

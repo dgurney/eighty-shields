@@ -88,9 +88,9 @@ fn type_has(gs: &GameState, r#type: i32, ability: u32) -> bool {
 }
 /// What the original inlines of has_ability: the unit's army's type's
 /// ability looked up first, then its own type's, then the army's.
-fn type_or_army_has(gs: &GameState, u: UnitRef, ability: u32) -> bool {
-	let of_army = Unit::army_type(gs, u);
-	if type_has(gs, gs.units[u].r#type, ability) {
+fn type_or_army_has(gs: &GameState, unit: UnitRef, ability: u32) -> bool {
+	let of_army = Unit::army_type(gs, unit);
+	if type_has(gs, gs.units[unit].r#type, ability) {
 		return true;
 	}
 	of_army != -1 && type_has(gs, of_army, ability)
@@ -99,27 +99,29 @@ fn draw(gs: &mut GameState, limit: u32) -> i32 {
 	gs.game.random.draw(limit) & 0xffff
 }
 /// Whether it has moves left: its moves less those used, above 0.
-fn inlined_moves_left(gs: &GameState, u: UnitRef) -> bool {
-	let used = gs.units[u].moves_used;
-	Unit::max_move_points(gs, u) - used > 0
+fn inlined_moves_left(gs: &GameState, unit: UnitRef) -> bool {
+	let used = gs.units[unit].moves_used;
+	Unit::max_move_points(gs, unit) - used > 0
 }
 /// Whether the screen player sees (x, y) now: the first of the tile's bits
 /// by its index, the others by tile_at.
 fn screen_sees(cx: &Cx<'_>, x: i32, y: i32) -> bool {
-	let t = &cx.gs.tiles[tile_at(cx.gs, x, y)];
-	(t.visible[0] | t.visible_by_recon | t.visible[2] | t.visible[1]) & bit(screen_id(cx)) != 0
+	let tile = &cx.gs.tiles[tile_at(cx.gs, x, y)];
+	(tile.visible[0] | tile.visible_by_recon | tile.visible[2] | tile.visible[1])
+		& bit(screen_id(cx))
+		!= 0
 }
 /// Whether a network game's message of another player's unit is this
 /// machine's to send: the host's, of a computer's unit.
-fn sends_for(cx: &Cx<'_>, u: UnitRef) -> bool {
-	let owner = cx.gs.units[u].owner;
+fn sends_for(cx: &Cx<'_>, unit: UnitRef) -> bool {
+	let owner = cx.gs.units[unit].owner;
 	if owner == cx.ui.screen_player() {
 		return true;
 	}
 	is_multiplayer_host(cx.gs) && !player_is_human(cx.gs, player(cx.gs, owner as u32).id)
 }
-fn unit_action(cx: &mut Cx<'_>, u: UnitRef, kind: u32, x: i32, y: i32) {
-	let id = cx.gs.units[u].id;
+fn unit_action(cx: &mut Cx<'_>, unit: UnitRef, kind: u32, x: i32, y: i32) {
+	let id = cx.gs.units[unit].id;
 	cx.ui.send_animation(
 		cx.gs,
 		cx.es,
@@ -150,8 +152,8 @@ fn append(cx: &mut Cx<'_>, s: &[u8]) {
 }
 
 /// Its owner's name of the unit: its own, or its type's.
-fn name_of(gs: &GameState, u: UnitRef) -> Vec<u8> {
-	let unit = &gs.units[u];
+fn name_of(gs: &GameState, unit_ref: UnitRef) -> Vec<u8> {
+	let unit = &gs.units[unit_ref];
 	if unit.name[0] != 0 {
 		unit.name.view().to_vec()
 	} else {
@@ -173,20 +175,19 @@ impl Unit {
 
 	/// Apply the same landing check as the passenger selection list.
 	pub fn exit_transport(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
-		if Unit::can_exit_transport(cx.gs, u, x, y) {
-			let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		if Unit::can_exit_transport(cx.gs, unit, x, y) {
+			let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 			if cx.gs.scenario.map.in_bounds(x, y) && !(ux == x && uy == y) {
 				let direction = cx.gs.scenario.map.neighbor_index(ux, uy, x, y, 9);
-				Unit::ai_move_unit(cx, u, direction, false);
+				Unit::ai_move_unit(cx, unit, direction, false);
 			} else {
-				cx.gs.units[u].container = -1;
-				Unit::set_orders(cx, u, Unit::NO_ORDERS);
-				Unit::ai_exit_transport(cx.gs, u, ux, uy);
+				cx.gs.units[unit].container = -1;
+				Unit::set_orders(cx, unit, Unit::NO_ORDERS);
+				Unit::ai_exit_transport(cx.gs, unit, ux, uy);
 			}
 		}
-		if Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage > 0 {
-			cx.gs.units[u]
+		if Unit::max_hit_points(cx.gs, unit) - cx.gs.units[unit].damage > 0 {
+			cx.gs.units[unit]
 				.animation
 				.status
 				.set_required_animation(Animation::IDLE);
@@ -198,43 +199,42 @@ impl Unit {
 	/// one by its experience, hit points and name). The walk's next slot and
 	/// the labels' numbers are locals of the frame.
 	pub fn unload_transport(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let t = unit;
 		let mut next = 0;
 		let mut hp = [0u8; 80];
 		let mut max_hp = [0u8; 80];
 		let mut form = Popup::new(cx, PopupKind::Shared);
 		let all = |cx: &mut Cx<'_>, next: &mut i32| {
 			let mut stop = false;
-			while Unit::can_unload_transport(cx.gs, t, x, y) {
+			while Unit::can_unload_transport(cx.gs, unit, x, y) {
 				if stop {
 					return;
 				}
-				let (tx, ty) = (cx.gs.units[t].x, cx.gs.units[t].y);
+				let (tx, ty) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 				if !cx.gs.scenario.map.in_bounds(tx, ty) {
 					continue;
 				}
-				let t_id = cx.gs.units[t].id;
+				let t_id = cx.gs.units[unit].id;
 				let tile = tile_at(cx.gs, tx, ty);
 				let mut id = Stack { next: &mut *next }.first(cx.gs, tile);
 				while id != -1 {
-					if let Some(v) = find_unit(cx.gs, id)
-						&& cx.gs.units[v].container == t_id
+					if let Some(other_unit) = find_unit(cx.gs, id)
+						&& cx.gs.units[other_unit].container == t_id
 					{
-						let v_id = cx.gs.units[v].id;
+						let v_id = cx.gs.units[other_unit].id;
 						if is_multiplayer(cx.gs) && Civ3Peer::is_in_combat(cx.gs, v_id) != 0 {
 							stop = true;
 						} else {
-							Unit::exit_transport(cx, v, x, y);
+							Unit::exit_transport(cx, other_unit, x, y);
 						}
 						if is_multiplayer(cx.gs) {
-							cx.ui.send_unit_upkeep(cx.gs, cx.es, v, 0);
+							cx.ui.send_unit_upkeep(cx.gs, cx.es, other_unit, 0);
 						}
 					}
 					id = Stack { next: &mut *next }.after(cx.gs);
 				}
 			}
 		};
-		if cx.gs.units[t].owner != cx.ui.screen_player() || is_multiplayer(cx.gs) {
+		if cx.gs.units[unit].owner != cx.ui.screen_player() || is_multiplayer(cx.gs) {
 			all(cx, &mut next);
 			form.release(cx);
 			return;
@@ -243,42 +243,49 @@ impl Unit {
 		// The screen player chooses: none, all, or one by its label.
 		form.text(cx, STR_DISEMBARK, NONE as i32, None, 0);
 		let mut found = false;
-		let (tx, ty, t_id) = (cx.gs.units[t].x, cx.gs.units[t].y, cx.gs.units[t].id);
+		let (tx, ty, t_id) = (
+			cx.gs.units[unit].x,
+			cx.gs.units[unit].y,
+			cx.gs.units[unit].id,
+		);
 		let mut id = first_unit_at(cx.gs, tx, ty, &mut next);
 		while id != -1 {
-			if let Some(v) = find_unit(cx.gs, id)
-				&& cx.gs.units[v].container == t_id
-				&& Unit::can_exit_transport(cx.gs, v, x, y)
+			if let Some(other_unit) = find_unit(cx.gs, id)
+				&& cx.gs.units[other_unit].container == t_id
+				&& Unit::can_exit_transport(cx.gs, other_unit, x, y)
 			{
 				found = true;
 				cx.es.temp_str[0] = 0;
 				// A fighting unit's experience and, outside an army, its hit
 				// points: "Veteran (3/4) ".
-				if Unit::attack_strength(cx.gs, v) > 0 || Unit::defence_strength(cx.gs, v) > 0 {
-					let level = cx.gs.units[v].experience;
+				if Unit::attack_strength(cx.gs, other_unit) > 0
+					|| Unit::defence_strength(cx.gs, other_unit) > 0
+				{
+					let level = cx.gs.units[other_unit].experience;
 					let name = scenario::record(cx.gs.scenario.experience.as_deref(), level).name;
 					append(cx, name.view());
 					append(cx, STR_SPACE.get());
-					let army = find_unit(cx.gs, cx.gs.units[v].container);
+					let army = find_unit(cx.gs, cx.gs.units[other_unit].container);
 					let in_army = army
 						.is_some_and(|a| Unit::has_ability(cx.gs, a, UnitPrototype::ARMY as i32));
 					if !in_army {
 						append(cx, STR_OPEN_PAREN.get());
-						let left = Unit::max_hit_points(cx.gs, v) - cx.gs.units[v].damage;
+						let left = Unit::max_hit_points(cx.gs, other_unit)
+							- cx.gs.units[other_unit].damage;
 						write_decimal(&mut hp, clamp_int(left, 0, MOST_HP));
 						append(cx, &hp);
 						append(cx, STR_SLASH.get());
-						write_decimal(&mut max_hp, Unit::max_hit_points(cx.gs, v));
+						write_decimal(&mut max_hp, Unit::max_hit_points(cx.gs, other_unit));
 						append(cx, &max_hp);
 						append(cx, STR_CLOSE_PAREN.get());
 						append(cx, STR_SPACE.get());
 					}
 				}
-				let name = name_of(cx.gs, v);
+				let name = name_of(cx.gs, other_unit);
 				append(cx, &name);
 				append(cx, STR_DOT.get());
 				let text = cx.es.temp_str.view().to_vec();
-				let v_id = cx.gs.units[v].id;
+				let v_id = cx.gs.units[other_unit].id;
 				form.add_choice(cx, &text, v_id + CHOICE_IDS);
 			}
 			id = Stack { next: &mut next }.after(cx.gs);
@@ -300,58 +307,56 @@ impl Unit {
 	/// The units it carries dropped at (x, y), each by its own airdrop, then
 	/// the aircraft's pause where the screen shows it, and its moves.
 	pub fn helicopter_post_draw(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		let mut i = 0;
 		while i <= cx.gs.unit_list.last {
 			if let Some(v) = cx.gs.unit_list.object(i)
-				&& cx.gs.units[v].container == cx.gs.units[u].id
+				&& cx.gs.units[v].container == cx.gs.units[unit].id
 			{
 				Unit::airdrop(cx, v, x, y);
 			}
 			i += 1;
 		}
-		if cx.ui.watches(cx.gs, x, y, u) && !is_multiplayer(cx.gs) {
+		if cx.ui.watches(cx.gs, x, y, unit) && !is_multiplayer(cx.gs) {
 			cx.ui.wait(cx.gs, cx.es, DROP_PAUSE as i32, false);
 		}
-		cx.gs.units[u].moves_used += road_rate(cx.gs);
+		cx.gs.units[unit].moves_used += road_rate(cx.gs);
 	}
 
 	/// An aircraft drops its passengers after its flight over the tile; a unit
 	/// that shows its drop lands with its animation; a network game sends the
 	/// drop instead, where it is this machine's.
 	pub fn airdrop(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
-		let watched = |cx: &Cx<'_>| cx.ui.watches(cx.gs, x, y, u) || is_multiplayer(cx.gs);
-		let r#type = cx.gs.units[u].r#type;
+		let watched = |cx: &Cx<'_>| cx.ui.watches(cx.gs, x, y, unit) || is_multiplayer(cx.gs);
+		let r#type = cx.gs.units[unit].r#type;
 		if scenario::unit_type(cx.gs, r#type).unit_class == AIR {
-			if Unit::try_flying_over_tile(cx, u, x, y) {
+			if Unit::try_flying_over_tile(cx, unit, x, y) {
 				return;
 			}
 			if watched(cx) {
 				if is_multiplayer(cx.gs) {
-					if sends_for(cx, u) {
-						unit_action(cx, u, ACTION_AIR_DROP, x, y);
+					if sends_for(cx, unit) {
+						unit_action(cx, unit, ACTION_AIR_DROP, x, y);
 					}
 					return;
 				}
-				Unit::draw_helicopter_drop(cx, u, x, y);
+				Unit::draw_helicopter_drop(cx, unit, x, y);
 			}
-			Unit::helicopter_post_draw(cx, u, x, y);
+			Unit::helicopter_post_draw(cx, unit, x, y);
 			return;
 		}
 		if watched(cx)
 			&& scenario::unit_type(cx.gs, r#type).actions[1] & AIRDROP_ACTION != 0
-			&& cx.gs.units[u].container == -1
+			&& cx.gs.units[unit].container == -1
 		{
 			if is_multiplayer(cx.gs) {
-				if sends_for(cx, u) {
-					unit_action(cx, u, ACTION_PARADROP, x, y);
+				if sends_for(cx, unit) {
+					unit_action(cx, unit, ACTION_PARADROP, x, y);
 				}
 				return;
 			}
-			Unit::draw_paratrooper_drop(cx, u, x, y);
+			Unit::draw_paratrooper_drop(cx, unit, x, y);
 		}
-		Unit::paratrooper_post_draw(cx, u, x, y);
+		Unit::paratrooper_post_draw(cx, unit, x, y);
 	}
 
 	/// A drop onto water or another's held tile fails (AIRDROPFAILED to its
@@ -359,17 +364,16 @@ impl Unit {
 	/// (MADEAIRDROP) to the screen player where it sees the tile, or every drop
 	/// with the game's debug bit, and spends its moves.
 	pub fn paratrooper_post_draw(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		let message = |cx: &mut Cx<'_>, key: &[u8]| cx.ui.map_message(cx.gs, cx.es, x, y, key, 1);
 		let fail = |cx: &mut Cx<'_>| {
-			if cx.gs.units[u].owner == cx.ui.screen_player() {
+			if cx.gs.units[unit].owner == cx.ui.screen_player() {
 				message(cx, STR_AIRDROP_FAILED);
 			}
 			if is_multiplayer(cx.gs) {
-				let id = cx.gs.units[u].id;
+				let id = cx.gs.units[unit].id;
 				cx.ui.send_kill_unit(cx.gs, cx.es, id, 0, 1, 0, 0, 0);
 			} else {
-				Unit::kill(cx, u, 0, true, false, false, false, false, false);
+				Unit::kill(cx, unit, 0, true, false, false, false, false, false);
 			}
 		};
 		if cx.gs.tiles[tile_at(cx.gs, x, y)].is_water() {
@@ -377,25 +381,24 @@ impl Unit {
 			return;
 		}
 		let holder = holder_at(cx.gs, x, y, -1, true);
-		if holder != -1 && holder != cx.gs.units[u].owner {
+		if holder != -1 && holder != cx.gs.units[unit].owner {
 			fail(cx);
 			return;
 		}
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		if owner != cx.ui.screen_player() && (screen_sees(cx, x, y) || shows_all(cx.gs)) {
 			let adjective = Leader::civ_adjective(cx.gs, owner);
 			text_param_string(cx.es, 0, &adjective, NONE as i32, NONE as i32);
 			message(cx, STR_MADE_AIRDROP);
 		}
-		Unit::r#move(cx, u, x, y);
-		cx.gs.units[u].moves_used = Unit::max_move_points(cx.gs, u);
+		Unit::r#move(cx, unit, x, y);
+		cx.gs.units[unit].moves_used = Unit::max_move_points(cx.gs, unit);
 	}
 
 	/// The city or airbase it leaves marked as airlifted from this turn, then
 	/// the move, which spends its moves.
 	pub fn airlift(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
-		let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		if let Some(city) = city_at(cx.gs, ux, uy) {
 			cx.gs.cities[city].status |= City::AIRLIFTED;
 		} else if cx.gs.tiles[tile_at(cx.gs, ux, uy)].has_airfield(0) {
@@ -404,52 +407,50 @@ impl Unit {
 				cx.gs.map_buildings[base].airlifted = 1;
 			}
 		}
-		Unit::r#move(cx, u, x, y);
-		cx.gs.units[u].moves_used = Unit::max_move_points(cx.gs, u);
+		Unit::r#move(cx, unit, x, y);
+		cx.gs.units[unit].moves_used = Unit::max_move_points(cx.gs, unit);
 	}
 
 	/// The move, a road move's cost, and outside a city or its owner's
 	/// airbase the carrier it lands on (a network game sends it, where it is
 	/// this machine's), as a passenger, or a unit of an army.
 	pub fn rebase(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
-		Unit::r#move(cx, u, x, y);
-		cx.gs.units[u].moves_used += road_rate(cx.gs);
+		Unit::r#move(cx, unit, x, y);
+		cx.gs.units[unit].moves_used += road_rate(cx.gs);
 		let tile = tile_at(cx.gs, x, y);
 		if cx.gs.tiles[tile].has_city() {
 			return;
 		}
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		if cx.gs.tiles[tile].has_airfield(0) && cx.gs.tiles[tile].satellite_owner(cx.gs) == owner {
 			return;
 		}
-		let Some(carrier) = Unit::transport_available(cx, u, x, y, true) else {
+		let Some(carrier) = Unit::transport_available(cx, unit, x, y, true) else {
 			return;
 		};
 		if is_multiplayer(cx.gs) {
-			let owner = cx.gs.units[u].owner;
+			let owner = cx.gs.units[unit].owner;
 			if owner != cx.ui.screen_player()
 				&& (player_is_human(cx.gs, player(cx.gs, owner as u32).id)
 					|| !is_multiplayer_host(cx.gs))
 			{
 				return;
 			}
-			let (id, carrier_id) = (cx.gs.units[u].id, cx.gs.units[carrier].id);
+			let (id, carrier_id) = (cx.gs.units[unit].id, cx.gs.units[carrier].id);
 			cx.ui.send_load_transport(cx.gs, cx.es, id, carrier_id);
 			return;
 		}
-		cx.gs.units[u].container = cx.gs.units[carrier].id;
-		Unit::set_orders(cx, u, LOADED);
+		cx.gs.units[unit].container = cx.gs.units[carrier].id;
+		Unit::set_orders(cx, unit, LOADED);
 		if type_has(cx.gs, cx.gs.units[carrier].r#type, UnitPrototype::ARMY) {
-			Unit::add_army_unit(cx.gs, carrier, u);
+			Unit::add_army_unit(cx.gs, carrier, unit);
 		}
 	}
 
 	/// The recon's tiles, neighbor_offset's 0 to 24 around (x, y), seen by the
 	/// owner; its dx is y's argument slot and its dy a local.
 	pub fn recon_on(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
-		let unit_ = &mut cx.gs.units[u];
+		let unit_ = &mut cx.gs.units[unit];
 		unit_.status |= RECON_OUT;
 		unit_.recon_x = x;
 		unit_.recon_y = y;
@@ -459,29 +460,28 @@ impl Unit {
 			let nx = wrap_coord(dx + x, map.width, map.wrap_flags & Civ3World::WRAPS_X != 0);
 			let ny = wrap_coord(dy + y, map.height, map.wrap_flags & Civ3World::WRAPS_Y != 0);
 			if map.in_bounds(nx, ny) {
-				let owner = cx.gs.units[u].owner;
+				let owner = cx.gs.units[unit].owner;
 				Leader::see_by_air_recon(cx, owner, nx, ny);
 			}
 		}
-		cx.gs.units[u].moves_used = Unit::max_move_points(cx.gs, u);
+		cx.gs.units[unit].moves_used = Unit::max_move_points(cx.gs, unit);
 	}
 
 	/// The recon's tiles unseen by the owner but where another of its units
 	/// with a recon out stands.
 	pub fn recon_off(cx: &mut Cx<'_>, unit: UnitRef) {
-		let u = unit;
 		let mut next = 0;
-		cx.gs.units[u].status &= !RECON_OUT;
+		cx.gs.units[unit].status &= !RECON_OUT;
 		for k in 0..RECON_TILES {
 			let (dx, dy) = neighbor_offset(k);
 			let map = &cx.gs.scenario.map;
-			let nx = map.wrap_x(cx.gs.units[u].recon_x + dx);
-			let ny = map.wrap_y(cx.gs.units[u].recon_y + dy);
+			let nx = map.wrap_x(cx.gs.units[unit].recon_x + dx);
+			let ny = map.wrap_y(cx.gs.units[unit].recon_y + dy);
 			if !map.in_bounds(nx, ny) {
 				continue;
 			}
 			let mut other = false;
-			let owner = cx.gs.units[u].owner;
+			let owner = cx.gs.units[unit].owner;
 			let tile = tile_at(cx.gs, nx, ny);
 			let mut id = Stack { next: &mut next }.first(cx.gs, tile);
 			while id != -1 {
@@ -498,8 +498,8 @@ impl Unit {
 				Leader::unsee_by_air_recon(cx, owner, nx, ny);
 			}
 		}
-		cx.gs.units[u].recon_x = -1;
-		cx.gs.units[u].recon_y = -1;
+		cx.gs.units[unit].recon_x = -1;
+		cx.gs.units[unit].recon_y = -1;
 	}
 
 	/// A strike on a city: war on its owner confirmed (and declared on a
@@ -508,50 +508,49 @@ impl Unit {
 	/// has any, else of its people, a second one on a draw of 0 in 32, and the
 	/// unit's attack and a road move's cost.
 	pub fn precision_bomb(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) {
-		let u = unit;
 		let Some(city) = city_at(cx.gs, x, y) else {
 			return;
 		};
 		let owner = i32::from(cx.gs.cities[city].owner);
-		if !is_multiplayer(cx.gs) && !Unit::act_of_aggression(cx, u, owner, true) {
+		if !is_multiplayer(cx.gs) && !Unit::act_of_aggression(cx, unit, owner, true) {
 			return;
 		}
-		let unit_owner = cx.gs.units[u].owner;
+		let unit_owner = cx.gs.units[unit].owner;
 		if is_multiplayer(cx.gs) && !player_is_human(cx.gs, player(cx.gs, unit_owner as u32).id) {
 			let city_owner = i32::from(cx.gs.cities[city].owner);
 			Leader::declare_war(cx, unit_owner, city_owner, 0);
 		}
 		let city_owner = i32::from(cx.gs.cities[city].owner);
-		Unit::do_act_of_aggression(cx, u, city_owner, true);
-		if Unit::try_flying_over_tile(cx, u, x, y) {
+		Unit::do_act_of_aggression(cx, unit, city_owner, true);
+		if Unit::try_flying_over_tile(cx, unit, x, y) {
 			return;
 		}
-		if cx.ui.watches(cx.gs, x, y, u) {
-			Unit::draw_bombing_run(cx, u, x, y);
+		if cx.ui.watches(cx.gs, x, y, unit) {
+			Unit::draw_bombing_run(cx, unit, x, y);
 		}
 		let bombard = |cx: &mut Cx<'_>| {
 			let buildings = City::has_improvements(cx.gs, city);
-			BattleManager::city_artillery(cx, u, city, i32::from(buildings), 0);
+			BattleManager::city_artillery(cx, unit, city, i32::from(buildings), 0);
 		};
 		bombard(cx);
 		if draw(cx.gs, SECOND_STRIKE) == 0 {
 			bombard(cx);
 		}
-		cx.gs.units[u].status |= HAS_ATTACKED;
-		cx.gs.units[u].moves_used += road_rate(cx.gs);
+		cx.gs.units[unit].status |= HAS_ATTACKED;
+		cx.gs.units[unit].moves_used += road_rate(cx.gs);
 	}
 
 	/// Whether an aircraft flying over (x, y) is brought down, by the city's
 	/// SAMs, the flak of the enemy units there, or an interceptor. The walk's
 	/// next slot is a local.
 	pub fn try_flying_over_tile(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32) -> bool {
-		let u = unit;
 		let mut next = 0;
-		let enemy_of =
-			|gs: &GameState, v: UnitRef| Leader::at_war_with_unit(gs, gs.units[v].owner, u) != 0;
+		let enemy_of = |gs: &GameState, other_unit: UnitRef| {
+			Leader::at_war_with_unit(gs, gs.units[other_unit].owner, unit) != 0
+		};
 		// The RULE's chance of an interception, of a stealth aircraft's apart.
 		let intercepted = |gs: &mut GameState| {
-			let chance = if type_or_army_has(gs, u, UnitPrototype::STEALTH) {
+			let chance = if type_or_army_has(gs, unit, UnitPrototype::STEALTH) {
 				gs.scenario.rules.stealth_intercept_chance
 			} else {
 				gs.scenario.rules.air_intercept_chance
@@ -563,24 +562,24 @@ impl Unit {
 		// this machine's.
 		let shot_down = |cx: &mut Cx<'_>, action: u32, key: &[u8]| {
 			if is_multiplayer(cx.gs) {
-				if sends_for(cx, u) {
-					unit_action(cx, u, action, x, y);
+				if sends_for(cx, unit) {
+					unit_action(cx, unit, action, x, y);
 				}
 				return true;
 			}
 			let screen = cx.ui.screen_player();
-			let seen = screen_sees(cx, x, y) && Unit::is_visible_to(cx.gs, u, screen, 1);
+			let seen = screen_sees(cx, x, y) && Unit::is_visible_to(cx.gs, unit, screen, 1);
 			if seen || shows_all(cx.gs) {
-				Unit::draw_sam_interception(cx, u, x, y);
+				Unit::draw_sam_interception(cx, unit, x, y);
 			}
-			if cx.gs.units[u].owner == cx.ui.screen_player() {
+			if cx.gs.units[unit].owner == cx.ui.screen_player() {
 				cx.ui.map_message(cx.gs, cx.es, x, y, key, 0);
 			}
 			if is_multiplayer(cx.gs) {
-				let id = cx.gs.units[u].id;
+				let id = cx.gs.units[unit].id;
 				cx.ui.send_kill_unit(cx.gs, cx.es, id, 0, 0, 1, 0, 0);
 			} else {
-				Unit::kill(cx, u, 0, false, true, false, false, false, false);
+				Unit::kill(cx, unit, 0, false, true, false, false, false, false);
 			}
 			true
 		};
@@ -588,14 +587,14 @@ impl Unit {
 		// The city's SAMs: a chance, a road move's cost, then a draw against the
 		// aircraft's defence.
 		if let Some(city) = city_at(cx.gs, x, y)
-			&& Leader::at_war_with_unit(cx.gs, i32::from(cx.gs.cities[city].owner), u) != 0
+			&& Leader::at_war_with_unit(cx.gs, i32::from(cx.gs.cities[city].owner), unit) != 0
 		{
 			let sam = City::air_defence(cx.gs, city);
 			if sam > 0 && intercepted(cx.gs) {
-				cx.gs.units[u].moves_used += road_rate(cx.gs);
-				let limit = (Unit::defence_strength(cx.gs, u) + sam) as u32;
+				cx.gs.units[unit].moves_used += road_rate(cx.gs);
+				let limit = (Unit::defence_strength(cx.gs, unit) + sam) as u32;
 				let roll = draw(cx.gs, limit);
-				if roll < Unit::defence_strength(cx.gs, u) {
+				if roll < Unit::defence_strength(cx.gs, unit) {
 					return true;
 				}
 				return shot_down(cx, ACTION_SAM, STR_AIR_SAM_INTERCEPTED);
@@ -610,9 +609,9 @@ impl Unit {
 			let tile = tile_at(cx.gs, x, y);
 			let mut id = Stack { next: &mut next }.first(cx.gs, tile);
 			while id != -1 {
-				if let Some(v) = find_unit(cx.gs, id)
-					&& enemy_of(cx.gs, v)
-					&& scenario::unit_type(cx.gs, cx.gs.units[v].r#type).air_defence > 0
+				if let Some(other_unit) = find_unit(cx.gs, id)
+					&& enemy_of(cx.gs, other_unit)
+					&& scenario::unit_type(cx.gs, cx.gs.units[other_unit].r#type).air_defence > 0
 				{
 					let defence = |gs: &GameState, w: UnitRef| {
 						scenario::unit_type(gs, gs.units[w].r#type).air_defence
@@ -621,11 +620,11 @@ impl Unit {
 					let slots = &cx.gs.flak_units;
 					let place = slots.iter().position(Option::is_none).or_else(|| {
 						slots.iter().position(|held| {
-							defence(cx.gs, held.expect("a full slot")) < defence(cx.gs, v)
+							defence(cx.gs, held.expect("a full slot")) < defence(cx.gs, other_unit)
 						})
 					});
 					if let Some(i) = place {
-						cx.gs.flak_units[i] = Some(v);
+						cx.gs.flak_units[i] = Some(other_unit);
 					}
 				}
 				id = Stack { next: &mut next }.after(cx.gs);
@@ -633,8 +632,8 @@ impl Unit {
 		}
 		let guns = cx.gs.flak_units;
 		for gun in guns.into_iter().flatten() {
-			let experience = cx.gs.units[u].experience + 1;
-			let odds = Unit::defence_strength(cx.gs, u) * experience * 5;
+			let experience = cx.gs.units[unit].experience + 1;
+			let odds = Unit::defence_strength(cx.gs, unit) * experience * 5;
 			let defence = scenario::unit_type(cx.gs, cx.gs.units[gun].r#type).air_defence;
 			if draw(cx.gs, (defence + odds) as u32) >= odds {
 				return shot_down(cx, ACTION_FLAK, STR_AIR_FLAK_INTERCEPTED);
@@ -667,17 +666,17 @@ impl Unit {
 			if !intercepted(cx.gs) {
 				continue;
 			}
-			cx.gs.units[u].moves_used += road_rate(cx.gs);
+			cx.gs.units[unit].moves_used += road_rate(cx.gs);
 			cx.gs.units[v].moves_used = Unit::max_move_points(cx.gs, v);
 			Unit::set_orders(cx, v, Unit::NO_ORDERS);
 			if is_multiplayer(cx.gs) {
-				if sends_for(cx, u) {
-					let (v_id, u_id) = (cx.gs.units[v].id, cx.gs.units[u].id);
+				if sends_for(cx, unit) {
+					let (v_id, u_id) = (cx.gs.units[v].id, cx.gs.units[unit].id);
 					cx.ui.send_interception(cx.gs, cx.es, v_id, u_id, x, y);
 				}
 				return true;
 			}
-			BattleManager::air_attack(cx, v, u, x, y);
+			BattleManager::air_attack(cx, v, unit, x, y);
 			return true;
 		}
 		false

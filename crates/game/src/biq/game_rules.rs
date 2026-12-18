@@ -276,95 +276,97 @@ impl ScenarioGameInfo {
 	/// to zero. A missing eruption period or plague variation roll makes the
 	/// eruption period default to 5000.
 	pub fn read(&mut self, file: &mut CrtFile, version_bits: u32) {
-		let mut r = RecordReader::new(file, 0);
-		r.read_length();
-		if r.field_of(&mut self.use_default_rules)
-			&& r.field_of(&mut self.default_victory_conditions)
-			&& r.left() >= 4
+		let mut reader = RecordReader::new(file, 0);
+		reader.read_length();
+		if reader.field_of(&mut self.use_default_rules)
+			&& reader.field_of(&mut self.default_victory_conditions)
+			&& reader.left() >= 4
 		{
-			r.field_of(&mut self.playable_civ_count);
+			reader.field_of(&mut self.playable_civ_count);
 			self.set_playable_civ_count(self.playable_civ_count as u32);
 		}
 		if self.playable_civ_count != 0
 			&& let Some(civs) = self.playable_civs.as_mut()
 		{
-			r.items(&mut civs[..]);
+			reader.items(&mut civs[..]);
 		}
-		let _ = r.field_of(&mut self.rules)
-			&& r.field_of(&mut self.place_captured_units)
-			&& r.field_of(&mut self.auto_place_kings)
-			&& r.field_of(&mut self.auto_place_victory_locations)
-			&& r.field_of(&mut self.debug_mode)
-			&& r.field_of(&mut self.use_time_limit)
-			&& r.field_of(&mut self.base_time_unit)
-			&& r.field_of(&mut self.start_month)
-			&& r.field_of(&mut self.start_week)
-			&& r.field_of(&mut self.start_year)
-			&& r.field_of(&mut self.minute_time_limit)
-			&& r.field_of(&mut self.turn_limit);
-		let _ = r.field_of(&mut self.turns_per_timescale_part)
-			&& r.field_of(&mut self.time_units_per_turn);
-		r.field_of(&mut self.search_folders);
+		let _ = reader.field_of(&mut self.rules)
+			&& reader.field_of(&mut self.place_captured_units)
+			&& reader.field_of(&mut self.auto_place_kings)
+			&& reader.field_of(&mut self.auto_place_victory_locations)
+			&& reader.field_of(&mut self.debug_mode)
+			&& reader.field_of(&mut self.use_time_limit)
+			&& reader.field_of(&mut self.base_time_unit)
+			&& reader.field_of(&mut self.start_month)
+			&& reader.field_of(&mut self.start_week)
+			&& reader.field_of(&mut self.start_year)
+			&& reader.field_of(&mut self.minute_time_limit)
+			&& reader.field_of(&mut self.turn_limit);
+		let _ = reader.field_of(&mut self.turns_per_timescale_part)
+			&& reader.field_of(&mut self.time_units_per_turn);
+		reader.field_of(&mut self.search_folders);
 		// The newer format for a greater version, and for a NaN too.
 		if ScenarioVersionInfo::from_float(f32::from_bits(version_bits)).at_most(11.19) {
-			if r.left() >= 4 {
+			if reader.left() >= 4 {
 				// The older format's dword is read into the version's
 				// argument slot: a file that ends inside it leaves the
 				// version's bytes.
 				let mut visible = version_bits;
-				r.field_of(&mut visible);
+				reader.field_of(&mut visible);
 				self.map_visible = u8::from(visible != 0);
 			}
 			self.is_scenario = 0;
 			self.eruption_period = 5000;
-			r.finish();
+			reader.finish();
 			return;
 		}
 		if self.playable_civ_count != 0
 			&& let Some(alliances) = self.civ_alliances.as_mut()
 		{
-			r.items(&mut alliances[..]);
+			reader.items(&mut alliances[..]);
 		}
-		let _ = r.field_of(&mut self.victory_point_limit)
-			&& r.field_of(&mut self.city_elimination_count)
-			&& r.field_of(&mut self.one_city_culture_win_limit)
-			&& r.field_of(&mut self.all_cities_culture_win_limit)
-			&& r.field_of(&mut self.domination_terrain_percent)
-			&& r.field_of(&mut self.domination_population_percent)
-			&& r.field_of(&mut self.wonder_vp)
-			&& r.field_of(&mut self.defeating_unit_vp)
-			&& r.field_of(&mut self.advancement_vp)
-			&& r.field_of(&mut self.city_conquest_vp)
-			&& r.field_of(&mut self.victory_location_vp)
-			&& r.field_of(&mut self.capture_special_unit_vp)
-			&& r.field_of(&mut self.fantasy_mode);
-		if !r.field_of(&mut self.is_scenario) {
+		let _ = reader.field_of(&mut self.victory_point_limit)
+			&& reader.field_of(&mut self.city_elimination_count)
+			&& reader.field_of(&mut self.one_city_culture_win_limit)
+			&& reader.field_of(&mut self.all_cities_culture_win_limit)
+			&& reader.field_of(&mut self.domination_terrain_percent)
+			&& reader.field_of(&mut self.domination_population_percent)
+			&& reader.field_of(&mut self.wonder_vp)
+			&& reader.field_of(&mut self.defeating_unit_vp)
+			&& reader.field_of(&mut self.advancement_vp)
+			&& reader.field_of(&mut self.city_conquest_vp)
+			&& reader.field_of(&mut self.victory_location_vp)
+			&& reader.field_of(&mut self.capture_special_unit_vp)
+			&& reader.field_of(&mut self.fantasy_mode);
+		if !reader.field_of(&mut self.is_scenario) {
 			self.is_scenario = 0;
 		}
-		r.field_of(&mut self.alliance_names);
-		r.field_of(&mut self.alliance_wars);
-		r.field_of(&mut self.alliance_victory_type);
-		r.field_of(&mut self.plague_name);
-		r.field_of(&mut self.permit_plagues);
-		let _ = r.field_of(&mut self.plague_earliest_start)
-			&& r.field_of(&mut self.plague_variation)
-			&& r.field_of(&mut self.plague_duration)
-			&& r.field_of(&mut self.plague_strength)
-			&& r.field_of(&mut self.plague_grace_period)
-			&& r.field_of(&mut self.plague_max_occurrences)
-			&& r.field_of(&mut self.campaign);
-		r.field_of(&mut self.scenario_name);
-		r.field_of(&mut self.respawn_flag_units);
-		r.field_of(&mut self.capture_any_flag);
-		r.field_of(&mut self.gold_for_capture);
-		let _ = r.field_of(&mut self.map_visible) && r.field_of(&mut self.retain_culture);
-		if !(r.field_of(&mut self.plague_variation_roll) && r.field_of(&mut self.eruption_period)) {
+		reader.field_of(&mut self.alliance_names);
+		reader.field_of(&mut self.alliance_wars);
+		reader.field_of(&mut self.alliance_victory_type);
+		reader.field_of(&mut self.plague_name);
+		reader.field_of(&mut self.permit_plagues);
+		let _ = reader.field_of(&mut self.plague_earliest_start)
+			&& reader.field_of(&mut self.plague_variation)
+			&& reader.field_of(&mut self.plague_duration)
+			&& reader.field_of(&mut self.plague_strength)
+			&& reader.field_of(&mut self.plague_grace_period)
+			&& reader.field_of(&mut self.plague_max_occurrences)
+			&& reader.field_of(&mut self.campaign);
+		reader.field_of(&mut self.scenario_name);
+		reader.field_of(&mut self.respawn_flag_units);
+		reader.field_of(&mut self.capture_any_flag);
+		reader.field_of(&mut self.gold_for_capture);
+		let _ = reader.field_of(&mut self.map_visible) && reader.field_of(&mut self.retain_culture);
+		if !(reader.field_of(&mut self.plague_variation_roll)
+			&& reader.field_of(&mut self.eruption_period))
+		{
 			self.eruption_period = 5000;
 		}
-		let _ = r.field_of(&mut self.mp_base_time)
-			&& r.field_of(&mut self.mp_city_time)
-			&& r.field_of(&mut self.mp_unit_time);
-		r.finish();
+		let _ = reader.field_of(&mut self.mp_base_time)
+			&& reader.field_of(&mut self.mp_city_time)
+			&& reader.field_of(&mut self.mp_unit_time);
+		reader.finish();
 	}
 
 	/// The alliance of a playable civilization (a RACE record's index): its
@@ -407,73 +409,73 @@ impl ScenarioGameInfo {
 	/// strings and the alliances' names go whole, past their NULs, as the
 	/// object holds them.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.use_default_rules);
-		w.one_field(&self.default_victory_conditions);
-		w.one_field(&self.playable_civ_count);
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.use_default_rules);
+		writer.one_field(&self.default_victory_conditions);
+		writer.one_field(&self.playable_civ_count);
 		if self.playable_civ_count != 0
 			&& let Some(civs) = &self.playable_civs
 		{
-			w.items(civs);
+			writer.items(civs);
 		}
-		w.one_field(&self.rules);
-		w.one_field(&self.place_captured_units);
-		w.one_field(&self.auto_place_kings);
-		w.one_field(&self.auto_place_victory_locations);
-		w.one_field(&self.debug_mode);
-		w.one_field(&self.use_time_limit);
-		w.one_field(&self.base_time_unit);
-		w.one_field(&self.start_month);
-		w.one_field(&self.start_week);
-		w.one_field(&self.start_year);
-		w.one_field(&self.minute_time_limit);
-		w.one_field(&self.turn_limit);
-		w.one_field(&self.turns_per_timescale_part);
-		w.one_field(&self.time_units_per_turn);
-		w.one_field(&self.search_folders);
+		writer.one_field(&self.rules);
+		writer.one_field(&self.place_captured_units);
+		writer.one_field(&self.auto_place_kings);
+		writer.one_field(&self.auto_place_victory_locations);
+		writer.one_field(&self.debug_mode);
+		writer.one_field(&self.use_time_limit);
+		writer.one_field(&self.base_time_unit);
+		writer.one_field(&self.start_month);
+		writer.one_field(&self.start_week);
+		writer.one_field(&self.start_year);
+		writer.one_field(&self.minute_time_limit);
+		writer.one_field(&self.turn_limit);
+		writer.one_field(&self.turns_per_timescale_part);
+		writer.one_field(&self.time_units_per_turn);
+		writer.one_field(&self.search_folders);
 		if self.playable_civ_count != 0
 			&& let Some(alliances) = &self.civ_alliances
 		{
-			w.items(alliances);
+			writer.items(alliances);
 		}
-		w.one_field(&self.victory_point_limit);
-		w.one_field(&self.city_elimination_count);
-		w.one_field(&self.one_city_culture_win_limit);
-		w.one_field(&self.all_cities_culture_win_limit);
-		w.one_field(&self.domination_terrain_percent);
-		w.one_field(&self.domination_population_percent);
-		w.one_field(&self.wonder_vp);
-		w.one_field(&self.defeating_unit_vp);
-		w.one_field(&self.advancement_vp);
-		w.one_field(&self.city_conquest_vp);
-		w.one_field(&self.victory_location_vp);
-		w.one_field(&self.capture_special_unit_vp);
-		w.one_field(&self.fantasy_mode);
-		w.one_field(&self.is_scenario);
-		w.one_field(&self.alliance_names);
-		w.one_field(&self.alliance_wars);
-		w.one_field(&self.alliance_victory_type);
-		w.one_field(&self.plague_name);
-		w.one_field(&self.permit_plagues);
-		w.one_field(&self.plague_earliest_start);
-		w.one_field(&self.plague_variation);
-		w.one_field(&self.plague_duration);
-		w.one_field(&self.plague_strength);
-		w.one_field(&self.plague_grace_period);
-		w.one_field(&self.plague_max_occurrences);
-		w.one_field(&self.campaign);
-		w.one_field(&self.scenario_name);
-		w.one_field(&self.respawn_flag_units);
-		w.one_field(&self.capture_any_flag);
-		w.one_field(&self.gold_for_capture);
-		w.one_field(&self.map_visible);
-		w.one_field(&self.retain_culture);
-		w.one_field(&self.plague_variation_roll);
-		w.one_field(&self.eruption_period);
-		w.one_field(&self.mp_base_time);
-		w.one_field(&self.mp_city_time);
-		w.one_field(&self.mp_unit_time);
-		w.finish();
+		writer.one_field(&self.victory_point_limit);
+		writer.one_field(&self.city_elimination_count);
+		writer.one_field(&self.one_city_culture_win_limit);
+		writer.one_field(&self.all_cities_culture_win_limit);
+		writer.one_field(&self.domination_terrain_percent);
+		writer.one_field(&self.domination_population_percent);
+		writer.one_field(&self.wonder_vp);
+		writer.one_field(&self.defeating_unit_vp);
+		writer.one_field(&self.advancement_vp);
+		writer.one_field(&self.city_conquest_vp);
+		writer.one_field(&self.victory_location_vp);
+		writer.one_field(&self.capture_special_unit_vp);
+		writer.one_field(&self.fantasy_mode);
+		writer.one_field(&self.is_scenario);
+		writer.one_field(&self.alliance_names);
+		writer.one_field(&self.alliance_wars);
+		writer.one_field(&self.alliance_victory_type);
+		writer.one_field(&self.plague_name);
+		writer.one_field(&self.permit_plagues);
+		writer.one_field(&self.plague_earliest_start);
+		writer.one_field(&self.plague_variation);
+		writer.one_field(&self.plague_duration);
+		writer.one_field(&self.plague_strength);
+		writer.one_field(&self.plague_grace_period);
+		writer.one_field(&self.plague_max_occurrences);
+		writer.one_field(&self.campaign);
+		writer.one_field(&self.scenario_name);
+		writer.one_field(&self.respawn_flag_units);
+		writer.one_field(&self.capture_any_flag);
+		writer.one_field(&self.gold_for_capture);
+		writer.one_field(&self.map_visible);
+		writer.one_field(&self.retain_culture);
+		writer.one_field(&self.plague_variation_roll);
+		writer.one_field(&self.eruption_period);
+		writer.one_field(&self.mp_base_time);
+		writer.one_field(&self.mp_city_time);
+		writer.one_field(&self.mp_unit_time);
+		writer.finish();
 	}
 }
 
@@ -708,11 +710,11 @@ impl Rules {
 	/// reallocated from their counts in the file (the parts' clamped to 0 to
 	/// 100), the rest in groups in the file's order.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		r.field_of(&mut self.city_level_names);
-		if r.left() >= 4 {
-			r.field_of(&mut self.spaceship_part_count);
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.city_level_names);
+		if reader.left() >= 4 {
+			reader.field_of(&mut self.spaceship_part_count);
 			self.spaceship_parts = None;
 			self.spaceship_part_count = self
 				.spaceship_part_count
@@ -725,45 +727,45 @@ impl Rules {
 		if self.spaceship_part_count != 0
 			&& let Some(parts) = self.spaceship_parts.as_mut()
 		{
-			r.items(&mut parts[..]);
+			reader.items(&mut parts[..]);
 		}
-		let _ = r.field_of(&mut self.advanced_barbarian)
-			&& r.field_of(&mut self.basic_barbarian)
-			&& r.field_of(&mut self.barbarian_sea_unit)
-			&& r.field_of(&mut self.cities_per_army)
-			&& r.field_of(&mut self.riot_chance)
-			&& r.field_of(&mut self.draft_turn_penalty)
-			&& r.field_of(&mut self.shield_cost_in_gold)
-			&& r.field_of(&mut self.fortress_defence_bonus)
-			&& r.field_of(&mut self.citizens_per_happy_face)
-			&& r.field_of(&mut self.legacy_after_happy_faces[0])
-			&& r.field_of(&mut self.legacy_after_happy_faces[1])
-			&& r.field_of(&mut self.forest_shields)
-			&& r.field_of(&mut self.shield_value_in_gold)
-			&& r.field_of(&mut self.citizen_value_in_shields)
-			&& r.field_of(&mut self.default_difficulty)
-			&& r.field_of(&mut self.battle_created_unit)
-			&& r.field_of(&mut self.build_army_unit)
-			&& r.field_of(&mut self.building_defence_bonus)
-			&& r.field_of(&mut self.citizen_defence_bonus)
-			&& r.field_of(&mut self.default_money_resource)
-			&& r.field_of(&mut self.air_intercept_chance)
-			&& r.field_of(&mut self.stealth_intercept_chance)
-			&& r.field_of(&mut self.starting_treasury)
-			&& r.field_of(&mut self.legacy_after_treasury)
-			&& r.field_of(&mut self.food_per_citizen)
-			&& r.field_of(&mut self.river_defence_bonus)
-			&& r.field_of(&mut self.hurry_turn_penalty)
-			&& r.field_of(&mut self.scout_unit)
-			&& r.field_of(&mut self.captured_unit)
-			&& r.field_of(&mut self.road_movement_rate)
-			&& r.field_of(&mut self.start_unit_1)
-			&& r.field_of(&mut self.start_unit_2)
-			&& r.field_of(&mut self.love_king_min_population);
-		let _ = r.field_of(&mut self.city_level_defence_bonus)
-			&& r.field_of(&mut self.city_level_max_size);
-		if r.field_of(&mut self.fortification_defence_bonus) && r.left() >= 4 {
-			r.field_of(&mut self.culture_level_count);
+		let _ = reader.field_of(&mut self.advanced_barbarian)
+			&& reader.field_of(&mut self.basic_barbarian)
+			&& reader.field_of(&mut self.barbarian_sea_unit)
+			&& reader.field_of(&mut self.cities_per_army)
+			&& reader.field_of(&mut self.riot_chance)
+			&& reader.field_of(&mut self.draft_turn_penalty)
+			&& reader.field_of(&mut self.shield_cost_in_gold)
+			&& reader.field_of(&mut self.fortress_defence_bonus)
+			&& reader.field_of(&mut self.citizens_per_happy_face)
+			&& reader.field_of(&mut self.legacy_after_happy_faces[0])
+			&& reader.field_of(&mut self.legacy_after_happy_faces[1])
+			&& reader.field_of(&mut self.forest_shields)
+			&& reader.field_of(&mut self.shield_value_in_gold)
+			&& reader.field_of(&mut self.citizen_value_in_shields)
+			&& reader.field_of(&mut self.default_difficulty)
+			&& reader.field_of(&mut self.battle_created_unit)
+			&& reader.field_of(&mut self.build_army_unit)
+			&& reader.field_of(&mut self.building_defence_bonus)
+			&& reader.field_of(&mut self.citizen_defence_bonus)
+			&& reader.field_of(&mut self.default_money_resource)
+			&& reader.field_of(&mut self.air_intercept_chance)
+			&& reader.field_of(&mut self.stealth_intercept_chance)
+			&& reader.field_of(&mut self.starting_treasury)
+			&& reader.field_of(&mut self.legacy_after_treasury)
+			&& reader.field_of(&mut self.food_per_citizen)
+			&& reader.field_of(&mut self.river_defence_bonus)
+			&& reader.field_of(&mut self.hurry_turn_penalty)
+			&& reader.field_of(&mut self.scout_unit)
+			&& reader.field_of(&mut self.captured_unit)
+			&& reader.field_of(&mut self.road_movement_rate)
+			&& reader.field_of(&mut self.start_unit_1)
+			&& reader.field_of(&mut self.start_unit_2)
+			&& reader.field_of(&mut self.love_king_min_population);
+		let _ = reader.field_of(&mut self.city_level_defence_bonus)
+			&& reader.field_of(&mut self.city_level_max_size);
+		if reader.field_of(&mut self.fortification_defence_bonus) && reader.left() >= 4 {
+			reader.field_of(&mut self.culture_level_count);
 			let n = self.culture_level_count as u32;
 			self.culture_level_names = None;
 			if n != 0 {
@@ -773,18 +775,18 @@ impl Rules {
 		if self.culture_level_count != 0
 			&& let Some(names) = self.culture_level_names.as_mut()
 		{
-			r.items(&mut names[..]);
+			reader.items(&mut names[..]);
 		}
-		let _ = r.field_of(&mut self.border_expansion_multiplier)
-			&& r.field_of(&mut self.border_factor)
-			&& r.field_of(&mut self.future_tech_cost)
-			&& r.field_of(&mut self.golden_age_turns)
-			&& r.field_of(&mut self.max_research_turns)
-			&& r.field_of(&mut self.min_research_turns)
-			&& r.field_of(&mut self.flag_unit)
-			&& r.field_of(&mut self.upgrade_cost);
-		self.unread = r.left();
-		r.finish();
+		let _ = reader.field_of(&mut self.border_expansion_multiplier)
+			&& reader.field_of(&mut self.border_factor)
+			&& reader.field_of(&mut self.future_tech_cost)
+			&& reader.field_of(&mut self.golden_age_turns)
+			&& reader.field_of(&mut self.max_research_turns)
+			&& reader.field_of(&mut self.min_research_turns)
+			&& reader.field_of(&mut self.flag_unit)
+			&& reader.field_of(&mut self.upgrade_cost);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the RULE record (writer.rs), its fields in the reader's
@@ -792,65 +794,65 @@ impl Rules {
 	/// count and the array. The counts are written as they are: the reader
 	/// clamps the parts' to 0 to 100 and allocates for the names'.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.city_level_names);
-		w.one_field(&self.spaceship_part_count);
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.city_level_names);
+		writer.one_field(&self.spaceship_part_count);
 		if self.spaceship_part_count != 0
 			&& let Some(parts) = &self.spaceship_parts
 		{
-			w.items(parts);
+			writer.items(parts);
 		}
-		w.one_field(&self.advanced_barbarian);
-		w.one_field(&self.basic_barbarian);
-		w.one_field(&self.barbarian_sea_unit);
-		w.one_field(&self.cities_per_army);
-		w.one_field(&self.riot_chance);
-		w.one_field(&self.draft_turn_penalty);
-		w.one_field(&self.shield_cost_in_gold);
-		w.one_field(&self.fortress_defence_bonus);
-		w.one_field(&self.citizens_per_happy_face);
-		w.one_field(&self.legacy_after_happy_faces[0]);
-		w.one_field(&self.legacy_after_happy_faces[1]);
-		w.one_field(&self.forest_shields);
-		w.one_field(&self.shield_value_in_gold);
-		w.one_field(&self.citizen_value_in_shields);
-		w.one_field(&self.default_difficulty);
-		w.one_field(&self.battle_created_unit);
-		w.one_field(&self.build_army_unit);
-		w.one_field(&self.building_defence_bonus);
-		w.one_field(&self.citizen_defence_bonus);
-		w.one_field(&self.default_money_resource);
-		w.one_field(&self.air_intercept_chance);
-		w.one_field(&self.stealth_intercept_chance);
-		w.one_field(&self.starting_treasury);
-		w.one_field(&self.legacy_after_treasury);
-		w.one_field(&self.food_per_citizen);
-		w.one_field(&self.river_defence_bonus);
-		w.one_field(&self.hurry_turn_penalty);
-		w.one_field(&self.scout_unit);
-		w.one_field(&self.captured_unit);
-		w.one_field(&self.road_movement_rate);
-		w.one_field(&self.start_unit_1);
-		w.one_field(&self.start_unit_2);
-		w.one_field(&self.love_king_min_population);
-		w.one_field(&self.city_level_defence_bonus);
-		w.one_field(&self.city_level_max_size);
-		w.one_field(&self.fortification_defence_bonus);
-		w.one_field(&self.culture_level_count);
+		writer.one_field(&self.advanced_barbarian);
+		writer.one_field(&self.basic_barbarian);
+		writer.one_field(&self.barbarian_sea_unit);
+		writer.one_field(&self.cities_per_army);
+		writer.one_field(&self.riot_chance);
+		writer.one_field(&self.draft_turn_penalty);
+		writer.one_field(&self.shield_cost_in_gold);
+		writer.one_field(&self.fortress_defence_bonus);
+		writer.one_field(&self.citizens_per_happy_face);
+		writer.one_field(&self.legacy_after_happy_faces[0]);
+		writer.one_field(&self.legacy_after_happy_faces[1]);
+		writer.one_field(&self.forest_shields);
+		writer.one_field(&self.shield_value_in_gold);
+		writer.one_field(&self.citizen_value_in_shields);
+		writer.one_field(&self.default_difficulty);
+		writer.one_field(&self.battle_created_unit);
+		writer.one_field(&self.build_army_unit);
+		writer.one_field(&self.building_defence_bonus);
+		writer.one_field(&self.citizen_defence_bonus);
+		writer.one_field(&self.default_money_resource);
+		writer.one_field(&self.air_intercept_chance);
+		writer.one_field(&self.stealth_intercept_chance);
+		writer.one_field(&self.starting_treasury);
+		writer.one_field(&self.legacy_after_treasury);
+		writer.one_field(&self.food_per_citizen);
+		writer.one_field(&self.river_defence_bonus);
+		writer.one_field(&self.hurry_turn_penalty);
+		writer.one_field(&self.scout_unit);
+		writer.one_field(&self.captured_unit);
+		writer.one_field(&self.road_movement_rate);
+		writer.one_field(&self.start_unit_1);
+		writer.one_field(&self.start_unit_2);
+		writer.one_field(&self.love_king_min_population);
+		writer.one_field(&self.city_level_defence_bonus);
+		writer.one_field(&self.city_level_max_size);
+		writer.one_field(&self.fortification_defence_bonus);
+		writer.one_field(&self.culture_level_count);
 		if self.culture_level_count != 0
 			&& let Some(names) = &self.culture_level_names
 		{
-			w.items(names);
+			writer.items(names);
 		}
-		w.one_field(&self.border_expansion_multiplier);
-		w.one_field(&self.border_factor);
-		w.one_field(&self.future_tech_cost);
-		w.one_field(&self.golden_age_turns);
-		w.one_field(&self.max_research_turns);
-		w.one_field(&self.min_research_turns);
-		w.one_field(&self.flag_unit);
-		w.one_field(&self.upgrade_cost);
-		w.finish();
+		writer.one_field(&self.border_expansion_multiplier);
+		writer.one_field(&self.border_factor);
+		writer.one_field(&self.future_tech_cost);
+		writer.one_field(&self.golden_age_turns);
+		writer.one_field(&self.max_research_turns);
+		writer.one_field(&self.min_research_turns);
+		writer.one_field(&self.flag_unit);
+		writer.one_field(&self.upgrade_cost);
+		writer.finish();
 	}
 
 	/// The culture level of a total of culture points: the first level i

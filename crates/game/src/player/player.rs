@@ -206,7 +206,7 @@ impl TechQueue {
 }
 
 impl Leader {
-	/// The base's constructor of player `player` (its place among the
+	/// The base's constructor of `player` (its place among the
 	/// players, the original's `this`): its members', then its own. The
 	/// fields its stores leave zero, empty or none are as
 	/// `Leader::default()` has them.
@@ -261,74 +261,74 @@ impl Leader {
 	/// its two more lists' and the nine dwords after them.
 	pub fn record_size(cx: &mut Cx<'_>, player: i32) -> u32 {
 		let gs = &mut *cx.gs;
-		let p = &mut gs.players[player as usize];
-		set_block_at(&mut p.io, player_place(player), &BLOCK);
-		let mut total = p.io.block_record_size();
-		total = lists_size(&p.active_deals, total);
-		let p = &gs.players[player as usize];
-		if p.arrays_allocated != 0 {
+		let leader = &mut gs.players[player as usize];
+		set_block_at(&mut leader.io, player_place(player), &BLOCK);
+		let mut total = leader.io.block_record_size();
+		total = lists_size(&leader.active_deals, total);
+		let leader = &gs.players[player as usize];
+		if leader.arrays_allocated != 0 {
 			let n = gs.scenario.building_count as u32;
 			if n != 0 {
-				if p.building_counts.is_some() {
+				if leader.building_counts.is_some() {
 					total = total.wrapping_add(2u32.wrapping_mul(n));
 				}
-				if p.improvements_ordered.is_some() {
+				if leader.improvements_ordered.is_some() {
 					total = total.wrapping_add(2u32.wrapping_mul(n));
 				}
-				if p.improvement_weights.is_some() {
+				if leader.improvement_weights.is_some() {
 					total = total.wrapping_add(2u32.wrapping_mul(n));
 				}
-				if p.small_wonder_cities.is_some() {
+				if leader.small_wonder_cities.is_some() {
 					total = total.wrapping_add(4u32.wrapping_mul(n));
 				}
-				if p.small_wonders_announced.is_some() {
+				if leader.small_wonders_announced.is_some() {
 					total = total.wrapping_add(n);
 				}
 			}
 			let n = unit_type_count(gs) as u32;
 			if n != 0 {
-				if p.unit_type_counts.is_some() {
+				if leader.unit_type_counts.is_some() {
 					total = total.wrapping_add(2u32.wrapping_mul(n));
 				}
-				if p.units_ordered.is_some() {
+				if leader.units_ordered.is_some() {
 					total = total.wrapping_add(2u32.wrapping_mul(n));
 				}
-				if p.unit_weights.is_some() {
+				if leader.unit_weights.is_some() {
 					total = total.wrapping_add(2u32.wrapping_mul(n));
 				}
 			}
 			let n = spaceship_part_count(gs) as u32;
-			if n != 0 && p.spaceship_parts.is_some() {
+			if n != 0 && leader.spaceship_parts.is_some() {
 				total = total.wrapping_add(2u32.wrapping_mul(n));
 			}
 			let n = good_count(gs) as u32;
 			if n != 0 {
-				if p.resource_trades.is_some() {
+				if leader.resource_trades.is_some() {
 					total = total.wrapping_add(0x60u32.wrapping_mul(n));
 				}
-				if p.spare_resources.is_some() {
+				if leader.spare_resources.is_some() {
 					total = total.wrapping_add(n);
 				}
 			}
 		}
-		let n = p.landmass_count as u32;
+		let n = leader.landmass_count as u32;
 		if n != 0 {
 			let size = 4u32.wrapping_mul(n);
-			if p.landmass_flags.is_some() {
+			if leader.landmass_flags.is_some() {
 				total = total.wrapping_add(size);
 			}
-			if p.exploration_flags.is_some() {
+			if leader.exploration_flags.is_some() {
 				total = total.wrapping_add(size);
 			}
-			if p.target_city_by_landmass.is_some() {
+			if leader.target_city_by_landmass.is_some() {
 				total = total.wrapping_add(size);
 			}
 			if gs.save_major >= FIRST_MAJOR_WITH_WEAKEST_TARGET
-				&& p.weakest_target_by_landmass.is_some()
+				&& leader.weakest_target_by_landmass.is_some()
 			{
 				total = total.wrapping_add(size);
 			}
-			if p.cities_on_landmass.is_some() {
+			if leader.cities_on_landmass.is_some() {
 				total = total.wrapping_add(size);
 			}
 		}
@@ -336,14 +336,14 @@ impl Leader {
 		for slot in 0..2 {
 			total = total.wrapping_add(EspionageOf { player, slot }.record_size(cx));
 		}
-		let p = &cx.gs.players[player as usize];
-		let ring_count = p.research_goals.count;
+		let leader = &cx.gs.players[player as usize];
+		let ring_count = leader.research_goals.count;
 		total = total.wrapping_add(4);
 		if ring_count > 0 {
 			total = total.wrapping_add(4u32.wrapping_mul(ring_count as u32));
 		}
-		total = lists_size(&p.hotseat_their_offers, total);
-		total = lists_size(&p.hotseat_our_offers, total);
+		total = lists_size(&leader.hotseat_their_offers, total);
+		total = lists_size(&leader.hotseat_our_offers, total);
 		total.wrapping_add(9 * 4)
 	}
 
@@ -356,20 +356,20 @@ impl Leader {
 		let units = unit_type_count(gs) as u32;
 		let parts = spaceship_part_count(gs) as u32;
 		let goods = good_count(gs) as u32;
-		let p = &mut gs.players[player as usize];
-		p.record_version = Leader::CURRENT_RECORD_VERSION;
-		let mut io = p.io;
-		let mut offset = write_record_at(&mut io, player_place(player), &*p, &BLOCK, bytes);
-		p.io = io;
+		let leader = &mut gs.players[player as usize];
+		leader.record_version = Leader::CURRENT_RECORD_VERSION;
+		let mut io = leader.io;
+		let mut offset = write_record_at(&mut io, player_place(player), &*leader, &BLOCK, bytes);
+		leader.io = io;
 		if offset == 0 {
 			return 0;
 		}
-		write_lists(&p.active_deals, bytes, &mut offset);
-		if p.arrays_allocated != 0 {
+		write_lists(&leader.active_deals, bytes, &mut offset);
+		if leader.arrays_allocated != 0 {
 			let arrays = [
-				(p.building_counts.as_deref(), buildings * 2),
-				(p.improvements_ordered.as_deref(), buildings * 2),
-				(p.improvement_weights.as_deref(), buildings * 2),
+				(leader.building_counts.as_deref(), buildings * 2),
+				(leader.improvements_ordered.as_deref(), buildings * 2),
+				(leader.improvement_weights.as_deref(), buildings * 2),
 			];
 			for (array, size) in arrays {
 				put_array(bytes, &mut offset, array, size);
@@ -377,20 +377,20 @@ impl Leader {
 			put_array(
 				bytes,
 				&mut offset,
-				p.small_wonder_cities.as_deref(),
+				leader.small_wonder_cities.as_deref(),
 				buildings * 4,
 			);
 			put_array(
 				bytes,
 				&mut offset,
-				p.small_wonders_announced.as_deref(),
+				leader.small_wonders_announced.as_deref(),
 				buildings,
 			);
 			let arrays = [
-				(p.unit_type_counts.as_deref(), units * 2),
-				(p.units_ordered.as_deref(), units * 2),
-				(p.unit_weights.as_deref(), units * 2),
-				(p.spaceship_parts.as_deref(), parts * 2),
+				(leader.unit_type_counts.as_deref(), units * 2),
+				(leader.units_ordered.as_deref(), units * 2),
+				(leader.unit_weights.as_deref(), units * 2),
+				(leader.spaceship_parts.as_deref(), parts * 2),
 			];
 			for (array, size) in arrays {
 				put_array(bytes, &mut offset, array, size);
@@ -398,19 +398,19 @@ impl Leader {
 			put_array(
 				bytes,
 				&mut offset,
-				p.resource_trades.as_deref(),
+				leader.resource_trades.as_deref(),
 				goods * 0x60,
 			);
-			put_array(bytes, &mut offset, p.spare_resources.as_deref(), goods);
+			put_array(bytes, &mut offset, leader.spare_resources.as_deref(), goods);
 		}
-		if p.landmass_count != 0 {
-			let size = 4 * p.landmass_count as u32;
+		if leader.landmass_count != 0 {
+			let size = 4 * leader.landmass_count as u32;
 			for array in [
-				&p.landmass_flags,
-				&p.exploration_flags,
-				&p.target_city_by_landmass,
-				&p.weakest_target_by_landmass,
-				&p.cities_on_landmass,
+				&leader.landmass_flags,
+				&leader.exploration_flags,
+				&leader.target_city_by_landmass,
+				&leader.weakest_target_by_landmass,
+				&leader.cities_on_landmass,
 			] {
 				put_array(bytes, &mut offset, array.as_deref(), size);
 			}
@@ -427,8 +427,8 @@ impl Leader {
 			}
 			offset += n;
 		}
-		let p = &cx.gs.players[player as usize];
-		let ring = &p.research_goals;
+		let leader = &cx.gs.players[player as usize];
+		let ring = &leader.research_goals;
 		store(bytes, offset as usize, ring.count as u32);
 		offset += 4;
 		for i in 0..ring.count {
@@ -436,18 +436,18 @@ impl Leader {
 			store(bytes, offset as usize, item as u32);
 			offset += 4;
 		}
-		write_lists(&p.hotseat_their_offers, bytes, &mut offset);
-		write_lists(&p.hotseat_our_offers, bytes, &mut offset);
-		for &v in &p.victory_points_by_source {
+		write_lists(&leader.hotseat_their_offers, bytes, &mut offset);
+		write_lists(&leader.hotseat_our_offers, bytes, &mut offset);
+		for &v in &leader.victory_points_by_source {
 			store(bytes, offset as usize, v as u32);
 			offset += 4;
 		}
 		for v in [
-			p.capital_loss_turns as u32,
-			p.capital_taker as u32,
-			p.age_flags,
-			p.science_age_end as u32,
-			p.next_scientific_leader as u32,
+			leader.capital_loss_turns as u32,
+			leader.capital_taker as u32,
+			leader.age_flags,
+			leader.science_age_end as u32,
+			leader.next_scientific_leader as u32,
 		] {
 			store(bytes, offset as usize, v);
 			offset += 4;
@@ -465,19 +465,19 @@ impl Leader {
 		let gs = &mut *cx.gs;
 		let save_minor = gs.save_minor;
 		let save_major = gs.save_major;
-		let p = &mut gs.players[player as usize];
-		p.record_version = 0;
-		let mut io = p.io;
+		let leader = &mut gs.players[player as usize];
+		leader.record_version = 0;
+		let mut io = leader.io;
 		let mut offset = if save_minor == 0 {
-			if read_record_at(&mut io, place, &mut *p, &OLDEST_BLOCK, bytes) == 0 {
-				p.io = io;
+			if read_record_at(&mut io, place, &mut *leader, &OLDEST_BLOCK, bytes) == 0 {
+				leader.io = io;
 				return 0;
 			}
 			let mut offset = io.block_record_size();
 			for run in &OLDEST_RUNS {
 				set_block_at(&mut io, place, run);
 				let n = io.block_size();
-				copy_saved(&mut *p, run, &save_block(bytes, offset, n), n);
+				copy_saved(&mut *leader, run, &save_block(bytes, offset, n), n);
 				offset += n;
 			}
 			offset
@@ -487,42 +487,42 @@ impl Leader {
 			} else {
 				&BLOCK
 			};
-			let offset = read_record_at(&mut io, place, &mut *p, range, bytes);
+			let offset = read_record_at(&mut io, place, &mut *leader, range, bytes);
 			if offset == 0 {
-				p.io = io;
+				leader.io = io;
 				return 0;
 			}
 			offset
 		};
-		p.io = io;
-		for list in &mut p.active_deals {
+		leader.io = io;
+		for list in &mut leader.active_deals {
 			clear_list(list);
 		}
-		read_lists(&mut p.active_deals, bytes, &mut offset);
-		if p.arrays_allocated != 0 {
-			p.free_arrays();
+		read_lists(&mut leader.active_deals, bytes, &mut offset);
+		if leader.arrays_allocated != 0 {
+			leader.free_arrays();
 			Leader::allocate_arrays(gs, player);
 			Leader::clear_arrays(gs, player);
 			let buildings = gs.scenario.building_count as u32;
-			let p = &mut gs.players[player as usize];
+			let leader = &mut gs.players[player as usize];
 			if buildings != 0 {
 				for array in [
-					&mut p.building_counts,
-					&mut p.improvements_ordered,
-					&mut p.improvement_weights,
+					&mut leader.building_counts,
+					&mut leader.improvements_ordered,
+					&mut leader.improvement_weights,
 				] {
 					get_array(bytes, &mut offset, array.as_deref_mut(), buildings * 2);
 				}
 				get_array(
 					bytes,
 					&mut offset,
-					p.small_wonder_cities.as_deref_mut(),
+					leader.small_wonder_cities.as_deref_mut(),
 					buildings * 4,
 				);
 				get_array(
 					bytes,
 					&mut offset,
-					p.small_wonders_announced.as_deref_mut(),
+					leader.small_wonders_announced.as_deref_mut(),
 					buildings,
 				);
 			}
@@ -541,13 +541,13 @@ impl Leader {
 			};
 			let parts = spaceship_part_count(gs) as u32;
 			let goods = good_count(gs) as u32;
-			let p = &mut gs.players[player as usize];
+			let leader = &mut gs.players[player as usize];
 			if units != 0 {
 				let n = 2 * units as u32;
 				for array in [
-					&mut p.unit_type_counts,
-					&mut p.units_ordered,
-					&mut p.unit_weights,
+					&mut leader.unit_type_counts,
+					&mut leader.units_ordered,
+					&mut leader.unit_weights,
 				] {
 					get_array(bytes, &mut offset, array.as_deref_mut(), n);
 				}
@@ -556,7 +556,7 @@ impl Leader {
 				get_array(
 					bytes,
 					&mut offset,
-					p.spaceship_parts.as_deref_mut(),
+					leader.spaceship_parts.as_deref_mut(),
 					parts * 2,
 				);
 			}
@@ -564,49 +564,54 @@ impl Leader {
 				get_array(
 					bytes,
 					&mut offset,
-					p.resource_trades.as_deref_mut(),
+					leader.resource_trades.as_deref_mut(),
 					goods * 0x60,
 				);
-				get_array(bytes, &mut offset, p.spare_resources.as_deref_mut(), goods);
+				get_array(
+					bytes,
+					&mut offset,
+					leader.spare_resources.as_deref_mut(),
+					goods,
+				);
 			}
 		}
-		let p = &mut gs.players[player as usize];
-		let landmasses = p.landmass_count;
-		p.free_landmass_arrays();
-		p.landmass_count = landmasses;
+		let leader = &mut gs.players[player as usize];
+		let landmasses = leader.landmass_count;
+		leader.free_landmass_arrays();
+		leader.landmass_count = landmasses;
 		if landmasses != 0 {
 			// A count from the save whose bytes pass the heap's limit gets
 			// no blocks, where the original's wrap or are refused.
 			let new_block = || heap_array::<i32>(landmasses as u32, 4);
-			p.landmass_flags = new_block();
-			p.exploration_flags = new_block();
-			p.target_city_by_landmass = new_block();
-			p.weakest_target_by_landmass = new_block();
-			p.cities_on_landmass = new_block();
+			leader.landmass_flags = new_block();
+			leader.exploration_flags = new_block();
+			leader.target_city_by_landmass = new_block();
+			leader.weakest_target_by_landmass = new_block();
+			leader.cities_on_landmass = new_block();
 		}
 		// The five blocks are of one size, all made or none; the stores stop
 		// at their end.
-		let held = p.landmass_flags.as_ref().map_or(0, Vec::len);
+		let held = leader.landmass_flags.as_ref().map_or(0, Vec::len);
 		for index in 0..(landmasses.max(0) as usize).min(held) {
 			let at = |array: &mut Option<Vec<i32>>, v: i32| {
 				if let Some(items) = array {
 					items[index] = v;
 				}
 			};
-			at(&mut p.landmass_flags, 0);
-			at(&mut p.target_city_by_landmass, -1);
-			at(&mut p.weakest_target_by_landmass, -1);
-			at(&mut p.cities_on_landmass, 0);
-			at(&mut p.exploration_flags, 0);
+			at(&mut leader.landmass_flags, 0);
+			at(&mut leader.target_city_by_landmass, -1);
+			at(&mut leader.weakest_target_by_landmass, -1);
+			at(&mut leader.cities_on_landmass, 0);
+			at(&mut leader.exploration_flags, 0);
 		}
-		let n = p.landmass_count;
+		let n = leader.landmass_count;
 		if n != 0 {
 			let mut count = n as u32;
 			// The offset moves on by the count as it is after the copy.
 			let mut read_array =
-				|p: &mut Leader, which: fn(&mut Leader) -> &mut Option<Vec<i32>>| {
-					let landmass_count = p.landmass_count as u32;
-					let Some(array) = which(p) else {
+				|leader: &mut Leader, which: fn(&mut Leader) -> &mut Option<Vec<i32>>| {
+					let landmass_count = leader.landmass_count as u32;
+					let Some(array) = which(leader) else {
 						return;
 					};
 					let mut at = offset;
@@ -614,13 +619,13 @@ impl Leader {
 					count = landmass_count;
 					offset += 4 * count;
 				};
-			read_array(p, |p| &mut p.landmass_flags);
-			read_array(p, |p| &mut p.exploration_flags);
-			read_array(p, |p| &mut p.target_city_by_landmass);
+			read_array(leader, |p| &mut p.landmass_flags);
+			read_array(leader, |p| &mut p.exploration_flags);
+			read_array(leader, |p| &mut p.target_city_by_landmass);
 			if save_major >= FIRST_MAJOR_WITH_WEAKEST_TARGET {
-				read_array(p, |p| &mut p.weakest_target_by_landmass);
+				read_array(leader, |p| &mut p.weakest_target_by_landmass);
 			}
-			read_array(p, |p| &mut p.cities_on_landmass);
+			read_array(leader, |p| &mut p.cities_on_landmass);
 		}
 		let n = CultureOf(player).read(cx, save_tail(bytes, offset));
 		if n == 0 {
@@ -634,8 +639,8 @@ impl Leader {
 			}
 			offset += n;
 		}
-		let p = &mut cx.gs.players[player as usize];
-		let ring = &mut p.research_goals;
+		let leader = &mut cx.gs.players[player as usize];
+		let ring = &mut leader.research_goals;
 		if ring.count != 0 {
 			ring.start = 0;
 			ring.count = 0;
@@ -659,40 +664,40 @@ impl Leader {
 			ring.count += 1;
 			ring.changed = 1;
 		}
-		for list in p
+		for list in leader
 			.hotseat_their_offers
 			.iter_mut()
-			.chain(&mut p.hotseat_our_offers)
+			.chain(&mut leader.hotseat_our_offers)
 		{
 			clear_list(list);
 		}
 		if save_minor >= FIRST_MINOR_WITH_HOTSEAT_THEIR_OFFERS {
-			read_lists(&mut p.hotseat_their_offers, bytes, &mut offset);
+			read_lists(&mut leader.hotseat_their_offers, bytes, &mut offset);
 		}
 		if save_minor >= FIRST_MINOR_WITH_HOTSEAT_OUR_OFFERS {
-			read_lists(&mut p.hotseat_our_offers, bytes, &mut offset);
+			read_lists(&mut leader.hotseat_our_offers, bytes, &mut offset);
 		}
-		let version = p.record_version;
+		let version = leader.record_version;
 		let field = |f: &mut i32, offset: &mut u32| {
 			*f = save_load(bytes, *offset);
 			*offset = offset.wrapping_add(4);
 		};
 		if version >= 1 {
-			for v in &mut p.victory_points_by_source {
+			for v in &mut leader.victory_points_by_source {
 				field(v, &mut offset);
 			}
 		}
 		if version >= 2 {
-			field(&mut p.capital_loss_turns, &mut offset);
-			field(&mut p.capital_taker, &mut offset);
+			field(&mut leader.capital_loss_turns, &mut offset);
+			field(&mut leader.capital_taker, &mut offset);
 		}
 		if version >= 3 {
-			p.age_flags = save_load(bytes, offset);
+			leader.age_flags = save_load(bytes, offset);
 			offset = offset.wrapping_add(4);
-			field(&mut p.science_age_end, &mut offset);
+			field(&mut leader.science_age_end, &mut offset);
 		}
 		if version >= 4 {
-			field(&mut p.next_scientific_leader, &mut offset);
+			field(&mut leader.next_scientific_leader, &mut offset);
 		}
 		offset
 	}

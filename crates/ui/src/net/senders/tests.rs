@@ -79,12 +79,12 @@ fn message_lines(name: &str, index: usize, message: &[u8]) -> Vec<String> {
 /// The session's state as both programs make it.
 fn prepare(cx: &mut UiCx<'_>, id: u32, other: i32) {
 	cx.gs.multiplayer_state = LayerState::LayerHost;
-	let m = &mut cx.gs.mp_peer;
-	m.turn_slices_since_reset = 3;
-	m.turn_slice = 10;
-	m.turn_slices_between_faction_upkeep = 4;
-	m.turn_begun = 1;
-	m.turn_slice_started_at = 0;
+	let peer = &mut cx.gs.mp_peer;
+	peer.turn_slices_since_reset = 3;
+	peer.turn_slice = 10;
+	peer.turn_slices_between_faction_upkeep = 4;
+	peer.turn_begun = 1;
+	peer.turn_slice_started_at = 0;
 	let net = &mut cx.ui.net;
 	net.mp_setup.game_type = mp_setup::TURNLESS;
 	net.mp_setup.turn_timer = 1;

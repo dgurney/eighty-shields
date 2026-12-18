@@ -82,7 +82,7 @@ const CLEAR_POLLUTION: Job = Job {
 const NONE: u32 = 0xffff_ffff;
 
 impl Console {
-	/// What the unit command `command` does for `u`, or for none the
+	/// What the unit command `command` does for `unit`, or for none the
 	/// selected unit (0x004daa70, C3X's Main_Screen_Form_issue_command):
 	/// nothing in a network game for a unit whose 0x248 names one or that a
 	/// battle holds (0); nothing where the unit cannot carry it out (0);
@@ -90,35 +90,46 @@ impl Console {
 	/// job, an air mission or an automatic order, carried out at once or
 	/// its mode for a tile entered. 1 but for a command of a word it does
 	/// not know (0).
-	pub fn issue_command(cx: &mut UiCx<'_>, id: WindowId, command: u32, u: Option<UnitRef>) -> u8 {
+	pub fn issue_command(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		command: u32,
+		unit: Option<UnitRef>,
+	) -> u8 {
 		let selected = cx
 			.ui
 			.windows
 			.part::<Console>(id)
 			.current_unit_holder
 			.current_unit;
-		let Some(u) = u.or(selected) else {
+		let Some(unit) = unit.or(selected) else {
 			return 1;
 		};
 		if is_multiplayer(cx.gs) {
-			let opponent = cx.gs.units[u].battle.enemy_id;
-			let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+			let opponent = cx.gs.units[unit].battle.enemy_id;
+			let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 			if find_unit(cx.gs, opponent).is_some()
 				|| cx.ui.check_for_battles_in_tile(cx.gs, cx.es, x, y)
 			{
 				return 0;
 			}
 		}
-		if !Unit::can_perform_action(&mut cx.rules(), u, command) {
+		if !Unit::can_perform_action(&mut cx.rules(), unit, command) {
 			return 0;
 		}
-		let can =
-			|cx: &mut UiCx<'_>, command: u32| Unit::can_perform_action(&mut cx.rules(), u, command);
-		let mine_screen =
-			|cx: &UiCx<'_>| cx.gs.units[u].owner == cx.ui.windows.part::<Console>(id).screen_player;
+		let can = |cx: &mut UiCx<'_>, command: u32| {
+			Unit::can_perform_action(&mut cx.rules(), unit, command)
+		};
+		let mine_screen = |cx: &UiCx<'_>| {
+			cx.gs.units[unit].owner == cx.ui.windows.part::<Console>(id).screen_player
+		};
 		let set_mode = |cx: &mut UiCx<'_>, mode: i32| Console::set_mode(cx, id, mode, -1);
 		let job = |cx: &mut UiCx<'_>, j: Job| {
-			let (owner, x, y) = (cx.gs.units[u].owner, cx.gs.units[u].x, cx.gs.units[u].y);
+			let (owner, x, y) = (
+				cx.gs.units[unit].owner,
+				cx.gs.units[unit].x,
+				cx.gs.units[unit].y,
+			);
 			Leader::can_terraform(&mut cx.rules(), owner, j.job, x, y, true)
 		};
 		let begin = |cx: &mut UiCx<'_>, j: Job| {
@@ -126,18 +137,18 @@ impl Console {
 				.ui
 				.windows
 				.part::<Console>(id)
-				.unit_on_screen(cx.gs, u, 0, 0);
-			let a = &mut cx.gs.units[u].animation;
-			if j.animation != Animation::BLANK && shown && a.holds_art != 0 {
-				a.status.set_required_animation(j.animation);
-				a.status.required_direction = a.status.current_direction;
+				.unit_on_screen(cx.gs, unit, 0, 0);
+			let animation = &mut cx.gs.units[unit].animation;
+			if j.animation != Animation::BLANK && shown && animation.holds_art != 0 {
+				animation.status.set_required_animation(j.animation);
+				animation.status.required_direction = animation.status.current_direction;
 			}
-			Unit::set_orders(&mut cx.rules(), u, j.orders());
+			Unit::set_orders(&mut cx.rules(), unit, j.orders());
 		};
 		match command >> 28 {
 			UnitPrototype::ORDERS => match command {
 				1 => {
-					Unit::skip_turn(cx.gs, u);
+					Unit::skip_turn(cx.gs, unit);
 					1
 				}
 				2 => {
@@ -147,12 +158,12 @@ impl Console {
 					1
 				}
 				4 => {
-					Console::fortify(cx, id, u);
+					Console::fortify(cx, id, unit);
 					1
 				}
 				8 => {
-					if is_multiplayer(cx.gs) || Console::confirm_disband(cx, id, u) != 0 {
-						Unit::disband(&mut cx.rules(), u);
+					if is_multiplayer(cx.gs) || Console::confirm_disband(cx, id, unit) != 0 {
+						Unit::disband(&mut cx.rules(), unit);
 					}
 					1
 				}
@@ -164,43 +175,44 @@ impl Console {
 					net.key_unit = None;
 					net.key_player = -1;
 					net.key_flags = 0;
-					let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-					let s = cx.ui.windows.part_mut::<Console>(id);
-					s.drag = [x, y, x, y];
-					let mode = if s.joining != 0 {
+					let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+					let console = cx.ui.windows.part_mut::<Console>(id);
+					console.drag = [x, y, x, y];
+					let mode = if console.joining != 0 {
 						GROUP_GOTO_MODE
 					} else {
 						GOTO_MODE
 					};
-					s.dragging = 1;
+					console.dragging = 1;
 					set_mode(cx, mode);
-					let s = cx.ui.windows.part_mut::<Console>(id);
-					s.goto_shown =
-						u8::from(s.current_unit_holder.current_unit.is_some() && s.mode == mode);
+					let console = cx.ui.windows.part_mut::<Console>(id);
+					console.goto_shown = u8::from(
+						console.current_unit_holder.current_unit.is_some() && console.mode == mode,
+					);
 					1
 				}
 				0x20 => {
-					Unit::set_orders(&mut cx.rules(), u, Unit::EXPLORE);
+					Unit::set_orders(&mut cx.rules(), unit, Unit::EXPLORE);
 					1
 				}
 				0x40 => {
-					cx.gs.units[u].status |= Unit::SENTRY_ANY;
-					Console::issue_command(cx, id, 4, Some(u));
+					cx.gs.units[unit].status |= Unit::SENTRY_ANY;
+					Console::issue_command(cx, id, 4, Some(unit));
 					1
 				}
 				_ => 0,
 			},
 			UnitPrototype::SPECIAL_ACTIONS => match command {
 				UnitPrototype::LOAD_ACTION => {
-					Console::load(cx, u);
+					Console::load(cx, unit);
 					1
 				}
 				UnitPrototype::UNLOAD_ACTION => {
 					if !can(cx, command) {
 						return 1;
 					}
-					let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
-					Unit::unload_transport(&mut cx.rules(), u, x, y);
+					let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
+					Unit::unload_transport(&mut cx.rules(), unit, x, y);
 					if mine_screen(cx) {
 						let gui = cx.ui.game_interface();
 						dispatch::redraw(cx, gui);
@@ -217,10 +229,10 @@ impl Console {
 					if !can(cx, command) {
 						return 1;
 					}
-					let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+					let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 					let tile = &cx.gs.tiles[map::tile_at(cx.gs, x, y)];
 					if !tile.has_city() && tile.overlays(0) & 0x1000001f != 0 {
-						Unit::attack_tile(&mut cx.rules(), u, x, y, false);
+						Unit::attack_tile(&mut cx.rules(), unit, x, y, false);
 					}
 					1
 				}
@@ -228,11 +240,13 @@ impl Console {
 					if !can(cx, command) {
 						return 1;
 					}
-					if Unit::has_ability(cx.gs, u, UnitPrototype::INFINITE_BOMBARD_RANGE as i32) {
+					if Unit::has_ability(cx.gs, unit, UnitPrototype::INFINITE_BOMBARD_RANGE as i32)
+					{
 						set_mode(cx, BOMBARD_MODE);
 					} else {
-						let range = scenario::unit_type(cx.gs, cx.gs.units[u].r#type).bombard_range;
-						let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+						let range =
+							scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).bombard_range;
+						let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 						Console::set_mode_range(cx, id, BOMBARD_MODE, range, x, y);
 					}
 					1
@@ -240,8 +254,8 @@ impl Console {
 				UnitPrototype::AIRDROP_ACTION => {
 					if can(cx, command) {
 						let range =
-							scenario::unit_type(cx.gs, cx.gs.units[u].r#type).operational_range;
-						let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+							scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).operational_range;
+						let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 						Console::set_mode_range(cx, id, AIRDROP_MODE, range, x, y);
 					}
 					1
@@ -250,9 +264,9 @@ impl Console {
 					if !can(cx, command) {
 						return 1;
 					}
-					let army = Unit::create_army(&mut cx.rules(), u);
+					let army = Unit::create_army(&mut cx.rules(), unit);
 					if let Some(army) = army
-						&& cx.gs.units[u].owner == cx.ui.screen_player()
+						&& cx.gs.units[unit].owner == cx.ui.screen_player()
 					{
 						Console::set_active_unit(cx, id, Some(army), 0);
 					}
@@ -260,9 +274,9 @@ impl Console {
 				}
 				UnitPrototype::HURRY_PRODUCTION_ACTION => {
 					if can(cx, command)
-						&& city_at(cx.gs, cx.gs.units[u].x, cx.gs.units[u].y).is_some()
+						&& city_at(cx.gs, cx.gs.units[unit].x, cx.gs.units[unit].y).is_some()
 					{
-						Unit::hurry_production(&mut cx.rules(), u);
+						Unit::hurry_production(&mut cx.rules(), unit);
 					}
 					1
 				}
@@ -272,13 +286,13 @@ impl Console {
 					}
 					if mine_screen(cx)
 						&& !is_multiplayer(cx.gs)
-						&& Console::confirm_upgrade(cx, u) == 0
+						&& Console::confirm_upgrade(cx, unit) == 0
 					{
 						return 1;
 					}
 					// The game at its most units makes no new unit, whose
 					// owner the original reads through null.
-					let upgraded = Unit::upgrade(&mut cx.rules(), u, false);
+					let upgraded = Unit::upgrade(&mut cx.rules(), unit, false);
 					if let Some(upgraded) = upgraded
 						&& cx.ui.screen_player() == cx.gs.units[upgraded].owner
 						&& !is_multiplayer(cx.gs)
@@ -289,7 +303,7 @@ impl Console {
 				}
 				UnitPrototype::RESCUE_CAPTIVE_ACTION => {
 					if can(cx, command) {
-						Unit::capture_flag(&mut cx.rules(), u);
+						Unit::capture_flag(&mut cx.rules(), unit);
 					}
 					1
 				}
@@ -303,14 +317,14 @@ impl Console {
 					if !can(cx, command) {
 						return 1;
 					}
-					if is_multiplayer(cx.gs) || Console::confirm_sacrifice(cx, id, u) {
-						Unit::sacrifice_myself(&mut cx.rules(), u);
+					if is_multiplayer(cx.gs) || Console::confirm_sacrifice(cx, id, unit) {
+						Unit::sacrifice_myself(&mut cx.rules(), unit);
 					}
 					1
 				}
 				UnitPrototype::SCIENTIFIC_GOLDEN_AGE_ACTION => {
 					if can(cx, command) {
-						Unit::increase_science(&mut cx.rules(), u);
+						Unit::increase_science(&mut cx.rules(), unit);
 					}
 					1
 				}
@@ -318,23 +332,31 @@ impl Console {
 			},
 			UnitPrototype::WORKER_ACTIONS => match command {
 				UnitPrototype::BUILD_COLONY_ACTION => {
-					let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
+					let (x, y, owner) = (
+						cx.gs.units[unit].x,
+						cx.gs.units[unit].y,
+						cx.gs.units[unit].owner,
+					);
 					if can(cx, command)
 						&& civ3_game::map::Civ3World::colony_blocked(cx.gs, x, y, owner) == 0
 					{
-						Unit::build_colony(&mut cx.rules(), u);
+						Unit::build_colony(&mut cx.rules(), unit);
 					}
 					1
 				}
 				UnitPrototype::BUILD_CITY_ACTION => {
-					let (x, y, owner) = (cx.gs.units[u].x, cx.gs.units[u].y, cx.gs.units[u].owner);
+					let (x, y, owner) = (
+						cx.gs.units[unit].x,
+						cx.gs.units[unit].y,
+						cx.gs.units[unit].owner,
+					);
 					if can(cx, command)
 						&& civ3_game::map::Civ3World::city_site_blocked(cx.gs, x, y, owner, true)
 							== 0
 						&& (is_multiplayer(cx.gs) || {
 							let territory =
 								i32::from(cx.gs.tiles[map::tile_at(cx.gs, x, y)].territory());
-							Unit::act_of_aggression(&mut cx.rules(), u, territory, true)
+							Unit::act_of_aggression(&mut cx.rules(), unit, territory, true)
 						}) {
 						if mine_screen(cx) {
 							civ3_game::audio_policy::update_build_music(&mut cx.rules());
@@ -366,10 +388,10 @@ impl Console {
 				0x20000010 => {
 					if can(cx, command) {
 						if job(cx, FORTRESS) {
-							Unit::set_orders(&mut cx.rules(), u, FORTRESS.orders());
+							Unit::set_orders(&mut cx.rules(), unit, FORTRESS.orders());
 						}
 					} else if can(cx, 0x20010000) && job(cx, BARRICADE) {
-						Unit::set_orders(&mut cx.rules(), u, BARRICADE.orders());
+						Unit::set_orders(&mut cx.rules(), unit, BARRICADE.orders());
 					}
 					1
 				}
@@ -380,7 +402,7 @@ impl Console {
 					1
 				}
 				0x20000040 => {
-					Console::irrigate(cx, id, u);
+					Console::irrigate(cx, id, unit);
 					1
 				}
 				0x20000080 => {
@@ -397,61 +419,61 @@ impl Console {
 				}
 				0x20000200 => {
 					if can(cx, command) && job(cx, PLANT_FOREST) {
-						Unit::set_orders(&mut cx.rules(), u, PLANT_FOREST.orders());
+						Unit::set_orders(&mut cx.rules(), unit, PLANT_FOREST.orders());
 					}
 					1
 				}
 				0x20000400 => {
 					if can(cx, command) && job(cx, CLEAR_POLLUTION) {
-						Unit::set_orders(&mut cx.rules(), u, CLEAR_POLLUTION.orders());
+						Unit::set_orders(&mut cx.rules(), unit, CLEAR_POLLUTION.orders());
 					}
 					1
 				}
 				0x20000800 => {
-					Console::automate(cx, u);
+					Console::automate(cx, unit);
 					1
 				}
 				UnitPrototype::JOIN_CITY_ACTION => {
-					Console::join_city(cx, u);
+					Console::join_city(cx, unit);
 					1
 				}
 				0x20002000 => {
-					Console::build_airfield(cx, u);
+					Console::build_airfield(cx, unit);
 					1
 				}
 				0x20004000 => {
-					Console::build_radar_tower(cx, u);
+					Console::build_radar_tower(cx, unit);
 					1
 				}
 				0x20008000 => {
-					Console::build_outpost(cx, u);
+					Console::build_outpost(cx, unit);
 					1
 				}
 				0x20010000 => {
-					Console::build_barricade(cx, u);
+					Console::build_barricade(cx, unit);
 					1
 				}
 				_ => 0,
 			},
 			UnitPrototype::AIR_MISSIONS => match command {
 				UnitPrototype::BOMBING_MISSION => {
-					Console::bombing(cx, id, u);
+					Console::bombing(cx, id, unit);
 					1
 				}
 				UnitPrototype::RECON_MISSION => {
-					Console::recon(cx, id, u);
+					Console::recon(cx, id, unit);
 					1
 				}
 				UnitPrototype::AIR_SUPERIORITY_MISSION => {
-					Console::intercept(cx, u);
+					Console::intercept(cx, unit);
 					1
 				}
 				UnitPrototype::REBASE_MISSION => {
-					Console::rebase(cx, id, u);
+					Console::rebase(cx, id, unit);
 					1
 				}
 				UnitPrototype::PRECISION_STRIKE_MISSION => {
-					Console::precision_strike(cx, id, u);
+					Console::precision_strike(cx, id, unit);
 					1
 				}
 				_ => 0,
@@ -463,7 +485,7 @@ impl Console {
 					0x40000004 => {
 						// Build colony at target tile (mode 0x13).
 						if can(cx, command) {
-							Console::road_or_colony_to(cx, id, Some(u), Unit::COLONY);
+							Console::road_or_colony_to(cx, id, Some(unit), Unit::COLONY);
 						}
 						return 1;
 					}
@@ -483,7 +505,7 @@ impl Console {
 					0x40010000 => Console::rename_unit,
 					_ => return 0,
 				};
-				order(cx, id, u);
+				order(cx, id, unit);
 				1
 			}
 			_ => 1,
@@ -506,12 +528,15 @@ impl Console {
 			let mut unit_id = 0;
 			while unit_id <= cx.gs.unit_list.last {
 				let screen_player = cx.ui.windows.part::<Console>(id).screen_player;
-				if let Some(u) = find_unit(cx.gs, unit_id)
-					&& cx.gs.units[u].owner == screen_player
-					&& cx.gs.units[u].r#type == r#type
-					&& Unit::can_perform_action(&mut cx.rules(), u, UnitPrototype::UPGRADE_ACTION)
-				{
-					f(cx, u);
+				if let Some(unit) = find_unit(cx.gs, unit_id)
+					&& cx.gs.units[unit].owner == screen_player
+					&& cx.gs.units[unit].r#type == r#type
+					&& Unit::can_perform_action(
+						&mut cx.rules(),
+						unit,
+						UnitPrototype::UPGRADE_ACTION,
+					) {
+					f(cx, unit);
 				}
 				unit_id += 1;
 			}

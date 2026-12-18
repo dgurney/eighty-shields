@@ -56,8 +56,8 @@ fn wrapped(map: &Civ3World, x: i32, y: i32, d: Place) -> Place {
 	}
 }
 
-fn on(map: &Civ3World, q: Place) -> bool {
-	q.x >= 0 && q.x < map.width && q.y >= 0 && q.y < map.height
+fn on(map: &Civ3World, place: Place) -> bool {
+	place.x >= 0 && place.x < map.width && place.y >= 0 && place.y < map.height
 }
 
 /// The same, false off the map.
@@ -66,12 +66,12 @@ fn neighbor(map: &Civ3World, x: i32, y: i32, d: Place, out: &mut Place) -> bool 
 	on(map, *out)
 }
 
-fn landmass_of(gs: &GameState, t: TileRef) -> i32 {
-	i32::from(gs.tiles[t].continent())
+fn landmass_of(gs: &GameState, tile: TileRef) -> i32 {
+	i32::from(gs.tiles[tile].continent())
 }
 
-fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water()
+fn is_water(gs: &GameState, tile: TileRef) -> bool {
+	gs.tiles[tile].is_water()
 }
 
 fn tile_xy(gs: &GameState, x: i32, y: i32) -> TileRef {
@@ -137,31 +137,31 @@ impl Civ3World {
 	/// What keeps a colony off the tile. The resource's GOOD record and the
 	/// terrain's TERR record are looked up through the map's lookup.
 	pub fn colony_block(gs: &GameState, tile: TileRef, colonies: bool) -> i32 {
-		let t = &gs.tiles[tile];
-		let resource = t.resource();
+		let tile_data = &gs.tiles[tile];
+		let resource = tile_data.resource();
 		let mut good_at = None;
 		Civ3World::query_scenario_data(gs, Resource::TAG, resource, Some(&mut good_at));
 		let tradable = good_at.is_some_and(|good| scenario::resource(gs, good).is_tradable());
 		if !tradable {
 			return colony_block::COLONY_NO_RESOURCE;
 		}
-		if t.has_city() {
+		if tile_data.has_city() {
 			return colony_block::COLONY_TAKEN;
 		}
-		if colonies && t.has_colony() {
+		if colonies && tile_data.has_colony() {
 			return colony_block::COLONY_TAKEN;
 		}
-		if t.has_barbarian_camp(0) {
+		if tile_data.has_barbarian_camp(0) {
 			return colony_block::COLONY_TAKEN;
 		}
-		let r#type = t.terrain_type();
+		let r#type = tile_data.terrain_type();
 		let mut terrain_at = None;
 		Civ3World::query_scenario_data(gs, TerrainInfo::TAG, r#type, Some(&mut terrain_at));
 		let terrain = terrain_at.expect("a TERR record of a tile's terrain");
 		if scenario::terrain(gs, terrain).allow_colonies != 0 {
 			return colony_block::COLONY_OK;
 		}
-		if t.is_water() {
+		if tile_data.is_water() {
 			colony_block::COLONY_WATER
 		} else {
 			colony_block::COLONY_TERRAIN
@@ -203,17 +203,21 @@ impl Civ3World {
 		if site != 0 {
 			return site;
 		}
-		let t = &gs.tiles[game_tile(gs, x, y)];
-		if t.resource == -1 {
+		let tile = &gs.tiles[game_tile(gs, x, y)];
+		if tile.resource == -1 {
 			return colony_block::COLONY_NO_RESOURCE;
 		}
-		if !Leader::has_tech(gs, player, scenario::resource(gs, t.resource).required_tech) {
+		if !Leader::has_tech(
+			gs,
+			player,
+			scenario::resource(gs, tile.resource).required_tech,
+		) {
 			return colony_block::COLONY_NO_RESOURCE;
 		}
-		if t.resource == -1 {
+		if tile.resource == -1 {
 			return colony_block::COLONY_NO_RESOURCE;
 		}
-		if !scenario::resource(gs, t.resource).is_tradable() {
+		if !scenario::resource(gs, tile.resource).is_tradable() {
 			return colony_block::COLONY_NO_RESOURCE;
 		}
 		if gs.tiles[tile_xy(gs, x, y)].territory() != 0 {
@@ -258,12 +262,12 @@ impl Civ3World {
 			if !neighbor(&gs.scenario.map, x, y, offset_of(n), &mut q) {
 				continue;
 			}
-			let t = &gs.tiles[tile_xy(gs, q.x, q.y)];
-			if t.has_irrigation(0) {
+			let tile = &gs.tiles[tile_xy(gs, q.x, q.y)];
+			if tile.has_irrigation(0) {
 				return true;
 			}
 			if through_cities
-				&& t.has_city()
+				&& tile.has_city()
 				&& Civ3World::adjacent_to_fresh_water(gs, q.x, q.y, false)
 			{
 				return true;
@@ -407,8 +411,12 @@ pub fn nearest_city(
 		slots.find_map(|id| {
 			let city = gs.city_list.object(id)?;
 			let (city_owner, city_x, city_y) = {
-				let c = &gs.cities[city];
-				(i32::from(c.owner), i32::from(c.x), i32::from(c.y))
+				let city_data = &gs.cities[city];
+				(
+					i32::from(city_data.owner),
+					i32::from(city_data.x),
+					i32::from(city_data.y),
+				)
 			};
 			if owner >= 0 && city_owner != owner {
 				return None;
@@ -461,8 +469,8 @@ pub(crate) fn nearest_from(
 	let mut best_distance = FARTHEST;
 	let mut best = None;
 	while let Some(city) = next(gs) {
-		let c = &gs.cities[city];
-		let (city_x, city_y) = (i32::from(c.x), i32::from(c.y));
+		let city_data = &gs.cities[city];
+		let (city_x, city_y) = (i32::from(city_data.x), i32::from(city_data.y));
 		let d = gs.scenario.map.distance(x, y, city_x, city_y);
 		if d < best_distance {
 			best_distance = d;
@@ -471,11 +479,11 @@ pub(crate) fn nearest_from(
 	}
 	let best_city = best?;
 	gs.nearest_city_distance = best_distance;
-	let c = &gs.cities[best_city];
-	gs.nearest_city_steps = gs
-		.scenario
-		.map
-		.distance_sum(x, y, i32::from(c.x), i32::from(c.y));
+	let city_data = &gs.cities[best_city];
+	gs.nearest_city_steps =
+		gs.scenario
+			.map
+			.distance_sum(x, y, i32::from(city_data.x), i32::from(city_data.y));
 	best
 }
 
@@ -493,8 +501,8 @@ fn walk_units(
 	let first = gs.tiles[t].stack_index();
 	let mut id = gs.tile_units.get(first, next_at);
 	while id != -1 {
-		if let Some(u) = find_unit(gs, id)
-			&& visit(gs, u)
+		if let Some(unit) = find_unit(gs, id)
+			&& visit(gs, unit)
 		{
 			return;
 		}
@@ -572,7 +580,9 @@ pub fn tile_defended(gs: &mut GameState, x: i32, y: i32, weak_land: bool, weak_s
 	};
 	// Of more than 1 hit point left (the original's test above 9999 too
 	// changes nothing).
-	let strong = |gs: &GameState, u: UnitRef| Unit::max_hit_points(gs, u) - gs.units[u].damage > 1;
+	let strong = |gs: &GameState, unit_ref: UnitRef| {
+		Unit::max_hit_points(gs, unit_ref) - gs.units[unit_ref].damage > 1
+	};
 	let mut id = first(gs, gs.tiles[t].stack_index(), &mut next);
 	while id != -1 {
 		let unit = find_unit(gs, id);
@@ -581,14 +591,15 @@ pub fn tile_defended(gs: &mut GameState, x: i32, y: i32, weak_land: bool, weak_s
 			Some(u) => Unit::defence_strength(gs, u) > 0,
 			None => false,
 		};
-		if let Some(u) = unit
+		if let Some(unit_ref) = unit
 			&& defends
 		{
-			let class = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
-			let skip = (class == UnitPrototype::LAND && !weak_land && !strong(gs, u))
-				|| (scenario::unit_type(gs, gs.units[u].r#type).unit_class == UnitPrototype::SEA
+			let class = scenario::unit_type(gs, gs.units[unit_ref].r#type).unit_class;
+			let skip = (class == UnitPrototype::LAND && !weak_land && !strong(gs, unit_ref))
+				|| (scenario::unit_type(gs, gs.units[unit_ref].r#type).unit_class
+					== UnitPrototype::SEA
 					&& !weak_sea
-					&& !strong(gs, u));
+					&& !strong(gs, unit_ref));
 			if !skip {
 				return true;
 			}

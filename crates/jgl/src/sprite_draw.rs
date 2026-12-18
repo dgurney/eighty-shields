@@ -46,10 +46,10 @@ impl OwnPalette {
 		sprite: JglSpriteRef,
 		palette: Option<JglPaletteRef>,
 	) -> Self {
-		let s = sprite::live(jgl, sprite);
-		let own = s.palette;
+		let surface_data = sprite::live(jgl, sprite);
+		let own = surface_data.palette;
 		if palette.is_some() {
-			s.palette = palette;
+			surface_data.palette = palette;
 		}
 		Self { sprite, own }
 	}
@@ -57,9 +57,9 @@ impl OwnPalette {
 	/// The palette back and the sprite's pixels done with, whatever the
 	/// draw gave.
 	pub(crate) fn done(&self, jgl: &mut JglState, result: u32) -> u32 {
-		let s = sprite::live(jgl, self.sprite);
-		s.palette = self.own;
-		s.release_data(1);
+		let surface_data = sprite::live(jgl, self.sprite);
+		surface_data.palette = self.own;
+		surface_data.release_data(1);
 		result
 	}
 }
@@ -170,13 +170,18 @@ impl JglSprite {
 				// The table of the surface's format, which is RGB555
 				// (BufferFormat).
 				let table = rgb555(jgl, palette);
-				let s = sprite::live(jgl, sprite);
-				s.key = i32::from(table[(s.key as u32 & 0xff) as usize]);
+				let surface_data = sprite::live(jgl, sprite);
+				surface_data.key = i32::from(table[(surface_data.key as u32 & 0xff) as usize]);
 			}
 		}
 		let (key, from_pitch, width, height) = {
-			let s = sprite::live(jgl, sprite);
-			(s.key as u16, s.pitch as u32, s.width, s.height)
+			let surface_data = sprite::live(jgl, sprite);
+			(
+				surface_data.key as u16,
+				surface_data.pitch as u32,
+				surface_data.width,
+				surface_data.height,
+			)
 		};
 		let to_pitch = surface::live(jgl, onto).pitch();
 		let unit = civ3_base::x86::wrapping_abs(jgl.sprite_scale_denominator);

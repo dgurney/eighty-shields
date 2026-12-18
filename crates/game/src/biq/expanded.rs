@@ -29,25 +29,25 @@ impl ExpandedCivs {
 		if read_header(file) != 1 {
 			return None;
 		}
-		let mut r = RecordReader::new(file, 0);
-		r.read_length();
+		let mut reader = RecordReader::new(file, 0);
+		reader.read_length();
 		let (mut version, mut in_play, mut count) = (0u32, 0u32, 0i32);
-		if r.left() > rules.biq_size
-			|| !r.field_of(&mut version)
+		if reader.left() > rules.biq_size
+			|| !reader.field_of(&mut version)
 			|| version != VERSION
-			|| !r.field_of(&mut in_play)
-			|| !r.field_of(&mut count)
+			|| !reader.field_of(&mut in_play)
+			|| !reader.field_of(&mut count)
 			|| count != rules.unit_type_count
 			|| count < 0
-			|| count as u32 > r.left() / 4
+			|| count as u32 > reader.left() / 4
 		{
 			return None;
 		}
 		let mut unit_masks = vec![0; count as usize];
-		r.items(&mut unit_masks);
-		let mut icons = vec![0; r.left() as usize];
-		r.field(&mut icons);
-		(r.left() == 0).then_some(Self {
+		reader.items(&mut unit_masks);
+		let mut icons = vec![0; reader.left() as usize];
+		reader.field(&mut icons);
+		(reader.left() == 0).then_some(Self {
 			in_play,
 			unit_masks,
 			icons,
@@ -55,13 +55,13 @@ impl ExpandedCivs {
 	}
 
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&VERSION);
-		w.one_field(&self.in_play);
-		w.one_field(&(self.unit_masks.len() as i32));
-		w.items(&self.unit_masks);
-		w.field(&self.icons);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&VERSION);
+		writer.one_field(&self.in_play);
+		writer.one_field(&(self.unit_masks.len() as i32));
+		writer.items(&self.unit_masks);
+		writer.field(&self.icons);
+		writer.finish();
 	}
 }
 

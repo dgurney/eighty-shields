@@ -21,8 +21,8 @@ use crate::state::{Cx, GameState, find_city, find_unit, player, scenario};
 use crate::tile::MapBuildingRef;
 use crate::unit::{Unit, UnitRef};
 
-fn place(gs: &GameState, u: UnitRef) -> (i32, i32) {
-	(gs.units[u].x, gs.units[u].y)
+fn place(gs: &GameState, unit: UnitRef) -> (i32, i32) {
+	(gs.units[unit].x, gs.units[unit].y)
 }
 
 fn city_place(gs: &GameState, city: CityRef) -> (i32, i32) {
@@ -42,31 +42,31 @@ fn landmasses(gs: &GameState) -> i32 {
 /// length where the original asks for it.
 fn path_with(
 	cx: &mut Cx<'_>,
-	u: UnitRef,
+	unit: UnitRef,
 	x: i32,
 	y: i32,
 	flags: u32,
 	length: Option<&mut i32>,
 ) -> i32 {
-	let (ux, uy) = place(cx.gs, u);
-	let owner = cx.gs.units[u].owner;
-	PathManager::compute_path(cx, ux, uy, x, y, Some(u), owner, flags, length)
+	let (ux, uy) = place(cx.gs, unit);
+	let owner = cx.gs.units[unit].owner;
+	PathManager::compute_path(cx, ux, uy, x, y, Some(unit), owner, flags, length)
 }
 
-fn path(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32, flags: u32, length: &mut i32) -> i32 {
-	path_with(cx, u, x, y, flags, Some(length))
+fn path(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, flags: u32, length: &mut i32) -> i32 {
+	path_with(cx, unit, x, y, flags, Some(length))
 }
 
 /// The same, where the original passes no length.
-fn path_only(cx: &mut Cx<'_>, u: UnitRef, x: i32, y: i32, flags: u32) -> i32 {
-	path_with(cx, u, x, y, flags, None)
+fn path_only(cx: &mut Cx<'_>, unit: UnitRef, x: i32, y: i32, flags: u32) -> i32 {
+	path_with(cx, unit, x, y, flags, None)
 }
 
 /// Whether (x, y) is a flags' place the unit's owner guards: a unit of
 /// filter 0x12 in a regicide game (0x1800), a victory location (0x2000),
 /// filter 0x13 in a flag game.
-fn flag_place(gs: &mut GameState, u: UnitRef, x: i32, y: i32) -> bool {
-	let owner = gs.units[u].owner;
+fn flag_place(gs: &mut GameState, unit: UnitRef, x: i32, y: i32) -> bool {
+	let owner = gs.units[unit].owner;
 	if gs.game.flags & 0x1800 != 0 && count_units_at(gs, x, y, 0x12, owner, -1, -1) > 0 {
 		return true;
 	}
@@ -80,8 +80,8 @@ fn flag_place(gs: &mut GameState, u: UnitRef, x: i32, y: i32) -> bool {
 
 /// An unguarded tile's worth for an attack: a quarter, a half where a
 /// military unit holds it, as it is where a unit of combat stands.
-fn unguarded(gs: &mut GameState, u: UnitRef, x: i32, y: i32, value: i32) -> i32 {
-	let owner = gs.units[u].owner;
+fn unguarded(gs: &mut GameState, unit: UnitRef, x: i32, y: i32, value: i32) -> i32 {
+	let owner = gs.units[unit].owner;
 	if combat_occupier_at(gs, x, y, owner, true) != -1 {
 		return value;
 	}
@@ -93,24 +93,24 @@ fn unguarded(gs: &mut GameState, u: UnitRef, x: i32, y: i32, value: i32) -> i32 
 }
 
 /// A player's count of units by strategy, or in production.
-fn by_strategy(gs: &GameState, p: i32, s: usize) -> i16 {
-	player(gs, p as u32).units_by_strategy[s]
+fn by_strategy(gs: &GameState, player_slot: i32, s: usize) -> i16 {
+	player(gs, player_slot as u32).units_by_strategy[s]
 }
 
-fn in_production(gs: &GameState, p: i32, s: usize) -> i16 {
-	player(gs, p as u32).units_in_production[s]
+fn in_production(gs: &GameState, player_slot: i32, s: usize) -> i16 {
+	player(gs, player_slot as u32).units_in_production[s]
 }
 
 /// Whether the ship would rather fight: none of its owner's units of
 /// strategy 8 (naval power) built or building, and itself a fighter that
 /// carries nothing.
-fn would_fight(gs: &mut GameState, u: UnitRef) -> bool {
-	let owner = gs.units[u].owner;
+fn would_fight(gs: &mut GameState, unit: UnitRef) -> bool {
+	let owner = gs.units[unit].owner;
 	by_strategy(gs, owner, 8) == 0
 		&& in_production(gs, owner, 8) == 0
-		&& Unit::attack_strength(gs, u) > 0
-		&& Unit::defence_strength(gs, u) > 0
-		&& !Unit::has_cargo(gs, u)
+		&& Unit::attack_strength(gs, unit) > 0
+		&& Unit::defence_strength(gs, unit) > 0
+		&& !Unit::has_cargo(gs, unit)
 }
 
 /// The best tile of a search, its value and place.
@@ -137,33 +137,32 @@ impl Unit {
 	/// owner holds a tile near, or of the nearest enemy city on its sea,
 	/// fortifying once in range; else it fights as a warship, or waits.
 	pub fn ai_naval_carrier_move(cx: &mut Cx<'_>, unit: UnitRef) {
-		let u = unit;
-		let sea = Unit::ai_water_continent(cx.gs, u);
-		let owner = cx.gs.units[u].owner;
+		let sea = Unit::ai_water_continent(cx.gs, unit);
+		let owner = cx.gs.units[unit].owner;
 		let mut range = 0x16a;
-		for t in 0..cx.gs.scenario.unit_type_count {
+		for unit_type in 0..cx.gs.scenario.unit_type_count {
 			let counted = player(cx.gs, owner as u32)
 				.unit_type_counts
 				.as_deref()
-				.and_then(|counts| counts.get(t as usize))
+				.and_then(|counts| counts.get(unit_type as usize))
 				.copied()
 				.unwrap_or(0);
-			if strategy(cx.gs, t, 6)
+			if strategy(cx.gs, unit_type, 6)
 				&& counted > 0
-				&& scenario::unit_type(cx.gs, t).operational_range <= range
+				&& scenario::unit_type(cx.gs, unit_type).operational_range <= range
 			{
-				range = scenario::unit_type(cx.gs, t).operational_range;
+				range = scenario::unit_type(cx.gs, unit_type).operational_range;
 			}
 		}
 		let fortify = |cx: &mut Cx<'_>| {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::set_orders(cx, u, Unit::FORTIFIED);
+			Unit::set_protected_unit(cx, unit, -1);
+			Unit::set_orders(cx, unit, Unit::FORTIFIED);
 		};
 		// Seek shelter before falling back to fortification.
 		let wait = |cx: &mut Cx<'_>| {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::set_orders(cx, u, Unit::GO_TO_NEAREST_CITY);
-			if Unit::ai_action(cx, u) || cx.gs.units[u].orders != Unit::NO_ORDERS {
+			Unit::set_protected_unit(cx, unit, -1);
+			Unit::set_orders(cx, unit, Unit::GO_TO_NEAREST_CITY);
+			if Unit::ai_action(cx, unit) || cx.gs.units[unit].orders != Unit::NO_ORDERS {
 				return;
 			}
 			fortify(cx);
@@ -172,28 +171,28 @@ impl Unit {
 			if direction <= 0 {
 				return wait(cx);
 			}
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::ai_move_unit(cx, u, direction, false);
+			Unit::set_protected_unit(cx, unit, -1);
+			Unit::ai_move_unit(cx, unit, direction, false);
 		};
-		if Unit::ai_wait_for_protector(cx, u) {
+		if Unit::ai_wait_for_protector(cx, unit) {
 			return;
 		}
-		let next = i32::from(Unit::pop_next_move(cx, u) as i8);
+		let next = i32::from(Unit::pop_next_move(cx, unit) as i8);
 		if next > 0 {
-			Unit::ai_move_unit(cx, u, next, false);
+			Unit::ai_move_unit(cx, unit, next, false);
 			return;
 		}
 		if next < 0 {
 			return wait(cx);
 		}
-		if cx.gs.units[u].damage > 0 {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::set_orders(cx, u, Unit::HEAL);
-			if Unit::ai_action(cx, u) || cx.gs.units[u].orders != Unit::NO_ORDERS {
+		if cx.gs.units[unit].damage > 0 {
+			Unit::set_protected_unit(cx, unit, -1);
+			Unit::set_orders(cx, unit, Unit::HEAL);
+			if Unit::ai_action(cx, unit) || cx.gs.units[unit].orders != Unit::NO_ORDERS {
 				return;
 			}
 		}
-		if Unit::ai_wait_for_protector_to_heal(cx, u) {
+		if Unit::ai_wait_for_protector_to_heal(cx, unit) {
 			return;
 		}
 		let mut length: i32 = 0;
@@ -218,7 +217,7 @@ impl Unit {
 				{
 					continue;
 				}
-				if path(cx, u, nx, ny, 1, length) > 0 && *length < best.value {
+				if path(cx, unit, nx, ny, 1, length) > 0 && *length < best.value {
 					*best = Best {
 						value: *length,
 						x: nx,
@@ -227,7 +226,7 @@ impl Unit {
 				}
 			}
 		};
-		let head = |cx: &mut Cx<'_>, best: &Best| path_only(cx, u, best.x, best.y, 0x101);
+		let head = |cx: &mut Cx<'_>, best: &Best| path_only(cx, unit, best.x, best.y, 0x101);
 		if bombers(cx.gs) {
 			for k in 0..landmasses(cx.gs) {
 				if landmass_entry(player(cx.gs, owner as u32).landmass_flags.as_deref(), k, 0)
@@ -247,10 +246,10 @@ impl Unit {
 				let Some(home) = cx.gs.city_list.object(home) else {
 					continue;
 				};
-				if !Unit::ai_enemy_city_is_threatened(cx.gs, u, home) {
+				if !Unit::ai_enemy_city_is_threatened(cx.gs, unit, home) {
 					continue;
 				}
-				let (ux, uy) = place(cx.gs, u);
+				let (ux, uy) = place(cx.gs, unit);
 				let (hx, hy) = city_place(cx.gs, home);
 				let map = &cx.gs.scenario.map;
 				let far_y = map.distance_y(uy, hy);
@@ -281,7 +280,7 @@ impl Unit {
 				{
 					continue;
 				}
-				let (ux, uy) = place(cx.gs, u);
+				let (ux, uy) = place(cx.gs, unit);
 				let (kx, ky) = city_place(cx.gs, city);
 				let map = &cx.gs.scenario.map;
 				let ax = map.distance_x(ux, kx);
@@ -298,7 +297,7 @@ impl Unit {
 				}
 			}
 			if let Some(target) = target {
-				let (ux, uy) = place(cx.gs, u);
+				let (ux, uy) = place(cx.gs, unit);
 				let (kx, ky) = city_place(cx.gs, target);
 				let map = &cx.gs.scenario.map;
 				let far_x = map.distance_x(ux, kx);
@@ -316,8 +315,8 @@ impl Unit {
 				}
 			}
 		}
-		if would_fight(cx.gs, u) {
-			Unit::ai_naval_power_move(cx, u);
+		if would_fight(cx.gs, unit) {
+			Unit::ai_naval_power_move(cx, unit);
 			return;
 		}
 		wait(cx);
@@ -330,13 +329,12 @@ impl Unit {
 	/// nuclear value (first of the cities its owner is set against), where it
 	/// wakes its missiles; else it fights as a warship, or wanders.
 	pub fn ai_naval_missile_transport_move(cx: &mut Cx<'_>, unit: UnitRef) {
-		let u = unit;
-		let sea = Unit::ai_water_continent(cx.gs, u);
+		let sea = Unit::ai_water_continent(cx.gs, unit);
 		let mut length: i32 = 0;
 		let mut next_slot: i32 = 0;
 		let mut range = 0x16a;
-		let (ux, uy) = place(cx.gs, u);
-		let id = cx.gs.units[u].id;
+		let (ux, uy) = place(cx.gs, unit);
+		let id = cx.gs.units[unit].id;
 		let mut at = first_unit_at(cx.gs, ux, uy, &mut next_slot);
 		while at != -1 {
 			if let Some(m) = find_unit(cx.gs, at)
@@ -348,27 +346,27 @@ impl Unit {
 			let slot = next_slot;
 			at = cx.gs.tile_units.get(slot, &mut next_slot);
 		}
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		let stay = |cx: &mut Cx<'_>| {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::set_orders(cx, u, Unit::FORTIFIED);
+			Unit::set_protected_unit(cx, unit, -1);
+			Unit::set_orders(cx, unit, Unit::FORTIFIED);
 		};
 		let wait = |cx: &mut Cx<'_>| {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::set_orders(cx, u, Unit::GO_TO_NEAREST_CITY);
-			if Unit::ai_action(cx, u) || cx.gs.units[u].orders != Unit::NO_ORDERS {
+			Unit::set_protected_unit(cx, unit, -1);
+			Unit::set_orders(cx, unit, Unit::GO_TO_NEAREST_CITY);
+			if Unit::ai_action(cx, unit) || cx.gs.units[unit].orders != Unit::NO_ORDERS {
 				return;
 			}
 			stay(cx);
 		};
 		let wander = |cx: &mut Cx<'_>| {
-			if !Unit::has_cargo(cx.gs, u) {
+			if !Unit::has_cargo(cx.gs, unit) {
 				return wait(cx);
 			}
 			let mut best = Best::new(0);
 			for n in 1..9 {
 				let (dx, dy) = neighbor_offset(n);
-				let (ux, uy) = place(cx.gs, u);
+				let (ux, uy) = place(cx.gs, unit);
 				let map = &cx.gs.scenario.map;
 				let x = map.wrap_x(dx + ux);
 				let y = map.wrap_y(uy + dy);
@@ -388,48 +386,48 @@ impl Unit {
 				return wait(cx);
 			}
 			let game = &cx.gs.game;
-			if game.ai_patrol == 0 || (cx.gs.units[u].id as u32 ^ !(game.turn as u32)) & 1 == 0 {
+			if game.ai_patrol == 0 || (cx.gs.units[unit].id as u32 ^ !(game.turn as u32)) & 1 == 0 {
 				return stay(cx);
 			}
-			let d = path_only(cx, u, best.x, best.y, 0x81);
+			let d = path_only(cx, unit, best.x, best.y, 0x81);
 			if d <= 0 {
 				return wait(cx);
 			}
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::ai_move_unit(cx, u, d, true);
+			Unit::set_protected_unit(cx, unit, -1);
+			Unit::ai_move_unit(cx, unit, d, true);
 		};
 		// The end of a go-to that leads somewhere or nowhere.
 		let go = |cx: &mut Cx<'_>, d: i32| {
 			if d <= 0 {
 				return wander(cx);
 			}
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::ai_move_unit(cx, u, d, false);
+			Unit::set_protected_unit(cx, unit, -1);
+			Unit::ai_move_unit(cx, unit, d, false);
 		};
-		if Unit::ai_wait_for_protector(cx, u) {
+		if Unit::ai_wait_for_protector(cx, unit) {
 			return;
 		}
-		let next = i32::from(Unit::pop_next_move(cx, u) as i8);
+		let next = i32::from(Unit::pop_next_move(cx, unit) as i8);
 		if next > 0 {
-			Unit::ai_move_unit(cx, u, next, false);
+			Unit::ai_move_unit(cx, unit, next, false);
 			return;
 		}
 		if next < 0 {
 			return wander(cx);
 		}
-		if cx.gs.units[u].damage > 0 {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::set_orders(cx, u, Unit::HEAL);
-			if Unit::ai_action(cx, u) || cx.gs.units[u].orders != Unit::NO_ORDERS {
+		if cx.gs.units[unit].damage > 0 {
+			Unit::set_protected_unit(cx, unit, -1);
+			Unit::set_orders(cx, unit, Unit::HEAL);
+			if Unit::ai_action(cx, unit) || cx.gs.units[unit].orders != Unit::NO_ORDERS {
 				return;
 			}
 		}
-		if Unit::ai_wait_for_protector_to_heal(cx, u) {
+		if Unit::ai_wait_for_protector_to_heal(cx, unit) {
 			return;
 		}
-		let head = |cx: &mut Cx<'_>, x: i32, y: i32| path_only(cx, u, x, y, 0x101);
-		if !Unit::has_cargo(cx.gs, u) {
-			let (ux, uy) = place(cx.gs, u);
+		let head = |cx: &mut Cx<'_>, x: i32, y: i32| path_only(cx, unit, x, y, 0x101);
+		if !Unit::has_cargo(cx.gs, unit) {
+			let (ux, uy) = place(cx.gs, unit);
 			let here = city_at(cx.gs, ux, uy);
 			let mut best = 9999;
 			let mut found: Option<CityRef> = None;
@@ -454,7 +452,7 @@ impl Unit {
 						found = here;
 						break;
 					}
-					if path(cx, u, kx, ky, 1, &mut length) > 0 && length < best {
+					if path(cx, unit, kx, ky, 1, &mut length) > 0 && length < best {
 						best = length;
 						found = Some(city);
 					}
@@ -471,7 +469,7 @@ impl Unit {
 				}
 			}
 		}
-		if Unit::has_cargo(cx.gs, u) {
+		if Unit::has_cargo(cx.gs, unit) {
 			for pass in 0..2 {
 				let mut most = 0;
 				let mut best = Best::new(9999);
@@ -479,11 +477,11 @@ impl Unit {
 					let Some(city) = find_city(cx.gs, id) else {
 						continue;
 					};
-					let value = Unit::ai_nuke_value(cx.gs, u, city, pass == 0);
+					let value = Unit::ai_nuke_value(cx.gs, unit, city, pass == 0);
 					if value <= most {
 						continue;
 					}
-					let (ux, uy) = place(cx.gs, u);
+					let (ux, uy) = place(cx.gs, unit);
 					let (kx, ky) = city_place(cx.gs, city);
 					let map = &cx.gs.scenario.map;
 					let far_y = map.distance_y(uy, ky);
@@ -510,7 +508,7 @@ impl Unit {
 						{
 							continue;
 						}
-						if path(cx, u, x, y, 1, &mut length) > 0 && length < best.value {
+						if path(cx, unit, x, y, 1, &mut length) > 0 && length < best.value {
 							best = Best {
 								value: length,
 								x,
@@ -523,8 +521,8 @@ impl Unit {
 				if !cx.gs.scenario.map.in_bounds(best.x, best.y) {
 					continue;
 				}
-				if place(cx.gs, u) == (best.x, best.y) {
-					Unit::wake_cargo(cx, u);
+				if place(cx.gs, unit) == (best.x, best.y) {
+					Unit::wake_cargo(cx, unit);
 					return stay(cx);
 				}
 				let d = head(cx, best.x, best.y);
@@ -536,11 +534,11 @@ impl Unit {
 		}
 		if by_strategy(cx.gs, owner, 8) == 0
 			&& in_production(cx.gs, owner, 8) == 0
-			&& Unit::attack_strength(cx.gs, u) > 0
-			&& Unit::defence_strength(cx.gs, u) > 0
-			&& !Unit::has_cargo(cx.gs, u)
+			&& Unit::attack_strength(cx.gs, unit) > 0
+			&& Unit::defence_strength(cx.gs, unit) > 0
+			&& !Unit::has_cargo(cx.gs, unit)
 		{
-			Unit::ai_naval_power_move(cx, u);
+			Unit::ai_naval_power_move(cx, unit);
 			return;
 		}
 		wander(cx);
@@ -554,26 +552,27 @@ impl Unit {
 	/// range of one, of a coast it can bombard, explores an uncharted sea, or
 	/// heads for the nearest vulnerable enemy tile of its sea; with nothing
 	/// to do it patrols toward its owner's cities near, or waits.
-	pub fn ai_naval_power_move(cx: &mut Cx<'_>, unit: UnitRef) {
+	pub fn ai_naval_power_move(cx: &mut Cx<'_>, ship: UnitRef) {
 		const FUNCTION: &str = "unit_ai_naval_power_move";
-		let u = unit;
-		let sea = Unit::ai_water_continent(cx.gs, u);
-		let owner = cx.gs.units[u].owner;
+		let sea = Unit::ai_water_continent(cx.gs, ship);
+		let owner = cx.gs.units[ship].owner;
 		let mut attack_length: i32 = 0;
 		let mut length: i32 = 0;
 		let land_of = |gs: &GameState, x: i32, y: i32| i32::from(landmass_at(gs, x, y));
-		let ability = |gs: &GameState, a: i32| Unit::has_ability(gs, u, a);
-		let enemy0 = |gs: &mut GameState, p: i32| Unit::ai_attack_whom(gs, u, p, false);
+		let ability = |gs: &GameState, a: i32| Unit::has_ability(gs, ship, a);
+		let enemy0 = |gs: &mut GameState, player_slot: i32| {
+			Unit::ai_attack_whom(gs, ship, player_slot, false)
+		};
 		let fortify = |cx: &mut Cx<'_>| {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::set_orders(cx, u, Unit::FORTIFIED);
+			Unit::set_protected_unit(cx, ship, -1);
+			Unit::set_orders(cx, ship, Unit::FORTIFIED);
 		};
 		// If the unit keeps the order it has finished its turn, even if it
 		// took no action this time.
 		let try_orders = |cx: &mut Cx<'_>, orders: i32| {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::set_orders(cx, u, orders);
-			Unit::ai_action(cx, u) || cx.gs.units[u].orders != Unit::NO_ORDERS
+			Unit::set_protected_unit(cx, ship, -1);
+			Unit::set_orders(cx, ship, orders);
+			Unit::ai_action(cx, ship) || cx.gs.units[ship].orders != Unit::NO_ORDERS
 		};
 		let wait = |cx: &mut Cx<'_>| {
 			if !try_orders(cx, Unit::GO_TO_NEAREST_CITY) {
@@ -594,9 +593,9 @@ impl Unit {
 			side * side
 		};
 		let bombard_range =
-			|gs: &GameState| scenario::unit_type(gs, gs.units[u].r#type).bombard_range;
+			|gs: &GameState| scenario::unit_type(gs, gs.units[ship].r#type).bombard_range;
 		let bombards = |gs: &GameState| {
-			scenario::unit_type(gs, gs.units[u].r#type).bombard_strength > 0 && !ability(gs, 3)
+			scenario::unit_type(gs, gs.units[ship].r#type).bombard_strength > 0 && !ability(gs, 3)
 		};
 		let home_of = |gs: &GameState, k: i32| {
 			let home = landmass_entry(
@@ -618,11 +617,12 @@ impl Unit {
 				player(gs, owner as u32).target_city_by_landmass.as_deref(),
 				land_of(gs, kx, ky),
 				-1,
-			) && Unit::ai_enemy_city_is_threatened(gs, u, city)
+			) && Unit::ai_enemy_city_is_threatened(gs, ship, city)
 		};
-		let only =
-			|gs: &mut GameState, filter: u32| count_units_in_stack(gs, Some(u), filter, -1, 1, -1);
-		let here = |gs: &GameState, x: i32, y: i32| place(gs, u) == (x, y);
+		let only = |gs: &mut GameState, filter: u32| {
+			count_units_in_stack(gs, Some(ship), filter, -1, 1, -1)
+		};
+		let here = |gs: &GameState, x: i32, y: i32| place(gs, ship) == (x, y);
 		// The map's tiles by index, as the code finds a tile's coordinates.
 		let tile_xy = |gs: &GameState, i: i32| {
 			let half = gs.scenario.map.width >> 1;
@@ -635,8 +635,8 @@ impl Unit {
 			t == 0 || t == owner || enemy0(gs, t)
 		};
 
-		let (ux, uy) = place(cx.gs, u);
-		if cx.gs.units[u].status & 4 != 0 && !ability(cx.gs, 2) {
+		let (ux, uy) = place(cx.gs, ship);
+		if cx.gs.units[ship].status & 4 != 0 && !ability(cx.gs, 2) {
 			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].is_chokepoint() {
 				return fortify(cx);
 			}
@@ -662,14 +662,14 @@ impl Unit {
 			}
 			return wait(cx);
 		}
-		if Unit::can_heal_at(cx.gs, u, ux, uy) && cx.gs.units[u].damage > 0 {
+		if Unit::can_heal_at(cx.gs, ship, ux, uy) && cx.gs.units[ship].damage > 0 {
 			return fortify(cx);
 		}
 		// The end of a go-to: a step where it leads somewhere, a wander where
 		// it leads nowhere.
-		let mut direction = i32::from(Unit::pop_next_move(cx, u) as i8);
+		let mut direction = i32::from(Unit::pop_next_move(cx, ship) as i8);
 		if direction > 0 {
-			Unit::ai_move_unit(cx, u, direction, false);
+			Unit::ai_move_unit(cx, ship, direction, false);
 			return;
 		}
 		let mut decide = |cx: &mut Cx<'_>| -> i32 {
@@ -683,7 +683,7 @@ impl Unit {
 			];
 			for [loaded, away, slower] in PROTECTION_CRITERIA {
 				for s in [10, 11] {
-					if Unit::ai_protect_plan(cx, u, s, slower, away, loaded) {
+					if Unit::ai_protect_plan(cx, ship, s, slower, away, loaded) {
 						return -2;
 					}
 				}
@@ -692,7 +692,7 @@ impl Unit {
 			{
 				let (mut best, mut fewest, mut tx, mut ty) = (0, 9999, -1, -1);
 				for n in 1..0x121 {
-					let (ux, uy) = place(cx.gs, u);
+					let (ux, uy) = place(cx.gs, ship);
 					let Some((x, y)) = around(cx.gs, n, ux, uy) else {
 						continue;
 					};
@@ -703,8 +703,8 @@ impl Unit {
 					if holder == -1 || !enemy0(cx.gs, holder) {
 						continue;
 					}
-					let mut value = BattleManager::attack_odds(cx, u, x, y);
-					let held = flag_place(cx.gs, u, x, y);
+					let mut value = BattleManager::attack_odds(cx, ship, x, y);
+					let held = flag_place(cx.gs, ship, x, y);
 					if held {
 						value += 0x100;
 					}
@@ -714,15 +714,15 @@ impl Unit {
 						continue;
 					}
 					if !held {
-						value = unguarded(cx.gs, u, x, y, value);
+						value = unguarded(cx.gs, ship, x, y, value);
 					}
-					if value <= best || path(cx, u, x, y, 0x81, &mut attack_length) <= 0 {
+					if value <= best || path(cx, ship, x, y, 0x81, &mut attack_length) <= 0 {
 						continue;
 					}
 					let len = attack_length;
 					let mut turns = 0;
 					if len > 0 {
-						turns = path_turns(cx.gs, u, len, FUNCTION);
+						turns = path_turns(cx.gs, ship, len, FUNCTION);
 						if turns > 1 && !Civ3World::on_or_adjacent_to_territory(cx.gs, x, y, owner)
 						{
 							continue;
@@ -736,37 +736,37 @@ impl Unit {
 					}
 				}
 				if cx.gs.scenario.map.in_bounds(tx, ty) {
-					let d = path_only(cx, u, tx, ty, 0x181);
+					let d = path_only(cx, ship, tx, ty, 0x181);
 					if d != 0 {
 						return d;
 					}
 				}
 			}
-			if cx.gs.units[u].damage > 0 && try_orders(cx, Unit::HEAL) {
+			if cx.gs.units[ship].damage > 0 && try_orders(cx, Unit::HEAL) {
 				return -2;
 			}
 			if bombards(cx.gs) {
 				let mut best = Best::new(0);
 				let mut n = 1;
 				while n < tiles_in(bombard_range(cx.gs)) {
-					let (ux, uy) = place(cx.gs, u);
+					let (ux, uy) = place(cx.gs, ship);
 					let around_n = around(cx.gs, n, ux, uy);
 					n += 1;
 					let Some((x, y)) = around_n else {
 						continue;
 					};
-					let value = Unit::ai_artillery_value(cx, u, x, y);
+					let value = Unit::ai_artillery_value(cx, ship, x, y);
 					if value > best.value {
 						best = Best { value, x, y };
 					}
 				}
 				if cx.gs.scenario.map.in_bounds(best.x, best.y) {
-					Unit::set_protected_unit(cx, u, -1);
-					Unit::bombard(cx, u, best.x, best.y);
+					Unit::set_protected_unit(cx, ship, -1);
+					Unit::bombard(cx, ship, best.x, best.y);
 					return -2;
 				}
 			}
-			let (ux, uy) = place(cx.gs, u);
+			let (ux, uy) = place(cx.gs, ship);
 			if cx.gs.tiles[cx.gs.scenario.map.tile_at(cx.gs, ux, uy)].is_chokepoint()
 				&& own_territory(cx.gs, ux, uy)
 				&& only(cx.gs, 4) == 1
@@ -776,7 +776,7 @@ impl Unit {
 			}
 			let mut best = Best::new(9999);
 			let consider = |cx: &mut Cx<'_>, best: &mut Best, length: &mut i32, x: i32, y: i32| {
-				if path(cx, u, x, y, 1, length) > 0 && *length < best.value {
+				if path(cx, ship, x, y, 1, length) > 0 && *length < best.value {
 					*best = Best {
 						value: *length,
 						x,
@@ -788,7 +788,7 @@ impl Unit {
 				if !cx.gs.scenario.map.in_bounds(best.x, best.y) {
 					return 0;
 				}
-				path_only(cx, u, best.x, best.y, 0x101)
+				path_only(cx, ship, best.x, best.y, 0x101)
 			};
 			if cx.gs.scenario.map.tile_count != 0 {
 				for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
@@ -830,7 +830,7 @@ impl Unit {
 						continue;
 					};
 					let home_owner = i32::from(cx.gs.cities[home].owner);
-					if !Unit::ai_enemy_city_is_threatened(cx.gs, u, home)
+					if !Unit::ai_enemy_city_is_threatened(cx.gs, ship, home)
 						|| !enemy0(cx.gs, home_owner)
 						|| !City::on_sea(cx.gs, home, sea)
 						|| !City::can_trade_via_water(cx.gs, home)
@@ -912,7 +912,7 @@ impl Unit {
 						continue;
 					};
 					let home_owner = i32::from(cx.gs.cities[home].owner);
-					if !Unit::ai_enemy_city_is_threatened(cx.gs, u, home)
+					if !Unit::ai_enemy_city_is_threatened(cx.gs, ship, home)
 						|| !enemy0(cx.gs, home_owner)
 						|| !City::on_sea(cx.gs, home, sea)
 					{
@@ -967,7 +967,7 @@ impl Unit {
 							let Some((bx, by)) = around_n else {
 								continue;
 							};
-							if Unit::ai_artillery_value(cx, u, bx, by) <= 0 {
+							if Unit::ai_artillery_value(cx, ship, bx, by) <= 0 {
 								continue;
 							}
 							consider(cx, &mut best, &mut length, mx, my);
@@ -1027,25 +1027,29 @@ impl Unit {
 				if holder == -1 || !enemy0(cx.gs, holder) {
 					continue;
 				}
-				let odds = BattleManager::attack_odds(cx, u, mx, my);
+				let odds = BattleManager::attack_odds(cx, ship, mx, my);
 				let mut value = odds / 64;
-				if flag_place(cx.gs, u, mx, my) {
+				if flag_place(cx.gs, ship, mx, my) {
 					value += 4;
 				} else {
 					if holder == 0 {
 						value /= 2;
 					}
-					value = unguarded(cx.gs, u, mx, my, value);
+					value = unguarded(cx.gs, ship, mx, my, value);
 				}
-				if value <= 0 || value < most || path(cx, u, mx, my, 0x81, &mut length) <= 0 {
+				if value <= 0 || value < most || path(cx, ship, mx, my, 0x81, &mut length) <= 0 {
 					continue;
 				}
 				let len = length;
 				if holder == 0 && len > 0 {
-					let spare = Unit::max_move_points(cx.gs, u) - cx.gs.units[u].moves_used;
+					let spare = Unit::max_move_points(cx.gs, ship) - cx.gs.units[ship].moves_used;
 					let left = spare.clamp(0, 9999);
-					let spent = Unit::max_move_points(cx.gs, u) - left;
-					if checked_div(len - 1 + spent, Unit::max_move_points(cx.gs, u), FUNCTION) + 1
+					let spent = Unit::max_move_points(cx.gs, ship) - left;
+					if checked_div(
+						len - 1 + spent,
+						Unit::max_move_points(cx.gs, ship),
+						FUNCTION,
+					) + 1
 						> 4
 					{
 						continue;
@@ -1063,7 +1067,7 @@ impl Unit {
 			if !cx.gs.scenario.map.in_bounds(best.x, best.y) {
 				return -1;
 			}
-			path_only(cx, u, best.x, best.y, 0x181)
+			path_only(cx, ship, best.x, best.y, 0x181)
 		};
 		if direction == 0 {
 			direction = decide(cx);
@@ -1072,17 +1076,17 @@ impl Unit {
 			}
 		}
 		if direction > 0 {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::ai_move_unit(cx, u, direction, false);
+			Unit::set_protected_unit(cx, ship, -1);
+			Unit::ai_move_unit(cx, ship, direction, false);
 			return;
 		}
 		let mut best = Best::new(0);
 		for n in 1..9 {
-			let (ux, uy) = place(cx.gs, u);
+			let (ux, uy) = place(cx.gs, ship);
 			let Some((x, y)) = around(cx.gs, n, ux, uy) else {
 				continue;
 			};
-			let unit = &cx.gs.units[u];
+			let unit = &cx.gs.units[ship];
 			if land_of(cx.gs, x, y) != sea || (x == unit.previous_x && y == unit.previous_y) {
 				continue;
 			}
@@ -1092,19 +1096,19 @@ impl Unit {
 			} else {
 				0
 			};
-			if draw > best.value && path_only(cx, u, x, y, 0x81) > 0 {
+			if draw > best.value && path_only(cx, ship, x, y, 0x81) > 0 {
 				best = Best { value: draw, x, y };
 			}
 		}
 		if cx.gs.scenario.map.in_bounds(best.x, best.y) {
 			let game = &cx.gs.game;
-			if game.ai_patrol == 0 || (cx.gs.units[u].id as u32 ^ !(game.turn as u32)) & 1 == 0 {
+			if game.ai_patrol == 0 || (cx.gs.units[ship].id as u32 ^ !(game.turn as u32)) & 1 == 0 {
 				return fortify(cx);
 			}
-			let d = path_only(cx, u, best.x, best.y, 0x81);
+			let d = path_only(cx, ship, best.x, best.y, 0x81);
 			if d > 0 {
-				Unit::set_protected_unit(cx, u, -1);
-				Unit::ai_move_unit(cx, u, d, true);
+				Unit::set_protected_unit(cx, ship, -1);
+				Unit::ai_move_unit(cx, ship, d, true);
 				return;
 			}
 		}
@@ -1136,11 +1140,11 @@ struct NavalTransport {
 impl NavalTransport {
 	const FUNCTION: &'static str = "unit_ai_naval_transport_move";
 
-	fn new(cx: &mut Cx<'_>, u: UnitRef) -> Self {
-		let owner = cx.gs.units[u].owner;
-		let sea = Unit::ai_water_continent(cx.gs, u);
+	fn new(cx: &mut Cx<'_>, unit: UnitRef) -> Self {
+		let owner = cx.gs.units[unit].owner;
+		let sea = Unit::ai_water_continent(cx.gs, unit);
 		NavalTransport {
-			u,
+			u: unit,
 			owner,
 			sea,
 			dir: 0,
@@ -1267,49 +1271,49 @@ impl NavalTransport {
 	}
 
 	fn go(&self, cx: &mut Cx<'_>, d: i32) {
-		let u = self.u;
+		let ship = self.u;
 		if d <= 0 {
 			return self.wait(cx);
 		}
-		Unit::set_protected_unit(cx, u, -1);
-		Unit::ai_move_unit(cx, u, d, false);
-		let left = Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage;
+		Unit::set_protected_unit(cx, ship, -1);
+		Unit::ai_move_unit(cx, ship, d, false);
+		let left = Unit::max_hit_points(cx.gs, ship) - cx.gs.units[ship].damage;
 		if left < 0 || (left <= 9999 && left == 0) {
 			return;
 		}
-		let (tx, ty) = (cx.gs.units[u].ai_target_x, cx.gs.units[u].ai_target_y);
+		let (tx, ty) = (cx.gs.units[ship].ai_target_x, cx.gs.units[ship].ai_target_y);
 		let map = &cx.gs.scenario.map;
 		if !map.in_bounds(tx, ty) {
 			return;
 		}
-		let (ux, uy) = place(cx.gs, u);
+		let (ux, uy) = place(cx.gs, ship);
 		if (map.distance_x(ux, tx) + map.distance_y(uy, ty)) / 2 != 1 {
 			return;
 		}
 		self.clear_target(cx.gs);
-		Unit::unload_transport(cx, u, tx, ty);
+		Unit::unload_transport(cx, ship, tx, ty);
 	}
 
 	fn run(&mut self, cx: &mut Cx<'_>) {
-		let u = self.u;
+		let ship = self.u;
 		let (ux, uy) = self.place(cx.gs);
-		if Unit::can_heal_at(cx.gs, u, ux, uy) && cx.gs.units[u].damage > 0 {
+		if Unit::can_heal_at(cx.gs, ship, ux, uy) && cx.gs.units[ship].damage > 0 {
 			self.clear_target(cx.gs);
 			return self.fortify(cx);
 		}
-		if Unit::ai_wait_for_protector(cx, u) {
+		if Unit::ai_wait_for_protector(cx, ship) {
 			return;
 		}
-		let mut direction = i32::from(Unit::pop_next_move(cx, u) as i8);
+		let mut direction = i32::from(Unit::pop_next_move(cx, ship) as i8);
 		if direction > 0 {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::ai_move_unit(cx, u, direction, false);
+			Unit::set_protected_unit(cx, ship, -1);
+			Unit::ai_move_unit(cx, ship, direction, false);
 			let left = clamp_int(
-				Unit::max_hit_points(cx.gs, u) - cx.gs.units[u].damage,
+				Unit::max_hit_points(cx.gs, ship) - cx.gs.units[ship].damage,
 				0,
 				9999,
 			);
-			let (tx, ty) = (cx.gs.units[u].ai_target_x, cx.gs.units[u].ai_target_y);
+			let (tx, ty) = (cx.gs.units[ship].ai_target_x, cx.gs.units[ship].ai_target_y);
 			if left == 0 || !cx.gs.scenario.map.in_bounds(tx, ty) {
 				return;
 			}
@@ -1318,7 +1322,7 @@ impl NavalTransport {
 				return;
 			}
 			self.clear_target(cx.gs);
-			Unit::unload_transport(cx, u, tx, ty);
+			Unit::unload_transport(cx, ship, tx, ty);
 			return;
 		}
 		if direction == 0 {
@@ -1339,7 +1343,7 @@ impl NavalTransport {
 			} else {
 				-1
 			};
-			let id = cx.gs.units[u].id;
+			let id = cx.gs.units[ship].id;
 			Self::walk(cx, first, &mut next, |cx, k| {
 				if cx.gs.units[k].container == id {
 					Unit::exit_transport(cx, k, -1, -1);
@@ -1347,10 +1351,10 @@ impl NavalTransport {
 				true
 			});
 		}
-		if cx.gs.units[u].damage > 0 {
-			Unit::set_protected_unit(cx, u, -1);
-			Unit::set_orders(cx, u, Unit::HEAL);
-			if Unit::ai_action(cx, u) || cx.gs.units[u].orders != Unit::NO_ORDERS {
+		if cx.gs.units[ship].damage > 0 {
+			Unit::set_protected_unit(cx, ship, -1);
+			Unit::set_orders(cx, ship, Unit::HEAL);
+			if Unit::ai_action(cx, ship) || cx.gs.units[ship].orders != Unit::NO_ORDERS {
 				return self.clear_target(cx.gs);
 			}
 		}
@@ -1360,19 +1364,19 @@ impl NavalTransport {
 			}
 			self.clear_target(cx.gs);
 			let (kx, ky) = city_place(cx.gs, city);
-			let d = path_only(cx, u, kx, ky, 0x101);
+			let d = path_only(cx, ship, kx, ky, 0x101);
 			if d != 0 {
 				return self.go(cx, d);
 			}
 		}
 		if by_strategy(cx.gs, self.owner, 8) == 0
 			&& in_production(cx.gs, self.owner, 8) == 0
-			&& Unit::attack_strength(cx.gs, u) > 0
-			&& Unit::defence_strength(cx.gs, u) > 0
-			&& !Unit::has_cargo(cx.gs, u)
+			&& Unit::attack_strength(cx.gs, ship) > 0
+			&& Unit::defence_strength(cx.gs, ship) > 0
+			&& !Unit::has_cargo(cx.gs, ship)
 		{
 			self.clear_target(cx.gs);
-			Unit::ai_naval_power_move(cx, u);
+			Unit::ai_naval_power_move(cx, ship);
 			return;
 		}
 		if let (Some(city), at) = self.port(cx, false) {
@@ -1396,7 +1400,7 @@ impl NavalTransport {
 	/// The search of a port, with the count of transports and the captive by
 	/// `first`: the city, or none, and the city it stands in.
 	fn port(&mut self, cx: &mut Cx<'_>, first: bool) -> (Option<CityRef>, Option<CityRef>) {
-		let u = self.u;
+		let ship = self.u;
 		let owner = self.owner;
 		let capital = cx.gs.city_list.object(player(cx.gs, owner as u32).capital);
 		let (ux, uy) = self.place(cx.gs);
@@ -1460,7 +1464,7 @@ impl NavalTransport {
 					found = at;
 					break;
 				}
-				if path(cx, u, kx, ky, 1, &mut self.length) <= 0 {
+				if path(cx, ship, kx, ky, 1, &mut self.length) <= 0 {
 					continue;
 				}
 				let count = landmass_entry(
@@ -1512,20 +1516,20 @@ impl NavalTransport {
 	/// The searches for its passengers: the direction they give, or 0 to go
 	/// on, or -2 where they ended its turn.
 	fn loaded(&mut self, cx: &mut Cx<'_>) -> i32 {
-		let u = self.u;
+		let ship = self.u;
 		let owner = self.owner;
-		if Unit::ai_wait_for_protector_to_heal(cx, u) {
+		if Unit::ai_wait_for_protector_to_heal(cx, ship) {
 			self.clear_target(cx.gs);
 			return -2;
 		}
-		let id = cx.gs.units[u].id;
+		let id = cx.gs.units[ship].id;
 		if cx.gs.game.flags & 0x24000 != 0 {
 			if self.count_with(cx.gs, 0x14, id, -1, -1) > 0
 				|| self.count_with(cx.gs, 0x16, id, -1, -1) > 0
 			{
 				let mut home: Option<MapBuildingRef> = None;
 				if cx.gs.game.flags & 0x20000 != 0 {
-					home = Unit::ai_princess_destination(cx, u);
+					home = Unit::ai_princess_destination(cx, ship);
 				}
 				let building = |gs: &GameState, b: MapBuildingRef| {
 					let building = &gs.map_buildings[b];
@@ -1575,17 +1579,17 @@ impl NavalTransport {
 							self.set_down(cx, tx, ty);
 							return -2;
 						}
-						if path(cx, u, nx, ny, 1, &mut self.length) > 0 {
-							cx.gs.units[u].ai_target_x = tx;
-							cx.gs.units[u].ai_target_y = ty;
-							let d = path_only(cx, u, nx, ny, 0x101);
+						if path(cx, ship, nx, ny, 1, &mut self.length) > 0 {
+							cx.gs.units[ship].ai_target_x = tx;
+							cx.gs.units[ship].ai_target_y = ty;
+							let d = path_only(cx, ship, nx, ny, 0x101);
 							if d != 0 {
 								return d;
 							}
 						}
 					}
 				}
-			} else if Unit::cargo_capacity(cx.gs, u) > Unit::current_cargo(cx.gs, u) {
+			} else if Unit::cargo_capacity(cx.gs, ship) > Unit::current_cargo(cx.gs, ship) {
 				// The original reads its capital's place through the null
 				// of a player without a capital; then there is no landmass
 				// to bring captives home to, and no search.
@@ -1619,11 +1623,11 @@ impl NavalTransport {
 									|| unit.princess_race == -1
 									|| unit.container != -1
 									|| city_at(cx.gs, kx, ky).is_none()
-									|| path(cx, u, kx, ky, 1, length) == 0
+									|| path(cx, ship, kx, ky, 1, length) == 0
 								{
 									return true;
 								}
-								let (ux, uy) = place(cx.gs, u);
+								let (ux, uy) = place(cx.gs, ship);
 								let d = cx.gs.scenario.map.distance(ux, uy, kx, ky);
 								*length = d;
 								if d < nearest {
@@ -1639,7 +1643,7 @@ impl NavalTransport {
 						}
 					}
 					if cx.gs.scenario.map.in_bounds(tx, ty) {
-						let d = path_only(cx, u, tx, ty, 0x101);
+						let d = path_only(cx, ship, tx, ty, 0x101);
 						if d != 0 {
 							return d;
 						}
@@ -1653,7 +1657,7 @@ impl NavalTransport {
 				// The three passes relax only the travel limit. Site values and
 				// legal landing places stay fixed. Repeat the path searches in
 				// map order because they extend the ship's kept search.
-				let claims = SiteClaims::for_unit(cx.gs, u);
+				let claims = SiteClaims::for_unit(cx.gs, ship);
 				let mut sites = Vec::new();
 				self.each_tile(cx, None, |me, cx, x, y| {
 					if y == 0 || y >= cx.gs.scenario.map.height - 1 || !me.coast(cx.gs, x, y) {
@@ -1682,7 +1686,7 @@ impl NavalTransport {
 							(fewest, most, site_x, site_y, tx, ty) = (0, value, x, y, nx, ny);
 							continue;
 						}
-						if path(cx, u, nx, ny, 1, &mut self.length) <= 0 {
+						if path(cx, ship, nx, ny, 1, &mut self.length) <= 0 {
 							continue;
 						}
 						let len = self.length;
@@ -1702,11 +1706,13 @@ impl NavalTransport {
 						self.set_down(cx, site_x, site_y);
 						return -2;
 					}
-					if !(cx.gs.units[u].damage != 0 && fewest > 0 && self.turns(cx.gs, fewest) > 1)
+					if !(cx.gs.units[ship].damage != 0
+						&& fewest > 0
+						&& self.turns(cx.gs, fewest) > 1)
 					{
-						cx.gs.units[u].ai_target_x = site_x;
-						cx.gs.units[u].ai_target_y = site_y;
-						let d = path_only(cx, u, tx, ty, 0x101);
+						cx.gs.units[ship].ai_target_x = site_x;
+						cx.gs.units[ship].ai_target_y = site_y;
+						let d = path_only(cx, ship, tx, ty, 0x101);
 						if d != 0 {
 							return d;
 						}
@@ -1725,7 +1731,7 @@ impl NavalTransport {
 				true
 			});
 		}
-		if !Unit::has_cargo(cx.gs, u)
+		if !Unit::has_cargo(cx.gs, ship)
 			|| self.count_with(cx.gs, 0xb, 0xd, id, -1) != 0
 			|| Leader::num_civs_at_war_with(cx.gs, owner, true) <= 0
 		{
@@ -1752,16 +1758,16 @@ impl NavalTransport {
 					return;
 				}
 				let holder = holder_at(cx.gs, x, y, -1, true);
-				let o = player(cx.gs, owner as u32);
+				let owner_data = player(cx.gs, owner as u32);
 				if holder != -1
 					&& holder != owner
 					&& (!attackers
-						|| (o.at_war[holder as usize] == 0
-							&& o.contact[holder as usize] & 0x20 == 0))
+						|| (owner_data.at_war[holder as usize] == 0
+							&& owner_data.contact[holder as usize] & 0x20 == 0))
 				{
 					return;
 				}
-				if !Unit::can_unload_transport(cx.gs, u, x, y) {
+				if !Unit::can_unload_transport(cx.gs, ship, x, y) {
 					return;
 				}
 				nearest = d;
@@ -1777,7 +1783,7 @@ impl NavalTransport {
 				(fewest, site_x, site_y, tx, ty) = (0, cx_, cy_, nx, ny);
 				continue;
 			}
-			if path(cx, u, nx, ny, 1, &mut self.length) <= 0 {
+			if path(cx, ship, nx, ny, 1, &mut self.length) <= 0 {
 				continue;
 			}
 			let continent = cx.gs.scenario.map.continent(k);
@@ -1796,11 +1802,11 @@ impl NavalTransport {
 			self.set_down(cx, site_x, site_y);
 			return -2;
 		}
-		if cx.gs.units[u].damage != 0 && fewest > 0 && self.turns(cx.gs, fewest) > 1 {
+		if cx.gs.units[ship].damage != 0 && fewest > 0 && self.turns(cx.gs, fewest) > 1 {
 			return 0;
 		}
-		cx.gs.units[u].ai_target_x = site_x;
-		cx.gs.units[u].ai_target_y = site_y;
-		path_only(cx, u, tx, ty, 0x101)
+		cx.gs.units[ship].ai_target_x = site_x;
+		cx.gs.units[ship].ai_target_y = site_y;
+		path_only(cx, ship, tx, ty, 0x101)
 	}
 }

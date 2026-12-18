@@ -43,8 +43,8 @@ fn culture_total(gs: &GameState, player: u32) -> i32 {
 }
 
 /// Asked from `depth` below the entry esp, below the caller's kept locals.
-fn features_of(t: &Tile) -> u32 {
-	t.features()
+fn features_of(tile: &Tile) -> u32 {
+	tile.features()
 }
 
 /// The tile `n` around (x, y) by neighbor_offset, wrapped (x first, as
@@ -64,8 +64,8 @@ fn neighbor(map: &Civ3World, n: i32, x: i32, y: i32) -> Place {
 	}
 }
 
-fn on_map(map: &Civ3World, p: Place) -> bool {
-	p.x >= 0 && p.x < map.width && p.y >= 0 && p.y < map.height
+fn on_map(map: &Civ3World, place: Place) -> bool {
+	place.x >= 0 && place.x < map.width && place.y >= 0 && place.y < map.height
 }
 
 fn tile_xy(gs: &GameState, x: i32, y: i32) -> &Tile {
@@ -146,8 +146,8 @@ fn territory_there(gs: &GameState, x: i32, y: i32) -> u8 {
 	gs.tiles[tile_there(gs, x, y)].territory()
 }
 
-fn in_game(gs: &GameState, p: i32) -> bool {
-	gs.game.active_players & 1u32 << (gs.players[p as usize].id as u32 & 31) != 0
+fn in_game(gs: &GameState, player: i32) -> bool {
+	gs.game.active_players & 1u32 << (gs.players[player as usize].id as u32 & 31) != 0
 }
 
 /// The players at war with `owner`, of those in the game.
@@ -187,13 +187,13 @@ fn counts_for_resources(gs: &GameState, x: i32, y: i32, owners: &[u32], cities: 
 		return true;
 	}
 	for &o in owners {
-		let t = &gs.tiles[tile_there(gs, x, y)];
-		let r = t.resource;
+		let tile = &gs.tiles[tile_there(gs, x, y)];
+		let r = tile.resource;
 		if r == -1 {
 			continue;
 		}
 		let tech = scenario::resource(gs, r).required_tech;
-		if Leader::has_tech(gs, o as i32, tech) && t.resource != -1 {
+		if Leader::has_tech(gs, o as i32, tech) && tile.resource != -1 {
 			return true;
 		}
 	}
@@ -218,9 +218,9 @@ impl Changes {
 	/// city (0x005d53de to 0x005d5457, where the claims' pass does at
 	/// 0x005d4d2d).
 	fn changed_hands(&mut self, gs: &GameState, x: i32, y: i32, old: u32, now: u32, claims: bool) {
-		let t = &gs.tiles[tile_there(gs, x, y)];
+		let tile = &gs.tiles[tile_there(gs, x, y)];
 		if old == 0 {
-			if t.has_road(gs, 0) {
+			if tile.has_road(gs, 0) {
 				if counts_for_resources(gs, x, y, &[now], true) {
 					self.resources = true;
 				}
@@ -257,20 +257,20 @@ impl Leader {
 			let slot = i;
 			i += 1;
 			let gs = &*cx.gs;
-			let Some(u) = find_unit(&gs.unit_list, slot) else {
+			let Some(unit) = find_unit(&gs.unit_list, slot) else {
 				continue;
 			};
 			let id = gs.players[player as usize].id;
-			if gs.units[u].owner != id {
+			if gs.units[unit].owner != id {
 				continue;
 			}
-			let (ux, uy) = (gs.units[u].x, gs.units[u].y);
+			let (ux, uy) = (gs.units[unit].x, gs.units[unit].y);
 			if u32::from(territory_there(gs, ux, uy)) != other as u32 {
 				continue;
 			}
-			if !Unit::is_visible_to(gs, u, other, 0)
-				|| gs.units[u].container != -1
-				|| Unit::has_ability(gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
+			if !Unit::is_visible_to(gs, unit, other, 0)
+				|| gs.units[unit].container != -1
+				|| Unit::has_ability(gs, unit, UnitPrototype::HIDDEN_NATIONALITY as i32)
 			{
 				continue;
 			}
@@ -286,52 +286,52 @@ impl Leader {
 			let mut best_y = -1;
 			for k in 0..tile_total(&cx.gs.scenario.map) {
 				let gs = &*cx.gs;
-				let s = gs.scenario.map.tile_coords(k, "return_units_home_from");
-				let owner = territory_there(gs, s.x, s.y);
+				let coords = gs.scenario.map.tile_coords(k, "return_units_home_from");
+				let owner = territory_there(gs, coords.x, coords.y);
 				if owner != 0 && u32::from(owner) != id as u32 {
 					continue;
 				}
-				let x = s.x & 0xffff;
-				let y = s.y & 0xffff;
+				let x = coords.x & 0xffff;
+				let y = coords.y & 0xffff;
 				let holder = holder_at(gs, x, y, -1, true);
 				if holder != -1 && holder != id {
 					continue;
 				}
-				let terrain = || terrain_there(gs, s.x, s.y);
+				let terrain = || terrain_there(gs, coords.x, coords.y);
 				let rules = scenario::terrain(gs, terrain());
 				if rules.impassable != 0 {
 					continue;
 				}
-				if Unit::has_ability(gs, u, UnitPrototype::WHEELED as i32)
+				if Unit::has_ability(gs, unit, UnitPrototype::WHEELED as i32)
 					&& rules.impassable_by_wheeled != 0
 				{
 					continue;
 				}
-				let unit_owner = gs.units[u].owner;
-				if Unit::has_ability(gs, u, UnitPrototype::SINKS_AT_SEA as i32)
+				let unit_owner = gs.units[unit].owner;
+				if Unit::has_ability(gs, unit, UnitPrototype::SINKS_AT_SEA as i32)
 					&& !Leader::has_tech_flag(gs, unit_owner, Tech::SEA_TRADE)
 					&& Leader::count_wonders_with_flag(gs, unit_owner, SAFE_COAST_WONDER, None) == 0
 					&& terrain() == SEA
 				{
 					continue;
 				}
-				if Unit::has_ability(gs, u, UnitPrototype::SINKS_IN_OCEAN as i32)
+				if Unit::has_ability(gs, unit, UnitPrototype::SINKS_IN_OCEAN as i32)
 					&& !Leader::has_tech_flag(gs, unit_owner, Tech::OCEAN_TRADE)
 					&& terrain() == OCEAN
 				{
 					continue;
 				}
-				let kind = scenario::unit_type(gs, gs.units[u].r#type).unit_class;
+				let kind = scenario::unit_type(gs, gs.units[unit].r#type).unit_class;
 				if kind == UnitPrototype::LAND {
-					if water_there(gs, s.x, s.y) {
+					if water_there(gs, coords.x, coords.y) {
 						continue;
 					}
 				} else if kind == UnitPrototype::SEA {
-					if !water_there(gs, s.x, s.y) {
+					if !water_there(gs, coords.x, coords.y) {
 						continue;
 					}
 				} else if kind == UnitPrototype::AIR
-					&& !gs.tiles[tile_there(gs, s.x, s.y)].has_city()
+					&& !gs.tiles[tile_there(gs, coords.x, coords.y)].has_city()
 				{
 					continue;
 				}
@@ -356,14 +356,14 @@ impl Leader {
 					let smaller = if ax < ay { ax } else { ay };
 					cost = (larger - ((ax + ay) / 2 - smaller + 1) / 2) * 100;
 				}
-				let there = i32::from(landmass_there(cx.gs, s.x, s.y));
+				let there = i32::from(landmass_there(cx.gs, coords.x, coords.y));
 				if nearest_city(cx.gs, x, y, id, there, M32 as i32, M32 as i32, None).is_some()
 					|| nearest_city(cx.gs, x, y, id, M32 as i32, M32 as i32, M32 as i32, None)
 						.is_some()
 				{
 					cost += cx.gs.nearest_city_distance / 4;
 				}
-				if landmass_there(cx.gs, s.x, s.y) != landmass {
+				if landmass_there(cx.gs, coords.x, coords.y) != landmass {
 					cost *= 100;
 				}
 				if cost < best {
@@ -374,13 +374,13 @@ impl Leader {
 			}
 			let map = &cx.gs.scenario.map;
 			if best_x >= 0 && best_x < map.width && best_y >= 0 && best_y < map.height {
-				Unit::r#move(cx, u, best_x, best_y);
-				Unit::set_orders(cx, u, Unit::NO_ORDERS);
+				Unit::r#move(cx, unit, best_x, best_y);
+				Unit::set_orders(cx, unit, Unit::NO_ORDERS);
 			} else if is_multiplayer(cx.gs) {
-				let id = cx.gs.units[u].id;
+				let id = cx.gs.units[unit].id;
 				cx.ui.send_kill_unit(cx.gs, cx.es, id, 0, 0, 0, 0, 0);
 			} else {
-				Unit::kill(cx, u, 0, false, false, false, false, false, false);
+				Unit::kill(cx, unit, 0, false, false, false, false, false, false);
 			}
 		}
 	}
@@ -569,13 +569,13 @@ impl Civ3World {
 			while i <= cx.gs.unit_list.last {
 				let slot = i;
 				i += 1;
-				let Some(u) = find_unit(&cx.gs.unit_list, slot) else {
+				let Some(unit) = find_unit(&cx.gs.unit_list, slot) else {
 					continue;
 				};
-				if cx.gs.units[u].x != x || cx.gs.units[u].y != y {
+				if cx.gs.units[unit].x != x || cx.gs.units[unit].y != y {
 					continue;
 				}
-				if scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class
+				if scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class
 					!= UnitPrototype::AIR
 				{
 					continue;
@@ -584,9 +584,9 @@ impl Civ3World {
 				// that returns at once (debug_trace).
 				if let Some(nearest) = nearest {
 					let (nx, ny) = (cx.gs.cities[nearest].x, cx.gs.cities[nearest].y);
-					Unit::rebase(cx, u, i32::from(nx), i32::from(ny));
+					Unit::rebase(cx, unit, i32::from(nx), i32::from(ny));
 				} else {
-					Unit::kill(cx, u, 0, false, false, false, false, false, false);
+					Unit::kill(cx, unit, 0, false, false, false, false, false, false);
 				}
 			}
 			if let Some(airfield) = cx.gs.airbase_list.object(building(cx.gs)) {
@@ -634,10 +634,10 @@ impl Civ3World {
 		for k in 0..tile_total(&cx.gs.scenario.map) {
 			let gs = &*cx.gs;
 			let map = &gs.scenario.map;
-			let s = map.tile_coords(k, "recompute_borders");
-			let ocean_tile = tile_xy(gs, s.x, s.y).terrain_type() == OCEAN;
-			let x = s.x & 0xffff;
-			let y = s.y & 0xffff;
+			let coords = map.tile_coords(k, "recompute_borders");
+			let ocean_tile = tile_xy(gs, coords.x, coords.y).terrain_type() == OCEAN;
+			let x = coords.x & 0xffff;
+			let y = coords.y & 0xffff;
 			let mut best: Option<CityRef> = None;
 			let mut reach = radius(RADIUS_LEVELS);
 			let count = if ocean_tile { AREA_TILES } else { CLAIM_TILES };
@@ -664,13 +664,13 @@ impl Civ3World {
 				reach = *CLAIM_RADII.iter().find(|&&r| r >= distance).unwrap();
 			}
 			let Some(best) = best else {
-				if territory_there(gs, s.x, s.y) != 0 {
-					let t = tile_there(gs, s.x, s.y);
+				if territory_there(gs, coords.x, coords.y) != 0 {
+					let t = tile_there(gs, coords.x, coords.y);
 					Tile::set_flags(cx, t, 2, UNCLAIMED, M32 as i32, M32 as i32);
 				}
 				continue;
 			};
-			let old = territory_there(gs, s.x, s.y);
+			let old = territory_there(gs, coords.x, coords.y);
 			let owner = gs.cities[best].owner;
 			let cities = gs.game.city_count;
 			Civ3World::set_territory(cx, x, y, i32::from(owner));
@@ -682,7 +682,14 @@ impl Civ3World {
 			if old != 0 && old == owner {
 				continue;
 			}
-			changes.changed_hands(cx.gs, s.x, s.y, u32::from(old), u32::from(owner), true);
+			changes.changed_hands(
+				cx.gs,
+				coords.x,
+				coords.y,
+				u32::from(old),
+				u32::from(owner),
+				true,
+			);
 		}
 
 		// The holes: each tile without a territory or with the mark takes
@@ -692,22 +699,31 @@ impl Civ3World {
 			changed = false;
 			for k in 0..tile_total(&cx.gs.scenario.map) {
 				let gs = &*cx.gs;
-				let s = gs.scenario.map.tile_coords(k, "recompute_borders");
-				let old = territory_there(gs, s.x, s.y);
-				if old != 0 && features_of(&gs.tiles[tile_there(gs, s.x, s.y)]) & UNCLAIMED == 0 {
+				let coords = gs.scenario.map.tile_coords(k, "recompute_borders");
+				let old = territory_there(gs, coords.x, coords.y);
+				if old != 0
+					&& features_of(&gs.tiles[tile_there(gs, coords.x, coords.y)]) & UNCLAIMED == 0
+				{
 					continue;
 				}
-				let x = s.x & 0xffff;
-				let y = s.y & 0xffff;
+				let x = coords.x & 0xffff;
+				let y = coords.y & 0xffff;
 				let now = Civ3World::calculate_fuzzy_territory(gs, x, y, 0, 0);
 				if now == 0 {
 					continue;
 				}
-				let t = tile_there(gs, s.x, s.y);
+				let t = tile_there(gs, coords.x, coords.y);
 				Tile::clear_flags(cx, t, 2, UNCLAIMED, M32 as i32, M32 as i32);
 				if now != i32::from(old) {
 					Civ3World::set_territory(cx, x, y, now);
-					changes.changed_hands(cx.gs, s.x, s.y, u32::from(old), now as u32, false);
+					changes.changed_hands(
+						cx.gs,
+						coords.x,
+						coords.y,
+						u32::from(old),
+						now as u32,
+						false,
+					);
 				}
 				changed = true;
 			}
@@ -716,22 +732,23 @@ impl Civ3World {
 		// The tiles still marked are no one's.
 		for k in 0..tile_total(&cx.gs.scenario.map) {
 			let gs = &*cx.gs;
-			let s = gs.scenario.map.tile_coords(k, "recompute_borders");
-			if features_of(&gs.tiles[tile_there(gs, s.x, s.y)]) & UNCLAIMED == 0 {
+			let coords = gs.scenario.map.tile_coords(k, "recompute_borders");
+			if features_of(&gs.tiles[tile_there(gs, coords.x, coords.y)]) & UNCLAIMED == 0 {
 				continue;
 			}
-			let old = territory_there(gs, s.x, s.y);
-			let t = tile_there(gs, s.x, s.y);
+			let old = territory_there(gs, coords.x, coords.y);
+			let t = tile_there(gs, coords.x, coords.y);
 			Tile::clear_flags(cx, t, 2, UNCLAIMED, M32 as i32, M32 as i32);
-			Civ3World::set_territory(cx, s.x & 0xffff, s.y & 0xffff, 0);
+			Civ3World::set_territory(cx, coords.x & 0xffff, coords.y & 0xffff, 0);
 			let gs = &*cx.gs;
 			let old = u32::from(old);
-			if gs.tiles[tile_there(gs, s.x, s.y)].has_road(gs, 0) {
-				if counts_for_resources(gs, s.x, s.y, &[old], true) {
+			if gs.tiles[tile_there(gs, coords.x, coords.y)].has_road(gs, 0) {
+				if counts_for_resources(gs, coords.x, coords.y, &[old], true) {
 					changes.resources = true;
 				}
 				changes.roads |= at_war_with(gs, old);
-			} else if u32::from(gs.tiles[tile_there(gs, s.x, s.y)].is_water()) & 0xff != 0 {
+			} else if u32::from(gs.tiles[tile_there(gs, coords.x, coords.y)].is_water()) & 0xff != 0
+			{
 				changes.waters |= at_war_with(gs, old);
 			}
 		}

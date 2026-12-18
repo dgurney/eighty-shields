@@ -176,10 +176,10 @@ impl GamePopup {
 		let surface = &cx.ui.windows.part::<GraphicWindow>(id).surface;
 		let over = spot_check(&surface.link_spots, x, y).is_some()
 			|| spot_check(&surface.dropdown_spots, x, y).is_some_and(|hit| hit.detail == 1);
-		let w = cx.ui.windows.window(id);
-		let hand = w.cursor_handle.is_none()
-			&& w.cursor_image.is_none()
-			&& w.system_cursor == Window::HAND_CURSOR as u32;
+		let window = cx.ui.windows.window(id);
+		let hand = window.cursor_handle.is_none()
+			&& window.cursor_image.is_none()
+			&& window.system_cursor == Window::HAND_CURSOR as u32;
 		if over {
 			if hand {
 				return;
@@ -270,8 +270,8 @@ impl GamePopup {
 		unused_arg_1: u32,
 	) {
 		let _ = (unused_arg_0, unused_arg_1);
-		let p = popup(cx, id);
-		let (image, flags) = (p.ok_pictures[0], p.flags);
+		let popup_data = popup(cx, id);
+		let (image, flags) = (popup_data.ok_pictures[0], popup_data.flags);
 		if let Some(image) = image
 			&& flags & BasePopup::NO_OK == 0
 		{

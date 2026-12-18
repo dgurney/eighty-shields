@@ -35,8 +35,8 @@ fn screen_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut Console {
 /// What the screen player sees of a tile: by its units, cities and other
 /// means, and by air reconnaissance.
 pub(crate) fn tile_seen(gs: &GameState, x: i32, y: i32) -> u32 {
-	let t = &gs.tiles[map::tile_at(gs, x, y)];
-	t.visible[0] | t.visible[1] | t.visible[2] | t.visible_by_recon
+	let tile = &gs.tiles[map::tile_at(gs, x, y)];
+	tile.visible[0] | tile.visible[1] | tile.visible[2] | tile.visible_by_recon
 }
 
 impl Console {
@@ -99,9 +99,9 @@ impl Console {
 		let gui = screen(cx, id).game_interface.id;
 		dispatch::redraw(cx, gui);
 		let main = cx.ui.console.id;
-		let p = screen(cx, main).screen_player;
-		cx.gs.players[p as usize].score = civ3_base::F32::new(0.0);
-		let race = cx.gs.players[p as usize].race;
+		let screen_data = screen(cx, main).screen_player;
+		cx.gs.players[screen_data as usize].score = civ3_base::F32::new(0.0);
+		let race = cx.gs.players[screen_data as usize].race;
 		let civilization = &mut cx
 			.gs
 			.scenario
@@ -126,11 +126,11 @@ impl Console {
 		Console::set_scroll_position(cx, id, 0, 0, 0);
 		let city_font = font_get(cx, 0xa, 0);
 		let map_font = font_get(cx, 0xc, 2);
-		let s = screen_mut(cx, id);
-		s.city_font_size = 0xa;
-		s.map_font_size = 0xc;
-		s.city_font = city_font;
-		s.map_font = map_font;
+		let screen = screen_mut(cx, id);
+		screen.city_font_size = 0xa;
+		screen.map_font_size = 0xc;
+		screen.city_font = city_font;
+		screen.map_font = map_font;
 		for k in 0..50 {
 			let font = font_get(cx, 0xa, 0);
 			screen_mut(cx, id).console_messages[k].init(font);
@@ -138,44 +138,44 @@ impl Console {
 	}
 
 	/// Whether the screen player sees the tile (x, y) (by its units, cities
-	/// and other means, and by air reconnaissance) or owns `u`.
-	pub fn watches_unit_at(&self, gs: &GameState, x: i32, y: i32, u: UnitRef) -> bool {
+	/// and other means, and by air reconnaissance) or owns `unit`.
+	pub fn watches_unit_at(&self, gs: &GameState, x: i32, y: i32, unit: UnitRef) -> bool {
 		let seen = tile_seen(gs, x, y);
 		let id = gs.players[self.screen_player as usize].id as u32;
-		seen & (1u32 << (id & 31)) != 0 || gs.units[u].owner == self.screen_player
+		seen & (1u32 << (id & 31)) != 0 || gs.units[unit].owner == self.screen_player
 	}
 
-	/// Whether the screen player does not see `u` (in a city, a transport,
+	/// Whether the screen player does not see `unit` (in a city, a transport,
 	/// or out of sight), but in the debug mode and in contact bit 6
 	/// [guess]. The debug mode's show-all hides nothing outside a network
 	/// game. One in no transport or army shows, and one in an army that is
 	/// in none; one in a transport, or in an army in one, does not.
-	pub fn hides_unit(cx: &mut UiCx<'_>, id: WindowId, u: UnitRef) -> u8 {
+	pub fn hides_unit(cx: &mut UiCx<'_>, id: WindowId, unit: UnitRef) -> u8 {
 		if !is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 4 == 4 {
 			return 0;
 		}
 		let screen = screen(cx, id).screen_player;
-		let owner = cx.gs.units[u].owner;
+		let owner = cx.gs.units[unit].owner;
 		if owner == screen {
 			return 0;
 		}
 		if (cx.gs.players[screen as usize].contact[owner as usize] >> 6) & 1 != 0 {
 			return 0;
 		}
-		if !Unit::is_visible_to(cx.gs, u, screen, 1) {
+		if !Unit::is_visible_to(cx.gs, unit, screen, 1) {
 			return 1;
 		}
-		let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+		let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 		if !cx.gs.scenario.map.in_bounds(x, y) {
 			return 1;
 		}
 		if cx.gs.tiles[map::tile_at(cx.gs, x, y)].has_city() {
 			return 1;
 		}
-		if cx.gs.units[u].container == -1 {
+		if cx.gs.units[unit].container == -1 {
 			return 0;
 		}
-		let army = Unit::containing_army(cx.gs, u);
+		let army = Unit::containing_army(cx.gs, unit);
 		if let Some(army) = army
 			&& cx.gs.units[army].container == -1
 		{

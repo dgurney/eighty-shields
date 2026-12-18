@@ -33,11 +33,11 @@ const STR_MP_TOURNAMENT: &[u8] = b"Scenarios\\MPTournament.biq";
 /// civilizations'.
 fn close_pickers(cx: &mut UiCx<'_>, screen: civ3_engine::regions::WindowId) {
 	let (settings, civs, players) = {
-		let s = session(cx, screen);
+		let session_data = session(cx, screen);
 		(
-			s.settings.map(|p| p.picker),
-			s.civs.map(|p| p.picker),
-			s.players.map(|p| p.picker),
+			session_data.settings.map(|p| p.picker),
+			session_data.civs.map(|p| p.picker),
+			session_data.players.map(|p| p.picker),
 		)
 	};
 	for picker in settings {
@@ -71,7 +71,11 @@ impl NetSetupWindow {
 	/// a name of 0x102 or 0x103 bytes, which the layer carries, and "_1"
 	/// run past the original's 0x104 bytes of its frame, so the renamed
 	/// name has room for both.
-	pub fn set_custom_leader_info(cx: &mut UiCx<'_>, id: civ3_engine::regions::WindowId, k: i32) {
+	pub fn set_custom_leader_info(
+		record_index: &mut UiCx<'_>,
+		id: civ3_engine::regions::WindowId,
+		player_slot: i32,
+	) {
 		let mut name_at = FixedString::<32>::new();
 		let mut title_at = FixedString::<24>::new();
 		let mut formal_at = FixedString::<40>::new();
@@ -79,17 +83,17 @@ impl NetSetupWindow {
 		let mut adjective_at = FixedString::<40>::new();
 		let mut renamed_at = FixedString::<{ 0x104 + 2 }>::new();
 		let mut old_at = FixedString::<0x104>::new();
-		if session(cx, id).from_save != 0 {
+		if session(record_index, id).from_save != 0 {
 			return;
 		}
-		let r = k as u32;
+		let r = player_slot as u32;
 		let mut named = false;
-		old_at.assign(cx.ui.net.record(r).name.view());
+		old_at.assign(record_index.ui.net.record(r).name.view());
 		loop {
-			let form = popup_form(cx);
-			let script = cx.ui.script_path.view().to_vec();
+			let form = popup_form(record_index);
+			let script = record_index.ui.script_path.view().to_vec();
 			BasePopup::form_set_text(
-				cx,
+				record_index,
 				form,
 				&script,
 				STR_CUSTOMNAMES,
@@ -103,10 +107,16 @@ impl NetSetupWindow {
 			// field, never null, where it means the field's text, and takes
 			// the local record's; the civilization's names are never
 			// reached), else the record's own.
-			let shown = if cx.ui.net.record(r).civ < cx.gs.scenario.civilization_count {
-				cx.ui.net.record(local_slot(cx) as u32).clone()
+			let shown = if record_index.ui.net.record(r).civ
+				< record_index.gs.scenario.civilization_count
+			{
+				record_index
+					.ui
+					.net
+					.record(local_slot(record_index) as u32)
+					.clone()
 			} else {
-				cx.ui.net.record(r).clone()
+				record_index.ui.net.record(r).clone()
 			};
 			adjective_at.assign(shown.adjective.view());
 			formal_at.assign(shown.formal_name.view());
@@ -121,29 +131,35 @@ impl NetSetupWindow {
 				(0x394, adjective_at.view(), 0xf),
 				(0x3ec, title_at.view(), 0x17),
 			] {
-				let name = label(cx, offset);
-				add_field(cx, form, &name, text, limit);
+				let name = label(record_index, offset);
+				add_field(record_index, form, &name, text, limit);
 			}
-			let shown = BasePopup::exec(cx, form, 0, None);
-			let result = session(cx, id).result;
+			let shown = BasePopup::exec(record_index, form, 0, None);
+			let result = session(record_index, id).result;
 			if result == 3 || result == 2 {
 				return;
 			}
 			// Cancelled: the name as it was, and a hotseat or e-mail game's
 			// slot opened.
 			if shown < 0 {
-				let kind = cx.ui.net.mp_setup.game_type;
-				let record = cx.ui.net.record_mut(r);
+				let kind = record_index.ui.net.mp_setup.game_type;
+				let record = record_index.ui.net.record_mut(r);
 				if kind == 3 || kind == 4 {
 					record.kind = mp_player::OPEN;
 				}
 				record.name.assign(old_at.view());
 				return;
 			}
-			if cx.ui.windows.part::<BasePopup>(form).answer_button != 0 {
+			if record_index
+				.ui
+				.windows
+				.part::<BasePopup>(form)
+				.answer_button
+				!= 0
+			{
 				// [guess] The script's reset button: the names cleared.
 				let none = STR_NONE;
-				let record = cx.ui.net.record_mut(r);
+				let record = record_index.ui.net.record_mut(r);
 				record.adjective.assign(none);
 				record.formal_name.assign(none);
 				record.name.assign(none);
@@ -155,8 +171,8 @@ impl NetSetupWindow {
 				// spaces made underscores; a new leader's name asks for its
 				// gender too.
 				let mut renamed = false;
-				if name_at.view() != cx.es.entered_text[0].view() {
-					let name = &mut cx.es.entered_text[0];
+				if name_at.view() != record_index.es.entered_text[0].view() {
+					let name = &mut record_index.es.entered_text[0];
 					let mut i = 0;
 					while name.data()[i] != 0 {
 						if name.data()[i] == b' ' {
@@ -164,32 +180,48 @@ impl NetSetupWindow {
 						}
 						i += 1;
 					}
-					let name = cx.es.entered_text[0].view().to_vec();
-					cx.ui.net.record_mut(r).name.assign(&name);
+					let name = record_index.es.entered_text[0].view().to_vec();
+					record_index.ui.net.record_mut(r).name.assign(&name);
 					renamed = true;
 				}
 				let entered = |cx: &UiCx<'_>, k: usize| cx.es.entered_text[k].view().to_vec();
-				let formal = entered(cx, 1);
+				let formal = entered(record_index, 1);
 				if formal_at.view() != formal.as_slice() {
-					cx.ui.net.record_mut(r).formal_name.assign(&formal);
+					record_index
+						.ui
+						.net
+						.record_mut(r)
+						.formal_name
+						.assign(&formal);
 				}
-				let noun = entered(cx, 2);
+				let noun = entered(record_index, 2);
 				if noun_at.view() != noun.as_slice() {
-					cx.ui.net.record_mut(r).noun.assign(&noun);
+					record_index.ui.net.record_mut(r).noun.assign(&noun);
 				}
-				let adjective = entered(cx, 3);
+				let adjective = entered(record_index, 3);
 				if adjective_at.view() != adjective.as_slice() {
-					cx.ui.net.record_mut(r).adjective.assign(&adjective);
+					record_index
+						.ui
+						.net
+						.record_mut(r)
+						.adjective
+						.assign(&adjective);
 				}
-				let title = entered(cx, 4);
+				let title = entered(record_index, 4);
 				if title_at.view() != title.as_slice() {
-					cx.ui.net.record_mut(r).title.assign(&title);
+					record_index.ui.net.record_mut(r).title.assign(&title);
 				}
 				if renamed {
-					let name = cx.ui.net.record(r).name.view().to_vec();
-					civ3_engine::graphics::snippets::text_param_string(cx.es, 0, &name, -1, -1);
+					let name = record_index.ui.net.record(r).name.view().to_vec();
+					civ3_engine::graphics::snippets::text_param_string(
+						record_index.es,
+						0,
+						&name,
+						-1,
+						-1,
+					);
 					crate::dispatch::start_popup(
-						cx,
+						record_index,
 						form,
 						&script,
 						STR_CUSTOMGENDER,
@@ -198,28 +230,30 @@ impl NetSetupWindow {
 						0,
 						None,
 					);
-					let choices = BasePopup::choices(cx, form);
-					let male = label(cx, 0x41c);
-					Dialogs::add_choice(cx, choices, Some(&male), 0);
-					let female = label(cx, 0x420);
-					Dialogs::add_choice(cx, choices, Some(&female), 1);
-					cx.ui.windows.part_mut::<BasePopup>(form).preset = gender;
-					let chosen = BasePopup::exec(cx, form, 0, None);
-					cx.ui.net.record_mut(r).gender = chosen.max(0);
+					let choices = BasePopup::choices(record_index, form);
+					let male = label(record_index, 0x41c);
+					Dialogs::add_choice(record_index, choices, Some(&male), 0);
+					let female = label(record_index, 0x420);
+					Dialogs::add_choice(record_index, choices, Some(&female), 1);
+					record_index.ui.windows.part_mut::<BasePopup>(form).preset = gender;
+					let chosen = BasePopup::exec(record_index, form, 0, None);
+					record_index.ui.net.record_mut(r).gender = chosen.max(0);
 				}
 			}
 			// Asked again until the name is not empty and no other
 			// machine's player has it: a name taken gets "_1" added, and
 			// asks again.
-			if cx.ui.net.record(r).name.view() != STR_NONE {
+			if record_index.ui.net.record(r).name.view() != STR_NONE {
 				named = true;
 			}
 			if !named {
 				continue;
 			}
 			for m in 1..=mp_player::MACHINES as i32 {
-				let name = cx.ui.net.record(r).name;
-				if m != k && cx.ui.net.record(m as u32).name.view() == name.view() {
+				let name = record_index.ui.net.record(r).name;
+				if m != player_slot
+					&& record_index.ui.net.record(m as u32).name.view() == name.view()
+				{
 					named = false;
 					renamed_at.assign(name.view());
 					renamed_at.append(b"_1");
@@ -227,7 +261,7 @@ impl NetSetupWindow {
 					// bytes puts the rest, its NUL included, at the start of
 					// formal_name, which the record's message carries.
 					let renamed = renamed_at.view();
-					let record = cx.ui.net.record_mut(r);
+					let record = record_index.ui.net.record_mut(r);
 					if renamed.len() < 0x104 {
 						record.name.assign(renamed);
 					} else {
@@ -244,9 +278,9 @@ impl NetSetupWindow {
 			if !named {
 				continue;
 			}
-			let name = cx.ui.net.record(r).name.view().to_vec();
-			crate::net::layer::set_peer_info(cx, &name);
-			session(cx, id).set_owes_record(k as usize);
+			let name = record_index.ui.net.record(r).name.view().to_vec();
+			crate::net::layer::set_peer_info(record_index, &name);
+			session(record_index, id).set_owes_record(player_slot as usize);
 			return;
 		}
 	}
@@ -302,8 +336,8 @@ impl NetSetupWindow {
 		ComboBox::set_selected_id(cx, types, kind);
 		for k in 1..=8 {
 			let (race, player_id) = {
-				let p = &cx.gs.players[k];
-				(p.race, p.id)
+				let leader = &cx.gs.players[k];
+				(leader.race, leader.id)
 			};
 			let slot = session(cx, id).players[k - 1].picker;
 			cx.ui.net.record_mut(k as u32).civ = race;
@@ -347,8 +381,11 @@ impl NetSetupWindow {
 				if taken {
 					break;
 				}
-				let o = cx.ui.net.record(j as u32 + 1);
-				if o.kind != mp_player::CLOSED && j + 1 != slot && o.player - 1 == d {
+				let other_record = cx.ui.net.record(j as u32 + 1);
+				if other_record.kind != mp_player::CLOSED
+					&& j + 1 != slot
+					&& other_record.player - 1 == d
+				{
 					taken = true;
 				}
 			}
@@ -413,11 +450,11 @@ impl NetSetupWindow {
 						}
 					}
 					for k in 1..=8u32 {
-						let r = cx.ui.net.record_mut(k);
-						if r.kind != mp_player::PERSON {
+						let record = cx.ui.net.record_mut(k);
+						if record.kind != mp_player::PERSON {
 							continue;
 						}
-						r.kind = if r.id != 0 {
+						record.kind = if record.id != 0 {
 							mp_player::REMOTE
 						} else {
 							mp_player::AI
@@ -469,9 +506,9 @@ impl NetSetupWindow {
 				changed = true;
 			}
 			if changed {
-				let s = session(cx, id);
-				s.hosting = 1;
-				s.redraw = 1;
+				let session_data = session(cx, id);
+				session_data.hosting = 1;
+				session_data.redraw = 1;
 			}
 		}
 		// The local player's civilization from its picker, where it shows.
@@ -501,9 +538,9 @@ impl NetSetupWindow {
 						let had = cx.ui.net.record(slot).civ;
 						if had != civ && had >= 0 {
 							cx.ui.net.record_mut(slot).civ = civ;
-							let s = session(cx, id);
-							s.owes_record[slot as usize] = 1;
-							s.redraw = 1;
+							let session_data = session(cx, id);
+							session_data.owes_record[slot as usize] = 1;
+							session_data.redraw = 1;
 						}
 					}
 				}
@@ -521,9 +558,9 @@ impl NetSetupWindow {
 				let to = cx.ui.windows.pickers[picker].picker.selected_id;
 				if kind != mp_player::REMOTE && to != kind {
 					let count = cx.gs.scenario.civilization_count;
-					let r = cx.ui.net.record_mut(slot);
-					r.civ = count;
-					r.kind = to;
+					let record = cx.ui.net.record_mut(slot);
+					record.civ = count;
+					record.kind = to;
 					kinds = true;
 					NetSetupWindow::take_leader(cx, id, k + 1);
 					let mut kind = cx.ui.net.mp_setup.game_type;
@@ -564,10 +601,10 @@ fn civ_picker(
 	id: civ3_engine::regions::WindowId,
 	local: i32,
 ) -> Option<ComboBoxRef> {
-	let s = session(cx, id);
+	let session_data = session(cx, id);
 	match local - 1 {
-		k @ 0..=7 => Some(s.civs[k as usize].picker),
-		k @ 8..=15 => Some(s.players[(k - 8) as usize].picker),
+		k @ 0..=7 => Some(session_data.civs[k as usize].picker),
+		k @ 8..=15 => Some(session_data.players[(k - 8) as usize].picker),
 		_ => None,
 	}
 }
@@ -718,10 +755,10 @@ impl NetSetupComboBox {
 		let new_game = |cx: &mut UiCx<'_>| {
 			crate::net::setup_resets::game_type_reset(cx, false);
 			NetSetupWindow::reinitialize_player_combo_boxes(cx, screen);
-			let s = session(cx, screen);
-			s.use_random_map = 1;
-			s.from_save = 0;
-			s.sends_scenario = 0;
+			let session_data = session(cx, screen);
+			session_data.use_random_map = 1;
+			session_data.from_save = 0;
+			session_data.sends_scenario = 0;
 			if old_choice != 0 {
 				unsent(cx);
 			}
@@ -730,10 +767,14 @@ impl NetSetupComboBox {
 			return end(cx);
 		}
 		// Not while a machine loads, nor within 7 s of Launch.
-		let s = session(cx, screen);
-		let ok = (2..=8).all(|k| !(s.ready[k] == 0 && (s.from_save != 0 || s.sends_scenario != 0)));
-		let late = s.counting_down != 0
-			&& civ3_core::timer::milliseconds().wrapping_sub(s.countdown_began as u32) > 7000;
+		let session_data = session(cx, screen);
+		let ok = (2..=8).all(|k| {
+			!(session_data.ready[k] == 0
+				&& (session_data.from_save != 0 || session_data.sends_scenario != 0))
+		});
+		let late = session_data.counting_down != 0
+			&& civ3_core::timer::milliseconds().wrapping_sub(session_data.countdown_began as u32)
+				> 7000;
 		if late || !ok {
 			let popup = popup_form(cx);
 			let script = cx.ui.script_path.view().to_vec();
@@ -812,10 +853,10 @@ impl NetSetupComboBox {
 			}
 			session(cx, screen).unused_scenario_state = 0;
 			take_scenario(cx);
-			let s = session(cx, screen);
-			s.use_random_map = 0;
-			s.from_save = 0;
-			s.sends_scenario = 1;
+			let session_data = session(cx, screen);
+			session_data.use_random_map = 0;
+			session_data.from_save = 0;
+			session_data.sends_scenario = 1;
 			if choice == 1 {
 				for k in 1..=8 {
 					if cx.ui.net.record(k).player > mp_session_player_limit(cx) {
@@ -855,11 +896,11 @@ impl NetSetupComboBox {
 						continue;
 					}
 					let l = leader(cx, d).clone();
-					let r = cx.ui.net.record_mut((d + 1) as u32);
+					let record = cx.ui.net.record_mut((d + 1) as u32);
 					if !l.name.is_empty() {
-						r.name.assign(l.name.view());
+						record.name.assign(l.name.view());
 					}
-					r.gender = l.gender;
+					record.gender = l.gender;
 				}
 				NetSetupWindow::setup_scenario_players(cx, screen);
 				let first = cx.gs.scenario.first_human_player;
@@ -888,17 +929,17 @@ impl NetSetupComboBox {
 		// chooses every picker again from its record, so the own picker
 		// changes only that.
 		for k in 0..8 {
-			let r = cx.ui.net.record_mut(k as u32 + 1);
-			if r.kind != mp_player::REMOTE && r.kind != mp_player::AI {
-				r.kind = mp_player::OPEN;
+			let record = cx.ui.net.record_mut(k as u32 + 1);
+			if record.kind != mp_player::REMOTE && record.kind != mp_player::AI {
+				record.kind = mp_player::OPEN;
 			}
-			let kind = r.kind;
+			let kind = record.kind;
 			let slot = session(cx, screen).players[k].picker;
 			ComboBox::set_selected_id(cx, slot, kind);
 		}
-		let s = session(cx, screen);
-		s.from_save = 1;
-		s.sends_scenario = 0;
+		let session_data = session(cx, screen);
+		session_data.from_save = 1;
+		session_data.sends_scenario = 0;
 		unsent(cx);
 		NetSetupWindow::take_save_players(cx, screen);
 		for k in 2..=8 {
@@ -931,12 +972,19 @@ impl NetSetupComboBox {
 		// where none does.
 		for k in 1..=8 {
 			let (player_id, bits, humans) = {
-				let p = &cx.gs.players[k];
-				(p.id, cx.gs.game.active_players, cx.gs.game.human_players)
+				let player_data = &cx.gs.players[k];
+				(
+					player_data.id,
+					cx.gs.game.active_players,
+					cx.gs.game.human_players,
+				)
 			};
 			let (players, civs) = {
-				let s = session(cx, screen);
-				(s.players[k - 1].picker, s.civs[k - 1].picker)
+				let session_data = session(cx, screen);
+				(
+					session_data.players[k - 1].picker,
+					session_data.civs[k - 1].picker,
+				)
 			};
 			let bit = 1u32 << (player_id as u32 & 31);
 			let kind = cx.ui.net.record(k as u32).kind;

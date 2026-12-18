@@ -47,11 +47,11 @@ const EMBASSY_OTHER: u32 = 0x2f8;
 
 /// Whether a network battle holds the unit: its opponent is still a unit,
 /// or a battle goes on at its tile.
-fn in_battle(cx: &mut UiCx<'_>, u: UnitRef) -> bool {
-	if find_unit(cx.gs, cx.gs.units[u].battle.enemy_id).is_some() {
+fn in_battle(cx: &mut UiCx<'_>, unit: UnitRef) -> bool {
+	if find_unit(cx.gs, cx.gs.units[unit].battle.enemy_id).is_some() {
 		return true;
 	}
-	let (x, y) = (cx.gs.units[u].x, cx.gs.units[u].y);
+	let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 	cx.ui.check_for_battles_in_tile(cx.gs, cx.es, x, y)
 }
 
@@ -65,8 +65,8 @@ fn walk(
 ) {
 	let mut id = first;
 	while id != -1 {
-		if let Some(u) = find_unit(cx.gs, id)
-			&& !each(cx, u)
+		if let Some(unit) = find_unit(cx.gs, id)
+			&& !each(cx, unit)
 		{
 			return;
 		}
@@ -219,11 +219,11 @@ impl Console {
 		};
 		let (mut most, mut people) = (0, 0);
 		for k in 1..32 {
-			let p = &cx.gs.players[k as usize];
-			if cx.gs.game.active_players & (1u32 << (p.id as u32 & 31)) == 0 {
+			let leader = &cx.gs.players[k as usize];
+			if cx.gs.game.active_players & (1u32 << (leader.id as u32 & 31)) == 0 {
 				continue;
 			}
-			let n = City::count_citizens_of_race(cx.gs, city, p.race);
+			let n = City::count_citizens_of_race(cx.gs, city, leader.race);
 			if n >= most {
 				most = n;
 				people = k;

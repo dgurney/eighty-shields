@@ -219,10 +219,14 @@ fn customize_one_category_without_preloading_defaults_at_game_start() {
 	view.save(&root, &path).unwrap();
 	with_fresh_session(&root, |session| {
 		load_in_game(session, &path);
-		let s = &session.gs.scenario;
-		assert_eq!(s.rules.road_movement_rate, 7);
-		assert!(s.world_sizes.is_some() && s.buildings.is_some() && s.terrains.is_some());
-		assert_eq!(s.civilization_count, 32);
+		let scenario = &session.gs.scenario;
+		assert_eq!(scenario.rules.road_movement_rate, 7);
+		assert!(
+			scenario.world_sizes.is_some()
+				&& scenario.buildings.is_some()
+				&& scenario.terrains.is_some()
+		);
+		assert_eq!(scenario.civilization_count, 32);
 	});
 	view.history(&root, false).unwrap();
 	assert_eq!(view.document.data().bytes(), base.bytes());
@@ -265,9 +269,12 @@ fn convert_an_extra_civilization_from_conquests_without_overwriting_its_file() {
 	assert_eq!(view.document.data().bytes(), old.bytes());
 	let expanded = Change::ExpandRoster.apply(&old, defaults).unwrap();
 	assert!(!roster::needs_expansion(&expanded));
-	for i in 0..old.rows(b"PRTO").len() {
-		assert_eq!(roster::availability(&expanded, i) >> 32, (i % 2) as u64);
-		assert_eq!(expanded.row(b"PRTO", i), old.row(b"PRTO", i));
+	for rows in 0..old.rows(b"PRTO").len() {
+		assert_eq!(
+			roster::availability(&expanded, rows) >> 32,
+			(rows % 2) as u64
+		);
+		assert_eq!(expanded.row(b"PRTO", rows), old.row(b"PRTO", rows));
 	}
 	let plan = Import {
 		source: &old,
@@ -494,19 +501,29 @@ fn open_each_combination_of_map_rules_and_players_in_a_fresh_game() {
 				assert_eq!(reopened.world.is_some(), map);
 				with_fresh_session(&root, |session| {
 					load_in_game(session, &path);
-					let s = &session.gs.scenario;
-					assert_eq!(s.rules.road_movement_rate, movement);
-					assert_eq!(s.civilization_count, if high { 33 } else { 32 });
-					assert_eq!(s.game_setup.playable_civ_count, s.civilization_count - 1);
+					let scenario = &session.gs.scenario;
+					assert_eq!(scenario.rules.road_movement_rate, movement);
+					assert_eq!(scenario.civilization_count, if high { 33 } else { 32 });
+					assert_eq!(
+						scenario.game_setup.playable_civ_count,
+						scenario.civilization_count - 1
+					);
 					assert_eq!(session.gs.civ_bit(32) == 1 << 32, high);
 					assert!(session.gs.unit_available_to(0, owner));
-					assert_eq!(s.start_location_count, if map { 4 } else { 0 });
+					assert_eq!(scenario.start_location_count, if map { 4 } else { 0 });
 					if map {
-						assert_eq!((s.map.width, s.map.height, s.map.civ_count), (50, 40, 4));
+						assert_eq!(
+							(
+								scenario.map.width,
+								scenario.map.height,
+								scenario.map.civ_count
+							),
+							(50, 40, 4)
+						);
 					}
-					assert_eq!(s.leader_count, if players { 4 } else { 0 });
+					assert_eq!(scenario.leader_count, if players { 4 } else { 0 });
 					if players {
-						let leaders = s.leaders.as_deref().unwrap();
+						let leaders = scenario.leaders.as_deref().unwrap();
 						assert_eq!(
 							leaders.iter().map(|p| p.civ).collect::<Vec<_>>(),
 							[owner, -2, -3, 31]

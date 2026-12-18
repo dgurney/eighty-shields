@@ -183,21 +183,21 @@ impl Interface for InterfaceState {
 		self.screen().tile_on_screen(gs, x, y, margin_x, margin_y)
 	}
 
-	fn unit_on_screen(&self, gs: &GameState, u: UnitRef, margin_x: i32, margin_y: i32) -> bool {
-		self.screen().unit_on_screen(gs, u, margin_x, margin_y)
+	fn unit_on_screen(&self, gs: &GameState, unit: UnitRef, margin_x: i32, margin_y: i32) -> bool {
+		self.screen().unit_on_screen(gs, unit, margin_x, margin_y)
 	}
 
-	fn watches(&self, gs: &GameState, x: i32, y: i32, u: UnitRef) -> bool {
-		self.screen().watches_unit_at(gs, x, y, u)
+	fn watches(&self, gs: &GameState, x: i32, y: i32, unit: UnitRef) -> bool {
+		self.screen().watches_unit_at(gs, x, y, unit)
 	}
 
 	fn screen_tiles(&self) -> ScreenTiles {
-		let s = self.screen();
+		let screen = self.screen();
 		ScreenTiles {
-			left: s.screen_tile_left,
-			top: s.screen_tile_top,
-			right: s.screen_tile_right,
-			bottom: s.screen_tile_bottom,
+			left: screen.screen_tile_left,
+			top: screen.screen_tile_top,
+			right: screen.screen_tile_right,
+			bottom: screen.screen_tile_bottom,
 		}
 	}
 
@@ -475,8 +475,8 @@ impl Interface for InterfaceState {
 		let cx = &mut UiCx::new(gs, es, self);
 		let (head, x, y) = {
 			let game_popup = cx.ui.windows.part::<GamePopup>(popup);
-			let p = &game_popup.popup;
-			(game_popup.head.id, p.want_x, p.want_y)
+			let popup_data = &game_popup.popup;
+			(game_popup.head.id, popup_data.want_x, popup_data.want_y)
 		};
 		Window::r#move(cx, head, x as u32, y as u32);
 	}
@@ -621,8 +621,8 @@ impl Interface for InterfaceState {
 		);
 	}
 
-	fn name_unit(&mut self, gs: &mut GameState, es: &mut EngineState, u: UnitRef, leader: bool) {
-		Console::name_unit(&mut UiCx::new(gs, es, self), u, leader);
+	fn name_unit(&mut self, gs: &mut GameState, es: &mut EngineState, unit: UnitRef, leader: bool) {
+		Console::name_unit(&mut UiCx::new(gs, es, self), unit, leader);
 	}
 
 	fn confirm_population_unit(
@@ -1112,11 +1112,11 @@ impl Interface for InterfaceState {
 		&mut self,
 		gs: &mut GameState,
 		es: &mut EngineState,
-		u: UnitRef,
+		unit: UnitRef,
 		kind: i32,
 		pump: bool,
 	) {
-		ConsoleRender::wait_draw_unit(&mut UiCx::new(gs, es, self), u, kind, u8::from(pump));
+		ConsoleRender::wait_draw_unit(&mut UiCx::new(gs, es, self), unit, kind, u8::from(pump));
 	}
 
 	fn run_animations(&mut self, gs: &mut GameState, es: &mut EngineState) {
@@ -1131,16 +1131,16 @@ impl Interface for InterfaceState {
 		ConsoleRender::update_visible_units(&mut UiCx::new(gs, es, self));
 	}
 
-	fn add_moving(&mut self, u: UnitRef) -> i32 {
-		self.animator_mut().add_moving_unit(u)
+	fn add_moving(&mut self, unit: UnitRef) -> i32 {
+		self.animator_mut().add_moving_unit(unit)
 	}
 
-	fn drop_moving(&mut self, u: UnitRef) {
-		self.animator_mut().remove_moving_unit(u);
+	fn drop_moving(&mut self, unit: UnitRef) {
+		self.animator_mut().remove_moving_unit(unit);
 	}
 
-	fn forget_unit(&mut self, gs: &mut GameState, u: UnitRef) {
-		self.animator_mut().forget_unit(gs, u);
+	fn forget_unit(&mut self, gs: &mut GameState, unit: UnitRef) {
+		self.animator_mut().forget_unit(gs, unit);
 	}
 
 	fn set_animating(&mut self, on: bool) {
@@ -1165,8 +1165,8 @@ impl Interface for InterfaceState {
 		self.show_battle(false);
 	}
 
-	fn add_battle_unit(&mut self, u: UnitRef) {
-		self.animator_mut().battle_units.append(u);
+	fn add_battle_unit(&mut self, unit: UnitRef) {
+		self.animator_mut().battle_units.append(unit);
 	}
 
 	fn add_battle_effect(&mut self, effect: AnimationRef) {
@@ -1322,11 +1322,11 @@ impl Interface for InterfaceState {
 		MiniMap::map_update(cx, gui);
 		window_redraw(cx, screen);
 		let panels = {
-			let g = cx.ui.windows.part::<GameInterface>(gui);
+			let interface = cx.ui.windows.part::<GameInterface>(gui);
 			[
-				g.civilopedia_button.id,
-				g.menu_button.id,
-				g.advisors_button.id,
+				interface.civilopedia_button.id,
+				interface.menu_button.id,
+				interface.advisors_button.id,
 			]
 		};
 		for panel in panels {

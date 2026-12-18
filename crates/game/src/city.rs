@@ -653,12 +653,12 @@ pub(crate) fn knows_job_tech(gs: &crate::state::GameState, player: i32, job: i32
 /// construction are then none, where the original reads past the records.
 pub(crate) fn citizen_kind(
 	gs: &crate::state::GameState,
-	z: CitizenRef,
+	citizen: CitizenRef,
 ) -> Option<&crate::biq::citizen::CitizenType> {
 	gs.scenario
 		.citizens
 		.as_deref()
-		.and_then(|kinds| kinds.get(gs.citizens[z].worker_type as u32 as usize))
+		.and_then(|kinds| kinds.get(gs.citizens[citizen].worker_type as u32 as usize))
 }
 
 /// The player of a citizen's nation (GameRace::player), none where no

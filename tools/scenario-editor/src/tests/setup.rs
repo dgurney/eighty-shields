@@ -188,84 +188,101 @@ fn setup_pages_round_trip_together() {
 	assert_eq!(Document::open(&path).unwrap().data().bytes(), data.bytes());
 	with_game(&root, |session| {
 		load_in_game(session, &path);
-		let s = &session.gs.scenario;
-		assert_eq!(s.version.title.view(), b"Far north");
-		assert_eq!(s.version.description.view(), b"Northern \xc5bo");
-		let g = &s.game_setup;
-		assert_eq!(g.search_folders.view(), b"First;Second");
-		assert_eq!((g.campaign, g.fantasy_mode), (1, 1));
-		assert_eq!(g.rules, 0x581df);
+		let scenario = &session.gs.scenario;
+		assert_eq!(scenario.version.title.view(), b"Far north");
+		assert_eq!(scenario.version.description.view(), b"Northern \xc5bo");
+		let game_setup = &scenario.game_setup;
+		assert_eq!(game_setup.search_folders.view(), b"First;Second");
+		assert_eq!((game_setup.campaign, game_setup.fantasy_mode), (1, 1));
+		assert_eq!(game_setup.rules, 0x581df);
 		assert_eq!(
 			(
-				g.debug_mode,
-				g.auto_place_kings,
-				g.map_visible,
-				g.retain_culture
+				game_setup.debug_mode,
+				game_setup.auto_place_kings,
+				game_setup.map_visible,
+				game_setup.retain_culture
 			),
 			(1, 0, 1, 1)
 		);
-		assert_eq!(g.alliance_names[1].view(), b"Northern Union");
+		assert_eq!(game_setup.alliance_names[1].view(), b"Northern Union");
 		assert_eq!(
 			(
-				g.civ_alliance(1),
-				g.civ_alliance(2),
-				g.alliance_victory_type
+				game_setup.civ_alliance(1),
+				game_setup.civ_alliance(2),
+				game_setup.alliance_victory_type
 			),
 			(1, 2, 1)
 		);
-		assert_eq!((g.alliance_wars[1][2], g.alliance_wars[2][1]), (1, 1));
 		assert_eq!(
 			(
-				g.start_year,
-				g.start_month,
-				g.start_week,
-				g.time_units_per_turn[4]
+				game_setup.alliance_wars[1][2],
+				game_setup.alliance_wars[2][1]
+			),
+			(1, 1)
+		);
+		assert_eq!(
+			(
+				game_setup.start_year,
+				game_setup.start_month,
+				game_setup.start_week,
+				game_setup.time_units_per_turn[4]
 			),
 			(-2300, 2, 7, 14)
 		);
-		assert_eq!((g.mp_base_time, g.mp_unit_time, g.mp_city_time), (39, 7, 2));
 		assert_eq!(
 			(
-				g.victory_point_limit,
-				g.city_conquest_vp,
-				g.capture_any_flag,
-				g.respawn_flag_units,
-				g.gold_for_capture
+				game_setup.mp_base_time,
+				game_setup.mp_unit_time,
+				game_setup.mp_city_time
+			),
+			(39, 7, 2)
+		);
+		assert_eq!(
+			(
+				game_setup.victory_point_limit,
+				game_setup.city_conquest_vp,
+				game_setup.capture_any_flag,
+				game_setup.respawn_flag_units,
+				game_setup.gold_for_capture
 			),
 			(67000, 221, 1, 0, 39)
 		);
-		assert_eq!(g.plague_name.view(), b"Fever");
+		assert_eq!(game_setup.plague_name.view(), b"Fever");
 		assert_eq!(
 			(
-				g.permit_plagues,
-				g.plague_earliest_start,
-				g.plague_variation,
-				g.plague_strength,
-				g.eruption_period
+				game_setup.permit_plagues,
+				game_setup.plague_earliest_start,
+				game_setup.plague_variation,
+				game_setup.plague_strength,
+				game_setup.eruption_period
 			),
 			(1, -105, 90, 78, 1200)
 		);
-		let players = s.leaders.as_deref().unwrap();
+		let players = scenario.leaders.as_deref().unwrap();
 		assert_eq!(players.len(), 4);
-		let p = &players[0];
-		assert_eq!(p.name.view(), b"Livia");
+		let leader = &players[0];
+		assert_eq!(leader.name.view(), b"Livia");
 		assert_eq!(
 			(
-				p.civ,
-				p.gender,
-				p.color,
-				p.government,
-				p.initial_era,
-				p.start_cash
+				leader.civ,
+				leader.gender,
+				leader.color,
+				leader.government,
+				leader.initial_era,
+				leader.start_cash
 			),
 			(1, 1, 12, 3, 1, 533)
 		);
 		assert_eq!(
-			(p.custom_civ_data, p.skip_first_turn, p.start_embassies),
+			(
+				leader.custom_civ_data,
+				leader.skip_first_turn,
+				leader.start_embassies
+			),
 			(1, 1, 1)
 		);
-		assert_eq!(p.start_techs.as_deref().unwrap(), [2, 5, 7]);
-		let units = p.start_units.as_ref().unwrap();
+		assert_eq!(leader.start_techs.as_deref().unwrap(), [2, 5, 7]);
+		let units = leader.start_units.as_ref().unwrap();
 		assert_eq!(
 			(
 				units[0].unit_type,
@@ -335,12 +352,16 @@ fn older_settings_are_only_extended_on_demand() {
 	fs::write(&path, data.bytes()).unwrap();
 	with_game(&root, |session| {
 		load_in_game(session, &path);
-		let g = &session.gs.scenario.game_setup;
+		let game_setup = &session.gs.scenario.game_setup;
 		assert_eq!(
-			(g.mp_base_time, g.mp_city_time, g.mp_unit_time),
+			(
+				game_setup.mp_base_time,
+				game_setup.mp_city_time,
+				game_setup.mp_unit_time
+			),
 			(24, 3, 19)
 		);
-		assert_ne!(g.rules & 0x40000, 0);
+		assert_ne!(game_setup.rules & 0x40000, 0);
 	});
 }
 #[test]
@@ -473,9 +494,9 @@ fn inherited_choices_and_empty_victory_lists_are_distinct() {
 		forms::write(&draft, &fields).unwrap().bytes(),
 		draft.bytes()
 	);
-	let r = draft.edit(b"GAME", 0);
-	let t = after(r, 8, 4);
-	put(r, t, 0x40020);
+	let edit = draft.edit(b"GAME", 0);
+	let t = after(edit, 8, 4);
+	put(edit, t, 0x40020);
 	change(
 		&mut draft,
 		defaults,

@@ -43,31 +43,31 @@ pub struct World {
 /// Main menu -> New Game -> the Custom game's World Setup: the settings by their
 /// buttons, the seed typed in -> OK -> the Player Setup's OK; the start's message
 /// dismissed and the state hashed.
-pub fn world(w: &World) -> String {
+pub fn world(world: &World) -> String {
 	let mut s = String::from("wait idle;click 287 341;wait idle;click 287 341;wait idle");
 	s += &format!(
 		";click 230 {};wait idle;click 762 {};wait idle",
-		136 + 22 * w.size,
-		136 + 22 * w.barbarians
+		136 + 22 * world.size,
+		136 + 22 * world.barbarians
 	);
-	match w.land {
+	match world.land {
 		None => s += ";click 480 376;wait idle",
 		Some(l) => s += &format!(";click {} 315;wait idle", 187 + 81 * l),
 	}
-	match w.climate {
+	match world.climate {
 		None => s += ";click 480 683;wait idle",
 		Some(c) => {
 			s += &format!(
 				";click {} 625;wait idle;click {} 625;wait idle",
 				122 + 81 * c,
-				428 + 81 * w.temperature
+				428 + 81 * world.temperature
 			);
-			s += &format!(";click {} 625;wait idle", 733 + 81 * w.age);
+			s += &format!(";click {} 625;wait idle", 733 + 81 * world.age);
 		}
 	}
 	s += ";click 760 34;wait idle;key END";
 	s += &";key BACKSPACE".repeat(10);
-	for d in w.seed.to_string().chars() {
+	for d in world.seed.to_string().chars() {
 		s += &format!(";key {d}");
 	}
 	s + ";wait idle;click 968 740;wait idle;click 968 740;wait idle;key RETURN;wait idle;hash"

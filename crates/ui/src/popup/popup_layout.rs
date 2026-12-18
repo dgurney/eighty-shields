@@ -59,8 +59,13 @@ fn set_fonts(cx: &mut UiCx<'_>, surface: SurfaceAt, id: WindowId) {
 /// The text's styles and fonts on the frame's surface.
 fn set_styles(cx: &mut UiCx<'_>, id: WindowId) {
 	let surface = drawing_frame(cx, id);
-	let p = popup(cx, id);
-	let (colors, shadows, dx, dy) = (p.text_colors, p.shadow_colors, p.shadow_dx, p.shadow_dy);
+	let popup_data = popup(cx, id);
+	let (colors, shadows, dx, dy) = (
+		popup_data.text_colors,
+		popup_data.shadow_colors,
+		popup_data.shadow_dx,
+		popup_data.shadow_dy,
+	);
 	let s = surface.get(cx);
 	let style = |k: usize| {
 		(
@@ -86,8 +91,8 @@ fn place_in_owner(cx: &mut UiCx<'_>, id: WindowId, height: i32, spacing: i32) {
 	BasePopup::set_choice_height(cx, id, height);
 	BasePopup::set_choice_spacing(cx, id, spacing);
 	let (x, y) = {
-		let p = popup(cx, id);
-		(p.owner_x, p.owner_y)
+		let popup_data = popup(cx, id);
+		(popup_data.owner_x, popup_data.owner_y)
 	};
 	BasePopup::set_position(cx, id, x, y);
 	choices_part(cx, id).flags |= ListBoxBase::FIXED_HEIGHT | ListBoxBase::FIXED_WIDTH;
@@ -132,13 +137,13 @@ impl BasePopup {
 		let flags = popup(cx, id).flags;
 		// OK and Cancel share the row with the script's buttons.
 		{
-			let p = popup(cx, id);
-			p.button_count = p.script_button_count;
+			let popup_data = popup(cx, id);
+			popup_data.button_count = popup_data.script_button_count;
 			if flags & BasePopup::CANCEL != 0 {
-				p.button_count += 1;
+				popup_data.button_count += 1;
 			}
 			if flags & (BasePopup::NO_OK | BasePopup::HIDDEN) == 0 {
-				p.button_count += 1;
+				popup_data.button_count += 1;
 			}
 		}
 
@@ -148,31 +153,31 @@ impl BasePopup {
 			Some(g) => cx.es.jgl_state.graphsy_objects[g].screen_width() >= 0x400,
 			None => false,
 		};
-		let p = popup(cx, id);
-		if p.owner.is_some() {
-			p.scaled_margin_padding = 0;
-			p.scaled_object_padding = p.object_padding as i32;
+		let popup_data = popup(cx, id);
+		if popup_data.owner.is_some() {
+			popup_data.scaled_margin_padding = 0;
+			popup_data.scaled_object_padding = popup_data.object_padding as i32;
 		} else if flags & BasePopup::BIG == 0 && has_jgl && wide {
-			p.scaled_margin_padding = (p.margin_padding as i32 * 3) / 2;
-			p.scaled_object_padding = (p.object_padding as i32 * 3) / 2;
+			popup_data.scaled_margin_padding = (popup_data.margin_padding as i32 * 3) / 2;
+			popup_data.scaled_object_padding = (popup_data.object_padding as i32 * 3) / 2;
 		} else {
-			p.scaled_margin_padding = p.margin_padding as i32;
-			p.scaled_object_padding = p.object_padding as i32;
+			popup_data.scaled_margin_padding = popup_data.margin_padding as i32;
+			popup_data.scaled_object_padding = popup_data.object_padding as i32;
 		}
-		p.margin_top = p.edge_padding[2];
-		p.margin_bottom = p.edge_padding[3];
-		p.margin_left = p.edge_padding[0];
-		p.margin_right = p.edge_padding[1];
+		popup_data.margin_top = popup_data.edge_padding[2];
+		popup_data.margin_bottom = popup_data.edge_padding[3];
+		popup_data.margin_left = popup_data.edge_padding[0];
+		popup_data.margin_right = popup_data.edge_padding[1];
 
 		// The picture beside the text, scaled, and its gap from the text
 		// where there is text.
-		if let Some(picture) = p.inline_picture {
-			let gap = if p.texts.list.count != 0 {
-				p.scaled_object_padding
+		if let Some(picture) = popup_data.inline_picture {
+			let gap = if popup_data.texts.list.count != 0 {
+				popup_data.scaled_object_padding
 			} else {
 				0
 			};
-			let (num, den) = (p.sprite_scale_num, p.sprite_scale_den);
+			let (num, den) = (popup_data.sprite_scale_num, popup_data.sprite_scale_den);
 			if den == 0 {
 				divide_error("Popup::prepare");
 			}
@@ -180,28 +185,31 @@ impl BasePopup {
 				let s = &cx.es.sprites[picture];
 				(s.trimmed_width, s.trimmed_height)
 			};
-			let p = popup(cx, id);
-			p.picture_space = (tw * num) / den + p.scaled_margin_padding + gap;
-			p.picture_height = (th * num) / den;
+			let popup_data = popup(cx, id);
+			popup_data.picture_space = (tw * num) / den + popup_data.scaled_margin_padding + gap;
+			popup_data.picture_height = (th * num) / den;
 		} else {
-			p.picture_space = 0;
-			p.picture_height = 0;
+			popup_data.picture_space = 0;
+			popup_data.picture_height = 0;
 		}
 		let button_font = popup(cx, id).button_fonts[0].expect("a popup has its buttons' font");
 		let button_font_height = cx.es.fonts[button_font].baseline_height;
 
 		if popup(cx, id).owner.is_some() {
-			let p = popup(cx, id);
-			let height = p.owner_width
-				- (p.scaled_margin_padding + p.scaled_margin_padding)
-				- p.edge_padding[1]
-				- p.edge_padding[0];
-			let buttons = if p.button_count != 0 {
-				p.button_height
+			let popup_data = popup(cx, id);
+			let height = popup_data.owner_width
+				- (popup_data.scaled_margin_padding + popup_data.scaled_margin_padding)
+				- popup_data.edge_padding[1]
+				- popup_data.edge_padding[0];
+			let buttons = if popup_data.button_count != 0 {
+				popup_data.button_height
 			} else {
 				0
 			};
-			let spacing = p.owner_height - p.margin_bottom - p.margin_top - buttons;
+			let spacing = popup_data.owner_height
+				- popup_data.margin_bottom
+				- popup_data.margin_top
+				- buttons;
 			place_in_owner(cx, id, height, spacing);
 		}
 		let choices = popup(cx, id).choices_id();
@@ -227,9 +235,9 @@ impl BasePopup {
 			} else {
 				part.height
 			};
-			let p = popup(cx, id);
-			p.width = width;
-			p.height = height;
+			let popup_data = popup(cx, id);
+			popup_data.width = width;
+			popup_data.height = height;
 		} else {
 			let measured = choice_width(cx);
 			let picture_room = popup(cx, id).picture_space;
@@ -268,12 +276,12 @@ impl BasePopup {
 				};
 				least = width + popup(cx, id).picture_space + 50;
 			}
-			let p = popup(cx, id);
-			let w = p.width.max(least);
-			p.width = if p.text_style == -1 {
-				w + p.scaled_margin_padding + p.scaled_margin_padding
+			let popup_data = popup(cx, id);
+			let w = popup_data.width.max(least);
+			popup_data.width = if popup_data.text_style == -1 {
+				w + popup_data.scaled_margin_padding + popup_data.scaled_margin_padding
 			} else {
-				p.scaled_margin_padding + p.text_style + w
+				popup_data.scaled_margin_padding + popup_data.text_style + w
 			};
 		}
 		let window_height = cx.ui.windows.part::<ListBoxBase>(choices).window_height;
@@ -303,8 +311,12 @@ impl BasePopup {
 			}
 			Dialogs::GRID_KIND => {
 				let (handlers, scale_num, scale_den) = {
-					let p = popup(cx, id);
-					(p.grid_handlers, p.sprite_scale_num, p.sprite_scale_den)
+					let popup_data = popup(cx, id);
+					(
+						popup_data.grid_handlers,
+						popup_data.sprite_scale_num,
+						popup_data.sprite_scale_den,
+					)
 				};
 				let grid = SpriteBoxState::of_mut(&mut cx.ui.windows, choices);
 				grid.select_picture = handlers[0];
@@ -332,11 +344,11 @@ impl BasePopup {
 			lines.list.index = 0;
 			lines.list.cursor = lines.list.first;
 		}
-		let p = popup(cx, id);
-		let width = p.width
-			- (p.scaled_margin_padding + p.scaled_margin_padding)
-			- p.content_indent
-			- p.picture_space;
+		let popup_data = popup(cx, id);
+		let width = popup_data.width
+			- (popup_data.scaled_margin_padding + popup_data.scaled_margin_padding)
+			- popup_data.content_indent
+			- popup_data.picture_space;
 		let frame = drawing_frame(cx, id);
 		popup(cx, id).text_height = 0;
 		let grow = |cx: &mut UiCx<'_>, h: i32| popup(cx, id).text_height += h;
@@ -396,22 +408,23 @@ impl BasePopup {
 
 		// The buttons: a row's height, and their width in what the margins
 		// and the gaps between them leave.
-		let p = popup(cx, id);
-		let button_count = p.button_count;
+		let popup_data = popup(cx, id);
+		let button_count = popup_data.button_count;
 		if button_count != 0 {
-			p.button_height = (button_font_height * 7) / 4;
-			let room = -(p.scaled_margin_padding + p.scaled_margin_padding) + p.width
-				- (button_count - 1) * p.scaled_object_padding;
-			p.button_width = room / button_count;
+			popup_data.button_height = (button_font_height * 7) / 4;
+			let room = -(popup_data.scaled_margin_padding + popup_data.scaled_margin_padding)
+				+ popup_data.width
+				- (button_count - 1) * popup_data.scaled_object_padding;
+			popup_data.button_width = room / button_count;
 		} else {
-			p.button_height = 0;
-			p.button_width = 0;
+			popup_data.button_height = 0;
+			popup_data.button_width = 0;
 		}
-		if p.owner.is_some() && p.flags & 2 != 0 {
-			let spacing = p.owner_height
-				- (p.scaled_object_padding + p.scaled_object_padding)
+		if popup_data.owner.is_some() && popup_data.flags & 2 != 0 {
+			let spacing = popup_data.owner_height
+				- (popup_data.scaled_object_padding + popup_data.scaled_object_padding)
 				- text_height
-				- p.button_height;
+				- popup_data.button_height;
 			BasePopup::set_choice_spacing(cx, id, spacing);
 			let error = Dialogs::measure_choices(cx, choices);
 			if error != 0 {
@@ -428,55 +441,62 @@ impl BasePopup {
 		// and the margins.
 		let tallest = |p: &BasePopup| p.text_height.max(p.picture_height);
 		if popup(cx, id).owner.is_some() {
-			let p = popup(cx, id);
-			let height = p.owner_width
-				- (p.scaled_margin_padding + p.scaled_margin_padding)
-				- p.margin_right
-				- p.margin_left;
-			let text = tallest(p);
-			let buttons = if p.button_count != 0 {
-				p.button_height
+			let popup_data = popup(cx, id);
+			let height = popup_data.owner_width
+				- (popup_data.scaled_margin_padding + popup_data.scaled_margin_padding)
+				- popup_data.margin_right
+				- popup_data.margin_left;
+			let text = tallest(popup_data);
+			let buttons = if popup_data.button_count != 0 {
+				popup_data.button_height
 			} else {
 				0
 			};
-			let spacing = p.owner_height - p.margin_bottom - buttons - text - p.margin_top;
+			let spacing = popup_data.owner_height
+				- popup_data.margin_bottom
+				- buttons
+				- text
+				- popup_data.margin_top;
 			place_in_owner(cx, id, height, spacing);
 		}
 		if popup(cx, id).owner.is_some() {
-			let p = popup(cx, id);
-			p.width = p.owner_width;
-			p.height = p.owner_height;
+			let popup_data = popup(cx, id);
+			popup_data.width = popup_data.owner_width;
+			popup_data.height = popup_data.owner_height;
 			if cx.ui.windows.part::<Dialogs>(choices).kind == u32::MAX {
 				popup(cx, id).choices_height = 0;
 				cx.ui.windows.part_mut::<ListBoxBase>(choices).window_height = 0;
 			}
 		} else {
-			let p = popup(cx, id);
-			let h = tallest(p)
-				+ p.scaled_margin_padding
-				+ p.scaled_margin_padding
-				+ p.choices_height
-				+ p.button_height;
-			p.height = h;
-			if p.choices_height != 0 {
-				p.height = p.scaled_object_padding + h;
+			let popup_data = popup(cx, id);
+			let h = tallest(popup_data)
+				+ popup_data.scaled_margin_padding
+				+ popup_data.scaled_margin_padding
+				+ popup_data.choices_height
+				+ popup_data.button_height;
+			popup_data.height = h;
+			if popup_data.choices_height != 0 {
+				popup_data.height = popup_data.scaled_object_padding + h;
 			}
-			if p.button_height != 0 {
-				p.height += p.scaled_object_padding;
+			if popup_data.button_height != 0 {
+				popup_data.height += popup_data.scaled_object_padding;
 			}
-			p.height = p.height + p.margin_bottom + p.margin_top;
-			p.width = p.width + p.margin_right + p.margin_left;
+			popup_data.height =
+				popup_data.height + popup_data.margin_bottom + popup_data.margin_top;
+			popup_data.width = popup_data.width + popup_data.margin_right + popup_data.margin_left;
 		}
 
 		// Where the choices go (popup_show's), in the frame.
-		let p = popup(cx, id);
-		let framed = p.frame != Some(id);
-		let left = p.scaled_margin_padding
-			+ if framed { p.x } else { 0 }
-			+ p.margin_left
-			+ p.picture_space;
-		let top =
-			p.text_height + if framed { p.y } else { 0 } + p.margin_top + p.scaled_margin_padding;
+		let popup_data = popup(cx, id);
+		let framed = popup_data.frame != Some(id);
+		let left = popup_data.scaled_margin_padding
+			+ if framed { popup_data.x } else { 0 }
+			+ popup_data.margin_left
+			+ popup_data.picture_space;
+		let top = popup_data.text_height
+			+ if framed { popup_data.y } else { 0 }
+			+ popup_data.margin_top
+			+ popup_data.scaled_margin_padding;
 		cx.ui.popup_choices_left = left;
 		cx.ui.popup_choices_top = top;
 		crate::dispatch::on_post_calculate_dimensions(cx, id);
@@ -498,17 +518,22 @@ impl BasePopup {
 				.surface
 				.clear_links(calls)
 		});
-		let p = popup(cx, id);
-		let mut x = p.scaled_margin_padding + p.margin_left + p.content_indent;
-		let mut y = p.scaled_margin_padding + p.margin_top;
+		let popup_data = popup(cx, id);
+		let mut x =
+			popup_data.scaled_margin_padding + popup_data.margin_left + popup_data.content_indent;
+		let mut y = popup_data.scaled_margin_padding + popup_data.margin_top;
 		let top = y;
-		if p.frame == Some(id) {
-			let (px, py) = (p.x, p.y);
+		if popup_data.frame == Some(id) {
+			let (px, py) = (popup_data.x, popup_data.y);
 			Window::r#move(cx, id, px as u32, py as u32);
 			if crate::dispatch::on_draw_background(cx, id) == 0 {
 				// Only the first background is ever set.
-				let p = popup(cx, id);
-				let (background, owner, colour) = (p.backgrounds[0], p.owner, p.background_color);
+				let popup_data = popup(cx, id);
+				let (background, owner, colour) = (
+					popup_data.backgrounds[0],
+					popup_data.owner,
+					popup_data.background_color,
+				);
 				match background {
 					Some(background) if owner.is_none() => {
 						let (w, h) =
@@ -531,15 +556,15 @@ impl BasePopup {
 			}
 		} else {
 			crate::dispatch::on_draw_background(cx, id);
-			let p = popup(cx, id);
-			x += p.x;
-			y += p.y;
+			let popup_data = popup(cx, id);
+			x += popup_data.x;
+			y += popup_data.y;
 		}
 		// The draw hook stays null, so the scaled picture uses its own origin.
 		if let Some(picture) = popup(cx, id).inline_picture {
 			let (num, den) = {
-				let p = popup(cx, id);
-				(p.sprite_scale_num, p.sprite_scale_den)
+				let popup_data = popup(cx, id);
+				(popup_data.sprite_scale_num, popup_data.sprite_scale_den)
 			};
 			jgl_set_scale(cx, num as u32, num as u32, den as u32);
 			cx.ui.popup_drawing = Some(id);
@@ -570,9 +595,9 @@ impl BasePopup {
 		}
 		x += popup(cx, id).picture_space;
 		let finish = |cx: &mut UiCx<'_>, bottom: i32| {
-			let p = popup(cx, id);
-			let left = x - p.picture_space - p.content_indent;
-			let least = p.picture_height + top;
+			let popup_data = popup(cx, id);
+			let left = x - popup_data.picture_space - popup_data.content_indent;
+			let least = popup_data.picture_height + top;
 			cx.ui.popup_choices_left = left;
 			cx.ui.popup_choices_top = bottom.max(least);
 		};
@@ -580,13 +605,13 @@ impl BasePopup {
 			return finish(cx, y);
 		}
 		set_styles(cx, id);
-		let p = popup(cx, id);
-		let width = p.width
-			- p.margin_right
-			- (p.scaled_margin_padding + p.scaled_margin_padding)
-			- p.margin_left
-			- p.picture_space
-			- p.content_indent;
+		let popup_data = popup(cx, id);
+		let width = popup_data.width
+			- popup_data.margin_right
+			- (popup_data.scaled_margin_padding + popup_data.scaled_margin_padding)
+			- popup_data.margin_left
+			- popup_data.picture_space
+			- popup_data.content_indent;
 		let frame = drawing_frame(cx, id);
 		let mut texts = std::mem::take(&mut popup(cx, id).texts);
 		let bottom =

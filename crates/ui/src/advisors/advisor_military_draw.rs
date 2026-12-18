@@ -78,18 +78,18 @@ fn draw_in_field(
 }
 
 /// "<label> <civilization> - <government>" of a player.
-fn text_of_player(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
+fn text_of_player(cx: &mut UiCx<'_>, id: WindowId, player_slot: i32) {
 	use crate::source_literals::STR_HYPHEN;
 	use civ3_base::literals::source::STR_SPACE;
 	let first = label(cx, id, 0);
 	temp_append(cx, &first);
 	temp_append(cx, STR_SPACE.get());
-	let name = Leader::civ_formal_name(&mut cx.rules(), p);
+	let name = Leader::civ_formal_name(&mut cx.rules(), player_slot);
 	temp_append(cx, &name);
 	temp_append(cx, STR_SPACE.get());
 	temp_append(cx, STR_HYPHEN);
 	temp_append(cx, STR_SPACE.get());
-	let government = player(cx.gs, p as u32).government;
+	let government = player(cx.gs, player_slot as u32).government;
 	let name = scenario::government(cx.gs, government).name.view().to_vec();
 	temp_append(cx, &name);
 }
@@ -283,8 +283,8 @@ impl MilitaryAdvisor {
 		let text = label(cx, id, 25);
 		temp_append(cx, &text);
 		draw_temp_at(cx, surface, font, 0x268, 0x72);
-		let leading = |cx: &UiCx<'_>, u: UnitRef| {
-			Unit::is_leader(cx.gs, u) && cx.gs.units[u].owner == screen_player(cx)
+		let leading = |cx: &UiCx<'_>, unit: UnitRef| {
+			Unit::is_leader(cx.gs, unit) && cx.gs.units[unit].owner == screen_player(cx)
 		};
 		let mut n = 0;
 		let first = live_unit(cx, screen(cx, id).first_leader);
@@ -298,12 +298,12 @@ impl MilitaryAdvisor {
 			screen.first_leader = None;
 			let mut unit_id = 0;
 			while unit_id <= cx.gs.unit_list.last {
-				if let Some(u) = cx.gs.unit_list.object(unit_id)
-					&& leading(cx, u)
+				if let Some(unit) = cx.gs.unit_list.object(unit_id)
+					&& leading(cx, unit)
 				{
 					let screen = screen_mut(cx, id);
 					if screen.first_leader.is_none() {
-						screen.first_leader = Some(u);
+						screen.first_leader = Some(unit);
 					}
 					n += 1;
 				}
@@ -316,14 +316,14 @@ impl MilitaryAdvisor {
 		if n > 1 && n * 0x20 > room {
 			clamp_int((room - 0x20) / (n - 1), 1, 0x20);
 		}
-		let Some(u) = live_unit(cx, screen(cx, id).first_leader) else {
+		let Some(unit) = live_unit(cx, screen(cx, id).first_leader) else {
 			return;
 		};
 		let me = screen_player(cx);
-		if cx.gs.units[u].owner != me {
+		if cx.gs.units[unit].owner != me {
 			return;
 		}
-		let (r#type, owner) = (cx.gs.units[u].r#type, cx.gs.units[u].owner);
+		let (r#type, owner) = (cx.gs.units[unit].r#type, cx.gs.units[unit].owner);
 		let icon = unit_icon(cx, r#type, owner);
 		give_owner_palette(cx, me, icon, &mut palette);
 		if let Some(icon) = icon {
@@ -332,8 +332,8 @@ impl MilitaryAdvisor {
 		let font = advisor_text::font(cx, 0xc);
 		set_font(cx, surface, font);
 		temp_clear(cx);
-		let name = if cx.gs.units[u].name[0] != 0 {
-			cx.gs.units[u].name.view().to_vec()
+		let name = if cx.gs.units[unit].name[0] != 0 {
+			cx.gs.units[unit].name.view().to_vec()
 		} else {
 			scenario::unit_type(cx.gs, r#type).name.view().to_vec()
 		};
@@ -601,8 +601,8 @@ impl MilitaryAdvisor {
 
 	/// The player's cities, a row each from the list's page (0x00572190),
 	/// where the screen's player may see them; their count kept.
-	pub fn draw_units_by_city(cx: &mut UiCx<'_>, id: WindowId, p: i32) {
-		let side = usize::from(p != screen_player(cx));
+	pub fn draw_units_by_city(cx: &mut UiCx<'_>, id: WindowId, player_slot: i32) {
+		let side = usize::from(player_slot != screen_player(cx));
 		let first = screen(cx, id).first_city_row[side];
 		let mut row = 0;
 		let mut stopped = false;
@@ -613,10 +613,13 @@ impl MilitaryAdvisor {
 			let Some(city) = at else {
 				continue;
 			};
-			if i32::from(cx.gs.cities[city].owner) != p {
+			if i32::from(cx.gs.cities[city].owner) != player_slot {
 				continue;
 			}
-			if p != screen_player(cx) && !debug_bit(cx, 8) && !has_military_map(cx, p) {
+			if player_slot != screen_player(cx)
+				&& !debug_bit(cx, 8)
+				&& !has_military_map(cx, player_slot)
+			{
 				continue;
 			}
 			if row < first {
@@ -631,11 +634,11 @@ impl MilitaryAdvisor {
 			row += 1;
 		}
 		let total = if stopped {
-			player(cx.gs, p as u32).city_count
+			player(cx.gs, player_slot as u32).city_count
 		} else {
 			row
 		};
-		let side = usize::from(p != screen_player(cx));
+		let side = usize::from(player_slot != screen_player(cx));
 		screen_mut(cx, id).city_row_count[side] = total;
 	}
 }

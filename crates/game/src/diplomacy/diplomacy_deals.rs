@@ -61,46 +61,46 @@ fn at(i: i32) -> usize {
 	i as usize
 }
 
-fn screen_sees(cx: &Cx<'_>, q: i32) -> bool {
+fn screen_sees(cx: &Cx<'_>, player: i32) -> bool {
 	let s = &cx.gs.players[at(cx.ui.screen_player())];
-	(s.embassy[at(q)] != 0 && s.at_war[at(q)] == 0) || s.spy[at(q)] != 0
+	(s.embassy[at(player)] != 0 && s.at_war[at(player)] == 0) || s.spy[at(player)] != 0
 }
 
 /// A player's resource trades. A player in the game has them wherever the
 /// scenario has resources (Leader::allocate_arrays), which is when a
 /// resource's trades are read.
-fn trades_of(gs: &GameState, q: i32) -> &[u8] {
-	gs.players[at(q)]
+fn trades_of(gs: &GameState, player: i32) -> &[u8] {
+	gs.players[at(player)]
 		.resource_trades
 		.as_deref()
 		.expect("a player's trades of the resources")
 }
 
-fn trades_of_mut(gs: &mut GameState, q: i32) -> &mut [u8] {
-	gs.players[at(q)]
+fn trades_of_mut(gs: &mut GameState, player: i32) -> &mut [u8] {
+	gs.players[at(player)]
 		.resource_trades
 		.as_deref_mut()
 		.expect("a player's trades of the resources")
 }
 
-fn spare_of(gs: &GameState, q: i32) -> &[u8] {
-	gs.players[at(q)]
+fn spare_of(gs: &GameState, player: i32) -> &[u8] {
+	gs.players[at(player)]
 		.spare_resources
 		.as_deref()
 		.expect("a player's spare resources")
 }
 
-fn spare_of_mut(gs: &mut GameState, q: i32) -> &mut [u8] {
-	gs.players[at(q)]
+fn spare_of_mut(gs: &mut GameState, player: i32) -> &mut [u8] {
+	gs.players[at(player)]
 		.spare_resources
 		.as_deref_mut()
 		.expect("a player's spare resources")
 }
 
-fn trade_at(good: i32, q: i32) -> u32 {
+fn trade_at(good: i32, player: i32) -> u32 {
 	(good as u32)
 		.wrapping_mul(MAX_PLAYERS)
-		.wrapping_add(q as u32)
+		.wrapping_add(player as u32)
 		.wrapping_mul(TRADE_BY_PLAYER)
 }
 
@@ -114,14 +114,14 @@ fn take_back_acceptance(cx: &mut Cx<'_>, other: i32) {
 	cx.gs.players[at(other)].hotseat_accepted[at(screen)] = 0;
 }
 
-/// Its bytes of a resource's trade with q: [0] a trade with q (with itself,
+/// Its bytes of a resource's trade with `other`: [0] a trade with `other` (with itself,
 /// its own use), [1] that it is the one that receives it.
-fn receives(p: &Leader, good: i32, q: i32) -> bool {
-	let trades = p
+fn receives(leader: &Leader, good: i32, other: i32) -> bool {
+	let trades = leader
 		.resource_trades
 		.as_deref()
 		.expect("a player's trades of the resources");
-	let at_byte = trade_at(good, q);
+	let at_byte = trade_at(good, other);
 	byte(trades, at_byte) != 0 && byte(trades, at_byte.wrapping_add(1)) != 0
 }
 
@@ -129,8 +129,8 @@ fn text_param(cx: &mut Cx<'_>, index: u32, text: &[u8]) {
 	text_param_string(cx.es, index, text, -1, -1);
 }
 
-fn formal_name(cx: &mut Cx<'_>, p: i32) -> Vec<u8> {
-	Leader::civ_formal_name(cx, p)
+fn formal_name(cx: &mut Cx<'_>, player: i32) -> Vec<u8> {
+	Leader::civ_formal_name(cx, player)
 }
 
 /// The popup's text of `key`, in a network game with its flag, and its
@@ -146,22 +146,22 @@ fn show_popup(cx: &mut Cx<'_>, popup: &mut Popup, key: &[u8]) {
 }
 
 /// The node after n in its list, none after none.
-fn next_of(list: &OfferList, n: Option<OfferNodeRef>) -> Option<OfferNodeRef> {
-	n.and_then(|n| list.nodes[n].next)
+fn next_of(list: &OfferList, node: Option<OfferNodeRef>) -> Option<OfferNodeRef> {
+	node.and_then(|n| list.nodes[n].next)
 }
 
-/// The nodes of a list from `n` on.
+/// The nodes of a list from `node` on.
 fn nodes_from(
 	list: &OfferList,
-	n: Option<OfferNodeRef>,
+	node: Option<OfferNodeRef>,
 ) -> impl Iterator<Item = OfferNodeRef> + '_ {
-	std::iter::successors(n, |&n| list.nodes[n].next)
+	std::iter::successors(node, |&n| list.nodes[n].next)
 }
 
 /// The node `k` after n, or none where the list ends before it; n itself
 /// for a `k` below 1.
-fn skip(list: &OfferList, n: Option<OfferNodeRef>, k: i32) -> Option<OfferNodeRef> {
-	nodes_from(list, n).nth(k.max(0) as usize)
+fn skip(list: &OfferList, node: Option<OfferNodeRef>, k: i32) -> Option<OfferNodeRef> {
+	nodes_from(list, node).nth(k.max(0) as usize)
 }
 
 fn deals(gs: &GameState, owner: i32, other: i32) -> &OfferList {
@@ -179,10 +179,10 @@ fn items_of(list: &OfferList, n: OfferNodeRef) -> Option<crate::player::OfferRec
 
 impl OfferNode {
 	/// A node of the item, linked to none.
-	pub fn new_item(a: i32, b: i32, item: i32) -> Self {
+	pub fn new_item(kind: i32, sub: i32, amount: i32) -> Self {
 		OfferNode {
 			vtable: OFFER_NODE_VTABLE,
-			item: [a, b, item],
+			item: [kind, sub, amount],
 			next: None,
 			prev: None,
 		}
@@ -220,8 +220,8 @@ impl OfferList {
 	}
 
 	/// A node of the item at its end.
-	pub fn insert_at_end(&mut self, a: i32, b: i32, item: i32) {
-		let n = self.nodes.insert(OfferNode::new_item(a, b, item));
+	pub fn insert_at_end(&mut self, kind: i32, sub: i32, amount: i32) {
+		let n = self.nodes.insert(OfferNode::new_item(kind, sub, amount));
 		if let Some(tail) = self.tail {
 			self.nodes[tail].next = Some(n);
 			self.nodes[n].prev = self.tail;
@@ -233,8 +233,8 @@ impl OfferList {
 	}
 
 	/// A node of the item at its start.
-	pub fn insert_at_beginning(&mut self, a: i32, b: i32, item: i32) {
-		let n = self.nodes.insert(OfferNode::new_item(a, b, item));
+	pub fn insert_at_beginning(&mut self, kind: i32, sub: i32, amount: i32) {
+		let n = self.nodes.insert(OfferNode::new_item(kind, sub, amount));
 		if let Some(head) = self.head {
 			self.nodes[head].prev = Some(n);
 			self.nodes[n].next = self.head;
@@ -255,8 +255,8 @@ impl OfferList {
 	}
 
 	/// A node taken out and deleted: the node after it.
-	pub fn delete(&mut self, n: OfferNodeRef) -> Option<OfferNodeRef> {
-		let (prev, next) = (self.nodes[n].prev, self.nodes[n].next);
+	pub fn delete(&mut self, node: OfferNodeRef) -> Option<OfferNodeRef> {
+		let (prev, next) = (self.nodes[node].prev, self.nodes[node].next);
 		match (prev, next) {
 			(Some(prev), Some(next)) => {
 				self.nodes[prev].next = Some(next);
@@ -275,7 +275,7 @@ impl OfferList {
 				self.tail = None;
 			}
 		}
-		OfferNode::delete_with(&mut self.nodes, n, true);
+		OfferNode::delete_with(&mut self.nodes, node, true);
 		self.count -= 1;
 		next
 	}
@@ -294,9 +294,9 @@ fn may_export(
 	if good == -1 {
 		return false;
 	}
-	let t = scenario::resource(gs, good).required_tech;
-	if t != -1 {
-		if t == gs.scenario.tech_count {
+	let resource = scenario::resource(gs, good).required_tech;
+	if resource != -1 {
+		if resource == gs.scenario.tech_count {
 			return false;
 		}
 		let techs = gs
@@ -304,17 +304,17 @@ fn may_export(
 			.players_with_tech
 			.as_deref()
 			.expect("the game's techs, allocated with it");
-		if techs[t as u32 as usize] as u32 & bit(gs.players[at(other)].id) == 0 {
+		if techs[resource as u32 as usize] as u32 & bit(gs.players[at(other)].id) == 0 {
 			return false;
 		}
 	}
 	if player_in_game(gs, gs.players[at(other)].id) {
-		for q in 1..Leader::COUNT as i32 {
-			if !player_in_game(gs, gs.players[at(q)].id) {
+		for other_player in 1..Leader::COUNT as i32 {
+			if !player_in_game(gs, gs.players[at(other_player)].id) {
 				continue;
 			}
 			let trades = trades_of(gs, other);
-			let at_byte = trade_at(good, q);
+			let at_byte = trade_at(good, other_player);
 			if byte(trades, at_byte) != 0 && byte(trades, at_byte.wrapping_add(1)) != 0 {
 				return false;
 			}
@@ -339,26 +339,26 @@ fn may_export(
 /// Whether a trade route joins its capital to other's, as can_trade_with
 /// reads it.
 fn route_to(gs: &GameState, player: i32, other: i32, route_war: bool) -> bool {
-	let p = &gs.players[at(player)];
+	let leader = &gs.players[at(player)];
 	let them = &gs.players[at(other)];
-	if !player_in_game(gs, them.id) || !player_in_game(gs, p.id) {
+	if !player_in_game(gs, them.id) || !player_in_game(gs, leader.id) {
 		return false;
 	}
-	if other == 0 || p.id == 0 {
+	if other == 0 || leader.id == 0 {
 		return false;
 	}
-	let mine = p.capital;
+	let mine = leader.capital;
 	let theirs = them.capital;
 	if mine == -1 || theirs == -1 {
 		return false;
 	}
-	if p.contact[at(other)] & Leader::HAS_CONTACT == 0 {
+	if leader.contact[at(other)] & Leader::HAS_CONTACT == 0 {
 		return false;
 	}
-	if route_war && p.at_war[at(other)] != 0 {
+	if route_war && leader.at_war[at(other)] != 0 {
 		return false;
 	}
-	if p.embargoes[at(other)] != 0 || them.embargoes[at(p.id)] != 0 {
+	if leader.embargoes[at(other)] != 0 || them.embargoes[at(leader.id)] != 0 {
 		return false;
 	}
 	let a = find_city(gs, mine);
@@ -411,9 +411,9 @@ impl Leader {
 		let id = cx.gs.players[at(player)].id;
 		let on_screen = cx.gs.players[at(to)].id == cx.ui.screen_player();
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let m = &cx.gs.scenario.map;
-			let t = m.tile_unchecked(i);
-			let tile = &cx.gs.tiles[t];
+			let map = &cx.gs.scenario.map;
+			let tile_ref = map.tile_unchecked(i);
+			let tile = &cx.gs.tiles[tile_ref];
 			if territory && i32::from(tile.territory()) != id {
 				continue;
 			}
@@ -421,10 +421,10 @@ impl Leader {
 				continue;
 			}
 			if on_screen {
-				let coords = m.tile_coords(i, "Leader::share_map_with");
+				let coords = map.tile_coords(i, "Leader::share_map_with");
 				Leader::reveal_tile(cx, to, coords.x, coords.y);
 			} else {
-				Leader::reveal_off_screen(cx.gs, to, t);
+				Leader::reveal_off_screen(cx.gs, to, tile_ref);
 			}
 		}
 		cx.ui.redraw_sight();
@@ -525,13 +525,16 @@ impl Leader {
 		popup.release(cx);
 	}
 
-	/// A deal with `other`: its lasting items (diplomacy::is_annual_offer) of `b`,
-	/// what it gives, recorded in its list of deals with other after a header
-	/// of the deal's count of items and end, made where `a` (what it gets) or
-	/// b holds one; and each item of b applied to other. The deal's lists
-	/// are only read; a deal of the same items both ways (a treaty) passes
-	/// one list as both.
-	pub fn accept_offer(cx: &mut Cx<'_>, player: i32, other: i32, a: &OfferList, b: &OfferList) {
+	/// Apply each item in `given` to `other`. If either side offers a lasting
+	/// item, record a header with the expiry turn and the number of lasting
+	/// items in `given`. Treaties pass the same list for both sides.
+	pub fn accept_offer(
+		cx: &mut Cx<'_>,
+		player: i32,
+		other: i32,
+		received: &OfferList,
+		given: &OfferList,
+	) {
 		let id = cx.gs.players[at(player)].id;
 		let record_header = |gs: &mut GameState| {
 			let turn = gs.game.turn;
@@ -543,15 +546,15 @@ impl Leader {
 			let [kind, sub, _] = list.nodes[node].item;
 			is_annual_offer(kind, sub)
 		};
-		let mut header = if nodes_from(a, a.head).any(|node| lasts(a, node)) {
+		let mut header = if nodes_from(received, received.head).any(|node| lasts(received, node)) {
 			record_header(cx.gs)
 		} else {
 			None
 		};
 		let mut recorded = 0;
-		for node in nodes_from(b, b.head) {
-			let [kind, sub, amount] = b.nodes[node].item;
-			if lasts(b, node) {
+		for node in nodes_from(given, given.head) {
+			let [kind, sub, amount] = given.nodes[node].item;
+			if lasts(given, node) {
 				if header.is_none() {
 					header = record_header(cx.gs);
 				}
@@ -584,18 +587,19 @@ impl Leader {
 		count_broken: bool,
 	) {
 		let id = cx.gs.players[at(player)].id;
-		let mut t = deals(cx.gs, other, id).head;
-		let mut m = deals(cx.gs, player, other).head;
-		let Some(mut t_node) = t else {
+		let mut their_header = deals(cx.gs, other, id).head;
+		let mut our_header = deals(cx.gs, player, other).head;
+		let Some(mut t_node) = their_header else {
 			return;
 		};
-		while let Some(m_node) = m {
+		while let Some(m_node) = our_header {
 			let mine = deals(cx.gs, player, other);
 			let theirs = deals(cx.gs, other, id);
 			let mine_items = mine.nodes[m_node].item[1];
 			let their_items = theirs.nodes[t_node].item[1];
 			let (mut found, mut has_peace) = (false, false);
-			for node in nodes_from(mine, next_of(mine, m)).take(mine_items.max(0) as usize) {
+			for node in nodes_from(mine, next_of(mine, our_header)).take(mine_items.max(0) as usize)
+			{
 				let item = mine.nodes[node].item;
 				found |= item[0] == kind && item[1] == sub;
 				has_peace |= item[0] == ITEM_TREATY && item[1] == PEACE;
@@ -603,8 +607,8 @@ impl Leader {
 			if !found {
 				// Past the header and its items: none for a count whose
 				// successor is not above 0.
-				t = skip(theirs, t, their_items.wrapping_add(1));
-				m = skip(mine, m, mine_items.wrapping_add(1));
+				their_header = skip(theirs, their_header, their_items.wrapping_add(1));
+				our_header = skip(mine, our_header, mine_items.wrapping_add(1));
 			} else if has_peace {
 				Leader::declare_war(cx, player, other, 0);
 				return;
@@ -612,14 +616,14 @@ impl Leader {
 				if count_broken && mine_items > 0 && mine.nodes[m_node].item[2] > cx.gs.game.turn {
 					cx.gs.players[at(other)].relations[at(id)][Leader::DEALS_BROKEN as usize] += 1;
 				}
-				t = deals_mut(cx.gs, other, id).delete(t_node);
-				m = deals_mut(cx.gs, player, other).delete(m_node);
+				their_header = deals_mut(cx.gs, other, id).delete(t_node);
+				our_header = deals_mut(cx.gs, player, other).delete(m_node);
 				// The other's peace, which only an edited save's deal holds
 				// without this one's, starts a war whose end_all_deals ends
 				// the deals between the two: the walk ends with them, where
 				// the original reads and frees the nodes it freed.
 				for _ in 0..their_items {
-					let Some(node) = t else {
+					let Some(node) = their_header else {
 						break;
 					};
 					let Some([a, b, c]) = items_of(deals(cx.gs, other, id), node) else {
@@ -630,10 +634,10 @@ impl Leader {
 					if theirs.nodes.get(node).is_none() {
 						return;
 					}
-					t = theirs.delete(node);
+					their_header = theirs.delete(node);
 				}
 				for _ in 0..mine_items {
-					let Some(node) = m else {
+					let Some(node) = our_header else {
 						break;
 					};
 					let Some([a, b, c]) = items_of(deals(cx.gs, player, other), node) else {
@@ -644,10 +648,10 @@ impl Leader {
 					if mine.nodes.get(node).is_none() {
 						return;
 					}
-					m = mine.delete(node);
+					our_header = mine.delete(node);
 				}
 			}
-			match t {
+			match their_header {
 				Some(node) => t_node = node,
 				None => return,
 			}
@@ -661,31 +665,33 @@ impl Leader {
 
 	/// Includes local supplies as well as imports from active players.
 	pub fn has_resource(gs: &GameState, player: i32, good: i32) -> bool {
-		let p = &gs.players[at(player)];
-		if good == -1 || !player_in_game(gs, p.id) {
+		let leader = &gs.players[at(player)];
+		if good == -1 || !player_in_game(gs, leader.id) {
 			return false;
 		}
 		(1..Leader::COUNT as i32)
-			.any(|q| player_in_game(gs, gs.players[at(q)].id) && receives(p, good, q))
+			.any(|q| player_in_game(gs, gs.players[at(q)].id) && receives(leader, good, q))
 	}
 
 	/// Each foreign supplier contributes one copy, regardless of its surplus.
 	pub fn count_resource_imports(gs: &GameState, player: i32, good: i32) -> i32 {
-		let p = &gs.players[at(player)];
-		if good == -1 || !player_in_game(gs, p.id) {
+		let leader = &gs.players[at(player)];
+		if good == -1 || !player_in_game(gs, leader.id) {
 			return 0;
 		}
 		(1..Leader::COUNT as i32)
 			.filter(|&q| {
-				q != p.id && player_in_game(gs, gs.players[at(q)].id) && receives(p, good, q)
+				q != leader.id
+					&& player_in_game(gs, gs.players[at(q)].id)
+					&& receives(leader, good, q)
 			})
 			.count() as i32
 	}
 
 	/// The first byte records a trade. A clear second byte marks an export.
 	pub fn count_resource_exports(gs: &GameState, player: i32, good: i32) -> i32 {
-		let p = &gs.players[at(player)];
-		if good == -1 || !player_in_game(gs, p.id) {
+		let leader = &gs.players[at(player)];
+		if good == -1 || !player_in_game(gs, leader.id) {
 			return 0;
 		}
 		(1..Leader::COUNT as i32)
@@ -921,9 +927,9 @@ fn apply_item(
 				let them = &mut cx.gs.players[at(other)];
 				let total = them.gold_rest + them.gold_key - amount;
 				(them.gold_key, them.gold_rest) = split_treasury(total);
-				let p = &mut cx.gs.players[at(player)];
-				let total = p.gold_rest + amount + p.gold_key;
-				(p.gold_key, p.gold_rest) = split_treasury(total);
+				let leader = &mut cx.gs.players[at(player)];
+				let total = leader.gold_rest + amount + leader.gold_key;
+				(leader.gold_key, leader.gold_rest) = split_treasury(total);
 			}
 			_ => {}
 		},
@@ -931,10 +937,10 @@ fn apply_item(
 			if cx.gs.players[at(player)].research == sub {
 				cx.gs.players[at(player)].tech_acquired_pending = 1;
 				let noun = Leader::civ_noun(cx, other);
-				let p = &mut cx.gs.players[at(player)];
-				p.copy_tech_source(false, &noun);
-				p.tech_acquired_second_source.data_mut()[0] = 0;
-				p.acquired_tech = sub;
+				let leader = &mut cx.gs.players[at(player)];
+				leader.copy_tech_source(false, &noun);
+				leader.tech_acquired_second_source.data_mut()[0] = 0;
+				leader.acquired_tech = sub;
 			}
 			Leader::tech_achieved(cx, player, sub, false, 1, true);
 		}
@@ -948,13 +954,13 @@ fn apply_item(
 			}
 		}
 		ITEM_UNIT => {
-			let u = find_unit(cx.gs, sub);
+			let unit_ref = find_unit(cx.gs, sub);
 			let capital = find_city(cx.gs, cx.gs.players[at(player)].capital);
-			let (Some(u), Some(capital)) = (u, capital) else {
+			let (Some(unit_ref), Some(capital)) = (unit_ref, capital) else {
 				return;
 			};
 			let (r#type, race, unit_id) = {
-				let unit = &cx.gs.units[u];
+				let unit = &cx.gs.units[unit_ref];
 				(unit.r#type, unit.race, unit.id)
 			};
 			let (x, y) = (cx.gs.cities[capital].x, cx.gs.cities[capital].y);
@@ -973,7 +979,7 @@ fn apply_item(
 			if is_multiplayer(cx.gs) {
 				cx.ui.send_kill_unit(cx.gs, cx.es, unit_id, 0, 0, 0, 0, 0);
 			} else {
-				Unit::kill(cx, u, 0, false, false, false, false, false, false);
+				Unit::kill(cx, unit_ref, 0, false, false, false, false, false, false);
 			}
 		}
 		_ => {}

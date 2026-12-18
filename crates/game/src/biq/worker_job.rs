@@ -63,27 +63,27 @@ impl TerraformImprovement {
 	/// The record reader (reader.rs): the name and the entry as one group,
 	/// the turns and the tech as another, then the resources and the order.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		let _ = r.field_of(&mut self.name) && r.field_of(&mut self.civilopedia_entry);
-		let _ = r.field_of(&mut self.turns) && r.field_of(&mut self.required_tech);
-		r.field_of(&mut self.required_resources);
-		r.field_of(&mut self.order);
-		self.unread = r.left();
-		r.finish();
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		let _ = reader.field_of(&mut self.name) && reader.field_of(&mut self.civilopedia_entry);
+		let _ = reader.field_of(&mut self.turns) && reader.field_of(&mut self.required_tech);
+		reader.field_of(&mut self.required_resources);
+		reader.field_of(&mut self.order);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.name);
-		w.one_field(&self.civilopedia_entry);
-		w.one_field(&self.turns);
-		w.one_field(&self.required_tech);
-		w.one_field(&self.required_resources);
-		w.one_field(&self.order);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.name);
+		writer.one_field(&self.civilopedia_entry);
+		writer.one_field(&self.turns);
+		writer.one_field(&self.required_tech);
+		writer.one_field(&self.required_resources);
+		writer.one_field(&self.order);
+		writer.finish();
 	}
 }
 

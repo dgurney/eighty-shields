@@ -93,8 +93,8 @@ fn human(gs: &GameState, id: i32) -> bool {
 /// The units of a strategy that it has above a quarter of its cities, and
 /// one.
 fn above_quarter(gs: &GameState, player: i32, strategy: usize) -> bool {
-	let p = &gs.players[player as usize];
-	i32::from(p.units_by_strategy[strategy]) > p.city_count / 4 + 1
+	let leader = &gs.players[player as usize];
+	i32::from(leader.units_by_strategy[strategy]) > leader.city_count / 4 + 1
 }
 
 fn draw(gs: &mut GameState, limit: u32) -> bool {
@@ -135,16 +135,16 @@ fn set_asked(meetings: &mut MpMeetings, id: i32, value: u8) {
 /// Whether a unit counts as military in the threat it adds: one with an
 /// attack, a defence, a bombard without ability 3, or else
 /// unit_has_military_ability's.
-fn military(gs: &mut GameState, u: UnitRef) -> bool {
-	if Unit::attack_strength(gs, u) > 0 || Unit::defence_strength(gs, u) > 0 {
+fn military(gs: &mut GameState, unit: UnitRef) -> bool {
+	if Unit::attack_strength(gs, unit) > 0 || Unit::defence_strength(gs, unit) > 0 {
 		return true;
 	}
-	if scenario::unit_type(gs, gs.units[u].r#type).bombard_strength > 0
-		&& !Unit::has_ability(gs, u, UnitPrototype::CRUISE_MISSILE as i32)
+	if scenario::unit_type(gs, gs.units[unit].r#type).bombard_strength > 0
+		&& !Unit::has_ability(gs, unit, UnitPrototype::CRUISE_MISSILE as i32)
 	{
 		return true;
 	}
-	Unit::has_military_ability(gs, u)
+	Unit::has_military_ability(gs, unit)
 }
 
 /// The AI reserves 16 gold per city for upgrades. With interest-bearing
@@ -172,17 +172,17 @@ impl Leader {
 	/// quarter of its cities of them; and its units offered an upgrade (slot
 	/// 0x44), the defensive first.
 	pub fn ai_units_upkeep(cx: &mut Cx<'_>, player: i32) {
-		let pl = player as usize;
+		let player_index = player as usize;
 		let id = id_of(cx.gs, player);
 		if id == 0 {
 			return;
 		}
 		let scan = |gs: &mut GameState,
-		            u: UnitRef,
+		            unit_ref: UnitRef,
 		            by_sight: bool,
 		            at_war_only: bool,
 		            at_peace_only: bool| {
-			let (x, y) = (gs.units[u].x, gs.units[u].y);
+			let (x, y) = (gs.units[unit_ref].x, gs.units[unit_ref].y);
 			let mut found = 0;
 			Leader::ai_check_for_enemy(
 				gs,
@@ -205,12 +205,12 @@ impl Leader {
 		{
 			let mut i = 0;
 			while i <= cx.gs.unit_list.last {
-				let u = find_unit(cx.gs, i);
+				let unit_ref = find_unit(cx.gs, i);
 				i += 1;
-				let Some(u) = u else {
+				let Some(unit_ref) = unit_ref else {
 					continue;
 				};
-				let unit = &cx.gs.units[u];
+				let unit = &cx.gs.units[unit_ref];
 				if unit.owner != id {
 					continue;
 				}
@@ -230,20 +230,20 @@ impl Leader {
 				}
 				let stop = |cx: &mut Cx<'_>| {
 					if is_multiplayer(cx.gs) {
-						let unit_id = cx.gs.units[u].id;
+						let unit_id = cx.gs.units[unit_ref].id;
 						cx.ui
 							.send_change_order(cx.gs, cx.es, unit_id, Unit::NO_ORDERS);
 					} else {
-						Unit::set_orders(cx, u, Unit::NO_ORDERS);
+						Unit::set_orders(cx, unit_ref, Unit::NO_ORDERS);
 					}
 				};
 				if cx.gs.game.preferences & Game::CANCEL_ORDERS_FOR_FRIENDLY != 0
-					&& scan(cx.gs, u, true, false, true)
+					&& scan(cx.gs, unit_ref, true, false, true)
 				{
 					stop(cx);
 				}
 				if cx.gs.game.preferences & Game::CANCEL_ORDERS_FOR_ENEMY != 0
-					&& scan(cx.gs, u, true, true, false)
+					&& scan(cx.gs, unit_ref, true, true, false)
 				{
 					stop(cx);
 				}
@@ -251,12 +251,12 @@ impl Leader {
 		}
 		let mut i = 0;
 		while i <= cx.gs.unit_list.last {
-			let u = find_unit(cx.gs, i);
+			let unit_ref = find_unit(cx.gs, i);
 			i += 1;
-			let Some(u) = u else {
+			let Some(unit_ref) = unit_ref else {
 				continue;
 			};
-			let unit = &cx.gs.units[u];
+			let unit = &cx.gs.units[unit_ref];
 			if unit.owner != id
 				|| (unit.orders != Unit::FORTIFIED && unit.orders != Unit::AIR_SUPERIORITY)
 			{
@@ -266,7 +266,7 @@ impl Leader {
 			if status & Unit::SENTRY_FLAGS == 0
 				|| !scan(
 					cx.gs,
-					u,
+					unit_ref,
 					false,
 					status & Unit::SENTRY_ENEMY_ONLY != 0,
 					false,
@@ -275,10 +275,10 @@ impl Leader {
 			}
 			if is_multiplayer(cx.gs) && human(cx.gs, id) {
 				if is_multiplayer_host(cx.gs) {
-					cx.ui.send_unit_activate(cx.gs, cx.es, u);
+					cx.ui.send_unit_activate(cx.gs, cx.es, unit_ref);
 				}
 			} else {
-				Unit::wake(cx, u);
+				Unit::wake(cx, unit_ref);
 			}
 		}
 		let mut site = false;
@@ -304,11 +304,11 @@ impl Leader {
 				) > 0;
 			}
 		}
-		let p = &mut cx.gs.players[pl];
-		p.flags = if site {
-			p.flags | FLAG_CITY_SITE
+		let leader = &mut cx.gs.players[player_index];
+		leader.flags = if site {
+			leader.flags | FLAG_CITY_SITE
 		} else {
-			p.flags & !FLAG_CITY_SITE
+			leader.flags & !FLAG_CITY_SITE
 		};
 		let chance = draw(cx.gs, LANDMASS_TARGETS_DRAW);
 		Leader::ai_update_strategy(cx.gs, player, chance);
@@ -316,18 +316,18 @@ impl Leader {
 			return;
 		}
 
-		let gold = cx.gs.players[pl].treasury();
+		let gold = cx.gs.players[player_index].treasury();
 		if ((0u32.wrapping_sub(Leader::net_gold_per_turn(cx.gs, player) as u32) as i32) > gold
 			|| (cx.gs.game.turn & 3) == 0)
 			&& Leader::net_gold_per_turn(cx.gs, player) < 0
 			&& {
-				let gov = cx.gs.players[pl].government;
+				let gov = cx.gs.players[player_index].government;
 				Leader::extra_free_units(cx.gs, player, gov) == 0
 			}
-			&& cx.gs.players[pl].research != cx.gs.scenario.tech_count
-			&& cx.gs.players[pl].tax_rate > cx.gs.players[pl].science_rate
+			&& cx.gs.players[player_index].research != cx.gs.scenario.tech_count
+			&& cx.gs.players[player_index].tax_rate > cx.gs.players[player_index].science_rate
 			&& {
-				let research = cx.gs.players[pl].research;
+				let research = cx.gs.players[player_index].research;
 				Leader::tech_turns_left(cx.gs, player, research, false)
 					> cx.gs.scenario.rules.min_research_turns
 			}
@@ -341,29 +341,36 @@ impl Leader {
 			if above_quarter(cx.gs, player, UNITS_OFFENCE) {
 				let mut i = 0;
 				while i <= cx.gs.unit_list.last {
-					let u = find_unit(cx.gs, i);
+					let unit_ref = find_unit(cx.gs, i);
 					i += 1;
-					let Some(u) = u else {
+					let Some(unit_ref) = unit_ref else {
 						continue;
 					};
-					let unit = &cx.gs.units[u];
+					let unit = &cx.gs.units[unit_ref];
 					if unit.owner != id
 						|| scenario::unit_type(cx.gs, unit.r#type).ai_strategies & STRATEGY_OFFENCE
 							== 0
 					{
 						continue;
 					}
-					if Unit::containing_army(cx.gs, u).is_some()
-						|| Unit::has_ability(cx.gs, u, UnitPrototype::INVISIBLE as i32)
-						|| Unit::has_ability(cx.gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
-						|| Unit::has_ability(cx.gs, u, UnitPrototype::DETECTS_INVISIBLE as i32)
-					{
+					if Unit::containing_army(cx.gs, unit_ref).is_some()
+						|| Unit::has_ability(cx.gs, unit_ref, UnitPrototype::INVISIBLE as i32)
+						|| Unit::has_ability(
+							cx.gs,
+							unit_ref,
+							UnitPrototype::HIDDEN_NATIONALITY as i32,
+						)
+						|| Unit::has_ability(
+							cx.gs,
+							unit_ref,
+							UnitPrototype::DETECTS_INVISIBLE as i32,
+						) {
 						continue;
 					}
-					if Unit::upgrade_type(cx.gs, u) != -1 {
+					if Unit::upgrade_type(cx.gs, unit_ref) != -1 {
 						continue;
 					}
-					let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+					let (ux, uy) = (cx.gs.units[unit_ref].x, cx.gs.units[unit_ref].y);
 					let Some(city) = city_at(cx.gs, ux, uy) else {
 						continue;
 					};
@@ -379,10 +386,11 @@ impl Leader {
 					if best == -1 {
 						continue;
 					}
-					let attack = (Unit::attack_strength(cx.gs, u) as u32).wrapping_mul(2) as i32;
+					let attack =
+						(Unit::attack_strength(cx.gs, unit_ref) as u32).wrapping_mul(2) as i32;
 					let mut obsolete = attack < scenario::unit_type(cx.gs, best).attack;
 					if !obsolete && attack == scenario::unit_type(cx.gs, best).attack {
-						let own_type = cx.gs.units[u].r#type;
+						let own_type = cx.gs.units[unit_ref].r#type;
 						let ours = scenario::unit_type(cx.gs, own_type).max_move_points(cx.gs, id);
 						obsolete =
 							ours < scenario::unit_type(cx.gs, best).max_move_points(cx.gs, id);
@@ -390,7 +398,7 @@ impl Leader {
 					if !obsolete {
 						continue;
 					}
-					Unit::disband(cx, u);
+					Unit::disband(cx, unit_ref);
 					if !above_quarter(cx.gs, player, UNITS_OFFENCE) {
 						break;
 					}
@@ -423,12 +431,12 @@ impl Leader {
 				if best != -1 {
 					let mut i = 0;
 					while i <= cx.gs.unit_list.last {
-						let u = find_unit(cx.gs, i);
+						let unit_ref = find_unit(cx.gs, i);
 						i += 1;
-						let Some(u) = u else {
+						let Some(unit_ref) = unit_ref else {
 							continue;
 						};
-						let unit = &cx.gs.units[u];
+						let unit = &cx.gs.units[unit_ref];
 						if unit.owner != id
 							|| scenario::unit_type(cx.gs, unit.r#type).ai_strategies
 								& STRATEGY_NAVAL
@@ -436,12 +444,12 @@ impl Leader {
 						{
 							continue;
 						}
-						if Unit::containing_army(cx.gs, u).is_some() {
+						if Unit::containing_army(cx.gs, unit_ref).is_some() {
 							continue;
 						}
-						if cx.gs.units[u].protected_unit() != -1 {
+						if cx.gs.units[unit_ref].protected_unit() != -1 {
 							let map = &cx.gs.scenario.map;
-							let unit = &cx.gs.units[u];
+							let unit = &cx.gs.units[unit_ref];
 							let index = ((map.width >> 1) as u32)
 								.wrapping_mul(unit.y as u32)
 								.wrapping_add((unit.x as u32 & 0xFFFF) / 2);
@@ -450,20 +458,28 @@ impl Leader {
 								continue;
 							}
 						}
-						if Unit::has_ability(cx.gs, u, UnitPrototype::INVISIBLE as i32)
-							|| Unit::has_ability(cx.gs, u, UnitPrototype::HIDDEN_NATIONALITY as i32)
-							|| Unit::has_ability(cx.gs, u, UnitPrototype::DETECTS_INVISIBLE as i32)
-						{
+						if Unit::has_ability(cx.gs, unit_ref, UnitPrototype::INVISIBLE as i32)
+							|| Unit::has_ability(
+								cx.gs,
+								unit_ref,
+								UnitPrototype::HIDDEN_NATIONALITY as i32,
+							)
+							|| Unit::has_ability(
+								cx.gs,
+								unit_ref,
+								UnitPrototype::DETECTS_INVISIBLE as i32,
+							) {
 							continue;
 						}
-						let b = scenario::unit_type(cx.gs, best);
-						let theirs = (b.attack as u32).wrapping_add(b.defence as u32) as i32;
-						let ours = (Unit::attack_strength(cx.gs, u) as u32)
-							.wrapping_add(Unit::defence_strength(cx.gs, u) as u32);
+						let prototype = scenario::unit_type(cx.gs, best);
+						let theirs =
+							(prototype.attack as u32).wrapping_add(prototype.defence as u32) as i32;
+						let ours = (Unit::attack_strength(cx.gs, unit_ref) as u32)
+							.wrapping_add(Unit::defence_strength(cx.gs, unit_ref) as u32);
 						if ours.wrapping_mul(4) as i32 >= theirs {
 							continue;
 						}
-						Unit::disband(cx, u);
+						Unit::disband(cx, unit_ref);
 						if !above_quarter(cx.gs, player, UNITS_NAVAL) {
 							break;
 						}
@@ -474,24 +490,25 @@ impl Leader {
 		for strategies in [STRATEGY_DEFENCE, STRATEGY_OFFENCE, STRATEGY_THIRD_PASS] {
 			let mut i = 0;
 			while i <= cx.gs.unit_list.last {
-				if let Some(u) = find_unit(cx.gs, i)
-					&& cx.gs.units[u].owner == id
-					&& scenario::unit_type(cx.gs, cx.gs.units[u].r#type).ai_strategies & strategies
+				if let Some(unit_ref) = find_unit(cx.gs, i)
+					&& cx.gs.units[unit_ref].owner == id
+					&& scenario::unit_type(cx.gs, cx.gs.units[unit_ref].r#type).ai_strategies
+						& strategies
 						!= 0
 				{
-					Unit::ai_upgrade(cx, u);
+					Unit::ai_upgrade(cx, unit_ref);
 				}
 				i += 1;
 			}
 		}
 		let mut i = 0;
 		while i <= cx.gs.unit_list.last {
-			if let Some(u) = find_unit(cx.gs, i)
-				&& cx.gs.units[u].owner == id
+			if let Some(unit_ref) = find_unit(cx.gs, i)
+				&& cx.gs.units[unit_ref].owner == id
 			{
 				let needed = upgrade_gold(cx.gs, player);
-				if cx.gs.players[pl].treasury() > needed {
-					Unit::ai_upgrade(cx, u);
+				if cx.gs.players[player_index].treasury() > needed {
+					Unit::ai_upgrade(cx, unit_ref);
 				}
 			}
 			i += 1;
@@ -515,7 +532,7 @@ impl Leader {
 	/// lists, which the AI's offers fill and the person's screen takes, are
 	/// locals of its frame.
 	pub fn ai_diplomacy_upkeep(cx: &mut Cx<'_>, player: i32) {
-		let pl = player as usize;
+		let player_index = player as usize;
 		let mut deal_a = OfferList::new();
 		let mut deal_b = OfferList::new();
 		for deal in [&mut deal_b, &mut deal_a] {
@@ -528,31 +545,31 @@ impl Leader {
 			let mut threat = [0i32; Leader::COUNT as usize];
 			let mut i = 0;
 			while i <= cx.gs.unit_list.last {
-				let u = find_unit(cx.gs, i);
+				let unit = find_unit(cx.gs, i);
 				i += 1;
-				let Some(u) = u else {
+				let Some(unit) = unit else {
 					continue;
 				};
-				if !Unit::is_visible_to(cx.gs, u, id, 0) {
+				if !Unit::is_visible_to(cx.gs, unit, id, 0) {
 					continue;
 				}
-				let owner = owner_seen_by(cx.gs, id, u);
+				let owner = owner_seen_by(cx.gs, id, unit);
 				if !human(cx.gs, id) && !human(cx.gs, cx.gs.players[owner as usize].id) {
 					continue;
 				}
-				let p = &cx.gs.players[pl];
-				if p.at_war[owner as usize] != 0
-					|| p.contact[owner as usize] & Leader::HAS_CONTACT == 0
+				let leader = &cx.gs.players[player_index];
+				if leader.at_war[owner as usize] != 0
+					|| leader.contact[owner as usize] & Leader::HAS_CONTACT == 0
 				{
 					continue;
 				}
-				let (ux, uy) = (cx.gs.units[u].x, cx.gs.units[u].y);
+				let (ux, uy) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 				let tile = |gs: &GameState| gs.scenario.map.tile_at(gs, ux, uy);
 				if u32::from(cx.gs.tiles[tile(cx.gs)].territory()) & 0xFF != id as u32 {
 					continue;
 				}
 				let add = if cx.gs.tiles[tile(cx.gs)].is_water() {
-					if military(cx.gs, u) {
+					if military(cx.gs, unit) {
 						THREAT_WATER_MILITARY
 					} else {
 						THREAT_WATER
@@ -570,12 +587,12 @@ impl Leader {
 						None,
 					);
 					if cx.gs.nearest_city_steps == 1 {
-						if military(cx.gs, u) {
+						if military(cx.gs, unit) {
 							THREAT_NEAR_MILITARY
 						} else {
 							THREAT_NEAR
 						}
-					} else if military(cx.gs, u) {
+					} else if military(cx.gs, unit) {
 						THREAT_FAR_MILITARY
 					} else {
 						THREAT_FAR
@@ -584,50 +601,53 @@ impl Leader {
 				let at = (owner as u32 & 31) as usize;
 				threat[at] = (threat[at] as u32).wrapping_add(add as u32) as i32;
 			}
-			for q in 1..Leader::COUNT as usize {
-				if game::player_in_game(cx.gs, cx.gs.players[q].id) {
-					cx.gs.players[pl].contact[q] &= !CONTACT_INTRUDERS;
+			for other in 1..Leader::COUNT as usize {
+				if game::player_in_game(cx.gs, cx.gs.players[other].id) {
+					cx.gs.players[player_index].contact[other] &= !CONTACT_INTRUDERS;
 				}
 			}
-			for q in 1..Leader::COUNT as usize {
-				if !game::player_in_game(cx.gs, cx.gs.players[q].id)
-					|| cx.gs.players[pl].at_war[q] != 0
+			for other in 1..Leader::COUNT as usize {
+				if !game::player_in_game(cx.gs, cx.gs.players[other].id)
+					|| cx.gs.players[player_index].at_war[other] != 0
 				{
 					continue;
 				}
-				let p = &mut cx.gs.players[pl];
-				let t = threat[q];
+				let leader = &mut cx.gs.players[player_index];
+				let t = threat[other];
 				if t <= 0 {
-					p.intruder_threat[q] /= 2;
+					leader.intruder_threat[other] /= 2;
 					continue;
 				}
-				if p.treaties[q] & Leader::TREATY_PASSAGE == 0 && p.intruder_threat[q] == 0 {
-					p.contact[q] |= CONTACT_NEW;
+				if leader.treaties[other] & Leader::TREATY_PASSAGE == 0
+					&& leader.intruder_threat[other] == 0
+				{
+					leader.contact[other] |= CONTACT_NEW;
 				}
-				p.intruder_threat[q] = (p.intruder_threat[q] as u32).wrapping_add(t as u32) as i32;
-				if p.treaties[q] & Leader::TREATY_PASSAGE == 0 {
-					p.contact[q] |= CONTACT_PRESENT;
-					if p.intruder_threat[q] >= THREAT_LARGE {
-						p.contact[q] |= CONTACT_THREAT;
+				leader.intruder_threat[other] =
+					(leader.intruder_threat[other] as u32).wrapping_add(t as u32) as i32;
+				if leader.treaties[other] & Leader::TREATY_PASSAGE == 0 {
+					leader.contact[other] |= CONTACT_PRESENT;
+					if leader.intruder_threat[other] >= THREAT_LARGE {
+						leader.contact[other] |= CONTACT_THREAT;
 					}
 				}
 			}
-			for q in 1..Leader::COUNT as usize {
-				if !game::player_in_game(cx.gs, cx.gs.players[q].id) || q as i32 == id {
+			for other in 1..Leader::COUNT as usize {
+				if !game::player_in_game(cx.gs, cx.gs.players[other].id) || other as i32 == id {
 					continue;
 				}
 				for k in 0..19 {
-					let r = cx.gs.players[pl].relations[q][k];
+					let r = cx.gs.players[player_index].relations[other][k];
 					if k == Leader::GIFT_VALUE as usize {
 						if r > GIFT_DECAY {
-							cx.gs.players[pl].relations[q][k] = r - GIFT_DECAY;
+							cx.gs.players[player_index].relations[other][k] = r - GIFT_DECAY;
 						}
 					} else if k == Leader::AGGRESSION_NOW as usize {
 						if r > 0 {
-							cx.gs.players[pl].relations[q][k] = 0;
+							cx.gs.players[player_index].relations[other][k] = 0;
 						}
 					} else if r > 0 && draw(cx.gs, RELATION_DRAWS[k]) {
-						cx.gs.players[pl].relations[q][k] = r - 1;
+						cx.gs.players[player_index].relations[other][k] = r - 1;
 					}
 				}
 			}
@@ -647,50 +667,51 @@ impl Leader {
 /// An AI's part of the start of its turn (ai_diplomacy_upkeep's, which makes its
 /// deals' lists).
 fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut OfferList, deal_b: &mut OfferList) {
-	let pl = player as usize;
+	let player_index = player as usize;
 	let id = id_of(cx.gs, player);
 	// A stronger rival on the same landmass can extract larger concessions.
-	for q in 1..Leader::COUNT as usize {
-		if !game::player_in_game(cx.gs, cx.gs.players[q].id)
-			|| cx.gs.players[pl].contact[q] & Leader::HAS_CONTACT == 0
+	for other in 1..Leader::COUNT as usize {
+		if !game::player_in_game(cx.gs, cx.gs.players[other].id)
+			|| cx.gs.players[player_index].contact[other] & Leader::HAS_CONTACT == 0
 		{
 			continue;
 		}
-		let their_rank = cx.gs.players[q].power_rank;
-		let halves = cx.gs.players[pl].power_rank > their_rank
-			|| !Leader::shares_landmass(cx.gs, player, q as i32)
-			|| cx.gs.players[pl].relations[q][Leader::AGGRESSION as usize]
-				< cx.gs.players[q].relations[id as usize][Leader::AGGRESSION as usize];
-		let budget = cx.gs.players[pl].demand_budget[q];
+		let their_rank = cx.gs.players[other].power_rank;
+		let halves = cx.gs.players[player_index].power_rank > their_rank
+			|| !Leader::shares_landmass(cx.gs, player, other as i32)
+			|| cx.gs.players[player_index].relations[other][Leader::AGGRESSION as usize]
+				< cx.gs.players[other].relations[id as usize][Leader::AGGRESSION as usize];
+		let budget = cx.gs.players[player_index].demand_budget[other];
 		if halves {
-			cx.gs.players[pl].demand_budget[q] = budget / 2;
+			cx.gs.players[player_index].demand_budget[other] = budget / 2;
 		} else if budget
-			< (cx.gs.players[q].city_count as u32).wrapping_mul(DEMAND_BUDGET_PER_CITY as u32)
+			< (cx.gs.players[other].city_count as u32).wrapping_mul(DEMAND_BUDGET_PER_CITY as u32)
 				as i32
 		{
 			let step = checked_div(
-				RANK_TOP - cx.gs.players[pl].power_rank,
+				RANK_TOP - cx.gs.players[player_index].power_rank,
 				RANK_TOP + 1 - their_rank,
 				"Leader::ai_diplomacy_upkeep",
 			);
-			cx.gs.players[pl].demand_budget[q] = (step as u32).wrapping_add(budget as u32) as i32;
+			cx.gs.players[player_index].demand_budget[other] =
+				(step as u32).wrapping_add(budget as u32) as i32;
 		}
-		let p = &mut cx.gs.players[pl];
-		if p.contact_cooldown[q] > 0 {
-			p.contact_cooldown[q] -= 1;
+		let leader = &mut cx.gs.players[player_index];
+		if leader.contact_cooldown[other] > 0 {
+			leader.contact_cooldown[other] -= 1;
 		}
-		if p.war_peace_cooldown[q] > 0 {
-			p.war_peace_cooldown[q] -= 1;
+		if leader.war_peace_cooldown[other] > 0 {
+			leader.war_peace_cooldown[other] -= 1;
 		}
 	}
 	// First meetings take precedence over threats and warnings. Network and
 	// hotseat games defer meetings involving a human to the appropriate turn.
 	let mut acted = 0u32;
-	for q in 1..Leader::COUNT as i32 {
-		if !game::player_in_game(cx.gs, cx.gs.players[q as usize].id) {
+	for other in 1..Leader::COUNT as i32 {
+		if !game::player_in_game(cx.gs, cx.gs.players[other as usize].id) {
 			continue;
 		}
-		let contact = cx.gs.players[pl].contact[q as usize];
+		let contact = cx.gs.players[player_index].contact[other as usize];
 		let kind = if contact & Leader::FIRST_MEETING_PENDING != 0 {
 			MEETING_FIRST_CONTACT
 		} else if contact & CONTACT_THREAT != 0 {
@@ -700,43 +721,45 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut OfferList, deal_b: &
 		} else {
 			continue;
 		};
-		let person = human(cx.gs, cx.gs.players[q as usize].id) || human(cx.gs, id);
+		let person = human(cx.gs, cx.gs.players[other as usize].id) || human(cx.gs, id);
 		if is_multiplayer(cx.gs) && person {
 			let screen = cx.ui.screen_player();
-			if (q == screen || id == screen) && !human(cx.gs, cx.gs.players[id as usize].id) {
+			if (other == screen || id == screen) && !human(cx.gs, cx.gs.players[id as usize].id) {
 				let meetings = &mut cx.gs.mp_peer.meetings;
 				set_asked(meetings, id, 1);
 				meetings.kinds[id as usize] = kind;
 			}
 			if kind == MEETING_FIRST_CONTACT {
-				cx.gs.players[pl].contact_cooldown[q as usize] = CONTACT_WAIT;
+				cx.gs.players[player_index].contact_cooldown[other as usize] = CONTACT_WAIT;
 			}
 			continue;
 		}
 		if cx.gs.game.is_offline_mp != 0 && person {
-			Leader::queue_hotseat_contact(cx.gs, q, id, kind);
+			Leader::queue_hotseat_contact(cx.gs, other, id, kind);
 			if kind == MEETING_FIRST_CONTACT {
-				cx.gs.players[pl].contact_cooldown[q as usize] = CONTACT_WAIT;
+				cx.gs.players[player_index].contact_cooldown[other as usize] = CONTACT_WAIT;
 			}
 			continue;
 		}
 		if kind == MEETING_FIRST_CONTACT {
-			Leader::ai_first_contact(cx, player, q, true);
+			Leader::ai_first_contact(cx, player, other, true);
 		} else if kind == MEETING_THREAT {
-			Leader::ai_border_war(cx, player, q);
+			Leader::ai_border_war(cx, player, other);
 		} else {
-			Leader::ai_border_warning(cx, player, q);
+			Leader::ai_border_warning(cx, player, other);
 		}
-		acted |= bit(q);
+		acted |= bit(other);
 	}
 	choose_war(cx.gs, player);
-	for q in 1..Leader::COUNT as i32 {
-		let q_id = cx.gs.players[q as usize].id;
-		if q == id || !game::player_in_game(cx.gs, q_id) || human(cx.gs, q_id) {
+	for other in 1..Leader::COUNT as i32 {
+		let q_id = cx.gs.players[other as usize].id;
+		if other == id || !game::player_in_game(cx.gs, q_id) || human(cx.gs, q_id) {
 			continue;
 		}
-		if cx.gs.players[pl].contact[q as usize] & Leader::HAS_CONTACT != 0 && draw(cx.gs, 4) {
-			Leader::ai_make_diplomatic_deals_with_ai(cx, player, q);
+		if cx.gs.players[player_index].contact[other as usize] & Leader::HAS_CONTACT != 0
+			&& draw(cx.gs, 4)
+		{
+			Leader::ai_make_diplomatic_deals_with_ai(cx, player, other);
 		}
 	}
 	if !draw(cx.gs, 8) {
@@ -745,60 +768,64 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut OfferList, deal_b: &
 
 	// The meetings with the people it has contact with.
 	let mut amount = 0;
-	for q in 1..Leader::COUNT as i32 {
-		let q_id = cx.gs.players[q as usize].id;
-		if q == id
+	for other in 1..Leader::COUNT as i32 {
+		let q_id = cx.gs.players[other as usize].id;
+		if other == id
 			|| !game::player_in_game(cx.gs, q_id)
 			|| !human(cx.gs, q_id)
-			|| cx.gs.players[pl].contact[q as usize] & Leader::HAS_CONTACT == 0
+			|| cx.gs.players[player_index].contact[other as usize] & Leader::HAS_CONTACT == 0
 		{
 			continue;
 		}
-		if !is_multiplayer(cx.gs) && cx.gs.players[pl].contact_cooldown[q as usize] > 0 {
+		if !is_multiplayer(cx.gs)
+			&& cx.gs.players[player_index].contact_cooldown[other as usize] > 0
+		{
 			continue;
 		}
-		if acted & bit(q) != 0 || !Leader::ai_is_willing_to_talk(cx.gs, player, q) {
+		if acted & bit(other) != 0 || !Leader::ai_is_willing_to_talk(cx.gs, player, other) {
 			continue;
 		}
 		let not_multiplayer = |gs: &GameState| u32::from(!is_multiplayer(gs));
-		if cx.gs.players[pl].at_war[q as usize] != 0 {
+		if cx.gs.players[player_index].at_war[other as usize] != 0 {
 			let insist = not_multiplayer(cx.gs) != 0;
-			if Leader::ai_create_peace_treaty_offer(cx.gs, player, deal_b, deal_a, q, insist) {
-				offer(cx, player, q, deal_a, deal_b, OFFER_PEACE, 0, 0);
+			if Leader::ai_create_peace_treaty_offer(cx.gs, player, deal_b, deal_a, other, insist) {
+				offer(cx, player, other, deal_a, deal_b, OFFER_PEACE, 0, 0);
 			}
 			continue;
 		}
-		if Leader::ai_create_tribute_demand(cx.gs, player, deal_b, deal_a, q) {
-			let their_rank = cx.gs.players[q as usize].power_rank;
-			let own_rank = cx.gs.players[pl].power_rank;
+		if Leader::ai_create_tribute_demand(cx.gs, player, deal_b, deal_a, other) {
+			let their_rank = cx.gs.players[other as usize].power_rank;
+			let own_rank = cx.gs.players[player_index].power_rank;
 			if RANK_TOP - own_rank <= ((RANK_TOP - their_rank) as u32).wrapping_mul(2) as i32
 				&& draw(cx.gs, (RANK_TOP - own_rank) as u32)
-				&& cx.gs.players[pl].relations[q as usize][Leader::AGGRESSION as usize]
-					<= cx.gs.players[q as usize].relations[id as usize][Leader::AGGRESSION as usize]
+				&& cx.gs.players[player_index].relations[other as usize]
+					[Leader::AGGRESSION as usize]
+					<= cx.gs.players[other as usize].relations[id as usize]
+						[Leader::AGGRESSION as usize]
 			{
 				let mood = |gs: &mut GameState| {
-					0u32.wrapping_sub(Leader::ai_anger_at(gs, player, q, false) as u32) as i32
+					0u32.wrapping_sub(Leader::ai_anger_at(gs, player, other, false) as u32) as i32
 				};
 				let limit = if mood(cx.gs) < 1 { 1 } else { mood(cx.gs) };
 				if draw(cx.gs, limit as u32) {
-					let race = cx.gs.players[pl].race;
+					let race = cx.gs.players[player_index].race;
 					let aggression = scenario::civilization(cx.gs, race).aggression_level(cx.gs);
 					if draw(cx.gs, (2 - aggression) as u32) {
-						offer(cx, player, q, deal_a, deal_b, OFFER_TRIBUTE, 0, 1);
+						offer(cx, player, other, deal_a, deal_b, OFFER_TRIBUTE, 0, 1);
 						continue;
 					}
 				}
 			}
 		}
-		if !draw(cx.gs, 2) && Leader::ai_make_deals_with_human(cx, player, q, 0) {
+		if !draw(cx.gs, 2) && Leader::ai_make_deals_with_human(cx, player, other, 0) {
 			continue;
 		}
 		let crt_rand = |cx: &mut Cx<'_>| cx.es.rand.rand() as i32;
 		let flag = not_multiplayer(cx.gs);
-		if Leader::ai_create_mutual_protection_offer(cx.gs, player, deal_b, deal_a, q, flag, 1)
+		if Leader::ai_create_mutual_protection_offer(cx.gs, player, deal_b, deal_a, other, flag, 1)
 			&& (crt_rand(cx) % 3) as i16 == 0
 		{
-			offer(cx, player, q, deal_a, deal_b, OFFER_PACT, 0, 0);
+			offer(cx, player, other, deal_a, deal_b, OFFER_PACT, 0, 0);
 			continue;
 		}
 		let flag = not_multiplayer(cx.gs);
@@ -807,7 +834,7 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut OfferList, deal_b: &
 			player,
 			deal_b,
 			deal_a,
-			q,
+			other,
 			flag,
 			1,
 			&mut amount,
@@ -816,7 +843,7 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut OfferList, deal_b: &
 			offer(
 				cx,
 				player,
-				q,
+				other,
 				deal_a,
 				deal_b,
 				OFFER_ALLIANCE,
@@ -831,7 +858,7 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut OfferList, deal_b: &
 			player,
 			deal_b,
 			deal_a,
-			q,
+			other,
 			flag,
 			1,
 			&mut amount,
@@ -840,7 +867,7 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut OfferList, deal_b: &
 			offer(
 				cx,
 				player,
-				q,
+				other,
 				deal_a,
 				deal_b,
 				OFFER_EMBARGO,
@@ -857,15 +884,15 @@ fn ai_begin_turn(cx: &mut Cx<'_>, player: i32, deal_a: &mut OfferList, deal_b: &
 /// cities, under a government of war weariness, with few offensive or
 /// defensive units, or without the gold for upgrades.
 fn choose_war(gs: &mut GameState, player: i32) {
-	let pl = player as usize;
+	let player_index = player as usize;
 	let id = id_of(gs, player);
-	if !draw(gs, (RANK_TOP - gs.players[pl].power_rank) as u32) {
+	if !draw(gs, (RANK_TOP - gs.players[player_index].power_rank) as u32) {
 		return;
 	}
 	if gs.game.difficulty <= 0 && !draw(gs, 0x20) {
 		return;
 	}
-	let race = gs.players[pl].race;
+	let race = gs.players[player_index].race;
 	let aggression = scenario::civilization(gs, race).aggression_level(gs);
 	if !draw(gs, (12 - aggression * 2) as u32) {
 		return;
@@ -873,18 +900,22 @@ fn choose_war(gs: &mut GameState, player: i32) {
 	if Leader::num_civs_at_war_with(gs, player, WARS_WITH_PLOTTED) != 0 && !draw(gs, 0x10) {
 		return;
 	}
-	if gs.players[pl].government == gs.scenario.transition_government && !draw(gs, 8) {
+	if gs.players[player_index].government == gs.scenario.transition_government && !draw(gs, 8) {
 		return;
 	}
-	let Some(capital) = find_city(gs, gs.players[pl].capital) else {
+	let Some(capital) = find_city(gs, gs.players[player_index].capital) else {
 		return;
 	};
-	let c = &gs.cities[capital];
+	let city = &gs.cities[capital];
 	let home = i32::from(
-		gs.tiles[gs.scenario.map.tile_at(gs, i32::from(c.x), i32::from(c.y))].continent(),
+		gs.tiles[gs
+			.scenario
+			.map
+			.tile_at(gs, i32::from(city.x), i32::from(city.y))]
+		.continent(),
 	);
 	let optimal = Leader::optimal_city_count(gs, player);
-	if gs.players[pl].city_count < (optimal as u32).wrapping_mul(2) as i32 {
+	if gs.players[player_index].city_count < (optimal as u32).wrapping_mul(2) as i32 {
 		for i in 0..i32::from(gs.scenario.map.tile_count) {
 			let half = gs.scenario.map.width >> 1;
 			if half == 0 {
@@ -907,14 +938,14 @@ fn choose_war(gs: &mut GameState, player: i32) {
 			break;
 		}
 	}
-	let government = gs.players[pl].government;
+	let government = gs.players[player_index].government;
 	if scenario::government(gs, government).war_weariness != 0 && !draw(gs, 2) {
 		return;
 	}
-	let p = &gs.players[pl];
-	let cities = p.city_count;
-	let offence = i32::from(p.units_by_strategy[UNITS_OFFENCE]);
-	let defence = i32::from(p.units_by_strategy[1]);
+	let leader = &gs.players[player_index];
+	let cities = leader.city_count;
+	let offence = i32::from(leader.units_by_strategy[UNITS_OFFENCE]);
+	let defence = i32::from(leader.units_by_strategy[1]);
 	if (offence < cities / 2 || defence < cities) && !draw(gs, 2) {
 		return;
 	}
@@ -925,7 +956,7 @@ fn choose_war(gs: &mut GameState, player: i32) {
 		return;
 	}
 	let needed = upgrade_gold(gs, player);
-	if gs.players[pl].treasury() <= needed && !draw(gs, 2) {
+	if gs.players[player_index].treasury() <= needed && !draw(gs, 2) {
 		return;
 	}
 	Leader::ai_declare_war(gs, player);
@@ -938,7 +969,7 @@ fn choose_war(gs: &mut GameState, player: i32) {
 fn offer(
 	cx: &mut Cx<'_>,
 	player: i32,
-	q: i32,
+	other: i32,
 	deal_a: &mut OfferList,
 	deal_b: &mut OfferList,
 	kind: u32,
@@ -946,8 +977,8 @@ fn offer(
 	flag: u32,
 ) {
 	let id = id_of(cx.gs, player);
-	if human(cx.gs, cx.gs.players[q as usize].id) && cx.gs.game.is_offline_mp != 0 {
-		cx.gs.players[q as usize].queue_hotseat_ai_diplomacy(
+	if human(cx.gs, cx.gs.players[other as usize].id) && cx.gs.game.is_offline_mp != 0 {
+		cx.gs.players[other as usize].queue_hotseat_ai_diplomacy(
 			kind as i32,
 			sub as i32,
 			id,
@@ -957,7 +988,7 @@ fn offer(
 			deal_a,
 			deal_b,
 		);
-	} else if q == cx.ui.screen_player() {
+	} else if other == cx.ui.screen_player() {
 		if is_multiplayer(cx.gs) {
 			let pending = &mut cx.gs.mp_peer.pending_deal;
 			if pending.open == 0 {
@@ -997,5 +1028,5 @@ fn offer(
 			);
 		}
 	}
-	cx.gs.players[player as usize].contact_cooldown[q as usize] = CONTACT_WAIT;
+	cx.gs.players[player as usize].contact_cooldown[other as usize] = CONTACT_WAIT;
 }

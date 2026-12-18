@@ -38,25 +38,31 @@ const BLOCKS: [SavedRange; 4] = [
 ];
 
 /// The tile's effect removed from the animator, and none.
-fn remove_effect(cx: &mut Cx<'_>, t: TileRef) {
-	if let Some(effect) = cx.gs.tiles[t].effect {
+fn remove_effect(cx: &mut Cx<'_>, tile: TileRef) {
+	if let Some(effect) = cx.gs.tiles[tile].effect {
 		cx.ui.remove_tile_effect(cx.gs, cx.es, effect);
 	}
-	cx.gs.tiles[t].effect = None;
+	cx.gs.tiles[tile].effect = None;
 }
 
 /// The base's reset: its fields, the version and the terrain, its virtual
 /// calls by `c`.
-fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
+fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, tile_ref: TileRef, r#type: i32) {
 	// set_version stores 0 for any value outside 2..4.
-	c.gs().tiles[t].set_version(6);
-	c.gs().tiles[t].rivers = 0;
-	c.clear_flags(t, Tile::FEATURES as i32, RIVER_FEATURES, NOWHERE, NOWHERE);
-	if c.gs().tiles[t].terrain_type() == Tile::FLOOD_PLAIN {
-		set_terrain_in(c, t, Tile::DESERT);
+	c.gs().tiles[tile_ref].set_version(6);
+	c.gs().tiles[tile_ref].rivers = 0;
+	c.clear_flags(
+		tile_ref,
+		Tile::FEATURES as i32,
+		RIVER_FEATURES,
+		NOWHERE,
+		NOWHERE,
+	);
+	if c.gs().tiles[tile_ref].terrain_type() == Tile::FLOOD_PLAIN {
+		set_terrain_in(c, tile_ref, Tile::DESERT);
 	}
 	{
-		let tile = &mut c.gs().tiles[t];
+		let tile = &mut c.gs().tiles[tile_ref];
 		tile.territory = 0;
 		tile.resource = -1;
 		tile.stack_index = -1;
@@ -71,9 +77,9 @@ fn base_reset_in<C: TileCalls + ?Sized>(c: &mut C, t: TileRef, r#type: i32) {
 		tile.ruins = 0;
 		tile.version = Tile::CURRENT_VERSION;
 	}
-	base_change_terrain_in(c, t, r#type);
-	c.gs().tiles[t].set_volcano_state(0);
-	c.gs().tiles[t].shake = 0;
+	base_change_terrain_in(c, tile_ref, r#type);
+	c.gs().tiles[tile_ref].set_volcano_state(0);
+	c.gs().tiles[tile_ref].shake = 0;
 }
 
 impl Tile {
@@ -89,12 +95,12 @@ impl Tile {
 	/// The tile: its base, its DataIO ("TILE") and no effect.
 	pub fn construct(gs: &mut GameState, tile: TileRef) {
 		Tile::construct_base(gs, tile);
-		let t = &mut gs.tiles[tile];
-		construct_dataio(&mut t.io);
-		t.io.vtable = vtable!(TILE_DATAIO_VTABLE);
-		t.vtable = vtable!(TILE_VTABLE);
-		t.effect = None;
-		t.io.fourcc = record_code(STR_TILE, true);
+		let tile_data = &mut gs.tiles[tile];
+		construct_dataio(&mut tile_data.io);
+		tile_data.io.vtable = vtable!(TILE_DATAIO_VTABLE);
+		tile_data.vtable = vtable!(TILE_VTABLE);
+		tile_data.effect = None;
+		tile_data.io.fourcc = record_code(STR_TILE, true);
 	}
 
 	/// The base's fields, the version and the terrain, its calls through the
@@ -110,15 +116,15 @@ impl Tile {
 			return Tile::base_reset(cx, tile, r#type);
 		}
 		{
-			let t = &mut cx.gs.tiles[tile];
-			t.explored = 0;
-			t.visible = [0; 3];
-			t.sight_mask = 0;
-			t.visible_by_recon = 0;
-			t.radar_cover = 0;
-			t.seen_overlays = [0; 32];
-			t.city_area = -1;
-			t.connected_city = [-1; 32];
+			let tile_data = &mut cx.gs.tiles[tile];
+			tile_data.explored = 0;
+			tile_data.visible = [0; 3];
+			tile_data.sight_mask = 0;
+			tile_data.visible_by_recon = 0;
+			tile_data.radar_cover = 0;
+			tile_data.seen_overlays = [0; 32];
+			tile_data.city_area = -1;
+			tile_data.connected_city = [-1; 32];
 		}
 		remove_effect(cx, tile);
 		Tile::base_reset(cx, tile, r#type);
@@ -128,9 +134,9 @@ impl Tile {
 	/// the base's).
 	pub fn destroy(cx: &mut Cx<'_>, tile: TileRef) {
 		remove_effect(cx, tile);
-		let t = &mut cx.gs.tiles[tile];
-		destruct_dataio(&mut t.io);
-		t.vtable = vtable!(TILE_BASE_VTABLE);
+		let tile_data = &mut cx.gs.tiles[tile];
+		destruct_dataio(&mut tile_data.io);
+		tile_data.vtable = vtable!(TILE_BASE_VTABLE);
 	}
 
 	/// Its animated effect of `kind`: the old one removed, a new one made at
@@ -164,27 +170,27 @@ impl Tile {
 		civ3_engine::unit_art::UnitArt::load_effect(cx, AnimationAt::TileEffect(e), kind);
 		let px = (x << 7) / 2;
 		let py = (y << 6) / 2;
-		let a = &mut cx.gs.tile_effect_arena[e].animation;
-		a.status.tile_y = y;
-		a.status.tile_x = x;
-		a.set_current_xy(px, py);
-		a.set_requested_xy(px, py);
-		a.status.required_direction = EFFECT_DIRECTION;
+		let animation = &mut cx.gs.tile_effect_arena[e].animation;
+		animation.status.tile_y = y;
+		animation.status.tile_x = x;
+		animation.set_current_xy(px, py);
+		animation.set_requested_xy(px, py);
+		animation.status.required_direction = EFFECT_DIRECTION;
 		if random_start != 0 {
-			a.status.current_animation = RANDOM_START_KIND;
+			animation.status.current_animation = RANDOM_START_KIND;
 			// An effect whose art did not load has no frames, and ends the
 			// game as the original's divide of none does, where the
 			// original reads its frames through the null art.
-			let frames = a.info.map_or(0, |info| {
+			let frames = animation.info.map_or(0, |info| {
 				cx.es.unit_type_arts[info].anim_length(RANDOM_START_KIND)
 			});
 			let r = cx.es.rand.rand() as i32;
 			if frames == 0 {
 				divide_error("Tile::start_effect");
 			}
-			let a = &mut cx.gs.tile_effect_arena[e].animation;
-			a.frame = r % frames;
-			a.status.set_required_animation(0);
+			let animation = &mut cx.gs.tile_effect_arena[e].animation;
+			animation.frame = r % frames;
+			animation.status.set_required_animation(0);
 		}
 		let Some(mut last) = cx.gs.tile_effects else {
 			cx.gs.tile_effects = Some(e);
@@ -234,18 +240,18 @@ impl Tile {
 pub fn tile_record_size(gs: &mut GameState, tile: TileRef) -> u32 {
 	let mut total = 0u32;
 	for range in &BLOCKS {
-		let t = &mut gs.tiles[tile];
-		set_block_at(&mut t.io, place_of(tile), range);
-		total = total.wrapping_add(t.io.block_record_size());
+		let tile_data = &mut gs.tiles[tile];
+		set_block_at(&mut tile_data.io, place_of(tile), range);
+		total = total.wrapping_add(tile_data.io.block_record_size());
 	}
 	total
 }
 
 fn read_tile_record(gs: &mut GameState, tile: TileRef, range: &SavedRange, bytes: &[u8]) -> u32 {
-	let t = &mut gs.tiles[tile];
-	let mut io = t.io;
-	let n = read_record_at(&mut io, place_of(tile), &mut *t, range, bytes);
-	t.io = io;
+	let tile_data = &mut gs.tiles[tile];
+	let mut io = tile_data.io;
+	let n = read_record_at(&mut io, place_of(tile), &mut *tile_data, range, bytes);
+	tile_data.io = io;
 	n
 }
 
@@ -312,16 +318,16 @@ pub fn tile_read(cx: &mut Cx<'_>, tile: TileRef, bytes: &[u8]) -> u32 {
 pub fn tile_write(gs: &mut GameState, tile: TileRef, bytes: &mut [u8]) -> u32 {
 	let mut written = 0u32;
 	for range in &BLOCKS {
-		let t = &mut gs.tiles[tile];
-		let mut io = t.io;
+		let tile_data = &mut gs.tiles[tile];
+		let mut io = tile_data.io;
 		let n = write_record_at(
 			&mut io,
 			place_of(tile),
-			&*t,
+			&*tile_data,
 			range,
 			&mut bytes[written as usize..],
 		);
-		t.io = io;
+		tile_data.io = io;
 		if n == 0 {
 			return written;
 		}

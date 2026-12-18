@@ -660,15 +660,15 @@ impl Editor {
 		})
 		.detach();
 	}
-	fn act(&mut self, a: Action, cx: &mut Context<Self>) {
-		if !self.enabled(a) {
+	fn act(&mut self, action: Action, cx: &mut Context<Self>) {
+		if !self.enabled(action) {
 			return;
 		}
 		self.submenu_close = None;
 		self.inputs.menu = None;
 		let popup = self.popup.take();
-		if matches!(a, Action::Help | Action::About) {
-			self.show_help(popup, matches!(a, Action::About));
+		if matches!(action, Action::Help | Action::About) {
+			self.show_help(popup, matches!(action, Action::About));
 			cx.notify();
 			return;
 		}
@@ -687,7 +687,7 @@ impl Editor {
 			};
 			self.popup = Some(dialog);
 			let intent = self.pending.take().unwrap();
-			match a {
+			match action {
 				Action::ApplyEdits => self.act(apply, cx),
 				Action::DiscardEdits => self.act(Action::Dismiss, cx),
 				_ => {
@@ -700,7 +700,7 @@ impl Editor {
 			}
 			return;
 		}
-		match a {
+		match action {
 			Action::ApplyEdits | Action::DiscardEdits => unreachable!(),
 			Action::Find => self.find_on_map(None),
 			Action::GoToResult => self.go_to_result(cx),
@@ -721,14 +721,14 @@ impl Editor {
 				self.form = None;
 			}
 			Action::Open | Action::Installed | Action::Import | Action::Save | Action::SaveAs => {
-				self.file_command(a, cx)
+				self.file_command(action, cx)
 			}
 			Action::SelectImport(_)
 			| Action::MatchPositions
 			| Action::ImportAll(_)
 			| Action::ConfirmImport(_)
 			| Action::BackToImport
-			| Action::ApplyImport => self.import_command(a),
+			| Action::ApplyImport => self.import_command(action),
 			Action::Change(c) => self.change_dialog(c),
 			Action::ApplyChange(c) => self.apply_change(c),
 			Action::Settings(topic) => self.edit_settings(topic),
@@ -758,7 +758,7 @@ impl Editor {
 				let before = view.document.data().clone();
 				let dimensions = |v: &ScenarioView| v.world.as_ref().map(|m| (m.width, m.height));
 				let size = dimensions(view);
-				if let Err(error) = view.history(&self.root, matches!(a, Action::Redo)) {
+				if let Err(error) = view.history(&self.root, matches!(action, Action::Redo)) {
 					self.show_error(format!("{error:#}"));
 				} else {
 					self.tools.reconcile(&before, &view.catalog());
@@ -817,7 +817,7 @@ impl Editor {
 			| Action::Toggle(_)
 			| Action::Overview(_)
 			| Action::Options
-			| Action::Option(_) => self.view_command(a),
+			| Action::Option(_) => self.view_command(action),
 			Action::Layers => {
 				self.layers_expanded = Some(!self.show_layers());
 				self.reveal_inspector();
@@ -838,11 +838,11 @@ impl Editor {
 				if let Some(m) = self.view.as_ref().and_then(|v| v.world.as_ref()) {
 					let n = m.cells.len();
 					let curr = self.selected.unwrap_or_default();
-					let next = match a {
+					let next = match action {
 						Action::Locate => self.selected,
 						_ => (1..=n)
 							.map(|d| {
-								if matches!(a, Action::Prev) {
+								if matches!(action, Action::Prev) {
 									(curr + n - d) % n
 								} else {
 									(curr + d) % n
@@ -857,7 +857,7 @@ impl Editor {
 							}),
 					};
 					if let Some(i) = next {
-						if !matches!(a, Action::Locate) {
+						if !matches!(action, Action::Locate) {
 							self.inspector_scroll = Default::default();
 							self.selected = next;
 							self.tools.selection = Selection::Automatic;
@@ -922,10 +922,10 @@ impl Editor {
 			self.act(Action::Close, cx);
 		}
 	}
-	fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-		let key = e.keystroke.key.as_str();
-		let mods = e.keystroke.modifiers;
-		if self.popup == Some(Popup::Picking) || e.prefer_character_input {
+	fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+		let key = event.keystroke.key.as_str();
+		let mods = event.keystroke.modifiers;
+		if self.popup == Some(Popup::Picking) || event.prefer_character_input {
 			return;
 		}
 		// macOS can pass the menu focus shortcut through when it is disabled in System Settings.
@@ -956,10 +956,10 @@ impl Editor {
 			return;
 		}
 		if self.inputs.menu.is_some() {
-			self.text_menu_key(e, window, cx);
+			self.text_menu_key(event, window, cx);
 			return;
 		}
-		if self.type_filter(e, window, cx) {
+		if self.type_filter(event, window, cx) {
 			return;
 		}
 		if (key == "menu" || key == "f10" && mods.shift)
@@ -974,27 +974,27 @@ impl Editor {
 			return;
 		}
 		if self.popup == Some(Popup::Find) {
-			self.find_key(e, window, cx);
+			self.find_key(event, window, cx);
 			return;
 		}
 		if self.popup == Some(Popup::Assets) {
-			self.assets_key(e, window, cx);
+			self.assets_key(event, window, cx);
 			return;
 		}
 		if self.popup == Some(Popup::Help) {
-			self.help_key(e, window, cx);
+			self.help_key(event, window, cx);
 			return;
 		}
 		if self.popup == Some(Popup::Book) {
-			self.book_key(e, window, cx);
+			self.book_key(event, window, cx);
 			return;
 		}
 		if self.popup == Some(Popup::Import) {
-			self.import_key(e, cx);
+			self.import_key(event, cx);
 			return;
 		}
 		if let Some(Popup::Properties(id)) = self.popup {
-			self.city_key(id, e, window, cx);
+			self.city_key(id, event, window, cx);
 			return;
 		}
 		if self.popup.is_none()
@@ -1017,10 +1017,10 @@ impl Editor {
 			self.options_key(key, mods.shift, ctrl, cx);
 			return;
 		}
-		if let Some(p) = self.popup
-			&& !matches!(p, Popup::Menu(..))
+		if let Some(popup) = self.popup
+			&& !matches!(popup, Popup::Menu(..))
 		{
-			if p == Popup::Error {
+			if popup == Popup::Error {
 				match key {
 					"enter" | "space" => self.act(Action::Dismiss, cx),
 					"c" if ctrl => {
@@ -1033,7 +1033,7 @@ impl Editor {
 					_ => {}
 				}
 			} else {
-				self.choice_key(key, mods.shift, &self.responses(p), cx);
+				self.choice_key(key, mods.shift, &self.responses(popup), cx);
 			}
 			return;
 		}

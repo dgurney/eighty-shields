@@ -41,10 +41,10 @@ struct Place {
 }
 
 fn place(gs: &GameState) -> Place {
-	let s = &gs.scenario;
+	let scenario = &gs.scenario;
 	Place {
-		left: (s.screen_width - 0x400) / 2 + 0xbb,
-		top: (s.screen_height - 0x300) / 2 + 0x118,
+		left: (scenario.screen_width - 0x400) / 2 + 0xbb,
+		top: (scenario.screen_height - 0x300) / 2 + 0x118,
 	}
 }
 
@@ -197,13 +197,13 @@ pub fn main_menu_choose(cx: &mut UiCx<'_>) {
 /// menu's choice starts with them.
 pub fn main_menu_style(cx: &mut UiCx<'_>) {
 	style(cx, 0x80007fff, NONE, 2, 2);
-	let f = font(cx, 0x12, 0);
+	let font_ref = font(cx, 0x12, 0);
 	let es: &civ3_engine::state::EngineState = cx.es;
 	cx.ui
 		.windows
 		.part_mut::<GraphicWindow>(cx.ui.console.id)
 		.surface
-		.set_font(es, f, None, None, None);
+		.set_font(es, font_ref, None, None, None);
 }
 
 /// The pick of item `item`, or with -1 of the one under the mouse (none,

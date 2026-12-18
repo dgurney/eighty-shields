@@ -486,11 +486,11 @@ impl Worker {
 	fn leave(&mut self) {
 		let ids: Vec<_> = self.links.keys().copied().collect();
 		for id in ids {
-			let l = &self.links[&id];
-			if l.phase == Phase::Closing {
+			let link = &self.links[&id];
+			if link.phase == Phase::Closing {
 				continue;
 			}
-			let goodbye = match (self.role, l.side) {
+			let goodbye = match (self.role, link.side) {
 				(Role::Hosting, Side::Downstream(_)) if !self.migrate => {
 					Packet::End(Reason::SessionEnded)
 				}
@@ -692,9 +692,9 @@ impl Worker {
 		self.roster.iter().any(|m| m.id == player)
 	}
 	fn receive(&mut self, id: LinkId, bytes: &[u8]) {
-		let l = &self.links[&id];
-		let side = l.side;
-		if l.phase == Phase::Closing {
+		let link = &self.links[&id];
+		let side = link.side;
+		if link.phase == Phase::Closing {
 			return;
 		}
 		let hosting = self.role == Role::Hosting;
@@ -715,7 +715,7 @@ impl Worker {
 					self.refuse(id, Status::NoSession, vec![]);
 					return;
 				}
-				let addr = self.host.as_ref().and_then(|h| h.peer(l.peer).address());
+				let addr = self.host.as_ref().and_then(|h| h.peer(link.peer).address());
 				if let Some(addr) = addr {
 					self.links.get_mut(&id).unwrap().side = Side::Asked;
 					self.shared.hand(Arrival::Request {

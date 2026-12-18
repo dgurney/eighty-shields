@@ -515,11 +515,11 @@ pub fn push_back(
 /// An animation's hold on its art let go: where it was the art's last user,
 /// the art goes to the released list, freed after ten refreshes; its sounds
 /// are released and it holds no art.
-fn let_go(es: &mut EngineState, a: &mut Animation) {
-	if a.holds_art == 0 {
+fn let_go(es: &mut EngineState, animation: &mut Animation) {
+	if animation.holds_art == 0 {
 		return;
 	}
-	let art = a.art().expect("an animation that holds art has it");
+	let art = animation.art().expect("an animation that holds art has it");
 	es.unit_type_arts[art].users -= 1;
 	if es.unit_type_arts[art].users == 0 {
 		let head = es.unit_art.released.expect("the units' art's lists");
@@ -528,8 +528,8 @@ fn let_go(es: &mut EngineState, a: &mut Animation) {
 		es.unit_art.released_count = size;
 		es.unit_type_arts[art].release_countdown = 10;
 	}
-	a.unload_sounds(es);
-	a.holds_art = 0;
+	animation.unload_sounds(es);
+	animation.holds_art = 0;
 }
 
 impl UnitArt {

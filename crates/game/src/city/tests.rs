@@ -12,81 +12,81 @@ use crate::state::GameState;
 use crate::testing::Lcg;
 use crate::trash_array::CitizensList;
 
-fn records(gs: &mut GameState, r: &mut Lcg) {
+fn records(gs: &mut GameState, rng: &mut Lcg) {
 	const B: i32 = 40;
 	const U: i32 = 30;
 	const T: i32 = 20;
 	const R: i32 = 15;
 	const G: i32 = 6;
 	const C: i32 = 5;
-	let s = &mut gs.scenario;
-	s.resize_techs(T);
-	for t in s.techs.as_mut().unwrap() {
-		t.flags = r.next();
+	let scenario = &mut gs.scenario;
+	scenario.resize_techs(T);
+	for t in scenario.techs.as_mut().unwrap() {
+		t.flags = rng.next();
 	}
-	s.resize_buildings(B);
-	for (b, rec) in s.buildings.as_mut().unwrap().iter_mut().enumerate() {
+	scenario.resize_buildings(B);
+	for (b, rec) in scenario.buildings.as_mut().unwrap().iter_mut().enumerate() {
 		let b = b as i32;
-		rec.flags = r.next();
-		rec.wonder_flags = r.next();
-		rec.small_wonder_flags = r.next() & 0x1ff;
-		rec.spaceship_part = if r.next() % 4 == 0 {
-			(r.next() % 5) as i32
+		rec.flags = rng.next();
+		rec.wonder_flags = rng.next();
+		rec.small_wonder_flags = rng.next() & 0x1ff;
+		rec.spaceship_part = if rng.next() % 4 == 0 {
+			(rng.next() % 5) as i32
 		} else {
 			-1
 		};
-		rec.bombard_defence = r.below(3) - 1;
-		rec.defence_bonus = r.below(3) - 1;
-		rec.naval_bombard_defence = r.below(3) - 1;
-		rec.naval_power = r.below(3) - 1;
-		rec.air_power = r.below(3) - 1;
-		rec.culture = r.below(3) - 1;
-		rec.production = r.below(3) - 1;
-		rec.happy = r.below(3) - 1;
-		rec.happy_all_cities = r.below(3) - 1;
-		rec.doubles_happiness_of = if r.next() % 4 == 0 {
-			(r.next() % B as u32) as i32
+		rec.bombard_defence = rng.below(3) - 1;
+		rec.defence_bonus = rng.below(3) - 1;
+		rec.naval_bombard_defence = rng.below(3) - 1;
+		rec.naval_power = rng.below(3) - 1;
+		rec.air_power = rng.below(3) - 1;
+		rec.culture = rng.below(3) - 1;
+		rec.production = rng.below(3) - 1;
+		rec.happy = rng.below(3) - 1;
+		rec.happy_all_cities = rng.below(3) - 1;
+		rec.doubles_happiness_of = if rng.next() % 4 == 0 {
+			(rng.next() % B as u32) as i32
 		} else {
 			-1
 		};
 		let mut later = || {
-			if r.next() % 6 == 0 && b + 1 < B {
-				b + 1 + (r.next() % (B - b - 1) as u32) as i32
+			if rng.next() % 6 == 0 && b + 1 < B {
+				b + 1 + (rng.next() % (B - b - 1) as u32) as i32
 			} else {
 				-1
 			}
 		};
 		rec.gain_in_every_city = later();
 		rec.gain_on_continent = later();
-		rec.required_tech = (r.next() % T as u32) as i32;
+		rec.required_tech = (rng.next() % T as u32) as i32;
 	}
-	s.unit_types_resize(U);
-	for t in s.unit_types.as_mut().unwrap() {
-		t.ai_strategies = r.next();
-		t.required_tech = (r.next() % T as u32) as i32;
+	scenario.unit_types_resize(U);
+	for t in scenario.unit_types.as_mut().unwrap() {
+		t.ai_strategies = rng.next();
+		t.required_tech = (rng.next() % T as u32) as i32;
 	}
-	s.resize_worker_jobs(13);
+	scenario.resize_worker_jobs(13);
 	for j in 0..13 {
-		s.worker_jobs.as_mut().unwrap()[j].required_tech = (r.next() % T as u32) as i32;
-		s.map.jobs[j].adds = r.next() & 0x1f;
+		scenario.worker_jobs.as_mut().unwrap()[j].required_tech = (rng.next() % T as u32) as i32;
+		scenario.map.jobs[j].adds = rng.next() & 0x1f;
 	}
-	s.resources_resize(R);
-	for g in s.resources.as_mut().unwrap() {
-		g.required_tech = (r.next() % T as u32) as i32;
-		g.r#type = (r.next() % 3) as i32;
+	scenario.resources_resize(R);
+	for g in scenario.resources.as_mut().unwrap() {
+		g.required_tech = (rng.next() % T as u32) as i32;
+		g.r#type = (rng.next() % 3) as i32;
 	}
-	s.resize_governments(G);
-	for g in s.governments.as_mut().unwrap() {
-		g.required_tech = (r.next() % T as u32) as i32;
-		g.tile_penalty = (r.next() % 2) as i32;
-		g.trade_bonus = (r.next() % 2) as i32;
+	scenario.resize_governments(G);
+	for g in scenario.governments.as_mut().unwrap() {
+		g.required_tech = (rng.next() % T as u32) as i32;
+		g.tile_penalty = (rng.next() % 2) as i32;
+		g.trade_bonus = (rng.next() % 2) as i32;
 	}
-	s.resize_citizens(C);
-	for z in s.citizens.as_mut().unwrap() {
-		z.required_tech = (r.next() % T as u32) as i32;
-		z.luxury = (r.next() % 3) as i32;
-		z.research = (r.next() % 3) as i32;
-		z.tax = (r.next() % 3) as i32;
+	scenario.resize_citizens(C);
+	for z in scenario.citizens.as_mut().unwrap() {
+		z.required_tech = (rng.next() % T as u32) as i32;
+		z.luxury = (rng.next() % 3) as i32;
+		z.research = (rng.next() % 3) as i32;
+		z.tax = (rng.next() % 3) as i32;
 	}
 }
 
@@ -94,8 +94,8 @@ fn records(gs: &mut GameState, r: &mut Lcg) {
 fn build_kinds_match_expected() {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
-	let r = &mut Lcg::new(0x2468_ace1);
-	records(&mut gs, r);
+	let rng = &mut Lcg::new(0x2468_ace1);
+	records(&mut gs, rng);
 
 	let mut actual = String::from("normal/often are governor production-category bit masks.\n");
 	for b in 0..40 {
@@ -120,7 +120,7 @@ fn build_kinds_match_expected() {
 		let kinds = Game::tech_governor_flags(&gs, t);
 		writeln!(actual, "tech {t:02}: kinds={kinds:#06x}").unwrap();
 	}
-	assert_eq!(r.draws, 886, "scenario record draws");
+	assert_eq!(rng.draws, 886, "scenario record draws");
 	crate::testing::assert_expected(
 		"build_kinds.txt",
 		&actual,
@@ -212,11 +212,16 @@ fn mood_name(mood: i32) -> &'static str {
 }
 
 fn mood_state(gs: &GameState, city: CityRef) -> String {
-	let c = &gs.cities[city];
-	let moods: Vec<i32> = (0..=c.citizens.last)
-		.map(|i| c.citizens.object(i).map_or(-9, |z| gs.citizens[z].mood))
+	let city_data = &gs.cities[city];
+	let moods: Vec<i32> = (0..=city_data.citizens.last)
+		.map(|i| {
+			city_data
+				.citizens
+				.object(i)
+				.map_or(-9, |z| gs.citizens[z].mood)
+		})
 		.collect();
-	format!("moods={moods:?} unhappiness={:?}", c.unhappiness)
+	format!("moods={moods:?} unhappiness={:?}", city_data.unhappiness)
 }
 
 #[test]
@@ -236,12 +241,12 @@ fn citizen_moods_and_queries_match_expected() {
 fn citizen_moods(actual: &mut String, generated: bool) {
 	let mut es = Box::new(EngineState::new());
 	let mut gs = GameState::new(&mut es);
-	let mut r = Lcg::new(0x2468_ace1);
+	let mut rng = Lcg::new(0x2468_ace1);
 	if generated {
-		records(&mut gs, &mut r);
+		records(&mut gs, &mut rng);
 		gs.scenario.resize_cultures(6);
 		for c in gs.scenario.cultures.as_mut().unwrap() {
-			c.ratio_percent = (r.next() % 300) as i32;
+			c.ratio_percent = (rng.next() % 300) as i32;
 		}
 	} else {
 		gs.scenario.resize_citizens(5);
@@ -256,7 +261,7 @@ fn citizen_moods(actual: &mut String, generated: bool) {
 		.zip([2, 4, 3, 5])
 	{
 		d.content_citizens = if generated {
-			(r.next() % 6) as i32
+			(rng.next() % 6) as i32
 		} else {
 			content
 		};
@@ -272,13 +277,13 @@ fn citizen_moods(actual: &mut String, generated: bool) {
 		let cid = gs.cities[city].id;
 		let race = if k % 3 == 0 { 5 } else { 3 };
 		Citizen::init(&mut gs, z, id, cid, race);
-		if r.next() % 4 == 0 {
+		if rng.next() % 4 == 0 {
 			gs.citizens[z].status = 1;
 		}
-		if r.next() % 4 == 0 {
-			gs.citizens[z].worker_type = (1 + r.next() % 4) as i32;
+		if rng.next() % 4 == 0 {
+			gs.citizens[z].worker_type = (1 + rng.next() % 4) as i32;
 		}
-		gs.citizens[z].tile = (r.next() % 5) as u8;
+		gs.citizens[z].tile = (rng.next() % 5) as u8;
 		let citizen = &gs.citizens[z];
 		writeln!(
 			actual,
@@ -293,9 +298,9 @@ fn citizen_moods(actual: &mut String, generated: bool) {
 	let changes = if generated {
 		std::array::from_fn(|_| {
 			(
-				(r.next() % 5) as i32,
-				(r.next() % 5) as i32,
-				(r.next() % 5) as i32,
+				(rng.next() % 5) as i32,
+				(rng.next() % 5) as i32,
+				(rng.next() % 5) as i32,
 			)
 		})
 	} else {
@@ -361,7 +366,7 @@ fn citizen_moods(actual: &mut String, generated: bool) {
 	)
 	.unwrap();
 	if generated {
-		assert_eq!(r.draws, 976, "scenario and citizen draws");
+		assert_eq!(rng.draws, 976, "scenario and citizen draws");
 	}
 	writeln!(actual, "rng={:#010x}", gs.game.random.state).unwrap();
 }
@@ -378,20 +383,20 @@ fn queued_orders(city: &City) -> Vec<(i32, i32)> {
 #[test]
 fn generated_queue_operations() {
 	let mut city = City::default();
-	let mut r = Lcg::new(0x482e_c691);
+	let mut rng = Lcg::new(0x482e_c691);
 	let mut actual = String::new();
 	for step in 0..60 {
-		let op = r.next() % 3;
-		let kind = (1 + r.next() % 2) as i32;
-		let id = (r.next() % 6) as i32;
-		let index = (r.next() % 11) as i32 - 1;
+		let op = rng.next() % 3;
+		let kind = (1 + rng.next() % 2) as i32;
+		let id = (rng.next() % 6) as i32;
+		let index = (rng.next() % 11) as i32 - 1;
 		write!(actual, "step={step} kind={kind} id={id} ").unwrap();
 		if op == 0 {
-			let insert = r.next() % 2 == 0;
+			let insert = rng.next() % 2 == 0;
 			let added = city.queue_add(kind, id, index, insert);
 			write!(actual, "add index={index} insert={insert} added={added}").unwrap();
 		} else if op == 1 && (0..City::QUEUE_CAPACITY).contains(&index) {
-			let mode = (r.next() % 2) as i32;
+			let mode = (rng.next() % 2) as i32;
 			city.queue_set(kind, id, index, mode);
 			write!(actual, "set index={index} mode={mode}").unwrap();
 		} else {
@@ -401,29 +406,29 @@ fn generated_queue_operations() {
 		let slots = city.queue.map(|order| (order.r#type, order.id));
 		writeln!(actual, " count={} slots={slots:?}", city.queue_count).unwrap();
 	}
-	assert_eq!(r.draws, 284, "production queue draws");
+	assert_eq!(rng.draws, 284, "production queue draws");
 	crate::testing::assert_expected("queue.txt", &actual, include_str!("expected/queue.txt"));
 }
 
 #[test]
 fn generated_improvement_updates() {
-	let mut r = Lcg::new(0x1692_b1f5);
+	let mut rng = Lcg::new(0x1692_b1f5);
 	let mut bitmap = Bitmap::default();
 	bitmap.init(200, true);
 	let mut expected = [false; 256];
 	for step in 0..300 {
-		let index = (r.next() % 256) as usize;
-		let on = r.next() % 3 != 0;
+		let index = (rng.next() % 256) as usize;
+		let on = rng.next() % 3 != 0;
 		bitmap.set(index as i32, on);
 		expected[index] = on;
-		let probe = (r.next() % 256) as usize;
+		let probe = (rng.next() % 256) as usize;
 		assert_eq!(
 			bitmap.contains(probe as i32),
 			expected[probe],
 			"step {step}, bit {probe}"
 		);
 	}
-	assert_eq!(r.draws, 900, "bitmap draws");
+	assert_eq!(rng.draws, 900, "bitmap draws");
 	bitmap.init(77, false);
 	assert_eq!((bitmap.bit_count, bitmap.byte_count), (77, 10));
 	for (byte, bits) in expected.chunks_exact(8).enumerate() {

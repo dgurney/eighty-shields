@@ -31,13 +31,13 @@ fn at(i: i32) -> usize {
 	i as usize
 }
 
-fn knows(gs: &GameState, p: i32, flags: u32) -> bool {
-	Leader::has_tech_flag(gs, p, flags)
+fn knows(gs: &GameState, player: i32, flags: u32) -> bool {
+	Leader::has_tech_flag(gs, player, flags)
 }
 
 /// Either knows a tech of `flags`.
-fn either_knows(gs: &GameState, p: i32, q: i32, flags: u32) -> bool {
-	knows(gs, p, flags) || knows(gs, q, flags)
+fn either_knows(gs: &GameState, player: i32, other: i32, flags: u32) -> bool {
+	knows(gs, player, flags) || knows(gs, other, flags)
 }
 
 /// A pact's bits of a treaty.
@@ -48,34 +48,34 @@ fn pact(treaty: u32) -> bool {
 /// A byte of its resource trades. A player in the game has its trades
 /// wherever the scenario has resources (Leader::allocate_arrays), which is
 /// when the loops below read them.
-fn trade(gs: &GameState, p: i32, at_byte: u32) -> u8 {
-	gs.players[at(p)]
+fn trade(gs: &GameState, player: i32, at_byte: u32) -> u8 {
+	gs.players[at(player)]
 		.resource_trades
 		.as_deref()
 		.expect("a player's trades of the resources")[at_byte as i32 as usize]
 }
 
-/// Whether it trades a resource with q, as trades_resource_with reads it.
-pub(crate) fn trades_resource(gs: &GameState, p: i32, q: i32) -> bool {
-	if gs.game.active_players & bit(gs.players[at(q)].id) == 0 {
+/// Whether it trades a resource with `other`, as trades_resource_with reads it.
+pub(crate) fn trades_resource(gs: &GameState, player: i32, other: i32) -> bool {
+	if gs.game.active_players & bit(gs.players[at(other)].id) == 0 {
 		return false;
 	}
-	(0..gs.scenario.resource_count).any(|i| trade(gs, p, trade_byte(q, i)) != 0)
+	(0..gs.scenario.resource_count).any(|i| trade(gs, player, trade_byte(other, i)) != 0)
 }
 
-/// The byte of its trades of good `i` with q.
-fn trade_byte(q: i32, i: i32) -> u32 {
-	(q as u32)
+/// The byte of its trades of `good` with `player`.
+fn trade_byte(player: i32, good: i32) -> u32 {
+	(player as u32)
 		.wrapping_mul(TRADE_BY_PLAYER)
-		.wrapping_add((i as u32).wrapping_mul(TRADE_BY_GOOD))
+		.wrapping_add((good as u32).wrapping_mul(TRADE_BY_GOOD))
 }
 
 /// The map's landmasses on which both have cities. A player's array by
 /// landmass that does not reach one (a player not in the game, whose start
 /// gives it none, or an edited save's) has no city there, where the
 /// original reads past it or through its null.
-pub(crate) fn cities_on(gs: &GameState, p: i32, landmass: i32) -> i32 {
-	gs.players[at(p)]
+pub(crate) fn cities_on(gs: &GameState, player: i32, landmass: i32) -> i32 {
+	gs.players[at(player)]
 		.cities_on_landmass
 		.as_deref()
 		.and_then(|cities| cities.get(landmass as u32 as usize))
@@ -84,12 +84,12 @@ pub(crate) fn cities_on(gs: &GameState, p: i32, landmass: i32) -> i32 {
 }
 
 /// The counts' walk of the players 1 to 31 in the game.
-fn in_game(gs: &GameState, q: i32) -> bool {
-	player_in_game(gs, gs.players[at(q)].id)
+fn in_game(gs: &GameState, player: i32) -> bool {
+	player_in_game(gs, gs.players[at(player)].id)
 }
 
 impl Leader {
-	/// Whether it would trade `tech` with q (0x00437f80, slot 0xa4): none
+	/// Whether it would trade `tech` with `other` (0x00437f80, slot 0xa4): none
 	/// marked untradable, and only where each side that an AI plays likes the
 	/// tech's flavours, by its civilization's, at least tech_trade_flavor_min.
 	pub fn tech_permissible(gs: &GameState, player: i32, tech: i32, other: i32) -> bool {
@@ -109,129 +109,131 @@ impl Leader {
 		};
 		let them = &gs.players[at(other)];
 		let theirs = affinity(gs, them.id, them.race);
-		let p = &gs.players[at(player)];
-		let ours = affinity(gs, p.id, p.race);
+		let leader = &gs.players[at(player)];
+		let ours = affinity(gs, leader.id, leader.race);
 		let least = gs.tech_trade_flavor_min;
 		ours >= least && theirs >= least
 	}
 
-	/// The diplomacy's queries toward q: an embassy while at peace or a spy;
+	/// The diplomacy's queries toward `other`: an embassy while at peace or a spy;
 	/// whether a mutual protection pact, a right of passage, an alliance or an
-	/// embargo against e may be signed, and whether maps or communications may
+	/// embargo against `target` may be signed, and whether maps or communications may
 	/// be traded; a landmass with cities of both, and a resource traded; the
 	/// players in the game it has contact with, is at war with, has a pact
-	/// with, is allied with `ally` against, and is allied with against e.
-	pub fn has_diplomatic_connection_with(&self, q: i32) -> bool {
-		(self.embassy[at(q)] != 0 && self.at_war[at(q)] == 0) || self.spy[at(q)] != 0
+	/// with, is allied with `ally` against, and is allied with against `target`.
+	pub fn has_diplomatic_connection_with(&self, player: i32) -> bool {
+		(self.embassy[at(player)] != 0 && self.at_war[at(player)] == 0) || self.spy[at(player)] != 0
 	}
 
-	/// Whether it may sign a mutual protection pact with q: either knows a
-	/// tech of the pact's flag, it has an embassy with q, neither has a pact
+	/// Whether it may sign a mutual protection pact with `other`: either knows a
+	/// tech of the pact's flag, it has an embassy with `other`, neither has a pact
 	/// with the other, and (unless `ignore_alliances`) neither has an
 	/// alliance against the other.
 	pub fn can_sign_mutual_protection_pact(
 		gs: &GameState,
 		player: i32,
-		q: i32,
+		other: i32,
 		ignore_alliances: bool,
 	) -> bool {
-		let p = &gs.players[at(player)];
-		if !either_knows(gs, player, q, TECH_PACT)
-			|| p.embassy[at(q)] == 0
-			|| pact(p.treaties[at(q)])
+		let leader = &gs.players[at(player)];
+		if !either_knows(gs, player, other, TECH_PACT)
+			|| leader.embassy[at(other)] == 0
+			|| pact(leader.treaties[at(other)])
 		{
 			return false;
 		}
 		if ignore_alliances {
 			return true;
 		}
-		p.alliances[at(q)] == 0 && gs.players[at(q)].alliances[at(p.id)] == 0
+		leader.alliances[at(other)] == 0 && gs.players[at(other)].alliances[at(leader.id)] == 0
 	}
 
-	/// Whether it may sign a right of passage with q: either knows a tech of
+	/// Whether it may sign a right of passage with `other`: either knows a tech of
 	/// its flag, an embassy, none yet. The third argument is not read.
-	pub fn can_sign_right_of_passage_treaty(gs: &GameState, player: i32, q: i32) -> bool {
-		let p = &gs.players[at(player)];
-		either_knows(gs, player, q, TECH_PASSAGE)
-			&& p.embassy[at(q)] != 0
-			&& p.treaties[at(q)] & Leader::TREATY_PASSAGE == 0
+	pub fn can_sign_right_of_passage_treaty(gs: &GameState, player: i32, other: i32) -> bool {
+		let leader = &gs.players[at(player)];
+		either_knows(gs, player, other, TECH_PASSAGE)
+			&& leader.embassy[at(other)] != 0
+			&& leader.treaties[at(other)] & Leader::TREATY_PASSAGE == 0
 	}
 
-	/// Whether it may sign an alliance with q against e: either knows a tech
-	/// of its flag, an embassy with q, no such alliance yet; and unless
-	/// `ignore_wars` one of them at war with e, neither allied with the other
-	/// against e, and neither with a pact with e.
+	/// Whether it may sign an alliance with `other` against `target`: either knows a tech
+	/// of its flag, an embassy with `other`, no such alliance yet; and unless
+	/// `ignore_wars` one of them at war with `target`, neither allied with the other
+	/// against `target`, and neither with a pact with `target`.
 	pub fn can_sign_military_alliance(
 		gs: &GameState,
 		player: i32,
-		q: i32,
-		e: i32,
+		other: i32,
+		target: i32,
 		ignore_wars: bool,
 	) -> bool {
-		let p = &gs.players[at(player)];
-		if !either_knows(gs, player, q, TECH_ALLIANCE)
-			|| p.embassy[at(q)] == 0
-			|| p.alliances[at(e)] & bit(q) != 0
+		let leader = &gs.players[at(player)];
+		if !either_knows(gs, player, other, TECH_ALLIANCE)
+			|| leader.embassy[at(other)] == 0
+			|| leader.alliances[at(target)] & bit(other) != 0
 		{
 			return false;
 		}
 		if ignore_wars {
 			return true;
 		}
-		let them = &gs.players[at(q)];
-		if p.at_war[at(e)] == 0 && them.at_war[at(e)] == 0 {
+		let them = &gs.players[at(other)];
+		if leader.at_war[at(target)] == 0 && them.at_war[at(target)] == 0 {
 			return false;
 		}
-		if p.alliances[at(q)] & bit(e) != 0 || them.alliances[at(p.id)] & bit(e) != 0 {
+		if leader.alliances[at(other)] & bit(target) != 0
+			|| them.alliances[at(leader.id)] & bit(target) != 0
+		{
 			return false;
 		}
-		!pact(p.treaties[at(e)]) && !pact(them.treaties[at(e)])
+		!pact(leader.treaties[at(target)]) && !pact(them.treaties[at(target)])
 	}
 
-	/// Whether it may sign an embargo with q against e: either knows a tech
-	/// of its flag, an embassy with q, no such embargo yet, and unless
-	/// `ignore_trade` neither trades a resource with e.
+	/// Whether it may sign an embargo with `other` against `target`: either knows a tech
+	/// of its flag, an embassy with `other`, no such embargo yet, and unless
+	/// `ignore_trade` neither trades a resource with `target`.
 	pub fn can_sign_trade_embargo(
 		gs: &GameState,
 		player: i32,
-		q: i32,
-		e: i32,
+		other: i32,
+		target: i32,
 		ignore_trade: bool,
 	) -> bool {
-		let p = &gs.players[at(player)];
-		if !either_knows(gs, player, q, TECH_EMBARGO)
-			|| p.embassy[at(q)] == 0
-			|| p.embargoes[at(e)] & bit(q) != 0
+		let leader = &gs.players[at(player)];
+		if !either_knows(gs, player, other, TECH_EMBARGO)
+			|| leader.embassy[at(other)] == 0
+			|| leader.embargoes[at(target)] & bit(other) != 0
 		{
 			return false;
 		}
 		if ignore_trade {
 			return true;
 		}
-		!trades_resource(gs, player, e) && !trades_resource(gs, q, e)
+		!trades_resource(gs, player, target) && !trades_resource(gs, other, target)
 	}
 
 	/// Whether either knows a tech that allows trading maps, or
 	/// communications.
-	pub fn can_trade_maps(gs: &GameState, player: i32, q: i32) -> bool {
-		either_knows(gs, player, q, TECH_MAPS)
+	pub fn can_trade_maps(gs: &GameState, player: i32, other: i32) -> bool {
+		either_knows(gs, player, other, TECH_MAPS)
 	}
 
-	pub fn can_trade_communications(gs: &GameState, player: i32, q: i32) -> bool {
-		either_knows(gs, player, q, TECH_COMMUNICATIONS)
+	pub fn can_trade_communications(gs: &GameState, player: i32, other: i32) -> bool {
+		either_knows(gs, player, other, TECH_COMMUNICATIONS)
 	}
 
 	/// Whether both have cities on one of the map's landmasses (as many as
 	/// map::continent_count gives).
-	pub fn shares_landmass(gs: &GameState, player: i32, q: i32) -> bool {
+	pub fn shares_landmass(gs: &GameState, player: i32, other: i32) -> bool {
 		(0..gs.scenario.map.continent_count())
-			.any(|i| cities_on(gs, player, i) > 0 && cities_on(gs, q, i) > 0)
+			.any(|i| cities_on(gs, player, i) > 0 && cities_on(gs, other, i) > 0)
 	}
 
 	/// A locked alliance satisfies a request for either a mutual protection
 	/// pact or a locked alliance alone, returning 1 in both cases (0x0051c9a0).
-	pub fn has_treaty(&self, q: i32, kinds: u32) -> u32 {
-		let treaties = self.treaties[at(q)];
+	pub fn has_treaty(&self, player: i32, kinds: u32) -> u32 {
+		let treaties = self.treaties[at(player)];
 		if (kinds == Leader::TREATY_PACT || kinds == Leader::TREATY_LOCKED_ALLIANCE)
 			&& treaties & Leader::TREATY_LOCKED_ALLIANCE != 0
 		{
@@ -240,28 +242,28 @@ impl Leader {
 		treaties & kinds
 	}
 
-	/// Whether it trades a resource with q, a player in the game: a byte of
+	/// Whether it trades a resource with `other`, a player in the game: a byte of
 	/// its trades not 0 for one of the GOOD records.
-	pub fn trades_resource_with(gs: &GameState, player: i32, q: i32) -> bool {
-		trades_resource(gs, player, q)
+	pub fn trades_resource_with(gs: &GameState, player: i32, other: i32) -> bool {
+		trades_resource(gs, player, other)
 	}
 
 	/// The second byte of an active resource trade identifies the recipient.
-	pub fn is_importing_from(gs: &GameState, player: i32, q: i32) -> bool {
-		if gs.game.active_players & bit(gs.players[at(q)].id) == 0 {
+	pub fn is_importing_from(gs: &GameState, player: i32, other: i32) -> bool {
+		if gs.game.active_players & bit(gs.players[at(other)].id) == 0 {
 			return false;
 		}
 		(0..gs.scenario.resource_count).any(|i| {
-			let at_byte = trade_byte(q, i);
+			let at_byte = trade_byte(other, i);
 			trade(gs, player, at_byte) != 0 && trade(gs, player, at_byte.wrapping_add(1)) != 0
 		})
 	}
 
 	/// The players 1 to 31 in the game but itself that it has contact with.
 	pub fn num_known_civs(gs: &GameState, player: i32) -> i32 {
-		let p = &gs.players[at(player)];
+		let leader = &gs.players[at(player)];
 		count_players(|q| {
-			q != p.id && in_game(gs, q) && p.contact[at(q)] & Leader::HAS_CONTACT != 0
+			q != leader.id && in_game(gs, q) && leader.contact[at(q)] & Leader::HAS_CONTACT != 0
 		})
 	}
 
@@ -269,31 +271,31 @@ impl Leader {
 	/// and with `with_plotted` those it plots war against too (contact bit
 	/// 0x20).
 	pub fn num_civs_at_war_with(gs: &GameState, player: i32, with_plotted: bool) -> i32 {
-		let p = &gs.players[at(player)];
+		let leader = &gs.players[at(player)];
 		count_players(|q| {
-			q != p.id
+			q != leader.id
 				&& in_game(gs, q)
-				&& (p.at_war[at(q)] != 0
-					|| (with_plotted && p.contact[at(q)] & CONTACT_WAR_PLOTTED != 0))
+				&& (leader.at_war[at(q)] != 0
+					|| (with_plotted && leader.contact[at(q)] & CONTACT_WAR_PLOTTED != 0))
 		})
 	}
 
 	/// The players 1 to 31 in the game with whom it has a pact's bits.
 	pub fn num_mutual_protection_pacts(gs: &GameState, player: i32) -> i32 {
-		let p = &gs.players[at(player)];
-		count_players(|q| in_game(gs, q) && pact(p.treaties[at(q)]))
+		let leader = &gs.players[at(player)];
+		count_players(|q| in_game(gs, q) && pact(leader.treaties[at(q)]))
 	}
 
 	/// The players 1 to 31 in the game that it is allied with ally against.
 	pub fn num_alliances_with(gs: &GameState, player: i32, ally: i32) -> i32 {
-		let p = &gs.players[at(player)];
-		count_players(|q| in_game(gs, q) && p.alliances[at(q)] & bit(ally) != 0)
+		let leader = &gs.players[at(player)];
+		count_players(|q| in_game(gs, q) && leader.alliances[at(q)] & bit(ally) != 0)
 	}
 
-	/// The players 1 to 31 in the game that it is allied with against e.
-	pub fn num_alliances_against(gs: &GameState, player: i32, e: i32) -> i32 {
-		let p = &gs.players[at(player)];
-		count_players(|q| in_game(gs, q) && p.alliances[at(e)] & bit(q) != 0)
+	/// The players 1 to 31 in the game that it is allied with against `target`.
+	pub fn num_alliances_against(gs: &GameState, player: i32, target: i32) -> i32 {
+		let leader = &gs.players[at(player)];
+		count_players(|q| in_game(gs, q) && leader.alliances[at(target)] & bit(q) != 0)
 	}
 }
 

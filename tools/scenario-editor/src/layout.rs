@@ -77,10 +77,10 @@ pub fn drop_map(data: &mut Biq) {
 }
 pub fn validate_slot_count(data: &Biq, slots: usize) -> Result<()> {
 	for tag in OBJECTS {
-		for r in data.rows(tag) {
-			let holder = owner(tag, r);
+		for rows in data.rows(tag) {
+			let holder = owner(tag, rows);
 			if holder.kind == 3 && holder.id as usize >= slots {
-				let (x, y) = position(tag, r);
+				let (x, y) = position(tag, rows);
 				anyhow::bail!(
 					"Reassign the object at ({x}, {y}) owned by Player {} first, or keep that player slot.",
 					holder.id + 1
@@ -112,9 +112,9 @@ pub fn validate_objects(data: &Biq) -> Result<()> {
 	};
 	validate_slot_count(data, slots)?;
 	for tag in OBJECTS {
-		for r in data.rows(tag) {
-			let (x, y) = position(tag, r);
-			let owner = owner(tag, r);
+		for rows in data.rows(tag) {
+			let (x, y) = position(tag, rows);
+			let owner = owner(tag, rows);
 			let grid = world.context(
 				"Include the world map to import objects into a scenario without a map.",
 			)?;
@@ -138,7 +138,7 @@ pub fn refresh_indices(data: &mut Biq) -> Result<()> {
 	let grid = Grid::from(data);
 	let mut placed = vec![(-1i16, -1i16, 0u32); data.rows(b"TILE").len()];
 	for tag in [b"CITY", b"CLNY"] {
-		for (i, r) in data.rows(tag).iter().enumerate() {
+		for (rows, r) in data.rows(tag).iter().enumerate() {
 			let (x, y) = position(tag, r);
 			let at = grid
 				.index(x, y)
@@ -148,7 +148,7 @@ pub fn refresh_indices(data: &mut Biq) -> Result<()> {
 				item.0 == -1 && item.1 == -1,
 				"A city and another object overlap at ({x}, {y})."
 			);
-			let id = i16::try_from(i).context("Too many objects on the map.")?;
+			let id = i16::try_from(rows).context("Too many objects on the map.")?;
 			if tag == b"CITY" {
 				item.0 = id;
 			} else {

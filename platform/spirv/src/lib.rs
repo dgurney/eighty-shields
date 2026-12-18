@@ -41,13 +41,13 @@ struct Shader {
 
 impl Shader {
 	fn new() -> Self {
-		let mut b = Builder::new();
-		b.set_version(1, 0);
-		b.capability(Capability::Shader);
-		let glsl = b.ext_inst_import("GLSL.std.450");
-		b.memory_model(AddressingModel::Logical, MemoryModel::GLSL450);
+		let mut builder = Builder::new();
+		builder.set_version(1, 0);
+		builder.capability(Capability::Shader);
+		let glsl = builder.ext_inst_import("GLSL.std.450");
+		builder.memory_model(AddressingModel::Logical, MemoryModel::GLSL450);
 		Self {
-			b,
+			b: builder,
 			glsl,
 			interface: Vec::new(),
 		}
@@ -150,15 +150,15 @@ impl Shader {
 }
 
 fn function(
-	b: &mut Builder,
+	builder: &mut Builder,
 	body: impl FnOnce(&mut Builder) -> Result<(), Error>,
 ) -> Result<Word, Error> {
-	let void = b.type_void();
-	let signature = b.type_function(void, []);
-	let main = b.begin_function(void, None, FunctionControl::NONE, signature)?;
-	b.begin_block(None)?;
-	body(b)?;
-	b.ret()?;
-	b.end_function()?;
+	let void = builder.type_void();
+	let signature = builder.type_function(void, []);
+	let main = builder.begin_function(void, None, FunctionControl::NONE, signature)?;
+	builder.begin_block(None)?;
+	body(builder)?;
+	builder.ret()?;
+	builder.end_function()?;
 	Ok(main)
 }

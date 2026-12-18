@@ -63,13 +63,14 @@ fn wrapped(map: &Civ3World, mut x: i32, mut y: i32) -> Place {
 	Place { x, y }
 }
 
-fn on_map(map: &Civ3World, p: Place) -> bool {
-	map.in_bounds(p.x, p.y)
+fn on_map(map: &Civ3World, place: Place) -> bool {
+	map.in_bounds(place.x, place.y)
 }
 
 /// The same of the low words of a place, which the rivers' step compares.
-fn low_words_on_map(map: &Civ3World, p: Place) -> bool {
-	((p.x as u32 & 0xffff) as i32) < map.width && ((p.y as u32 & 0xffff) as i32) < map.height
+fn low_words_on_map(map: &Civ3World, place: Place) -> bool {
+	((place.x as u32 & 0xffff) as i32) < map.width
+		&& ((place.y as u32 & 0xffff) as i32) < map.height
 }
 
 /// The offset of the n-th tile around one (neighbor_offset).
@@ -78,34 +79,34 @@ fn offset_of(n: i32) -> Place {
 	Place { x: dx_at, y: dy_at }
 }
 
-fn tile_xy_of(gs: &GameState, p: Place) -> TileRef {
-	gs.scenario.map.tile_xy(p.x, p.y)
+fn tile_xy_of(gs: &GameState, place: Place) -> TileRef {
+	gs.scenario.map.tile_xy(place.x, place.y)
 }
 
 fn tile_by_index(gs: &GameState, index: u32) -> TileRef {
 	gs.scenario.map.tile_unchecked(index as i32)
 }
 
-fn has_river(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].has_river()
+fn has_river(gs: &GameState, tile: TileRef) -> bool {
+	gs.tiles[tile].has_river()
 }
 
-fn rivers_of(gs: &GameState, t: TileRef) -> u8 {
-	gs.tiles[t].rivers()
+fn rivers_of(gs: &GameState, tile: TileRef) -> u8 {
+	gs.tiles[tile].rivers()
 }
 
-fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water()
+fn is_water(gs: &GameState, tile: TileRef) -> bool {
+	gs.tiles[tile].is_water()
 }
 
-fn terrain_of(gs: &GameState, t: TileRef) -> i32 {
-	gs.tiles[t].terrain_type()
+fn terrain_of(gs: &GameState, tile: TileRef) -> i32 {
+	gs.tiles[tile].terrain_type()
 }
 
 /// The terrain set at the tile, which tells the map's display nothing (x and
 /// y -1).
-fn set_terrain(cx: &mut Cx<'_>, t: TileRef, terrain: i32) {
-	Tile::change_terrain(cx, t, terrain, -1, -1);
+fn set_terrain(cx: &mut Cx<'_>, tile: TileRef, terrain: i32) {
+	Tile::change_terrain(cx, tile, terrain, -1, -1);
 }
 
 fn draw(rng: &mut Civ3Random, limit: u32) -> i32 {
@@ -158,9 +159,9 @@ fn around_corner(map: &Civ3World, x: i32, y: i32, k: u32) -> Place {
 /// base where its terrain_after_worker_job is not -1. The lakes' step looks it up for
 /// each tile it tests, and reads nothing of it: the irrigation bonus that it
 /// tests looks the terrain up itself.
-fn look_up_terrain(gs: &GameState, p: Place, record_at: &mut Option<i32>) {
-	let by_base = gs.tiles[tile_xy_of(gs, p)].terrain_after_worker_job(gs) != -1;
-	let tile = &gs.tiles[tile_xy_of(gs, p)];
+fn look_up_terrain(gs: &GameState, place: Place, record_at: &mut Option<i32>) {
+	let by_base = gs.tiles[tile_xy_of(gs, place)].terrain_after_worker_job(gs) != -1;
+	let tile = &gs.tiles[tile_xy_of(gs, place)];
 	let terrain = if by_base {
 		tile.base_terrain()
 	} else {
@@ -169,8 +170,8 @@ fn look_up_terrain(gs: &GameState, p: Place, record_at: &mut Option<i32>) {
 	Civ3World::query_scenario_data(gs, TerrainInfo::TAG, terrain, Some(record_at));
 }
 
-fn irrigation_bonus(gs: &GameState, t: TileRef) -> i32 {
-	gs.tiles[t].irrigation_bonus(gs)
+fn irrigation_bonus(gs: &GameState, tile: TileRef) -> i32 {
+	gs.tiles[tile].irrigation_bonus(gs)
 }
 
 impl Civ3World {
@@ -229,8 +230,8 @@ impl Civ3World {
 			let x = p.x & 0xffff;
 			let y = p.y & 0xffff;
 			for n in 0..9 {
-				let d = offset_of(n);
-				let q = wrapped(&gs.scenario.map, x + d.x, y + d.y);
+				let offset = offset_of(n);
+				let q = wrapped(&gs.scenario.map, x + offset.x, y + offset.y);
 				if on_map(&gs.scenario.map, q) && !passes(gs, q) {
 					return false;
 				}
@@ -271,19 +272,19 @@ impl Civ3World {
 			}
 			let mut watered = false;
 			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-				let p = cx.gs.scenario.map.tile_coords(i, "map_make_lakes");
-				if i32::from(cx.gs.tiles[tile_xy_of(cx.gs, p)].continent()) != k {
+				let coords = cx.gs.scenario.map.tile_coords(i, "map_make_lakes");
+				if i32::from(cx.gs.tiles[tile_xy_of(cx.gs, coords)].continent()) != k {
 					continue;
 				}
 				if !Civ3World::on_lake_or_river(
 					cx.gs,
-					(p.x as u32 & 0xffff) as i32,
-					(p.y as u32 & 0xffff) as i32,
+					(coords.x as u32 & 0xffff) as i32,
+					(coords.y as u32 & 0xffff) as i32,
 				) {
 					continue;
 				}
-				look_up_terrain(cx.gs, p, &mut record_at);
-				if irrigation_bonus(cx.gs, tile_xy_of(cx.gs, p)) > 0 {
+				look_up_terrain(cx.gs, coords, &mut record_at);
+				if irrigation_bonus(cx.gs, tile_xy_of(cx.gs, coords)) > 0 {
 					watered = true;
 					break;
 				}
@@ -419,8 +420,8 @@ impl Civ3World {
 
 			let mut score = 0i32;
 			for n in 0..121 {
-				let d = offset_of(n);
-				let q = wrapped(map, x + d.x, y + d.y);
+				let offset = offset_of(n);
+				let q = wrapped(map, x + offset.x, y + offset.y);
 				if !low_words_on_map(map, q) {
 					continue;
 				}
@@ -472,9 +473,9 @@ impl Civ3World {
 			let mut apart = true;
 			let mut m = low;
 			while m < high && apart {
-				let q = map.tile_coords(i32::from(starts[m as usize]), "map_make_rivers");
-				let gap_x = wrapping_abs(x - (q.x & 0xffff));
-				let gap_y = wrapping_abs(y - (q.y & 0xffff));
+				let coords = map.tile_coords(i32::from(starts[m as usize]), "map_make_rivers");
+				let gap_x = wrapping_abs(x - (coords.x & 0xffff));
+				let gap_y = wrapping_abs(y - (coords.y & 0xffff));
 				let (mut dx, mut dy) = (gap_x, gap_y);
 				if map.wrap_flags & Civ3World::WRAPS_X != 0 && dx > map.width / 2 {
 					dx = map.width - dx;
@@ -548,8 +549,8 @@ impl Civ3World {
 			let x = p.x & 0xffff;
 			let y = p.y & 0xffff;
 			for corner in (0..8).step_by(2) {
-				let d = offset_of(if corner != 0 { corner } else { 8 });
-				let q = wrapped(&cx.gs.scenario.map, x + d.x, y + d.y);
+				let offset = offset_of(if corner != 0 { corner } else { 8 });
+				let q = wrapped(&cx.gs.scenario.map, x + offset.x, y + offset.y);
 				if !low_words_on_map(&cx.gs.scenario.map, q) {
 					continue;
 				}
@@ -753,10 +754,10 @@ impl Civ3World {
 		}
 		let mut sum = 0;
 		for n in 0..49 {
-			let o = offset_of(n);
+			let offset = offset_of(n);
 			for p in [left, right] {
-				let tx = p.x + o.x;
-				let ty = p.y + o.y;
+				let tx = p.x + offset.x;
+				let ty = p.y + offset.y;
 				if map.in_bounds(tx, ty) {
 					sum += Civ3World::river_tile_value(gs, tx, ty, length, n + 1);
 				}
@@ -774,7 +775,7 @@ impl Civ3World {
 		}
 		let early = length < 4;
 		let late = length >= 8;
-		let mut v = match terrain_of(gs, map.tile_xy(x, y)) {
+		let mut value = match terrain_of(gs, map.tile_xy(x, y)) {
 			Tile::DESERT => {
 				if early {
 					2
@@ -829,14 +830,14 @@ impl Civ3World {
 				}
 			}
 		};
-		v = v + draw(&mut rng, 11) - 5;
+		value = value + draw(&mut rng, 11) - 5;
 		if rank <= 2 {
-			v *= 2;
+			value *= 2;
 		}
 		if rank <= 1 {
-			v *= 2;
+			value *= 2;
 		}
-		v + draw(&mut rng, 11) - 5
+		value + draw(&mut rng, 11) - 5
 	}
 
 	/// The corner is between the directions before and after it round the
@@ -850,8 +851,8 @@ impl Civ3World {
 		let after = (n + 1) % 8;
 		let bit = |i: i32| (1u32 << (i as u32 & 31)) as u8;
 		let neighbor = |k: i32| {
-			let d = offset_of(k);
-			wrapped(map, x + d.x, y + d.y)
+			let offset = offset_of(k);
+			wrapped(map, x + offset.x, y + offset.y)
 		};
 		let p1 = neighbor(before);
 		let p2 = neighbor(after);

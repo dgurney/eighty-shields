@@ -75,10 +75,10 @@ fn log_label(cx: &mut UiCx<'_>, id: WindowId, offset: u32) {
 	let text = civ3_game::state::labels::get(cx.gs, cx.es, offset)
 		.unwrap_or_default()
 		.to_vec();
-	let s = session_mut(cx, id);
-	s.text.chars[0] = 0;
-	s.text.append(&text);
-	let line = s.text.view().to_vec();
+	let session = session_mut(cx, id);
+	session.text.chars[0] = 0;
+	session.text.append(&text);
+	let line = session.text.view().to_vec();
 	NetSetupWindow::add_chat(cx, id, &line, NetSetupWindow::LOG_BLACK);
 	session_mut(cx, id).redraw = 1;
 }
@@ -130,14 +130,14 @@ fn start(cx: &mut UiCx<'_>, id: WindowId) {
 	if Window::shown(cx, popup) != 0 {
 		crate::dispatch::hide(cx, popup);
 	}
-	let s = &mut cx.ui.net.mp_setup;
-	cx.gs.game.ai_patrol = s.ai_patrol as u8;
-	if s.game_type != mp_setup::HOTSEAT && s.game_type != mp_setup::EMAIL {
+	let setup = &mut cx.ui.net.mp_setup;
+	cx.gs.game.ai_patrol = setup.ai_patrol as u8;
+	if setup.game_type != mp_setup::HOTSEAT && setup.game_type != mp_setup::EMAIL {
 		cx.gs.game.is_offline_mp = 0;
 		cx.gs.game.is_pbem = 0;
 	}
-	if s.game_kind == mp_setup::TOURNAMENT {
-		s.ocean_coverage = 4;
+	if setup.game_kind == mp_setup::TOURNAMENT {
+		setup.ocean_coverage = 4;
 	}
 	crate::dispatch::release_modal(cx, id);
 }
@@ -148,12 +148,12 @@ fn count_down(cx: &mut UiCx<'_>, id: WindowId) {
 	let r#type = cx.ui.net.mp_setup.game_type;
 	if r#type != mp_setup::HOTSEAT && r#type != mp_setup::EMAIL {
 		for k in 1..=mp_player::MACHINES {
-			let r = cx.ui.net.record(k);
-			if r.kind == mp_player::REMOTE && r.ready == 0 {
-				let s = session_mut(cx, id);
-				s.countdown_began = !0;
-				s.countdown_seconds = -1;
-				s.counting_down = 0;
+			let record = cx.ui.net.record(k);
+			if record.kind == mp_player::REMOTE && record.ready == 0 {
+				let session_data = session_mut(cx, id);
+				session_data.countdown_began = !0;
+				session_data.countdown_seconds = -1;
+				session_data.counting_down = 0;
 				log_label(cx, id, labels::COUNTDOWN_CANCELLED);
 				return;
 			}

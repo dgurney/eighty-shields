@@ -36,8 +36,8 @@ fn citizen_kind(gs: &GameState, t: i32) -> &civ3_game::biq::citizen::CitizenType
 	civ3_game::state::scenario::record(gs.scenario.citizens.as_deref(), t)
 }
 
-fn is_specialist(gs: &GameState, z: CitizenRef) -> bool {
-	Citizen::is_specialist(gs, z)
+fn is_specialist(gs: &GameState, citizen: CitizenRef) -> bool {
+	Citizen::is_specialist(gs, citizen)
 }
 
 /// Whether the city's owner knows the advance that the citizen kind needs.
@@ -91,15 +91,16 @@ fn recompute_after_kind(
 	resisting: impl FnOnce(&GameState) -> i32,
 ) {
 	if gs.cities[city].status & City::CIVIL_DISORDER != 0 {
-		let c = &mut gs.cities[city];
-		c.yields[City::FOOD_EATEN as usize] = c.tile_yields[0];
+		let city_data = &mut gs.cities[city];
+		city_data.yields[City::FOOD_EATEN as usize] = city_data.tile_yields[0];
 	} else {
 		let size = gs.cities[city].population.size;
 		let food = (size - resisting(gs)) * gs.scenario.rules.food_per_citizen;
 		gs.cities[city].yields[City::FOOD_EATEN as usize] = food;
 	}
-	let c = &mut gs.cities[city];
-	c.yields[City::FOOD_SURPLUS as usize] = c.tile_yields[0] - c.yields[City::FOOD_EATEN as usize];
+	let city_data = &mut gs.cities[city];
+	city_data.yields[City::FOOD_SURPLUS as usize] =
+		city_data.tile_yields[0] - city_data.yields[City::FOOD_EATEN as usize];
 	City::recompute_production(gs, city);
 	City::recompute_commerce(gs, city);
 	City::recompute_happiness(gs, city);
@@ -107,10 +108,10 @@ fn recompute_after_kind(
 
 /// A citizen made of kind `t`: a specialist's mood where it is not the
 /// default kind.
-fn set_kind(gs: &mut GameState, z: CitizenRef, t: i32) {
-	gs.citizens[z].worker_type = t;
+fn set_kind(gs: &mut GameState, citizen: CitizenRef, t: i32) {
+	gs.citizens[citizen].worker_type = t;
 	if t != default_citizen(gs) {
-		gs.citizens[z].mood = Citizen::SPECIALIST;
+		gs.citizens[citizen].mood = Citizen::SPECIALIST;
 	}
 }
 
@@ -151,10 +152,10 @@ const GOVERNS_CITIZENS: u32 = 1;
 pub fn city_tile_in_radius_clicked(cx: &mut UiCx<'_>, city: CityRef, index: i32) {
 	// The tile's offset.
 	let (dx, dy) = neighbor_offset(index);
-	let m = &cx.gs.scenario.map;
-	let x = m.wrap_x(i32::from(cx.gs.cities[city].x) + dx);
-	let y = m.wrap_y(i32::from(cx.gs.cities[city].y) + dy);
-	if x < 0 || x >= m.width || y < 0 || y >= m.height {
+	let map = &cx.gs.scenario.map;
+	let x = map.wrap_x(i32::from(cx.gs.cities[city].x) + dx);
+	let y = map.wrap_y(i32::from(cx.gs.cities[city].y) + dy);
+	if x < 0 || x >= map.width || y < 0 || y >= map.height {
 		return;
 	}
 	if cx.gs.cities[city].governor & GOVERNS_CITIZENS != 0 {
@@ -405,12 +406,12 @@ fn citizen_menu(
 /// scenario's (an edited save's) has no name, and a nation no player plays
 /// (or a race past the scenario's civilizations) no formal name, where the
 /// original reads past their arrays.
-pub fn citizen_set_description(cx: &mut UiCx<'_>, z: CitizenRef) {
+pub fn citizen_set_description(cx: &mut UiCx<'_>, citizen: CitizenRef) {
 	const SPECIALIST_TEMPLATE: usize = 4;
 	const NONE: i32 = -1;
-	cx.gs.citizens[z].tip[0] = 0;
+	cx.gs.citizens[citizen].tip[0] = 0;
 	let (worker_type, race, mood) = {
-		let c = &cx.gs.citizens[z];
+		let c = &cx.gs.citizens[citizen];
 		(c.worker_type, c.race, c.mood)
 	};
 	let name = cx
@@ -440,7 +441,7 @@ pub fn citizen_set_description(cx: &mut UiCx<'_>, z: CitizenRef) {
 		mood as usize
 	};
 	let template = cx.ui.citizen_art.description_templates[k].view().to_vec();
-	let mut tip = cx.gs.citizens[z].tip;
+	let mut tip = cx.gs.citizens[citizen].tip;
 	process_text_snippet(cx, &template, tip.data_mut());
-	cx.gs.citizens[z].tip = tip;
+	cx.gs.citizens[citizen].tip = tip;
 }

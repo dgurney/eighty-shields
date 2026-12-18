@@ -20,26 +20,26 @@ pub(crate) const TITLED: u32 = 0x10;
 const UNTITLED: u32 = 0x400000;
 
 /// Whether the window's frame has a title: flag 0x10, unless 0x400000.
-pub(crate) fn titled(w: &Window) -> bool {
-	w.flags & TITLED != 0 && w.flags & UNTITLED == 0
+pub(crate) fn titled(window: &Window) -> bool {
+	window.flags & TITLED != 0 && window.flags & UNTITLED == 0
 }
 
 /// The frame's height above the client area: the title's for a window of
 /// a title, else the border's.
-pub(crate) fn frame_top(w: &Window) -> i32 {
-	if titled(w) {
-		w.frame_width
+pub(crate) fn frame_top(window: &Window) -> i32 {
+	if titled(window) {
+		window.frame_width
 	} else {
-		w.frame_top
+		window.frame_top
 	}
 }
 
 /// And below it: the bottom border's, unless it is -1.
-pub(crate) fn frame_bottom(w: &Window) -> i32 {
-	if w.frame_bottom == -1 {
-		w.frame_top
+pub(crate) fn frame_bottom(window: &Window) -> i32 {
+	if window.frame_bottom == -1 {
+		window.frame_top
 	} else {
-		w.frame_bottom
+		window.frame_bottom
 	}
 }
 
@@ -69,12 +69,12 @@ impl Window {
 	/// width by what is between), each in the default palette and cleared to
 	/// the colour key, then drawn (slot 0x138 with -1).
 	pub fn set_rects(cx: &mut UiCx<'_>, id: WindowId) {
-		let w = cx.ui.windows.window(id);
-		if w.style & Window::CHILD == 0 {
+		let window = cx.ui.windows.window(id);
+		if window.style & Window::CHILD == 0 {
 			return;
 		}
-		let top = frame_top(w).max(1);
-		let bottom = frame_bottom(w).max(1);
+		let top = frame_top(window).max(1);
+		let bottom = frame_bottom(window).max(1);
 		let make = |cx: &mut UiCx<'_>, at: Option<BufferRef>, width: i32, height: i32| {
 			let at = SurfaceAt::Engine(at.expect("a made window has its frame's surfaces"));
 			let palette = cx.ui.window_palette;
@@ -86,17 +86,17 @@ impl Window {
 				surface.clear(es, key);
 			});
 		};
-		let w = cx.ui.windows.window(id);
-		let (surfaces, width) = (w.frame_surfaces, w.right - w.left);
+		let window = cx.ui.windows.window(id);
+		let (surfaces, width) = (window.frame_surfaces, window.right - window.left);
 		make(cx, surfaces[0], width, top);
 		let w = cx.ui.windows.window(id);
 		if w.frame_bottom != 0 {
 			make(cx, surfaces[3], width, bottom);
 		}
-		let w = cx.ui.windows.window(id);
-		if w.frame_top != 0 {
-			let side = w.bottom - w.top - bottom - top;
-			let border = w.frame_top;
+		let window = cx.ui.windows.window(id);
+		if window.frame_top != 0 {
+			let side = window.bottom - window.top - bottom - top;
+			let border = window.frame_top;
 			make(cx, surfaces[2], border, side);
 			make(cx, surfaces[1], border, side);
 		}
@@ -112,42 +112,42 @@ impl Window {
 	/// title, within the border, in the title's style and font, left, right
 	/// or centred; each then given to slot 0x11c.
 	pub fn on_redraw_nc(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
-		let w = cx.ui.windows.window(id);
-		if w.style & Window::CHILD == 0 || w.flags & 0x11 == 0 {
+		let window = cx.ui.windows.window(id);
+		if window.style & Window::CHILD == 0 || window.flags & 0x11 == 0 {
 			return;
 		}
-		let top = frame_top(w);
-		let bottom = frame_bottom(w);
-		let width = w.right - w.left;
-		let height = w.bottom - w.top;
-		let inner_left = w.frame_top - 1;
+		let top = frame_top(window);
+		let bottom = frame_bottom(window);
+		let width = window.right - window.left;
+		let height = window.bottom - window.top;
+		let inner_left = window.frame_top - 1;
 		let inner_top = top - 1;
-		let inner_right = w.area_right - w.area_left + 2 + inner_left;
+		let inner_right = window.area_right - window.area_left + 2 + inner_left;
 		let inner_bottom = height - bottom - top + 2 + inner_top;
-		let (margin, light, dark) = (w.frame_margin, w.frame_light, w.frame_dark);
-		let surfaces = w.frame_surfaces;
+		let (margin, light, dark) = (window.frame_margin, window.frame_light, window.frame_dark);
+		let surfaces = window.frame_surfaces;
 
 		// No window has a background sprite: each takes the windows'
 		// defaults' one, which nothing sets. The original passes one to the
 		// surface tiler, which would read the sprite as a surface; we abort
 		// instead.
-		let background = |cx: &mut UiCx<'_>, f: SurfaceAt| {
-			let w = cx.ui.windows.window(id);
-			if w.background_sprite.is_some() {
+		let background = |cx: &mut UiCx<'_>, surface: SurfaceAt| {
+			let window = cx.ui.windows.window(id);
+			if window.background_sprite.is_some() {
 				civ3_core::log::fatal(format_args!(
 					"a window's background sprite given to the surface tiler"
 				));
 			}
-			let colour = w.background_color;
-			cx.with_surface(f, |calls, s| {
+			let colour = window.background_color;
+			cx.with_surface(surface, |calls, s| {
 				s.clear(civ3_engine::pcx::BufferOwner::es(calls), colour)
 			});
 		};
 		// The bevels: `margin` rectangles from the outer one inwards in
 		// light over dark, then from the inner one outwards in dark over
 		// light.
-		let bevels = |cx: &mut UiCx<'_>, f: SurfaceAt, dx: i32, dy: i32| {
-			cx.with_surface(f, |calls, s| {
+		let bevels = |cx: &mut UiCx<'_>, surface: SurfaceAt, dx: i32, dy: i32| {
+			cx.with_surface(surface, |calls, s| {
 				let es = civ3_engine::pcx::BufferOwner::es(calls);
 				let mut b = rect(dx, dy, width + dx, height + dy);
 				for _ in 0..margin {
@@ -175,11 +175,11 @@ impl Window {
 			bevels(cx, f, 0, 0);
 			if let Some(title) = cx.ui.windows.window(id).title.clone() {
 				let mut r = surface_bounds(cx, f).unwrap_or_default();
-				let w = cx.ui.windows.window(id);
-				let m = w.frame_margin;
+				let window = cx.ui.windows.window(id);
+				let m = window.frame_margin;
 				r = rect(r.left + m, r.top + m, r.right - m, r.bottom - m);
-				let colors = w.title_colors;
-				let (font, indent, flags) = (w.title_font, w.title_indent, w.flags);
+				let colors = window.title_colors;
+				let (font, indent, flags) = (window.title_font, window.title_indent, window.flags);
 				cx.with_surface(f, |calls, s| {
 					s.set_text_color(
 						colors[0] as u32,
@@ -229,8 +229,8 @@ impl Window {
 			&& part(which, 1)
 		{
 			let f = SurfaceAt::Engine(f);
-			let w = cx.ui.windows.window(id);
-			let dx = w.left - w.right + w.frame_top;
+			let window = cx.ui.windows.window(id);
+			let dx = window.left - window.right + window.frame_top;
 			background(cx, f);
 			bevels(cx, f, dx, -top);
 			reset_clip(cx, f);
@@ -247,19 +247,22 @@ impl Window {
 	/// them.
 	pub fn on_paint(cx: &mut UiCx<'_>, id: WindowId, rect: Option<&mut UiRect>) {
 		let screen = screen(cx);
-		let w = cx.ui.windows.window(id);
-		let image = w.client_background_surface;
-		let a = UiRect {
-			left: w.area_left + w.left,
-			top: w.area_top + w.top,
-			right: w.area_right + w.left,
-			bottom: w.area_bottom + w.top,
+		let window = cx.ui.windows.window(id);
+		let image = window.client_background_surface;
+		let area_rect = UiRect {
+			left: window.area_left + window.left,
+			top: window.area_top + window.top,
+			right: window.area_right + window.left,
+			bottom: window.area_bottom + window.top,
 		};
-		let (colour, centre) = (w.client_background_color, w.center_client_background);
+		let (colour, centre) = (
+			window.client_background_color,
+			window.center_client_background,
+		);
 		let Some(image) = image else {
 			let area = match rect {
-				Some(rect) => a.intersect(*rect),
-				None => a,
+				Some(rect) => area_rect.intersect(*rect),
+				None => area_rect,
 			};
 			cx.with_surface(screen, |calls, s| {
 				s.fill_rect(
@@ -273,18 +276,18 @@ impl Window {
 		let image = SurfaceAt::Engine(image);
 		let saved_clip = surface_clip(cx, screen).unwrap_or_default();
 		let cut = match rect {
-			Some(rect) => a.intersect(*rect),
-			None => a,
+			Some(rect) => area_rect.intersect(*rect),
+			None => area_rect,
 		};
 		cx.with_surface(screen, |calls, s| {
 			s.set_clip(civ3_engine::pcx::BufferOwner::es(calls), Some(&cut));
 		});
 		let iw = surface_width(cx, image) as i32;
 		let ih = surface_height(cx, image) as i32;
-		let aw = a.right - a.left;
-		let ah = a.bottom - a.top;
-		let mut x = (aw - iw) / 2 + a.left;
-		let mut y = (ah - ih) / 2 + a.top;
+		let aw = area_rect.right - area_rect.left;
+		let ah = area_rect.bottom - area_rect.top;
+		let mut x = (aw - iw) / 2 + area_rect.left;
+		let mut y = (ah - ih) / 2 + area_rect.top;
 		if centre == 0 {
 			// The tiling's offset, so that a tile lies at the centred place.
 			let offset = |at: i32, size: i32| if at <= 0 { -at } else { size - at % size };
@@ -296,8 +299,8 @@ impl Window {
 					Some(image),
 					x as u32,
 					y as u32,
-					a.left as u32,
-					a.top as u32,
+					area_rect.left as u32,
+					area_rect.top as u32,
 					aw as u32,
 					ah as u32,
 				);
@@ -305,29 +308,36 @@ impl Window {
 		} else {
 			cx.with_surface(screen, |calls, s| {
 				let es = civ3_engine::pcx::BufferOwner::es(calls);
-				s.fill(es, a.left as u32, a.top as u32, aw as u32, y as u32, colour);
 				s.fill(
 					es,
-					a.left as u32,
-					(a.top + y) as u32,
+					area_rect.left as u32,
+					area_rect.top as u32,
+					aw as u32,
+					y as u32,
+					colour,
+				);
+				s.fill(
+					es,
+					area_rect.left as u32,
+					(area_rect.top + y) as u32,
 					x as u32,
 					ih as u32,
 					colour,
 				);
 				s.fill(
 					es,
-					(a.left + x + iw) as u32,
-					(a.top + y) as u32,
+					(area_rect.left + x + iw) as u32,
+					(area_rect.top + y) as u32,
 					(aw - x - iw) as u32,
 					ih as u32,
 					colour,
 				);
 				s.fill(
 					es,
-					a.left as u32,
-					(a.top + y + ih) as u32,
+					area_rect.left as u32,
+					(area_rect.top + y + ih) as u32,
 					aw as u32,
-					(a.bottom - y - ih) as u32,
+					(area_rect.bottom - y - ih) as u32,
 					colour,
 				);
 			});
@@ -339,8 +349,8 @@ impl Window {
 					Some(s),
 					0,
 					0,
-					(a.left + x) as u32,
-					(a.top + y) as u32,
+					(area_rect.left + x) as u32,
+					(area_rect.top + y) as u32,
 					wd,
 					h,
 				);
@@ -371,16 +381,26 @@ impl Window {
 		let (mut px, mut py) = (0, 0);
 		Window::origin_to_screen(cx, id, &mut px, &mut py);
 		let screen = screen(cx);
-		let w = cx.ui.windows.window(id);
-		let r = match (w.parent, area) {
-			(Some(parent), given) if w.flags & Window::OVER_SIBLINGS != 0 => {
-				let p = cx.ui.windows.window(parent);
-				let mut r = if w.flags & 0x8000 != 0 {
-					let mut r = rect(0, 0, p.right - p.left, p.bottom - p.top);
+		let window = cx.ui.windows.window(id);
+		let r = match (window.parent, area) {
+			(Some(parent), given) if window.flags & Window::OVER_SIBLINGS != 0 => {
+				let window_data = cx.ui.windows.window(parent);
+				let mut r = if window.flags & 0x8000 != 0 {
+					let mut r = rect(
+						0,
+						0,
+						window_data.right - window_data.left,
+						window_data.bottom - window_data.top,
+					);
 					Window::invalidate_child(cx, parent, &mut r);
 					r
 				} else {
-					let mut r = rect(0, 0, p.area_right - p.area_left, p.area_bottom - p.area_top);
+					let mut r = rect(
+						0,
+						0,
+						window_data.area_right - window_data.area_left,
+						window_data.area_bottom - window_data.area_top,
+					);
 					Window::invalidate(cx, parent, &mut r);
 					r
 				};
@@ -404,12 +424,12 @@ impl Window {
 		cx.with_surface(screen, |calls, s| {
 			s.set_clip(civ3_engine::pcx::BufferOwner::es(calls), Some(&r));
 		});
-		let w = cx.ui.windows.window(id);
-		let top = frame_top(w);
+		let window = cx.ui.windows.window(id);
+		let top = frame_top(window);
 		let (x, y) = (px as u32, py as u32);
-		let surfaces = w.frame_surfaces;
-		let bottom_y = (w.bottom - w.top - frame_bottom(w)) as u32 + y;
-		let right_x = (w.right - w.left - w.frame_top) as u32 + x;
+		let surfaces = window.frame_surfaces;
+		let bottom_y = (window.bottom - window.top - frame_bottom(window)) as u32 + y;
+		let right_x = (window.right - window.left - window.frame_top) as u32 + x;
 		let copy = |cx: &mut UiCx<'_>, f: BufferRef, x: u32, y: u32| {
 			cx.with_surfaces(SurfaceAt::Engine(f), screen, |calls, f, s| {
 				f.draw(civ3_engine::pcx::BufferOwner::es(calls), Some(s), x, y);

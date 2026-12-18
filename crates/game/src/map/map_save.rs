@@ -40,18 +40,18 @@ fn good_count(gs: &GameState) -> u32 {
 }
 
 fn write_part(gs: &mut GameState, part: &SavedRange, bytes: &mut [u8]) -> u32 {
-	let m = &mut gs.scenario.map;
-	let mut io = m.world_record;
-	let n = write_record_at(&mut io, map_place(), &*m, part, bytes);
-	m.world_record = io;
+	let map = &mut gs.scenario.map;
+	let mut io = map.world_record;
+	let n = write_record_at(&mut io, map_place(), &*map, part, bytes);
+	map.world_record = io;
 	n
 }
 
 fn read_part(gs: &mut GameState, part: &SavedRange, bytes: &[u8]) -> u32 {
-	let m = &mut gs.scenario.map;
-	let mut io = m.world_record;
-	let n = read_record_at(&mut io, map_place(), &mut *m, part, bytes);
-	m.world_record = io;
+	let map = &mut gs.scenario.map;
+	let mut io = map.world_record;
+	let n = read_record_at(&mut io, map_place(), &mut *map, part, bytes);
+	map.world_record = io;
 	n
 }
 
@@ -100,10 +100,10 @@ impl Civ3World {
 	/// dimensions describe no map), the map made ready for them, then its
 	/// tiles', its landmasses' and its resources' counts.
 	pub fn read_data(cx: &mut Cx<'_>, bytes: &[u8]) -> u32 {
-		let m = &cx.gs.scenario.map;
-		let (previous_width, previous_height) = (m.width, m.height);
-		let previous_wraps = m.wrap_flags;
-		let previous_continents = m.stored_continent_count;
+		let map = &cx.gs.scenario.map;
+		let (previous_width, previous_height) = (map.width, map.height);
+		let previous_wraps = map.wrap_flags;
+		let previous_continents = map.stored_continent_count;
 		let mut n = read_part(cx.gs, &COUNT_PART, bytes);
 		if n == 0 {
 			return 0;
@@ -115,11 +115,11 @@ impl Civ3World {
 		// WRLD derives its tile count from the dimensions before allocating
 		// the map and path arrays.
 		if cx.gs.scenario.map.tile_count_for_dimensions() == 0 {
-			let m = &mut cx.gs.scenario.map;
-			m.width = previous_width;
-			m.height = previous_height;
-			m.wrap_flags = previous_wraps;
-			m.stored_continent_count = previous_continents;
+			let map = &mut cx.gs.scenario.map;
+			map.width = previous_width;
+			map.height = previous_height;
+			map.wrap_flags = previous_wraps;
+			map.stored_continent_count = previous_continents;
 			return 0;
 		}
 		n += k;
@@ -175,9 +175,9 @@ impl Civ3World {
 	pub fn total_data_size(cx: &mut Cx<'_>) -> u32 {
 		let mut n = 0u32;
 		for part in [&COUNT_PART, &WMAP_PART, &OWN_PART] {
-			let m = &mut cx.gs.scenario.map;
-			set_block_at(&mut m.world_record, map_place(), part);
-			n = n.wrapping_add(m.world_record.block_record_size());
+			let map = &mut cx.gs.scenario.map;
+			set_block_at(&mut map.world_record, map_place(), part);
+			n = n.wrapping_add(map.world_record.block_record_size());
 		}
 		let copy = cx.gs.tiles.insert(Tile::default());
 		Tile::construct(cx.gs, copy);

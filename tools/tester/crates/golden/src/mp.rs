@@ -367,15 +367,15 @@ pub fn claim_ports() -> Result<Ports, String> {
 }
 
 fn launch(
-	p: &Play,
-	o: &Options,
+	play: &Play,
+	options: &Options,
 	dir: &Path,
-	g: usize,
+	game_index: usize,
 	slots: &crate::slots::Slots,
 	ports: &Ports,
 ) -> Result<Game, String> {
-	let s = p.session;
-	let name = letter(g).to_string();
+	let session = play.session;
+	let name = letter(game_index).to_string();
 	let overlay = dir.join(&name).join("overlay");
 	let conquests = overlay.join("Conquests");
 	io(&conquests, std::fs::create_dir_all(&conquests))?;
@@ -384,10 +384,10 @@ fn launch(
 		io(&path, std::fs::write(&path, b""))?;
 	}
 	let folder = conquests.join("Saves");
-	for (sg, path) in &s.saves {
-		if *sg == g {
+	for (sg, path) in &session.saves {
+		if *sg == game_index {
 			io(&folder, std::fs::create_dir_all(&folder))?;
-			let from = o.repo.join(path);
+			let from = options.repo.join(path);
 			let name = from.file_name().ok_or("a save without a name")?;
 			io(&from, std::fs::copy(&from, folder.join(name)))?;
 		}
@@ -396,7 +396,7 @@ fn launch(
 	io(&ini, std::fs::write(&ini, b"[Conquests]\r\n"))?;
 	let log = dir.join(&name).join("log");
 	let file = io(&log, std::fs::File::create(&log))?;
-	let mut cmd = Command::new(&p.exes[g]);
+	let mut cmd = Command::new(&play.exes[game_index]);
 	cmd.current_dir(dir)
 		.env("CIV3R_DETERMINISTIC", "1")
 		.env("CIV3R_CONTROL", sockets(ports).join(format!("ctl-{name}")))
@@ -404,7 +404,7 @@ fn launch(
 		.env("CIV3R_OVERLAY_HIDE", crate::play::OVERLAY_HIDE)
 		// Not the one beside the executable, which a player's changes reach.
 		.env("CIV3R_SETTINGS", overlay.join("eightyshields.ini"))
-		.env("CIV3_DIR", &o.game)
+		.env("CIV3_DIR", &options.game)
 		.env("CIV3R_NET_PORT", ports.base.to_string())
 		.env("CIV3R_NET_LAN", dir.join("lan"))
 		.env("CIV3R_NET_TIMEOUT_MS", "3000")
@@ -418,22 +418,22 @@ fn launch(
 		.stdin(Stdio::null())
 		.stdout(file.try_clone().map_err(|e| e.to_string())?)
 		.stderr(file);
-	if let Some(d) = &o.logs.coverage {
+	if let Some(d) = &options.logs.coverage {
 		cmd.env(
 			"LLVM_PROFILE_FILE",
-			d.join(format!("{}-{name}.profraw", s.name)),
+			d.join(format!("{}-{name}.profraw", session.name)),
 		);
 	}
 	// Two source trees have different build identities. Session-specific
 	// overrides still exercise the rejection of a mismatched peer.
-	if p.paired {
+	if play.paired {
 		cmd.env(
 			"CIV3R_NET_BUILD_KEY",
 			"1111111111111111111111111111111111111111",
 		);
 	}
-	for (eg, k, v) in &s.env {
-		if *eg == g {
+	for (eg, k, v) in &session.env {
+		if *eg == game_index {
 			cmd.env(k, v);
 		}
 	}
@@ -442,7 +442,7 @@ fn launch(
 	slots.inherit(&mut cmd, false);
 	let child = cmd
 		.spawn()
-		.map_err(|e| format!("{}: {e}", p.exes[g].display()))?;
+		.map_err(|e| format!("{}: {e}", play.exes[game_index].display()))?;
 	Ok(Game {
 		child,
 		lines: None,
@@ -543,19 +543,25 @@ fn hashes(log: &str) -> Vec<(&'static str, String)> {
 }
 
 /// What a game left: its hashes, then its saves', then the Hall of Fame's.
-fn game_report(s: &Session, o: &Options, g: usize, game: &Game) -> Result<Report, String> {
-	let n = format!("{}/{}", s.name, letter(g));
+fn game_report(
+	session: &Session,
+	options: &Options,
+	game_index: usize,
+	game: &Game,
+) -> Result<Report, String> {
+	let game_name = format!("{}/{}", session.name, letter(game_index));
 	let log = String::from_utf8_lossy(&io(&game.log, std::fs::read(&game.log))?).into_owned();
-	let mut r = Report::default();
+	let mut report = Report::default();
 	let found = hashes(&log);
 	for (kind, h) in &found {
-		r.lines.push(format!("{n}: {kind} hash {h}"));
+		report.lines.push(format!("{game_name}: {kind} hash {h}"));
 	}
 	let count = |kind: &str| found.iter().filter(|(k, _)| *k == kind).count();
-	if count("value") != s.hashes[g] || count("screen") != s.hashes[g] {
-		r.error = Some(format!(
-			"game output differs: {n}: expected {} value and screen hashes, found {} and {}",
-			s.hashes[g],
+	if count("value") != session.hashes[game_index] || count("screen") != session.hashes[game_index]
+	{
+		report.error = Some(format!(
+			"game output differs: {game_name}: expected {} value and screen hashes, found {} and {}",
+			session.hashes[game_index],
 			count("value"),
 			count("screen")
 		));
@@ -573,14 +579,18 @@ fn game_report(s: &Session, o: &Options, g: usize, game: &Game) -> Result<Report
 		found.sort();
 		// Not the saves it started with.
 		found.retain(|p| {
-			!s.saves
+			!session
+				.saves
 				.iter()
-				.any(|(sg, path)| *sg == g && Path::new(path).file_name() == p.file_name())
+				.any(|(sg, path)| *sg == game_index && Path::new(path).file_name() == p.file_name())
 		});
-		if folder == "Conquests/Saves" && found.len() != s.saved[g] && r.error.is_none() {
-			r.error = Some(format!(
-				"game output differs: {n}: expected {} saves in Saves, found {}",
-				s.saved[g],
+		if folder == "Conquests/Saves"
+			&& found.len() != session.saved[game_index]
+			&& report.error.is_none()
+		{
+			report.error = Some(format!(
+				"game output differs: {game_name}: expected {} saves in Saves, found {}",
+				session.saved[game_index],
 				found.len()
 			));
 		}
@@ -593,22 +603,22 @@ fn game_report(s: &Session, o: &Options, g: usize, game: &Game) -> Result<Report
 			.unwrap_or(path)
 			.display()
 			.to_string();
-		r.lines.push(format!("{n}: save {hash} {rel}"));
+		report.lines.push(format!("{game_name}: save {hash} {rel}"));
 	}
-	for (sg, text) in &s.says {
-		if *sg == g && !log.contains(text.as_str()) && r.error.is_none() {
-			r.error = Some(format!(
-				"game output differs: {n}: its log does not say \"{text}\""
+	for (sg, text) in &session.says {
+		if *sg == game_index && !log.contains(text.as_str()) && report.error.is_none() {
+			report.error = Some(format!(
+				"game output differs: {game_name}: its log does not say \"{text}\""
 			));
 		}
 	}
-	let _ = o;
-	Ok(r)
+	let _ = options;
+	Ok(report)
 }
 
 /// Plays a session, and gives each game's report.
-pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
-	let s = p.session;
+pub fn play(play: &Play, options: &Options) -> Result<Vec<Report>, String> {
+	let session = play.session;
 	let ports = claim_ports()?;
 	let socks = sockets(&ports);
 	// A path over the Unix socket limit makes every game exit before it
@@ -616,13 +626,13 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
 	let control = socks.join("ctl-a");
 	SocketAddr::from_pathname(&control)
 		.map_err(|e| format!("multiplayer control socket {}: {e}", control.display()))?;
-	let dir = o.work.join(format!(
+	let dir = options.work.join(format!(
 		"{}{}",
-		s.name,
-		if p.tag.is_empty() {
+		session.name,
+		if play.tag.is_empty() {
 			String::new()
 		} else {
-			format!("-{}", p.tag)
+			format!("-{}", play.tag)
 		}
 	));
 	let _ = std::fs::remove_dir_all(&dir);
@@ -643,8 +653,8 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
 		};
 	io(&socks, std::fs::create_dir_all(&socks))?;
 	let mut games = Vec::new();
-	for g in 0..s.games {
-		match launch(p, o, &dir, g, &slots, &ports) {
+	for g in 0..session.games {
+		match launch(play, options, &dir, g, &slots, &ports) {
 			Ok(game) => games.push(game),
 			Err(error) => {
 				for game in &mut games {
@@ -660,7 +670,7 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
 	// Every peer holds the reservation until it exits.
 	drop(slots);
 	let mut result = Ok(());
-	for step in steps(&s.script, s.games)? {
+	for step in steps(&session.script, session.games)? {
 		if heavy::draining().is_some() {
 			result = Err("drained: `golden stop` was asked".to_owned());
 			break;
@@ -708,7 +718,7 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
 		}
 	}
 	// The games left quit, the host last, as their players would.
-	for g in (0..s.games).rev() {
+	for g in (0..session.games).rev() {
 		if !games[g].ended {
 			if let Err(e) = send(&mut games[g], &socks, letter(g), "quit", deadline) {
 				result = result.and(Err(e));
@@ -730,8 +740,10 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
 				_ => {
 					let _ = game.child.kill();
 					let _ = game.child.wait();
-					result =
-						result.and(Err(format!("a game of {} did not end after quit", s.name)));
+					result = result.and(Err(format!(
+						"a game of {} did not end after quit",
+						session.name
+					)));
 					break;
 				}
 			}
@@ -752,16 +764,20 @@ pub fn play(p: &Play, o: &Options) -> Result<Vec<Report>, String> {
 	}
 	let mut reports = Vec::new();
 	for (g, game) in games.iter().enumerate() {
-		reports.push(game_report(s, o, g, game)?);
+		reports.push(game_report(session, options, g, game)?);
 	}
-	if o.keep_saves.is_none() {
+	if options.keep_saves.is_none() {
 		let _ = std::fs::remove_dir_all(&dir);
 	}
 	Ok(reports)
 }
 
 /// Plays the plays, `jobs` at a time, each with ports of its own (`claim_ports`).
-pub fn play_all(plays: &[Play], o: &Options, jobs: usize) -> Vec<Result<Vec<Report>, String>> {
+pub fn play_all(
+	plays: &[Play],
+	options: &Options,
+	jobs: usize,
+) -> Vec<Result<Vec<Report>, String>> {
 	let next = Mutex::new(0usize);
 	let out: Vec<Mutex<Option<Result<Vec<Report>, String>>>> =
 		plays.iter().map(|_| Mutex::new(None)).collect();
@@ -779,7 +795,7 @@ pub fn play_all(plays: &[Play], o: &Options, jobs: usize) -> Vec<Result<Vec<Repo
 						k
 					};
 					let Some(p) = plays.get(k) else { break };
-					let r = play(p, o);
+					let r = play(p, options);
 					*out[k].lock().unwrap() = Some(r);
 				}
 			});

@@ -72,14 +72,14 @@ fn neighbor_n(map: &Civ3World, x: i32, y: i32, n: i32) -> Option<Place> {
 	neighbor(map, x, y, dx, dy)
 }
 
-fn terrain_of(gs: &GameState, t: TileRef) -> i32 {
-	gs.tiles[t].terrain_type()
+fn terrain_of(gs: &GameState, tile: TileRef) -> i32 {
+	gs.tiles[tile].terrain_type()
 }
 
 /// The terrain set at the tile, which tells the map's display nothing (x and
 /// y -1).
-fn set_terrain(cx: &mut Cx<'_>, t: TileRef, terrain: i32) {
-	Tile::change_terrain(cx, t, terrain, -1, -1);
+fn set_terrain(cx: &mut Cx<'_>, tile: TileRef, terrain: i32) {
+	Tile::change_terrain(cx, tile, terrain, -1, -1);
 }
 
 // The terrain types that the generation's steps set.
@@ -198,13 +198,13 @@ impl Civ3World {
 		cx.gs.scenario.map.reserved_map_word = 0;
 		cx.gs.scenario.map.seed = 0;
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let t = cx.gs.scenario.map.tile_unchecked(i);
-			Tile::reset(cx, t, terrain);
+			let tile = cx.gs.scenario.map.tile_unchecked(i);
+			Tile::reset(cx, tile, terrain);
 			if landmark {
-				cx.gs.tiles[t].set_landmark(true);
+				cx.gs.tiles[tile].set_landmark(true);
 			}
 			if features != 0 {
-				Tile::set_flags(cx, t, Tile::FEATURES as i32, features, -1, -1);
+				Tile::set_flags(cx, tile, Tile::FEATURES as i32, features, -1, -1);
 			}
 		}
 		if keep {
@@ -255,26 +255,26 @@ impl Civ3World {
 		                    index: i32,
 		                    test: &dyn Fn(&GameState, TileRef) -> bool| {
 			let map = &gs.scenario.map;
-			let p = map.tile_coords(index, "map_make_coasts");
-			let (x, y) = (p.x & 0xffff, p.y & 0xffff);
+			let coords = map.tile_coords(index, "map_make_coasts");
+			let (x, y) = (coords.x & 0xffff, coords.y & 0xffff);
 			(1..9)
 				.any(|n| neighbor_n(map, x, y, n).is_some_and(|q| test(gs, map.tile_xy(q.x, q.y))))
 		};
 		for index in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let t = cx.gs.scenario.map.tile_unchecked(index);
-			if cx.gs.tiles[t].is_water()
+			let tile = cx.gs.scenario.map.tile_unchecked(index);
+			if cx.gs.tiles[tile].is_water()
 				&& any_neighbor(cx.gs, index, &|gs, t| !gs.tiles[t].is_water())
 			{
-				set_terrain(cx, t, COAST);
+				set_terrain(cx, tile, COAST);
 			}
 		}
 		for index in 0..i32::from(cx.gs.scenario.map.tile_count) {
-			let t = cx.gs.scenario.map.tile_unchecked(index);
-			if terrain_of(cx.gs, t) == OCEAN
+			let tile = cx.gs.scenario.map.tile_unchecked(index);
+			if terrain_of(cx.gs, tile) == OCEAN
 				&& any_neighbor(cx.gs, index, &|gs, t| terrain_of(gs, t) == COAST)
-				&& cx.gs.tiles[t].features() & FEATURE_DEEP == 0
+				&& cx.gs.tiles[tile].features() & FEATURE_DEEP == 0
 			{
-				set_terrain(cx, t, SEA);
+				set_terrain(cx, tile, SEA);
 			}
 		}
 	}
@@ -368,9 +368,9 @@ impl Civ3World {
 			let value = |x: i32, y: i32| land.at(x, y) & 0xff;
 			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 				let map = &cx.gs.scenario.map;
-				let p = map.tile_coords(i, "map_make_land");
-				let x = p.x & 0xffff;
-				let y = p.y & 0xffff;
+				let coords = map.tile_coords(i, "map_make_land");
+				let x = coords.x & 0xffff;
+				let y = coords.y & 0xffff;
 				let terrain = if value(x, y) > high_cut && (rng.draw(50) & 0xffff) == 0 {
 					Some(SEA)
 				} else if value(x, y) > land_cut {
@@ -423,12 +423,12 @@ impl Civ3World {
 		let reach = side * side;
 		for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
 			let map = &cx.gs.scenario.map;
-			let p = map.tile_coords(i, "map_separate_continents");
-			if cx.gs.tiles[map.tile_xy(p.x, p.y)].continent() != 1 {
+			let coords = map.tile_coords(i, "map_separate_continents");
+			if cx.gs.tiles[map.tile_xy(coords.x, coords.y)].continent() != 1 {
 				continue;
 			}
-			let x = p.x & 0xffff;
-			let y = p.y & 0xffff;
+			let x = coords.x & 0xffff;
+			let y = coords.y & 0xffff;
 			for n in 1..reach {
 				let map = &cx.gs.scenario.map;
 				if let Some(q) = neighbor_n(map, x, y, n)

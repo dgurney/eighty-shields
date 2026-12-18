@@ -23,25 +23,25 @@ fn half_of(v: i32) -> i32 {
 }
 
 // The tiles' methods that the checks ask, through the tile's vtable.
-fn landmass_of(gs: &GameState, t: TileRef) -> i32 {
-	i32::from(gs.tiles[t].continent())
+fn landmass_of(gs: &GameState, tile: TileRef) -> i32 {
+	i32::from(gs.tiles[tile].continent())
 }
 
-fn resource_of(gs: &GameState, t: TileRef) -> i32 {
-	gs.tiles[t].resource()
+fn resource_of(gs: &GameState, tile: TileRef) -> i32 {
+	gs.tiles[tile].resource()
 }
 
 /// tile_has_units: a unit's id on it.
-fn has_units(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].stack_index() != -1
+fn has_units(gs: &GameState, tile: TileRef) -> bool {
+	gs.tiles[tile].stack_index() != -1
 }
 
-fn is_water(gs: &GameState, t: TileRef) -> bool {
-	gs.tiles[t].is_water()
+fn is_water(gs: &GameState, tile: TileRef) -> bool {
+	gs.tiles[tile].is_water()
 }
 
-fn give_resource(gs: &mut GameState, t: TileRef, good: i32) {
-	Tile::set_resource(gs, t, good);
+fn give_resource(gs: &mut GameState, tile: TileRef, good: i32) {
+	Tile::set_resource(gs, tile, good);
 }
 
 fn tile_at_xy(gs: &GameState, x: i32, y: i32) -> TileRef {
@@ -293,9 +293,9 @@ impl Resources {
 				let cy = (p.y as u32 & 0xffff) as i32;
 				while placed < count && draw(&mut self.rng, 2) == 0 {
 					for k in 1..9 {
-						let d = offset_of(k, &mut self.dx, &mut self.dy);
+						let offset = offset_of(k, &mut self.dx, &mut self.dy);
 						let mut q = Place::default();
-						if !neighbor(&gs.scenario.map, cx, cy, d.x, d.y, &mut q) {
+						if !neighbor(&gs.scenario.map, cx, cy, offset.x, offset.y, &mut q) {
 							continue;
 						}
 						let mut same = 0;
@@ -418,9 +418,9 @@ impl Civ3World {
 			return false;
 		}
 		for n in 0..49 {
-			let d = offset_of(n, &mut x_slot, &mut dy);
+			let offset = offset_of(n, &mut x_slot, &mut dy);
 			let mut q = Place::default();
-			if neighbor(&gs.scenario.map, x, y, d.x, d.y, &mut q)
+			if neighbor(&gs.scenario.map, x, y, offset.x, offset.y, &mut q)
 				&& gs.tiles[tile_at_xy(gs, q.x, q.y)].has_goody_hut(0)
 			{
 				return false;
@@ -490,9 +490,9 @@ impl Civ3World {
 		};
 		let mut ruled_out = false;
 		for n in 1..reach {
-			let d = offset_of(n, &mut dx, &mut dy);
+			let offset = offset_of(n, &mut dx, &mut dy);
 			let mut q = Place::default();
-			if neighbor(&gs.scenario.map, x, y, d.x, d.y, &mut q)
+			if neighbor(&gs.scenario.map, x, y, offset.x, offset.y, &mut q)
 				&& landmass_of(gs, tile_at_xy(gs, q.x, q.y)) == landmass
 			{
 				let there = resource_of(gs, tile_at_xy(gs, q.x, q.y));
@@ -518,9 +518,9 @@ impl Civ3World {
 		let mut all_water = true;
 		let mut n = 1;
 		while n < 21 && all_water {
-			let d = offset_of(n, &mut dx, &mut dy);
+			let offset = offset_of(n, &mut dx, &mut dy);
 			let mut q = Place::default();
-			if neighbor(&gs.scenario.map, x, y, d.x, d.y, &mut q)
+			if neighbor(&gs.scenario.map, x, y, offset.x, offset.y, &mut q)
 				&& !is_water(gs, tile_at_xy(gs, q.x, q.y))
 			{
 				all_water = false;
@@ -558,9 +558,9 @@ impl Civ3World {
 		let territory_reach = near * near;
 		let camp_reach = far * far;
 		for n in 0..camp_reach {
-			let d = offset_of(n, &mut dx, &mut dy);
+			let offset = offset_of(n, &mut dx, &mut dy);
 			let mut q = Place::default();
-			if !neighbor(map, x, y, d.x, d.y, &mut q) {
+			if !neighbor(map, x, y, offset.x, offset.y, &mut q) {
 				continue;
 			}
 			if n < territory_reach && gs.tiles[tile_at_xy(gs, q.x, q.y)].territory() != 0 {
@@ -600,9 +600,9 @@ impl Civ3World {
 			};
 		}
 		for n in 1..9 {
-			let d = offset_of(n, &mut dx, &mut dy);
+			let offset = offset_of(n, &mut dx, &mut dy);
 			let mut q = Place::default();
-			if neighbor(&gs.scenario.map, x, y, d.x, d.y, &mut q)
+			if neighbor(&gs.scenario.map, x, y, offset.x, offset.y, &mut q)
 				&& gs.tiles[tile_at_xy(gs, q.x, q.y)].has_city()
 			{
 				return site_blocked::SITE_NEXT_TO_CITY;
@@ -648,7 +648,7 @@ impl Civ3World {
 			Vec::new()
 		};
 		let map = &cx.gs.scenario.map;
-		let mut r = Resources {
+		let mut resources = Resources {
 			rng: Civ3Random {
 				state: map.seed.wrapping_add(0x180e3) as u32,
 			},
@@ -659,53 +659,55 @@ impl Civ3World {
 			order: vec![0; usize::from(map.tile_count)],
 			total: 0,
 		};
-		shuffle(map, &mut r.rng, &mut r.order);
-		for g in 0..goods {
+		shuffle(map, &mut resources.rng, &mut resources.order);
+		for good in 0..goods {
 			cx.gs
 				.scenario
 				.map
 				.resource_counts
 				.as_mut()
-				.expect("the map's resource counts")[g as usize] = 0;
+				.expect("the map's resource counts")[good as usize] = 0;
 		}
 
-		for g in 0..goods {
-			if resource_at(cx.gs, g).r#type != Resource::LUXURY {
+		for good in 0..goods {
+			if resource_at(cx.gs, good).r#type != Resource::LUXURY {
 				continue;
 			}
 			let mut share = 0;
-			let count = r.count(cx.gs, g, &mut share);
+			let count = resources.count(cx.gs, good, &mut share);
 			if share != 0 && count > 0 {
-				r.luxury(cx.gs, g, count, &mut landmasses);
+				resources.luxury(cx.gs, good, count, &mut landmasses);
 			}
 		}
 		Civ3World::on_progress_change(cx);
 		// The count starts again with the strategic resources: the bonus
 		// resources' rounds end at one per 32 tiles of the two kinds after
 		// the luxuries.
-		r.total = 0;
-		for g in 0..goods {
-			if resource_at(cx.gs, g).r#type != Resource::STRATEGIC {
+		resources.total = 0;
+		for good in 0..goods {
+			if resource_at(cx.gs, good).r#type != Resource::STRATEGIC {
 				continue;
 			}
 			let mut share = 0;
-			let count = r.count(cx.gs, g, &mut share);
+			let count = resources.count(cx.gs, good, &mut share);
 			if share != 0 && count > 0 {
-				r.strategic(cx.gs, g, count);
+				resources.strategic(cx.gs, good, count);
 			}
 		}
 		Civ3World::on_progress_change(cx);
 		if goods > 0 {
 			let mut next = vec![0; goods as usize];
 			loop {
-				let before = r.total;
-				for g in 0..goods {
-					let kind = resource_at(cx.gs, g).r#type;
+				let before = resources.total;
+				for good in 0..goods {
+					let kind = resource_at(cx.gs, good).r#type;
 					if kind != Resource::LUXURY && kind != Resource::STRATEGIC {
-						r.bonus(cx.gs, g, &mut next[g as usize]);
+						resources.bonus(cx.gs, good, &mut next[good as usize]);
 					}
 				}
-				if r.total == before || r.total >= i32::from(cx.gs.scenario.map.tile_count >> 5) {
+				if resources.total == before
+					|| resources.total >= i32::from(cx.gs.scenario.map.tile_count >> 5)
+				{
 					break;
 				}
 			}
@@ -863,14 +865,14 @@ impl Civ3World {
 					continue;
 				}
 				let tile = cx.gs.scenario.map.tile_unchecked(index as i32);
-				let t = &cx.gs.tiles[tile];
-				if t.has_start_location()
-					|| t.is_water()
-					|| t.has_goody_hut(0)
-					|| t.has_city()
-					|| t.has_colony()
+				let tile_data = &cx.gs.tiles[tile];
+				if tile_data.has_start_location()
+					|| tile_data.is_water()
+					|| tile_data.has_goody_hut(0)
+					|| tile_data.has_city()
+					|| tile_data.has_colony()
 					|| has_units(cx.gs, tile)
-					|| t.has_barbarian_camp(0)
+					|| tile_data.has_barbarian_camp(0)
 				{
 					continue;
 				}
@@ -893,8 +895,10 @@ impl Civ3World {
 						continue;
 					}
 					let map = &cx.gs.scenario.map;
-					let o = map.tile_coords(other, "map_place_start_locations");
-					if landmass_of(cx.gs, start_tile(cx.gs, map.tile_index(o.x, o.y))) != landmass {
+					let coords = map.tile_coords(other, "map_place_start_locations");
+					if landmass_of(cx.gs, start_tile(cx.gs, map.tile_index(coords.x, coords.y)))
+						!= landmass
+					{
 						continue;
 					}
 					let least = if pass < 3 {
@@ -902,7 +906,7 @@ impl Civ3World {
 					} else {
 						half_of(map.civ_distance)
 					};
-					if start_distance(map, p.x, p.y, o.x, o.y) <= least {
+					if start_distance(map, p.x, p.y, coords.x, coords.y) <= least {
 						apart = false;
 						break;
 					}

@@ -183,12 +183,12 @@ mod tests {
 		let mut es = Box::new(EngineState::new());
 		let mut ui = Box::new(InterfaceState::new(&mut es));
 		let gui = ui.game_interface();
-		let g = ui.windows.part_mut::<GameInterface>(gui);
-		g.next_message = 10;
+		let interface = ui.windows.part_mut::<GameInterface>(gui);
+		interface.next_message = 10;
 		for k in 0..12 {
-			g.message_from[k] = (k as i32 * 7) % 35 - 1;
-			g.messages[k] = FixedString::new();
-			g.messages[k].assign(format!("message {k}").as_bytes());
+			interface.message_from[k] = (k as i32 * 7) % 35 - 1;
+			interface.messages[k] = FixedString::new();
+			interface.messages[k].assign(format!("message {k}").as_bytes());
 		}
 		let replay = ui.replay_screen.id;
 		ui.windows.window_mut(replay).style |= Window::OPEN_STYLE;

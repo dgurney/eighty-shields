@@ -98,8 +98,8 @@ const MAINTENANCE_ENTRY: i32 = 4;
 /// connection is up.
 pub fn mp_send_city_minimap_clicked(cx: &mut UiCx<'_>, city: CityRef, index: i32) {
 	let (id, owner) = {
-		let c = &cx.gs.cities[city];
-		(c.id, u32::from(c.owner))
+		let city_data = &cx.gs.cities[city];
+		(city_data.id, u32::from(city_data.owner))
 	};
 	let mut fields = Vec::new();
 	fields.extend(owner.to_le_bytes());
@@ -150,8 +150,8 @@ impl CityManagementWindow {
 			return false;
 		}
 		let (ccx, ccy) = {
-			let c = &cx.gs.cities[city];
-			(i32::from(c.x), i32::from(c.y))
+			let city_data = &cx.gs.cities[city];
+			(i32::from(city_data.x), i32::from(city_data.y))
 		};
 		let k = cx.gs.scenario.map.neighbor_index(ccx, ccy, tx, ty, 0x15);
 		if !(0..0x15).contains(&k) {
@@ -223,8 +223,8 @@ impl CityManagementWindow {
 	/// corruption, the citizens' moods, the culture, the resources, the
 	/// commerce, shields and food, the pollution, the hurry), or the menu of
 	/// a unit of the city's list.
-	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn on_right_click(cx: &mut UiCx<'_>, id: WindowId, raw_x: u32, raw_y: u32) {
+		let (x, y) = (raw_x as i32, raw_y as i32);
 		let city = shown_city(cx, id);
 		if !controls(cx, city) {
 			return;
@@ -335,8 +335,8 @@ impl CityManagementWindow {
 		let city = shown_city(cx, id);
 		crate::popup::popup::popup_form(cx);
 		let (ccx, ccy) = {
-			let c = &cx.gs.cities[city];
-			(i32::from(c.x), i32::from(c.y))
+			let city_data = &cx.gs.cities[city];
+			(i32::from(city_data.x), i32::from(city_data.y))
 		};
 		let units = count_units_at(cx.gs, ccx, ccy, 0, -1, -1, -1);
 		if units == 0 || row > units - 1 {

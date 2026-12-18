@@ -622,7 +622,7 @@ mod tests {
 			assert!(status.success());
 			return;
 		}
-		let mut o = String::new();
+		let mut output = String::new();
 		let callback = Some(TimerCallback::InputTick);
 		let mut timers = [
 			EngineTimer::new(),
@@ -632,7 +632,7 @@ mod tests {
 		];
 		let [fast, once, slow, slow_once] = &mut timers;
 		let set = fast.set(None, &mut NoSink, 1, callback, Word::Integer(1), 10, 5);
-		writeln!(o, "set fast: {set}").unwrap();
+		writeln!(output, "set fast: {set}").unwrap();
 		let set = once.set_window(
 			None,
 			&mut NoSink,
@@ -643,18 +643,18 @@ mod tests {
 			30,
 			5,
 		);
-		writeln!(o, "set once: {set}").unwrap();
+		writeln!(output, "set once: {set}").unwrap();
 		once.callback = callback;
-		writeln!(o, "start once: {}", once.start_window(2)).unwrap();
+		writeln!(output, "start once: {}", once.start_window(2)).unwrap();
 		let set = slow.set(None, &mut NoSink, 3, callback, Word::Integer(2), 60, 5);
-		writeln!(o, "set slow: {set}").unwrap();
+		writeln!(output, "set slow: {set}").unwrap();
 		slow_once.configure_callback(None, &mut NoSink, callback, Word::Integer(3), 100, 5);
-		writeln!(o, "start slow once: {}", slow_once.start_window(4)).unwrap();
-		let show = |o: &mut String, when: &str, timers: &[EngineTimer; 4]| {
-			write!(o, "{when}:").unwrap();
+		writeln!(output, "start slow once: {}", slow_once.start_window(4)).unwrap();
+		let show = |output: &mut String, when: &str, timers: &[EngineTimer; 4]| {
+			write!(output, "{when}:").unwrap();
 			for timer in timers {
 				write!(
-					o,
+					output,
 					" {}/{}/{}",
 					u8::from(timer.id != 0),
 					timer.flags,
@@ -662,13 +662,13 @@ mod tests {
 				)
 				.unwrap();
 			}
-			writeln!(o).unwrap();
+			writeln!(output).unwrap();
 		};
-		show(&mut o, "started", &timers);
+		show(&mut output, "started", &timers);
 		for _ in 0..4 {
 			civ3_core::clock::advance_us(12_000);
 			civ3_core::timer::run_due();
-			show(&mut o, "advanced", &timers);
+			show(&mut output, "advanced", &timers);
 			timers[0].posted.set(0);
 		}
 		let [fast, once, slow, slow_once] = &mut timers;
@@ -676,9 +676,9 @@ mod tests {
 		once.stop(None, &mut NoSink);
 		slow.stop(None, &mut NoSink);
 		slow_once.reset(None, &mut NoSink);
-		show(&mut o, "stopped", &timers);
+		show(&mut output, "stopped", &timers);
 		assert_eq!(
-			o,
+			output,
 			"set fast: 0\nset once: 7\nstart once: 0\nset slow: 0\nstart slow once: 0\n\
 			started: 1/0/0 1/0/0 1/0/0 1/1/0\nadvanced: 1/0/1 1/0/0 1/0/0 1/1/0\n\
 			advanced: 1/0/1 1/0/0 1/0/0 1/1/0\nadvanced: 1/0/1 1/0/1 1/0/0 1/1/0\n\

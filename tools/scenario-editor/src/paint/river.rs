@@ -26,11 +26,11 @@ fn occupied(data: &Biq, grid: Grid, point: Point, markers: bool) -> bool {
 
 fn mark(data: &mut Biq, grid: Grid, point: Point, on: bool) {
 	for (tile, marker, _) in incident(grid, point) {
-		let r = data.edit(b"TILE", tile);
+		let edit = data.edit(b"TILE", tile);
 		if on {
-			r[40] |= marker;
+			edit[40] |= marker;
 		} else {
-			r[40] &= !marker;
+			edit[40] &= !marker;
 		}
 	}
 }
@@ -89,13 +89,13 @@ pub fn rivers(data: &mut Biq, edges: &BTreeSet<Hit>, on: bool) -> Result<()> {
 		valid = true;
 		for (tile, side) in [(Some(tile), side), (across, side ^ 4)] {
 			let Some(i) = tile else { continue };
-			let r = data.edit(b"TILE", i);
-			previous.entry(i).or_insert(r[0]);
+			let edit = data.edit(b"TILE", i);
+			previous.entry(i).or_insert(edit[0]);
 			let bit = 1 << side;
 			if on {
-				r[0] |= bit;
+				edit[0] |= bit;
 			} else {
-				r[0] &= !bit;
+				edit[0] &= !bit;
 			}
 			if !on && previous[&i] & bit != 0 {
 				ends.extend(Hit { tile: i, side }.corners(grid));
@@ -138,12 +138,12 @@ pub fn rivers(data: &mut Biq, edges: &BTreeSet<Hit>, on: bool) -> Result<()> {
 		if was == bits {
 			continue;
 		}
-		let r = data.edit(b"TILE", i);
-		r[0] = bits;
-		if bits != 0 && r[34] >> 4 == Tile::DESERT as u8 {
-			r[34] = (Tile::FLOOD_PLAIN << 4) as u8;
-		} else if bits == 0 && !on && r[34] >> 4 == Tile::FLOOD_PLAIN as u8 {
-			r[34] = 0;
+		let edit = data.edit(b"TILE", i);
+		edit[0] = bits;
+		if bits != 0 && edit[34] >> 4 == Tile::DESERT as u8 {
+			edit[34] = (Tile::FLOOD_PLAIN << 4) as u8;
+		} else if bits == 0 && !on && edit[34] >> 4 == Tile::FLOOD_PLAIN as u8 {
+			edit[34] = 0;
 		}
 	}
 	Ok(())
@@ -153,11 +153,11 @@ pub fn clear_rivers(data: &mut Biq, tiles: &Tiles) -> Result<()> {
 	let grid = Grid::from(data);
 	let mut edges = BTreeSet::new();
 	for &i in tiles {
-		let r = data.row(b"TILE", i);
-		if !Overlay::River.present(r) {
+		let row = data.row(b"TILE", i);
+		if !Overlay::River.present(row) {
 			continue;
 		}
-		let markers = r[40];
+		let markers = row[40];
 		for (side, bit) in [(0, 1), (2, 4), (4, 8), (6, 2)] {
 			if markers & bit != 0 {
 				mark(data, grid, Hit { tile: i, side }.corners(grid)[0], false);

@@ -305,35 +305,41 @@ fn giant_world_saves_use_conquests_sizes() {
 	let overlay = scratch.path();
 	let _files = files(&std::fs::canonicalize(install).unwrap(), Some(overlay));
 	for (index, name, side, count) in [(4, "Huge", 160, 12800), (5, "Giant", 362, 65522)] {
-		let mut s = Session::start();
+		let mut session = Session::start();
 		let path = overlay.join("Conquests/Giant World.biq");
 		std::fs::write(
 			&path,
 			include_bytes!("../../../../scenarios/Giant World.biq"),
 		)
 		.unwrap();
-		assert_eq!(Scenario::load_default(&mut s.cx(), true), 0);
-		let stock = s.gs.scenario.world_sizes.clone().unwrap();
+		assert_eq!(Scenario::load_default(&mut session.cx(), true), 0);
+		let stock = session.gs.scenario.world_sizes.clone().unwrap();
 		assert_eq!(
-			Scenario::load_custom(&mut s.cx(), Some(b"Giant World.biq"), None, &[!0; 5], 0),
+			Scenario::load_custom(
+				&mut session.cx(),
+				Some(b"Giant World.biq"),
+				None,
+				&[!0; 5],
+				0
+			),
 			0
 		);
-		let rules = &s.gs.scenario;
+		let rules = &session.gs.scenario;
 		assert_eq!((rules.version.major, rules.version.minor), (13, 1));
 		assert_eq!(rules.size_choices(), 6);
 		assert!(rules.world_sizes.as_ref().unwrap().starts_with(&stock));
-		assert!(s.gs.expanded_civs.is_none());
-		assert!(s.ui.errors.is_empty());
-		s.ui.set_screen_player(1);
-		s.gs.scenario.map.world.world_size = index;
-		s.gs.new_game.seed = 1205;
-		s.gs.new_game.factions = [0; 31];
+		assert!(session.gs.expanded_civs.is_none());
+		assert!(session.ui.errors.is_empty());
+		session.ui.set_screen_player(1);
+		session.gs.scenario.map.world.world_size = index;
+		session.gs.new_game.seed = 1205;
+		session.gs.new_game.factions = [0; 31];
 		for i in 0..16 {
-			s.gs.new_game.factions[i] = (i + 1) as i32;
+			session.gs.new_game.factions[i] = (i + 1) as i32;
 		}
-		assert_eq!(crate::new_game::config_game(&mut s.cx(), 2), 0);
-		let check = |s: &Session| {
-			let rules = &s.gs.scenario;
+		assert_eq!(crate::new_game::config_game(&mut session.cx(), 2), 0);
+		let check = |session: &Session| {
+			let rules = &session.gs.scenario;
 			assert_eq!((rules.version.major, rules.version.minor), (12, 8));
 			assert_eq!(rules.world_size_count, 5);
 			let map = &rules.map;
@@ -344,15 +350,15 @@ fn giant_world_saves_use_conquests_sizes() {
 				name.as_bytes()
 			);
 		};
-		check(&s);
-		assert!(s.save(b"World.SAV") > 0);
+		check(&session);
+		assert!(session.save(b"World.SAV") > 0);
 		let save = std::fs::read(overlay.join("Conquests/World.SAV")).unwrap();
 		assert_eq!(&save[..6], b"CIV3\0\x1a");
 		std::fs::remove_file(path).unwrap();
-		assert_eq!(Scenario::load_default(&mut s.cx(), true), 0);
-		assert_eq!(s.load(b"World.SAV"), crate::save::load::LOADED);
-		check(&s);
-		assert!(s.ui.errors.is_empty());
+		assert_eq!(Scenario::load_default(&mut session.cx(), true), 0);
+		assert_eq!(session.load(b"World.SAV"), crate::save::load::LOADED);
+		check(&session);
+		assert!(session.ui.errors.is_empty());
 	}
 }
 
@@ -376,23 +382,23 @@ fn austria_regicide_save() {
 	let scratch = TempOverlay::new("expanded-civs");
 	let overlay = scratch.path();
 	let _files = files(&std::fs::canonicalize(install).unwrap(), Some(overlay));
-	let mut s = Session::start();
+	let mut session = Session::start();
 	let path = overlay.join("Conquests/Austria.biq");
 	std::fs::write(path, AUSTRIA).unwrap();
 	let all = [u32::MAX; 5];
-	assert_eq!(Scenario::load_default(&mut s.cx(), true), 0);
-	let original = s.gs.scenario.civilizations.clone().unwrap();
+	assert_eq!(Scenario::load_default(&mut session.cx(), true), 0);
+	let original = session.gs.scenario.civilizations.clone().unwrap();
 	assert_eq!(original.len(), 32);
 	assert_eq!(
-		Scenario::load_custom(&mut s.cx(), Some(b"Austria.biq"), None, &all, 0),
+		Scenario::load_custom(&mut session.cx(), Some(b"Austria.biq"), None, &all, 0),
 		0
 	);
-	let rules = &s.gs.scenario;
+	let rules = &session.gs.scenario;
 	assert_eq!((rules.version.major, rules.version.minor), (13, 0));
 	assert_eq!(rules.civilization_count, 33);
 	assert!(rules.civilizations.as_ref().unwrap().starts_with(&original));
 	assert!((1..33).all(|civ| rules.game_setup.is_playable(civ)));
-	let at = scenario::civilization(&s.gs, 32);
+	let at = scenario::civilization(&session.gs, 32);
 	assert_eq!(at.name.view(), b"Austria");
 	assert_eq!(at.leader_name.view(), b"Charles V");
 	assert_eq!(at.traits, 33);
@@ -402,57 +408,60 @@ fn austria_regicide_save() {
 	assert_eq!(at.city_names.as_ref().unwrap()[0].text.view(), b"Vienna");
 	assert_eq!(at.scientific_leader_count, 5);
 	let king = at.king_unit;
-	assert_eq!(scenario::unit_type(&s.gs, king).name.view(), b"Charles V");
-	assert!(scenario::unit_type(&s.gs, king).has_ability(UnitPrototype::KING as i32));
+	assert_eq!(
+		scenario::unit_type(&session.gs, king).name.view(),
+		b"Charles V"
+	);
+	assert!(scenario::unit_type(&session.gs, king).has_ability(UnitPrototype::KING as i32));
 	let cavalry = 17;
-	let hussar = scenario::unit_type(&s.gs, cavalry).upgrade_to;
-	let unit = scenario::unit_type(&s.gs, hussar);
+	let hussar = scenario::unit_type(&session.gs, cavalry).upgrade_to;
+	let unit = scenario::unit_type(&session.gs, hussar);
 	assert_eq!(unit.name.view(), b"Hussar");
 	assert_eq!(
 		(unit.attack, unit.defence, unit.movement, unit.shield_cost),
 		(7, 3, 3, 80)
 	);
 	assert!(unit.has_ability(UnitPrototype::STARTS_GOLDEN_AGE as i32));
-	assert!((0..32).all(|id| !s.gs.unit_available_to(hussar, id)));
+	assert!((0..32).all(|id| !session.gs.unit_available_to(hussar, id)));
 
 	// Use the automatic setup with the loaded scenario and fixed opponents.
-	s.ui.set_screen_player(1);
-	s.gs.scenario.map.world.world_size = 0;
-	s.gs.new_game.seed = 584;
-	s.gs.new_game.rules |= 0x800; // Regicide
-	s.gs.new_game.factions = [0; 31];
-	s.gs.new_game.factions[..4].copy_from_slice(&[32, 1, 31, 33]);
-	assert_eq!(crate::new_game::config_game(&mut s.cx(), 2), 0);
-	assert!(Leader::has_tech(&s.gs, 1, 1) && Leader::has_tech(&s.gs, 1, 5));
+	session.ui.set_screen_player(1);
+	session.gs.scenario.map.world.world_size = 0;
+	session.gs.new_game.seed = 584;
+	session.gs.new_game.rules |= 0x800; // Regicide
+	session.gs.new_game.factions = [0; 31];
+	session.gs.new_game.factions[..4].copy_from_slice(&[32, 1, 31, 33]);
+	assert_eq!(crate::new_game::config_game(&mut session.cx(), 2), 0);
+	assert!(Leader::has_tech(&session.gs, 1, 1) && Leader::has_tech(&session.gs, 1, 5));
 	assert!(
-		(0..=s.gs.unit_list.last)
-			.filter_map(|i| find_unit(&s.gs, i))
-			.any(|u| s.gs.units[u].owner == 1 && s.gs.units[u].r#type == king)
+		(0..=session.gs.unit_list.last)
+			.filter_map(|i| find_unit(&session.gs, i))
+			.any(|u| session.gs.units[u].owner == 1 && session.gs.units[u].r#type == king)
 	);
-	assert!(s.save(b"Austria.SAV") > 0);
+	assert!(session.save(b"Austria.SAV") > 0);
 	let save = std::fs::read(overlay.join("Conquests/Austria.SAV")).unwrap();
 	assert_eq!(&save[..6], b"CIVR\0\x1a");
 	assert!(crate::save::save::save_present_with_guid(
 		b"Austria.SAV",
 		save[14..30].try_into().unwrap()
 	));
-	assert_eq!(Scenario::load_default(&mut s.cx(), true), 0);
-	assert_eq!(s.gs.scenario.civilization_count, 32);
-	assert!(s.gs.expanded_civs.is_none());
-	assert_eq!(s.load(b"Austria.SAV"), crate::save::load::LOADED);
-	assert_eq!(s.gs.players[1].race, 32);
-	assert_eq!(s.gs.players[2].race, 1);
-	assert_eq!(s.gs.players[3].race, 31);
-	assert!(Leader::may_build_unit_type(&s.gs, 1, hussar));
-	assert!(!Leader::may_build_unit_type(&s.gs, 1, cavalry));
-	assert!(Leader::may_build_unit_type(&s.gs, 2, cavalry));
-	assert!(Leader::may_build_unit_type(&s.gs, 1, 0));
-	assert!(!Leader::may_build_unit_type(&s.gs, 0, 0));
+	assert_eq!(Scenario::load_default(&mut session.cx(), true), 0);
+	assert_eq!(session.gs.scenario.civilization_count, 32);
+	assert!(session.gs.expanded_civs.is_none());
+	assert_eq!(session.load(b"Austria.SAV"), crate::save::load::LOADED);
+	assert_eq!(session.gs.players[1].race, 32);
+	assert_eq!(session.gs.players[2].race, 1);
+	assert_eq!(session.gs.players[3].race, 31);
+	assert!(Leader::may_build_unit_type(&session.gs, 1, hussar));
+	assert!(!Leader::may_build_unit_type(&session.gs, 1, cavalry));
+	assert!(Leader::may_build_unit_type(&session.gs, 2, cavalry));
+	assert!(Leader::may_build_unit_type(&session.gs, 1, 0));
+	assert!(!Leader::may_build_unit_type(&session.gs, 0, 0));
 	let mut art = [0; 260];
-	Scenario::type_art_path(&mut s.cx(), hussar, 0, &mut art);
-	let animation = s.es.animations.insert(Animation::default());
+	Scenario::type_art_path(&mut session.cx(), hussar, 0, &mut art);
+	let animation = session.es.animations.insert(Animation::default());
 	UnitArt::load_animation(
-		&mut s.cx(),
+		&mut session.cx(),
 		civ3_base::text::until_nul(&art),
 		AnimationAt::Engine(animation),
 		1,
@@ -460,15 +469,24 @@ fn austria_regicide_save() {
 		1,
 		false,
 	);
-	let art = &s.es.unit_type_arts[s.es.animations[animation].art().unwrap()];
+	let art = &session.es.unit_type_arts[session.es.animations[animation].art().unwrap()];
 	for kind in [Animation::IDLE, Animation::RUN, Animation::ATTACK] {
 		assert_ne!(art.anim_exists(kind as u32), 0);
 	}
-	assert_ne!(scenario::civilization(&s.gs, 32).is_active_race(&s.gs), 0);
-	s.gs.set_civ_in_play(32, false);
-	assert_eq!(scenario::civilization(&s.gs, 32).is_active_race(&s.gs), 0);
-	assert_ne!(scenario::civilization(&s.gs, 0).is_active_race(&s.gs), 0);
-	assert!(s.ui.errors.is_empty());
+	assert_ne!(
+		scenario::civilization(&session.gs, 32).is_active_race(&session.gs),
+		0
+	);
+	session.gs.set_civ_in_play(32, false);
+	assert_eq!(
+		scenario::civilization(&session.gs, 32).is_active_race(&session.gs),
+		0
+	);
+	assert_ne!(
+		scenario::civilization(&session.gs, 0).is_active_race(&session.gs),
+		0
+	);
+	assert!(session.ui.errors.is_empty());
 }
 
 #[test]

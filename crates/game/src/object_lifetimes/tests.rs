@@ -69,52 +69,52 @@ fn bytes(out: &mut String, name: &str, b: &[u8]) {
 }
 
 fn tile_line(out: &mut String, gs: &GameState, name: &str, tile: TileRef) {
-	let t = &gs.tiles[tile];
+	let tile_data = &gs.tiles[tile];
 	writeln!(
 		out,
 		"{name}={:08x} r{} t{} res{} u{} a{} of{:08x} bt{} c{} b{} l{} v{} vl{} u24{} f{:08x},{:08x},{:08x} u34{} sh{}",
-		vt(t.vtable),
-		t.rivers,
-		t.territory,
-		t.resource,
-		t.stack_index,
-		t.art_vert,
-		t.old_flags,
-		t.barbarian_camp_id,
-		t.city_index,
-		t.satellite_index,
-		t.continent,
-		t.version,
-		t.victory_location,
-		t.ruins,
-		t.flags[0],
-		t.flags[1],
-		t.flags[2],
-		t.volcano_state,
-		t.shake
+		vt(tile_data.vtable),
+		tile_data.rivers,
+		tile_data.territory,
+		tile_data.resource,
+		tile_data.stack_index,
+		tile_data.art_vert,
+		tile_data.old_flags,
+		tile_data.barbarian_camp_id,
+		tile_data.city_index,
+		tile_data.satellite_index,
+		tile_data.continent,
+		tile_data.version,
+		tile_data.victory_location,
+		tile_data.ruins,
+		tile_data.flags[0],
+		tile_data.flags[1],
+		tile_data.flags[2],
+		tile_data.volcano_state,
+		tile_data.shake
 	)
 	.unwrap();
 	writeln!(
 		out,
 		"{name}.own=e{:08x} v{:08x},{:08x},{:08x} sm{:08x} ca{} cc0={} so0={} rec{:08x} rad{:08x} eff{}",
-		t.explored,
-		t.visible[0],
-		t.visible[1],
-		t.visible[2],
-		t.sight_mask,
-		t.city_area,
-		t.connected_city[0],
-		t.seen_overlays[0],
-		t.visible_by_recon,
-		t.radar_cover,
-		u8::from(t.effect.is_some())
+		tile_data.explored,
+		tile_data.visible[0],
+		tile_data.visible[1],
+		tile_data.visible[2],
+		tile_data.sight_mask,
+		tile_data.city_area,
+		tile_data.connected_city[0],
+		tile_data.seen_overlays[0],
+		tile_data.visible_by_recon,
+		tile_data.radar_cover,
+		u8::from(tile_data.effect.is_some())
 	)
 	.unwrap();
 	let place = place_of(tile);
 	io(
 		out,
 		name,
-		&t.io,
+		&tile_data.io,
 		bound(place, original_offset!(Tile, "explored")),
 		bound(place, original_offset!(Tile, "radar_cover")),
 	);
@@ -134,11 +134,11 @@ fn list_line<H: crate::trash_array::ListItem>(out: &mut String, name: &str, l: &
 	.unwrap();
 }
 
-fn queue_line(out: &mut String, q: &NetQueue) {
+fn queue_line(out: &mut String, queue: &NetQueue) {
 	write!(out, "queue=").unwrap();
-	let mut node = q.head;
+	let mut node = queue.head;
 	while let Some(n) = node {
-		let m = q.nodes[n].message.as_deref().unwrap();
+		let m = queue.nodes[n].message.as_deref().unwrap();
 		let field = |at: usize| u32::from_le_bytes(m[at..at + 4].try_into().unwrap());
 		write!(
 			out,
@@ -149,7 +149,7 @@ fn queue_line(out: &mut String, q: &NetQueue) {
 			field(0x10) as i32
 		)
 		.unwrap();
-		node = q.nodes[n].next;
+		node = queue.nodes[n].next;
 	}
 	writeln!(out).unwrap();
 }
@@ -248,17 +248,17 @@ fn object_lifetimes_match_expected() {
 	.unwrap();
 
 	// A tile and its flags.
-	let t = gs.tiles.insert(Tile::default());
-	Tile::construct(gs, t);
-	tile_line(&mut out, gs, "tile", t);
+	let tile_ref = gs.tiles.insert(Tile::default());
+	Tile::construct(gs, tile_ref);
+	tile_line(&mut out, gs, "tile", tile_ref);
 	let cx = &mut Cx {
 		gs,
 		es: &mut es,
 		ui: &mut ui,
 	};
 	for w in [7u32, 6, 5, 4, 3, 11, 2, 16, 1, 8, 9] {
-		Tile::add_overlay(cx, t, w);
-		let tile = &cx.gs.tiles[t];
+		Tile::add_overlay(cx, tile_ref, w);
+		let tile = &cx.gs.tiles[tile_ref];
 		writeln!(
 			out,
 			"add{w}={:08x},{:08x},{:08x} bt{} u24{}",
@@ -268,12 +268,17 @@ fn object_lifetimes_match_expected() {
 	}
 	write!(out, "has=").unwrap();
 	for w in 0..19 {
-		write!(out, "{}", u8::from(cx.gs.tiles[t].has_overlay(cx.gs, w))).unwrap();
+		write!(
+			out,
+			"{}",
+			u8::from(cx.gs.tiles[tile_ref].has_overlay(cx.gs, w))
+		)
+		.unwrap();
 	}
 	writeln!(out).unwrap();
 	for w in [7u32, 2, 11, 0] {
-		Tile::remove_overlay(cx, t, w);
-		let tile = &cx.gs.tiles[t];
+		Tile::remove_overlay(cx, tile_ref, w);
+		let tile = &cx.gs.tiles[tile_ref];
 		writeln!(
 			out,
 			"remove{w}={:08x},{:08x},{:08x} bt{} b{}",
@@ -285,7 +290,7 @@ fn object_lifetimes_match_expected() {
 		)
 		.unwrap();
 	}
-	cx.gs.tiles[t].rivers = 1;
+	cx.gs.tiles[tile_ref].rivers = 1;
 	for r#type in [
 		Tile::DESERT,
 		Tile::FOREST,
@@ -294,8 +299,8 @@ fn object_lifetimes_match_expected() {
 		Tile::HILLS,
 		Tile::ANY,
 	] {
-		Tile::change_terrain(cx, t, r#type, -1, -1);
-		let tile = &cx.gs.tiles[t];
+		Tile::change_terrain(cx, tile_ref, r#type, -1, -1);
+		let tile = &cx.gs.tiles[tile_ref];
 		writeln!(
 			out,
 			"terrain{}={:08x} type{} base{}",
@@ -306,23 +311,23 @@ fn object_lifetimes_match_expected() {
 		)
 		.unwrap();
 	}
-	Tile::add_rivers(cx, t, 6);
+	Tile::add_rivers(cx, tile_ref, 6);
 	writeln!(
 		out,
 		"add_rivers={} {:08x}",
-		cx.gs.tiles[t].rivers, cx.gs.tiles[t].flags[1]
+		cx.gs.tiles[tile_ref].rivers, cx.gs.tiles[tile_ref].flags[1]
 	)
 	.unwrap();
-	Tile::clear_rivers(cx, t, 7);
-	let tile = &cx.gs.tiles[t];
+	Tile::clear_rivers(cx, tile_ref, 7);
+	let tile = &cx.gs.tiles[tile_ref];
 	writeln!(
 		out,
 		"clear_rivers={} {:08x} {:08x}",
 		tile.rivers, tile.flags[1], tile.flags[2]
 	)
 	.unwrap();
-	cx.gs.tiles[t].seen_overlays[3] = 0x5a;
-	let tile = &cx.gs.tiles[t];
+	cx.gs.tiles[tile_ref].seen_overlays[3] = 0x5a;
+	let tile = &cx.gs.tiles[tile_ref];
 	writeln!(
 		out,
 		"overlays={:08x} {:08x} {:08x}",
@@ -331,16 +336,21 @@ fn object_lifetimes_match_expected() {
 		tile.overlays(4)
 	)
 	.unwrap();
-	cx.gs.tiles[t].visible[1] = 1 << 3;
-	writeln!(out, "overlays_seen={:08x}", cx.gs.tiles[t].overlays(3)).unwrap();
+	cx.gs.tiles[tile_ref].visible[1] = 1 << 3;
+	writeln!(
+		out,
+		"overlays_seen={:08x}",
+		cx.gs.tiles[tile_ref].overlays(3)
+	)
+	.unwrap();
 	for old_format in [false, true] {
 		for old in [0xE1F5_BF12u32, 0x0000_B000, 0x0000_A000, 0x0000_9000] {
-			let tile = &mut cx.gs.tiles[t];
+			let tile = &mut cx.gs.tiles[tile_ref];
 			tile.version = 3;
 			tile.volcano_state = 9;
 			tile.old_flags = old;
-			Tile::convert_old_bit_data(cx, t, old_format);
-			let tile = &cx.gs.tiles[t];
+			Tile::convert_old_bit_data(cx, tile_ref, old_format);
+			let tile = &cx.gs.tiles[tile_ref];
 			writeln!(
 				out,
 				"upgrade{}_{old:08x}={:08x},{:08x},{:08x} v{} u34{}",
@@ -354,20 +364,20 @@ fn object_lifetimes_match_expected() {
 			.unwrap();
 		}
 	}
-	writeln!(out, "record_size={}", tile_record_size(cx.gs, t)).unwrap();
+	writeln!(out, "record_size={}", tile_record_size(cx.gs, tile_ref)).unwrap();
 	let mut record = [0u8; 0x200];
-	let written = tile_write(cx.gs, t, &mut record);
+	let written = tile_write(cx.gs, tile_ref, &mut record);
 	bytes(&mut out, "tile_write", &record[..written as usize]);
-	let place = place_of(t);
+	let place = place_of(tile_ref);
 	io(
 		&mut out,
 		"tile_after_write",
-		&cx.gs.tiles[t].io,
+		&cx.gs.tiles[tile_ref].io,
 		bound(place, original_offset!(Tile, "explored")),
 		bound(place, original_offset!(Tile, "radar_cover")),
 	);
-	Tile::reset(cx, t, Tile::GRASSLAND);
-	tile_line(&mut out, cx.gs, "reset", t);
+	Tile::reset(cx, tile_ref, Tile::GRASSLAND);
+	tile_line(&mut out, cx.gs, "reset", tile_ref);
 	let gs = &mut *cx.gs;
 
 	// The map's buildings.
@@ -622,47 +632,47 @@ fn object_lifetimes_match_expected() {
 	gs.scenario.rules.spaceship_part_count = 2;
 	gs.scenario.resource_count = 1;
 	Leader::allocate_arrays(gs, 2);
-	let p = &gs.players[2];
+	let leader = &gs.players[2];
 	writeln!(
 		out,
 		"arrays={} {} {} {} {} {} {}",
-		p.arrays_allocated,
-		p.building_counts.as_ref().unwrap()[0],
-		p.small_wonder_cities.as_ref().unwrap()[1],
-		p.unit_type_counts.as_ref().unwrap()[2],
-		p.spaceship_parts.as_ref().unwrap()[1],
-		p.resource_trades.as_ref().unwrap()[2],
-		p.resource_trades.as_ref().unwrap()[95]
+		leader.arrays_allocated,
+		leader.building_counts.as_ref().unwrap()[0],
+		leader.small_wonder_cities.as_ref().unwrap()[1],
+		leader.unit_type_counts.as_ref().unwrap()[2],
+		leader.spaceship_parts.as_ref().unwrap()[1],
+		leader.resource_trades.as_ref().unwrap()[2],
+		leader.resource_trades.as_ref().unwrap()[95]
 	)
 	.unwrap();
-	bytes(&mut out, "trades", p.resource_trades.as_ref().unwrap());
+	bytes(&mut out, "trades", leader.resource_trades.as_ref().unwrap());
 	Leader::clear_arrays(gs, 2);
-	let p = &mut gs.players[2];
+	let leader = &mut gs.players[2];
 	writeln!(
 		out,
 		"cleared={} {} {} {}",
-		p.small_wonder_cities.as_ref().unwrap()[0],
-		p.small_wonder_cities.as_ref().unwrap()[1],
-		p.resource_trades.as_ref().unwrap()[2],
-		p.spare_resources.as_ref().unwrap()[0]
+		leader.small_wonder_cities.as_ref().unwrap()[0],
+		leader.small_wonder_cities.as_ref().unwrap()[1],
+		leader.resource_trades.as_ref().unwrap()[2],
+		leader.spare_resources.as_ref().unwrap()[0]
 	)
 	.unwrap();
-	p.allocate_landmass_arrays(3);
+	leader.allocate_landmass_arrays(3);
 	writeln!(
 		out,
 		"landmass={} {}",
-		p.landmass_count,
-		u8::from(p.target_city_by_landmass.is_some())
+		leader.landmass_count,
+		u8::from(leader.target_city_by_landmass.is_some())
 	)
 	.unwrap();
-	p.free_arrays();
-	p.free_landmass_arrays();
+	leader.free_arrays();
+	leader.free_landmass_arrays();
 	writeln!(
 		out,
 		"freed={} {} {}",
-		p.arrays_allocated,
-		p.landmass_count,
-		u8::from(p.building_counts.is_some())
+		leader.arrays_allocated,
+		leader.landmass_count,
+		u8::from(leader.building_counts.is_some())
 	)
 	.unwrap();
 
@@ -758,10 +768,10 @@ fn deleting_destructors_free_their_objects() {
 		Citizen::delete_with(cx.gs, c, true);
 		assert!(!cx.gs.citizens.contains(c));
 
-		let t = cx.gs.tiles.insert(Tile::default());
-		Tile::construct(cx.gs, t);
-		Tile::io_delete_this(cx, t, true);
-		assert!(!cx.gs.tiles.contains(t));
+		let tile = cx.gs.tiles.insert(Tile::default());
+		Tile::construct(cx.gs, tile);
+		Tile::io_delete_this(cx, tile, true);
+		assert!(!cx.gs.tiles.contains(tile));
 	}
 
 	let mut h = crate::score::Histograph::new();
@@ -813,20 +823,20 @@ fn overruns_take_the_sensible_reading() {
 	assert!(b.entries.is_none());
 
 	// A tile's overlays for player 40 are player 8's.
-	let t = gs.tiles.insert(Tile::default());
-	Tile::construct(gs, t);
-	gs.tiles[t].seen_overlays[8] = 0x77;
-	assert_eq!(gs.tiles[t].overlays(40), 0x77);
+	let tile = gs.tiles.insert(Tile::default());
+	Tile::construct(gs, tile);
+	gs.tiles[tile].seen_overlays[8] = 0x77;
+	assert_eq!(gs.tiles[tile].overlays(40), 0x77);
 	// A resource past the scenario's (which has none): none.
-	gs.tiles[t].resource = 3;
-	assert_eq!(gs.tiles[t].resource_visible_to(gs, 1), -1);
+	gs.tiles[tile].resource = 3;
+	assert_eq!(gs.tiles[tile].resource_visible_to(gs, 1), -1);
 	// A territory past the players: no player at war.
-	gs.tiles[t].flags[Tile::OVERLAYS] = Tile::ROAD;
-	gs.tiles[t].territory = 40;
+	gs.tiles[tile].flags[Tile::OVERLAYS] = Tile::ROAD;
+	gs.tiles[tile].territory = 40;
 	gs.players[3].at_war = [1; 32];
-	assert!(gs.tiles[t].is_trade_road(gs, 3));
-	gs.tiles[t].territory = 4;
-	assert!(!gs.tiles[t].is_trade_road(gs, 3));
+	assert!(gs.tiles[tile].is_trade_road(gs, 3));
+	gs.tiles[tile].territory = 4;
+	assert!(!gs.tiles[tile].is_trade_road(gs, 3));
 
 	// A city's tile in a scenario without TFRM records: its road wants no
 	// tech. Its landmass past its owner's array, and an owner past the
@@ -836,14 +846,14 @@ fn overruns_take_the_sensible_reading() {
 	gs.cities[city].owner = 1;
 	let deferred = &mut gs.deferred_deletions;
 	gs.city_list.put(deferred, 0, city);
-	gs.tiles[t].city_index = 0;
-	assert!(gs.tiles[t].has_road(gs, 0));
-	gs.tiles[t].continent = 5;
+	gs.tiles[tile].city_index = 0;
+	assert!(gs.tiles[tile].has_road(gs, 0));
+	gs.tiles[tile].continent = 5;
 	gs.players[1].target_city_by_landmass = Some(vec![0; 2]);
-	assert!(!gs.tiles[t].is_offensive_target(gs, 1));
-	assert!(!gs.tiles[t].is_offensive_target(gs, 40));
-	gs.tiles[t].continent = 1;
-	assert!(gs.tiles[t].is_offensive_target(gs, 1));
+	assert!(!gs.tiles[tile].is_offensive_target(gs, 1));
+	assert!(!gs.tiles[tile].is_offensive_target(gs, 40));
+	gs.tiles[tile].continent = 1;
+	assert!(gs.tiles[tile].is_offensive_target(gs, 1));
 
 	// The network queue: a message shorter than its head is held with zeros
 	// past its bytes, a save of a message whose head's size is more than its

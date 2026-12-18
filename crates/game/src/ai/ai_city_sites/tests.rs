@@ -45,26 +45,26 @@ fn site_values(gs: &mut GameState, name: &str, out: &mut String) {
 	)
 	.unwrap();
 	for i in 0..i32::from(gs.scenario.map.tile_count) {
-		let p = gs.scenario.map.tile_coords(i, "city site test");
-		let t = &gs.tiles[gs.scenario.map.tile_unchecked(i)];
+		let coords = gs.scenario.map.tile_coords(i, "city site test");
+		let tile = &gs.tiles[gs.scenario.map.tile_unchecked(i)];
 		write!(
 			out,
 			"{i} {},{} {} {} {} {} {} {} {} |",
-			p.x,
-			p.y,
-			t.rivers,
-			t.territory,
-			t.resource,
-			t.continent,
-			t.flags[Tile::OVERLAYS],
-			t.flags[Tile::TERRAIN],
-			t.flags[Tile::FEATURES]
+			coords.x,
+			coords.y,
+			tile.rivers,
+			tile.territory,
+			tile.resource,
+			tile.continent,
+			tile.flags[Tile::OVERLAYS],
+			tile.flags[Tile::TERRAIN],
+			tile.flags[Tile::FEATURES]
 		)
 		.unwrap();
 		let mut plain = UNTOUCHED_DETAILS;
 		let mut fussy = UNTOUCHED_DETAILS;
-		let a = Game::ai_site_value(gs, p.x, p.y, -1, false, Some(&mut plain));
-		let b = Game::ai_site_value(gs, p.x, p.y, -1, true, Some(&mut fussy));
+		let a = Game::ai_site_value(gs, coords.x, coords.y, -1, false, Some(&mut plain));
+		let b = Game::ai_site_value(gs, coords.x, coords.y, -1, true, Some(&mut fussy));
 		if (a, b) == (0, 0) && plain == UNTOUCHED_DETAILS && fussy == UNTOUCHED_DETAILS {
 			out.push_str(" blocked\n");
 			continue;

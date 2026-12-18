@@ -147,8 +147,8 @@ pub(crate) fn rect(b: [i32; 4]) -> UiRect {
 
 /// Whether (x, y) is inside the rectangle, its right and bottom edges out
 /// (the platform's `Rect::contains`).
-pub(crate) fn contains(r: &UiRect, x: i32, y: i32) -> bool {
-	x >= r.left && x < r.right && y >= r.top && y < r.bottom
+pub(crate) fn contains(rect: &UiRect, x: i32, y: i32) -> bool {
+	x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
 }
 
 /// Record `building` of the improvements' art (`the_improvement_art()`),
@@ -207,10 +207,12 @@ pub(crate) fn cursor_id(cx: &UiCx<'_>, list: WindowId) -> i32 {
 
 /// Whether the shown city has the improvement queued or builds it.
 pub(crate) fn queued_or_built(cx: &UiCx<'_>, city: CityRef, building: i32) -> bool {
-	let c = &cx.gs.cities[city];
-	let improvement =
-		|o: &civ3_game::city::CityOrder| o.r#type == City::IMPROVEMENT && o.id == building;
-	(0..c.queue_count).any(|k| improvement(&c.queue[k as usize])) || improvement(&c.order)
+	let city_data = &cx.gs.cities[city];
+	let improvement = |order: &civ3_game::city::CityOrder| {
+		order.r#type == City::IMPROVEMENT && order.id == building
+	};
+	(0..city_data.queue_count).any(|k| improvement(&city_data.queue[k as usize]))
+		|| improvement(&city_data.order)
 }
 
 /// The production list's window's flag (Window::flags) that its layout
@@ -241,8 +243,8 @@ fn go_to(cx: &mut UiCx<'_>, id: WindowId, other: CityRef, rows_first: bool) {
 		form_mut(cx, id).first_unit_row = 0;
 	}
 	let (x, y) = {
-		let c = &cx.gs.cities[shown_city(cx, id)];
-		(i32::from(c.x), i32::from(c.y))
+		let city_data = &cx.gs.cities[shown_city(cx, id)];
+		(i32::from(city_data.x), i32::from(city_data.y))
 	};
 	let main = cx.ui.console.id;
 	Console::center_on(cx, main, x, y + 2, 1, 1);
@@ -288,8 +290,8 @@ impl CityManagementWindow {
 	pub fn center(cx: &mut UiCx<'_>, id: WindowId) {
 		let background = form(cx, id).background.0;
 		let (width, height) = {
-			let s = sprite(cx, background);
-			(s.width, s.height)
+			let sprite_data = sprite(cx, background);
+			(sprite_data.width, sprite_data.height)
 		};
 		let free_x = cx.gs.scenario.screen_width - width;
 		let top = (cx.gs.scenario.screen_height - height) / 2;
@@ -297,12 +299,12 @@ impl CityManagementWindow {
 		let heads = form(cx, id)
 			.city
 			.map_or(1, |city| cx.gs.cities[city].population.size.min(15) + 1);
-		let b = &mut form_mut(cx, id).citizens_box;
-		b[1] = top + 0x1b1;
+		let form_data = &mut form_mut(cx, id).citizens_box;
+		form_data[1] = top + 0x1b1;
 		let left = free_x / 2 - 25 * heads + 0x200;
-		b[0] = left;
-		b[3] = top + 0x1e3;
-		b[2] = left + (heads * 5 + 10) * 10;
+		form_data[0] = left;
+		form_data[3] = top + 0x1e3;
+		form_data[2] = left + (heads * 5 + 10) * 10;
 	}
 
 	/// The production queue's list closed where it is shown (0x0041df90),
@@ -354,8 +356,8 @@ impl CityManagementWindow {
 		let main = cx.ui.console.id;
 		if let Some(city) = form(cx, id).city {
 			let (x, y) = {
-				let c = &cx.gs.cities[city];
-				(i32::from(c.x), i32::from(c.y))
+				let city_data = &cx.gs.cities[city];
+				(i32::from(city_data.x), i32::from(city_data.y))
 			};
 			Console::center_on(cx, main, x, y, 1, 0);
 		}
@@ -378,8 +380,8 @@ impl CityManagementWindow {
 		cx.ui.windows.part_mut::<Console>(main).render.battle_shown &= !1;
 		cx.gs.scenario.map.renderer.city = None;
 		let (scroll_x, scroll_y) = {
-			let s = cx.ui.windows.part::<Console>(main);
-			(s.scroll_x, s.scroll_y)
+			let console = cx.ui.windows.part::<Console>(main);
+			(console.scroll_x, console.scroll_y)
 		};
 		Console::set_scroll_position(cx, main, scroll_x, scroll_y, 1);
 		window_redraw(cx, main);
@@ -388,11 +390,11 @@ impl CityManagementWindow {
 		GraphicWindow::present_window(cx, main);
 		if cx.ui.city_form_kept_log != 0 {
 			let panels = {
-				let g = cx.ui.windows.part::<GameInterface>(gui);
+				let interface = cx.ui.windows.part::<GameInterface>(gui);
 				[
-					g.civilopedia_button.id,
-					g.menu_button.id,
-					g.advisors_button.id,
+					interface.civilopedia_button.id,
+					interface.menu_button.id,
+					interface.advisors_button.id,
 				]
 			};
 			for panel in panels {
@@ -615,8 +617,8 @@ impl CityManagementWindow {
 		let width = surface_width(cx, SurfaceAt::Form(list)) as i32;
 		dispatch::resize(cx, list, width, room, 0, 0);
 		let (top, bottom) = {
-			let w = cx.ui.windows.window(list);
-			(w.area_top, w.area_bottom)
+			let window_data = cx.ui.windows.window(list);
+			(window_data.area_top, window_data.area_bottom)
 		};
 		cx.ui.windows.part_mut::<ListBoxBase>(list).height = bottom - top;
 		cx.ui.windows.part_mut::<ListBox>(list).on_select = None;
@@ -784,18 +786,18 @@ impl CityManagementWindow {
 				let text = cx.ui.citizen_tip_text.view().to_vec();
 				Window::show_tip(cx, id, Some(&text), Some(&tip_rect));
 				window_present_pending(cx);
-				let f = form_mut(cx, id);
-				f.tip_shown = 1;
-				f.hover_citizen = n;
+				let form_data = form_mut(cx, id);
+				form_data.tip_shown = 1;
+				form_data.hover_citizen = n;
 				return;
 			}
 		}
 		// Off a citizen, the tip shown hidden.
 		if form(cx, id).hover_citizen != -1 {
 			tooltip_hide(cx);
-			let f = form_mut(cx, id);
-			f.hover_citizen = -1;
-			f.unused_tooltip_state = 0;
+			let form_data = form_mut(cx, id);
+			form_data.hover_citizen = -1;
+			form_data.unused_tooltip_state = 0;
 		}
 	}
 }
@@ -840,8 +842,8 @@ impl CityManagementWindow {
 	) -> bool {
 		let city = shown_city(cx, id);
 		let (cx_, cy_) = {
-			let c = &cx.gs.cities[city];
-			(i32::from(c.x), i32::from(c.y))
+			let city_data = &cx.gs.cities[city];
+			(i32::from(city_data.x), i32::from(city_data.y))
 		};
 		let main = cx.ui.console.id;
 		let (mut sx, mut sy) = Console::tile_to_point(cx, main, cx_, cy_);
@@ -850,12 +852,12 @@ impl CityManagementWindow {
 		let (dx, dy) = neighbor_offset(n);
 		let px = tile_width(cx) / 2 * dx + sx;
 		let py = tile_height(cx) / 2 * dy + sy;
-		let t = civ3_game::state::map::tile_at(cx.gs, x, y);
+		let tile = civ3_game::state::map::tile_at(cx.gs, x, y);
 		let city_id = cx.gs.cities[city].id;
 		// A tile of another city's area marked as worked elsewhere.
-		if !cx.gs.tiles[t].has_city()
-			&& cx.gs.tiles[t].city_area != -1
-			&& i32::from(cx.gs.tiles[t].city_area) != city_id
+		if !cx.gs.tiles[tile].has_city()
+			&& cx.gs.tiles[tile].city_area != -1
+			&& i32::from(cx.gs.tiles[tile].city_area) != city_id
 		{
 			let w = tile_width(cx) / 2;
 			let h = tile_height(cx) / 2;
@@ -911,8 +913,8 @@ impl CityManagementWindow {
 			return false;
 		}
 		let (ccx, ccy) = {
-			let c = &cx.gs.cities[city];
-			(i32::from(c.x), i32::from(c.y))
+			let city_data = &cx.gs.cities[city];
+			(i32::from(city_data.x), i32::from(city_data.y))
 		};
 		let n = cx.gs.scenario.map.neighbor_index(ccx, ccy, tx, ty, 21);
 		if !(0..21).contains(&n) {
@@ -982,17 +984,17 @@ impl CityManagementWindow {
 	/// pixels each from the units' box's left, of the units of the city's
 	/// tile, or none.
 	pub fn unit_row_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
-		let b = form(cx, id).units_box;
-		let mut r = UiRect {
-			left: b[0],
-			top: b[1],
-			right: b[0] + 0x20,
-			bottom: b[3],
+		let form_data = form(cx, id).units_box;
+		let mut rect = UiRect {
+			left: form_data[0],
+			top: form_data[1],
+			right: form_data[0] + 0x20,
+			bottom: form_data[3],
 		};
 		let city = shown_city(cx, id);
 		let (ccx, ccy) = {
-			let c = &cx.gs.cities[city];
-			(i32::from(c.x), i32::from(c.y))
+			let city_data = &cx.gs.cities[city];
+			(i32::from(city_data.x), i32::from(city_data.y))
 		};
 		if !cx.gs.scenario.map.in_bounds(ccx, ccy) {
 			return None;
@@ -1007,11 +1009,11 @@ impl CityManagementWindow {
 		let mut row = 0;
 		while unit != -1 {
 			if cx.gs.unit_list.object(unit).is_some() {
-				if contains(&r, x, y) {
+				if contains(&rect, x, y) {
 					return Some(row);
 				}
-				r.left += 0x20;
-				r.right += 0x20;
+				rect.left += 0x20;
+				rect.right += 0x20;
 				row += 1;
 			}
 			let at = next;
@@ -1091,11 +1093,11 @@ impl CityManagementWindow {
 		large: bool,
 	) -> SpriteRef {
 		CityManagementWindow::check_and_reload_icons(cx, id);
-		let f = form(cx, id);
+		let form_data = form(cx, id);
 		let icons = if large {
-			&f.improvement_icons_large
+			&form_data.improvement_icons_large
 		} else {
-			&f.improvement_icons_small
+			&form_data.improvement_icons_small
 		};
 		icons.as_ref().expect("the improvements' icons")[building as u32 as usize]
 	}
@@ -1119,16 +1121,20 @@ impl CityManagementWindow {
 		let era = cx.gs.players[owner as usize].era;
 		let race = cx.gs.players[owner as usize].race;
 		let culture_group = scenario::civilization(cx.gs, race).culture_group;
-		let f = form_mut(cx, id);
-		f.era = era;
-		f.culture_group = culture_group;
-		let changed = f.era != f.art_era || f.culture_group != f.art_culture_group;
+		let form_data = form_mut(cx, id);
+		form_data.era = era;
+		form_data.culture_group = culture_group;
+		let changed = form_data.era != form_data.art_era
+			|| form_data.culture_group != form_data.art_culture_group;
 		if changed {
-			f.art_era = f.era;
-			f.art_culture_group = f.culture_group;
+			form_data.art_era = form_data.era;
+			form_data.art_culture_group = form_data.culture_group;
 		}
 		// Read again where they are missing or the era or culture changed.
-		if f.improvement_icons_small.is_some() && f.improvement_icons_large.is_some() && !changed {
+		if form_data.improvement_icons_small.is_some()
+			&& form_data.improvement_icons_large.is_some()
+			&& !changed
+		{
 			surface.destruct(cx);
 			return;
 		}
@@ -1147,11 +1153,11 @@ impl CityManagementWindow {
 		};
 		// A building's column in the art: of its era, of its culture group, or
 		// the first, by its art's kind; its row its art's.
-		let column = |cx: &UiCx<'_>, b: i32| -> i32 {
-			let f = form(cx, id);
-			match building_icon_record(cx, b).kind {
-				1 => f.era,
-				2 => f.culture_group,
+		let column = |cx: &UiCx<'_>, building_id: i32| -> i32 {
+			let form_data = form(cx, id);
+			match building_icon_record(cx, building_id).kind {
+				1 => form_data.era,
+				2 => form_data.culture_group,
 				_ => 0,
 			}
 		};
@@ -1165,10 +1171,11 @@ impl CityManagementWindow {
 			form_mut(cx, id).improvement_icons_small = Some(made);
 		}
 		read(cx, &mut surface, STR_ART_CITY_BUILDINGS_SMALL);
-		for b in 0..cx.gs.scenario.building_count {
-			let row = building_icon_record(cx, b).sprite_index;
-			let col = column(cx, b);
-			let sprite = form(cx, id).improvement_icons_small.as_ref().expect("made")[b as usize];
+		for building_id in 0..cx.gs.scenario.building_count {
+			let row = building_icon_record(cx, building_id).sprite_index;
+			let col = column(cx, building_id);
+			let sprite =
+				form(cx, id).improvement_icons_small.as_ref().expect("made")[building_id as usize];
 			cut(
 				cx,
 				&mut surface,
@@ -1184,10 +1191,11 @@ impl CityManagementWindow {
 		if cx.gs.scenario.building_count != 0 {
 			read(cx, &mut surface, STR_ART_CITY_BUILDINGS_LARGE);
 		}
-		for b in 0..cx.gs.scenario.building_count {
-			let row = building_icon_record(cx, b).sprite_index;
-			let col = column(cx, b);
-			let sprite = form(cx, id).improvement_icons_large.as_ref().expect("made")[b as usize];
+		for building_id in 0..cx.gs.scenario.building_count {
+			let row = building_icon_record(cx, building_id).sprite_index;
+			let col = column(cx, building_id);
+			let sprite =
+				form(cx, id).improvement_icons_large.as_ref().expect("made")[building_id as usize];
 			cut(
 				cx,
 				&mut surface,
@@ -1249,8 +1257,12 @@ pub fn city_management_draw_improvement_text(
 pub(crate) fn each_improvement(cx: &mut UiCx<'_>, mut offer: impl FnMut(&mut UiCx<'_>, i32)) {
 	// A record's characteristics, flags and spaceship part.
 	let record = |cx: &UiCx<'_>, k: i32| {
-		let b = scenario::building(cx.gs, k);
-		(b.characteristics, b.flags, b.spaceship_part)
+		let building = scenario::building(cx.gs, k);
+		(
+			building.characteristics,
+			building.flags,
+			building.spaceship_part,
+		)
 	};
 	let plain = |(characteristics, _, part): (u32, u32, i32)| {
 		characteristics & Building::WONDER == 0
@@ -1296,10 +1308,10 @@ impl CityManagementWindow {
 		}
 		t.count = 0;
 		ClickOnlyListBox::set_rect(cx, list, &r);
-		let b = cx.ui.windows.part_mut::<ListBox>(list);
-		b.row_draw = Some(ListRowDraw::CityManagementWindowDrawImprovementIcons);
-		b.draw_entire_row = Some(ListRowText::CityManagementWindowDrawImprovementText);
-		b.part.fixed_row_height = 0x20;
+		let list_box = cx.ui.windows.part_mut::<ListBox>(list);
+		list_box.row_draw = Some(ListRowDraw::CityManagementWindowDrawImprovementIcons);
+		list_box.draw_entire_row = Some(ListRowText::CityManagementWindowDrawImprovementText);
+		list_box.part.fixed_row_height = 0x20;
 		let a = font_get(cx, 0xa, 0);
 		let bf = font_get(cx, 0xa, 0);
 		let f = font_get(cx, 0xa, 0);
@@ -1308,16 +1320,16 @@ impl CityManagementWindow {
 		list_set_selected_text_style(cx, list, 0x80000000u32 as i32, -1, 1, 1);
 		list_set_alternate_text_style(cx, list, 0x80000000u32 as i32, -1, 1, 1);
 		let chosen = 0x800001d7u32;
-		let b = cx.ui.windows.part_mut::<ListBox>(list);
-		b.selected_frame_width = 0;
-		b.selected_text = chosen as i32;
-		b.row_color = !0;
-		b.selected_tint_percent = 0;
-		b.hover_sound = Some(STR_MOUSEOVERRIGHT);
-		b.part.frame_width = 0;
-		b.part.text_indent = 0x20;
-		b.part.gap = 0;
-		b.on_select = Some(ListBoxSelect::DebugTraceId);
+		let list_box = cx.ui.windows.part_mut::<ListBox>(list);
+		list_box.selected_frame_width = 0;
+		list_box.selected_text = chosen as i32;
+		list_box.row_color = !0;
+		list_box.selected_tint_percent = 0;
+		list_box.hover_sound = Some(STR_MOUSEOVERRIGHT);
+		list_box.part.frame_width = 0;
+		list_box.part.text_indent = 0x20;
+		list_box.part.gap = 0;
+		list_box.on_select = Some(ListBoxSelect::DebugTraceId);
 		// The city's improvements: the plain ones, those of the
 		// capitalization's kind, the wonders, the small wonders and the
 		// spaceship's parts, each a row of its name, of a value and a tag of
@@ -1355,44 +1367,49 @@ impl CityManagementWindow {
 		cx: &mut UiCx<'_>,
 		id: WindowId,
 		kind: i32,
-		b: &UiRect,
+		rect: &UiRect,
 		cols: i32,
 		rows: i32,
 		amount: i32,
 		mark: i32,
 	) {
-		let f = form(cx, id);
-		let icon = f.icons[kind as usize].0;
+		let form_data = form(cx, id);
+		let icon = form_data.icons[kind as usize].0;
 		// The icon of what the stock lacks: an empty food or shield.
 		let empty = match kind {
-			6 => Some(f.icons[CityManagementWindow::EMPTY_FOOD_ICON].0),
-			4 => Some(f.icons[CityManagementWindow::EMPTY_SHIELD_ICON].0),
+			6 => Some(form_data.icons[CityManagementWindow::EMPTY_FOOD_ICON].0),
+			4 => Some(form_data.icons[CityManagementWindow::EMPTY_SHIELD_ICON].0),
 			_ => None,
 		};
-		let lost = f.icons[CityManagementWindow::LOST_FOOD_ICON].0;
+		let lost = form_data.icons[CityManagementWindow::LOST_FOOD_ICON].0;
 		let food = kind == 6;
 		let surface = Some(SurfaceAt::Form(id));
 		// The grid's steps: the icon's size, or squeezed to fit the box, and
 		// the columns centred where they fit.
 		let (icon_width, icon_height, origin_x, origin_y) = {
-			let s = sprite(cx, icon);
-			(s.trimmed_width, s.trimmed_height, s.origin_x, s.origin_y)
+			let sprite_data = sprite(cx, icon);
+			(
+				sprite_data.trimmed_width,
+				sprite_data.trimmed_height,
+				sprite_data.origin_x,
+				sprite_data.origin_y,
+			)
 		};
-		let width = b.right - b.left;
+		let width = rect.right - rect.left;
 		let (dx, indent) = if width >= icon_width * cols {
-			(icon_width, (b.right - icon_width * cols - b.left) / 2)
+			(icon_width, (rect.right - icon_width * cols - rect.left) / 2)
 		} else if cols > 1 {
-			((b.right - b.left - icon_width) / (cols - 1), 0)
+			((rect.right - rect.left - icon_width) / (cols - 1), 0)
 		} else {
 			(icon_width, 0)
 		};
 		let dy = if rows > 1 {
-			(b.bottom - b.top - icon_height) / (rows - 1)
+			(rect.bottom - rect.top - icon_height) / (rows - 1)
 		} else {
 			icon_height
 		};
-		let at_x = |x: i32| b.left - origin_x + x + indent;
-		let at_y = |y: i32| b.top - origin_y + y;
+		let at_x = |x: i32| rect.left - origin_x + x + indent;
+		let at_y = |y: i32| rect.top - origin_y + y;
 		if mark == -1 {
 			// Row by row: the amount's icons, then the empty ones; a
 			// starving city's food beyond what it keeps (its surplus is
@@ -1516,8 +1533,8 @@ impl CityManagementWindow {
 		cx.es.temp_str.data_mut()[0] = 0;
 		style(cx, 0x80000000);
 		let gold = {
-			let p = &cx.gs.players[owner as usize];
-			p.gold_key + p.gold_rest
+			let leader = &cx.gs.players[owner as usize];
+			leader.gold_key + leader.gold_rest
 		};
 		let mut gold_digits = FixedString::<12>::new();
 		write_decimal(gold_digits.data_mut(), gold);
@@ -1595,8 +1612,8 @@ impl CityManagementWindow {
 		let surface = SurfaceAt::Form(id);
 		let background = form(cx, id).background.0;
 		let (bw, bh) = {
-			let s = sprite(cx, background);
-			(s.width, s.height)
+			let sprite_data = sprite(cx, background);
+			(sprite_data.width, sprite_data.height)
 		};
 		let left = (cx.gs.scenario.screen_width - bw) / 2;
 		let top = (cx.gs.scenario.screen_height - bh) / 2;
@@ -1607,9 +1624,9 @@ impl CityManagementWindow {
 		let font = font_get(cx, 0xc, 0);
 		{
 			let es = &*cx.es;
-			let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
-			s.set_font(es, font, None, None, None);
-			s.set_text_color(0x80000000, !0, 2, 2);
+			let window = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
+			window.set_font(es, font, None, None, None);
+			window.set_text_color(0x80000000, !0, 2, 2);
 		}
 		if let Some(heading) =
 			form(cx, id).section_labels[CityManagementWindow::LUXURIES_LABEL].clone()
@@ -1642,16 +1659,20 @@ impl CityManagementWindow {
 		let faces = &civ3_base::literals::source::MARKETPLACE_LUXURY_FACES;
 		let mut luxuries: u32 = 0;
 		let owner = cx.gs.cities[city].owner;
-		for g in 0..goods {
-			if !City::has_resource(cx.gs, city, g)
-				|| !luxury(cx, g)
+		for good in 0..goods {
+			if !City::has_resource(cx.gs, city, good)
+				|| !luxury(cx, good)
 				|| luxuries as usize == faces.len() - 1
 			{
 				continue;
 			}
 			luxuries += 1;
 			// Its place among the sorted ones, its icon's.
-			let index = cx.ui.luxury_list.iter().position(|entry| entry.good == g);
+			let index = cx
+				.ui
+				.luxury_list
+				.iter()
+				.position(|entry| entry.good == good);
 			if let Some(icon) = index.and_then(|index| luxury_icon(cx, id, index)) {
 				draw_sprite(cx, icon, Some(surface), (column + 0xc) as u32, y as u32);
 			}
@@ -1660,7 +1681,7 @@ impl CityManagementWindow {
 			let spare = cx.gs.players[owner as usize]
 				.spare_resources
 				.as_ref()
-				.expect("a player's spare resources")[g as usize];
+				.expect("a player's spare resources")[good as usize];
 			cx.es
 				.temp_str
 				.assign(civ3_base::literals::source::STR_OPEN_PAREN.get());
@@ -1771,8 +1792,13 @@ impl CityManagementWindow {
 			let shadow = cx.ui.small_plane_sprites[(r#type - 0x29) as usize];
 			let plane = cx.ui.plane_sprites[(r#type - 0x29) as usize];
 			let (ox, oy, tw, th) = {
-				let p = sprite(cx, plane);
-				(p.origin_x, p.origin_y, p.trimmed_width, p.trimmed_height)
+				let sprite_data = sprite(cx, plane);
+				(
+					sprite_data.origin_x,
+					sprite_data.origin_y,
+					sprite_data.trimmed_width,
+					sprite_data.trimmed_height,
+				)
 			};
 			let b = bounds(cx);
 			let x = (b.right - b.left) / 2 - ox - tw / 2 + b.left;

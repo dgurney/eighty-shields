@@ -219,10 +219,14 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	}
 	let me = screen_player(cx);
 	let mut shown = -1;
-	for p in 1..32 {
-		let in_game = cx.gs.game.active_players & (1u32 << (player(cx.gs, p as u32).id & 31)) != 0;
-		if in_game && p != me && player(cx.gs, me as u32).contact[p as usize] & 1 != 0 {
-			shown = p;
+	for player_slot in 1..32 {
+		let in_game =
+			cx.gs.game.active_players & (1u32 << (player(cx.gs, player_slot as u32).id & 31)) != 0;
+		if in_game
+			&& player_slot != me
+			&& player(cx.gs, me as u32).contact[player_slot as usize] & 1 != 0
+		{
+			shown = player_slot;
 			break;
 		}
 	}
@@ -274,8 +278,8 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		&|cx| MilitaryAdvisor::draw_leader_info(cx, id),
 		&|cx| {
 			let (leader, count) = {
-				let s = screen(cx, id);
-				(s.first_leader, s.leader_count)
+				let screen_data = screen(cx, id);
+				(screen_data.first_leader, screen_data.leader_count)
 			};
 			let first = leader.map_or(-1, |u| cx.gs.units[u].id);
 			format!(" count={count} first={first}")
@@ -288,17 +292,17 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		&none,
 	);
 	let ranges = |cx: &mut UiCx<'_>| {
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		format!(
 			" capture={} rows={}|{} limits={} counts={}/{}/{}/{}",
-			list(&s.capture_ranges),
-			list(&s.row_ranges[0]),
-			list(&s.row_ranges[1]),
-			list(&s.panel_row_limits),
-			s.city_row_count[0],
-			s.city_row_count[1],
-			s.type_row_count[0],
-			s.type_row_count[1]
+			list(&screen_data.capture_ranges),
+			list(&screen_data.row_ranges[0]),
+			list(&screen_data.row_ranges[1]),
+			list(&screen_data.panel_row_limits),
+			screen_data.city_row_count[0],
+			screen_data.city_row_count[1],
+			screen_data.type_row_count[0],
+			screen_data.type_row_count[1]
 		)
 	};
 	step(
@@ -316,11 +320,11 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	);
 	screen(cx, id).panel_columns = [0; 4];
 	let rows = |cx: &mut UiCx<'_>| {
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		format!(
 			" ours=[{}] shown=[{}]",
-			rows_text(&s.our_rows),
-			rows_text(&s.shown_rows)
+			rows_text(&screen_data.our_rows),
+			rows_text(&screen_data.shown_rows)
 		)
 	};
 	step(
@@ -376,8 +380,8 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let first_unit = |cx: &UiCx<'_>, mine: bool| {
 		let mut unit_id = 0;
 		while unit_id <= cx.gs.unit_list.last {
-			if let Some(u) = cx.gs.unit_list.object(unit_id) {
-				let owner = cx.gs.units[u].owner;
+			if let Some(unit_ref) = cx.gs.unit_list.object(unit_id) {
+				let owner = cx.gs.units[unit_ref].owner;
 				let ok = if mine {
 					owner == me
 				} else {
@@ -387,7 +391,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 							== 0
 				};
 				if ok {
-					return Some(u);
+					return Some(unit_ref);
 				}
 			}
 			unit_id += 1;
@@ -415,9 +419,9 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	screen(cx, id).hovered_unit = None;
 	for (our, theirs) in [(1, 1), (0, 0)] {
 		{
-			let s = screen(cx, id);
-			s.our_cities = our;
-			s.shown_cities = theirs;
+			let screen_data = screen(cx, id);
+			screen_data.our_cities = our;
+			screen_data.shown_cities = theirs;
 		}
 		MilitaryAdvisor::arrange(cx, id);
 		let s = screen(cx, id);
@@ -429,9 +433,9 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	// The hit test over the screen, both sides by city: the unit's or the
 	// city's id under each point of a grid, or -1.
 	{
-		let s = screen(cx, id);
-		s.our_cities = 1;
-		s.shown_cities = 1;
+		let screen_data = screen(cx, id);
+		screen_data.our_cities = 1;
+		screen_data.shown_cities = 1;
 	}
 	MilitaryAdvisor::draw_units_by_city(cx, id, me);
 	if shown > 0 {
@@ -440,9 +444,9 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	hits(cx, id, save, "hits", out);
 	// Both sides by type: the lists as made, then made anew.
 	{
-		let s = screen(cx, id);
-		s.our_cities = 0;
-		s.shown_cities = 0;
+		let screen_data = screen(cx, id);
+		screen_data.our_cities = 0;
+		screen_data.shown_cities = 0;
 	}
 	MilitaryAdvisor::draw_units_by_unit_type(cx, id, me);
 	if shown > 0 {
@@ -457,9 +461,9 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	// cursor and the word box.
 	for by_city in [1, 0] {
 		{
-			let s = screen(cx, id);
-			s.our_cities = by_city;
-			s.shown_cities = by_city;
+			let screen_data = screen(cx, id);
+			screen_data.our_cities = by_city;
+			screen_data.shown_cities = by_city;
 		}
 		let mut previous_row = None;
 		for y in (0..0x300).step_by(7) {
@@ -468,15 +472,15 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 			for x in (0..0x400).step_by(7) {
 				MilitaryAdvisor::on_mouse_move(cx, id, x as u32, y as u32);
 				let (pointed, lit, at, high, unit, city, cursor) = {
-					let s = screen(cx, id);
+					let screen_data = screen(cx, id);
 					(
-						s.pointed_tab,
-						s.highlighted_tab,
-						s.chooser_pointed_at,
-						s.chooser_highlighted,
-						s.hovered_unit,
-						s.hovered_city,
-						s.map_cursor,
+						screen_data.pointed_tab,
+						screen_data.highlighted_tab,
+						screen_data.chooser_pointed_at,
+						screen_data.chooser_highlighted,
+						screen_data.hovered_unit,
+						screen_data.hovered_city,
+						screen_data.map_cursor,
 					)
 				};
 				let away = cx
@@ -514,9 +518,9 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	// city then by type.
 	for by_city in [1, 0] {
 		{
-			let s = screen(cx, id);
-			s.our_cities = by_city;
-			s.shown_cities = by_city;
+			let screen_data = screen(cx, id);
+			screen_data.our_cities = by_city;
+			screen_data.shown_cities = by_city;
 		}
 		MilitaryAdvisor::arrange(cx, id);
 		for (x, y) in [
@@ -533,12 +537,12 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 		] {
 			for delta in [-120, -120, 120, -120] {
 				MilitaryAdvisor::wheel(cx, id, delta, x, y);
-				let s = screen(cx, id);
+				let screen_data = screen(cx, id);
 				let mut state = Vec::new();
-				state.extend(s.row_columns.iter().flatten());
-				state.extend(s.panel_columns);
-				state.extend(s.first_city_row);
-				state.extend(s.first_type_row);
+				state.extend(screen_data.row_columns.iter().flatten());
+				state.extend(screen_data.panel_columns);
+				state.extend(screen_data.first_city_row);
+				state.extend(screen_data.first_type_row);
 				out.push(format!(
 					"{save} wheel {by_city} x={x} y={y} delta={delta} state={}",
 					list(&state)
@@ -550,21 +554,21 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	for bar in [0, 1, 2, 3, 4, 7, 11, 12, 15, 19, 20, 23, 24, -1] {
 		MilitaryAdvisor::set_scroll(cx, id, bar, 2);
 		MilitaryAdvisor::track_scroll(cx, id, bar, 3);
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		let mut state = Vec::new();
-		state.extend(s.row_columns.iter().flatten());
-		state.extend(s.panel_columns);
-		state.extend(s.first_city_row);
-		state.extend(s.first_type_row);
+		state.extend(screen_data.row_columns.iter().flatten());
+		state.extend(screen_data.panel_columns);
+		state.extend(screen_data.first_city_row);
+		state.extend(screen_data.first_type_row);
 		out.push(format!("{save} scrolls bar={bar} state={}", list(&state)));
 	}
 	for button in [0, 1, 2, 3, 5, 6, 0x13, 0x16, 0x18, 0x19, 0x1a, 0x1b, 0x1c] {
 		MilitaryAdvisor::scrolled(cx, id, button);
-		let s = screen(cx, id);
+		let screen_data = screen(cx, id);
 		let mut state = Vec::new();
-		state.extend(s.row_columns.iter().flatten());
-		state.extend(s.first_city_row);
-		state.extend(s.first_type_row);
+		state.extend(screen_data.row_columns.iter().flatten());
+		state.extend(screen_data.first_city_row);
+		state.extend(screen_data.first_type_row);
 		out.push(format!(
 			"{save} scrolls button={button} state={}",
 			list(&state)
@@ -623,19 +627,23 @@ fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	SpaceShipView::init(cx, id);
 	SpaceShipView::fill(cx, id);
 	SpaceShipView::refresh_mouse_buffer(cx, id);
-	let s = cx.ui.windows.part::<SpaceShipView>(id);
-	let progress: Vec<i32> = s.progress.iter().map(|p| F32::stored(*p) as i32).collect();
+	let view = cx.ui.windows.part::<SpaceShipView>(id);
+	let progress: Vec<i32> = view
+		.progress
+		.iter()
+		.map(|p| F32::stored(*p) as i32)
+		.collect();
 	let mut line = format!(
 		"{save} spaceship loaded={} built={:x} hover={} building={} city={} slot={} progress={}",
-		s.loaded,
-		s.built,
-		s.hover,
-		list(&s.building),
-		list(&s.city),
-		list(&s.slot),
+		view.loaded,
+		view.built,
+		view.hover,
+		list(&view.building),
+		list(&view.city),
+		list(&view.slot),
 		list(&progress)
 	);
-	if s.loaded == 0 {
+	if view.loaded == 0 {
 		out.push(line);
 		return;
 	}
@@ -644,13 +652,13 @@ fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	out.push(line);
 	// The paint with a part fading in under the mouse and another out.
 	{
-		let s = cx.ui.windows.part_mut::<SpaceShipView>(id);
-		s.tick = 10;
-		s.hover = 3;
-		s.state[3] = 1;
-		s.started[3] = 6;
-		s.state[5] = -1;
-		s.started[5] = 2;
+		let view = cx.ui.windows.part_mut::<SpaceShipView>(id);
+		view.tick = 10;
+		view.hover = 3;
+		view.state[3] = 1;
+		view.started[3] = 6;
+		view.state[5] = -1;
+		view.started[5] = 2;
 	}
 	let at = SurfaceAt::Form(id);
 	fill(cx, at, 0, 0, 0x400, 0x300, 0x8000_4210);
@@ -659,17 +667,17 @@ fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let s = cx.ui.windows.part::<SpaceShipView>(id);
 	let alpha: Vec<i32> = s.alpha.iter().map(|a| F32::stored(*a) as i32).collect();
 	let spots = digest_surface_value(cx, id);
-	let s = cx.ui.windows.part::<SpaceShipView>(id);
+	let view = cx.ui.windows.part::<SpaceShipView>(id);
 	out.push(format!(
 		"{save} spaceship_paint {digest:016x} spots={spots:016x} state={} color={} alpha={} animating={}",
-		list(&s.state),
-		s.color
+		list(&view.state),
+		view.color
 			.iter()
 			.map(|c| format!("{c:x}"))
 			.collect::<Vec<_>>()
 			.join(","),
 		list(&alpha),
-		s.animating
+		view.animating
 	));
 	// The mouse's moves over the screen: the hot spot under it and the
 	// parts' fades.
@@ -677,10 +685,10 @@ fn spaceship(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	for y in (0..0x300).step_by(9) {
 		for x in (0..0x400).step_by(9) {
 			SpaceShipView::r#move(cx, id, x, y);
-			let s = cx.ui.windows.part::<SpaceShipView>(id);
-			let mut state = vec![s.hover];
-			state.extend(s.state);
-			state.extend(s.started.map(|v| v as i32));
+			let view = cx.ui.windows.part::<SpaceShipView>(id);
+			let mut state = vec![view.hover];
+			state.extend(view.state);
+			state.extend(view.started.map(|v| v as i32));
 			if previous.as_deref() != Some(&state) {
 				out.push(format!(
 					"{save} spaceship_moves x={x} y={y} state={}",
@@ -698,8 +706,8 @@ fn digest_surface_value(cx: &mut UiCx<'_>, id: WindowId) -> u64 {
 	let mut hash = FNV_BASIS;
 	cx.engine(|calls, ui| {
 		let es = calls.es();
-		let s = &mut ui.windows.part_mut::<SpaceShipView>(id).hot_spots;
-		let Some(jgl) = s.jgl_buffer else {
+		let view = &mut ui.windows.part_mut::<SpaceShipView>(id).hot_spots;
+		let Some(jgl) = view.jgl_buffer else {
 			return;
 		};
 		let (w, h) = {
@@ -710,7 +718,7 @@ fn digest_surface_value(cx: &mut UiCx<'_>, id: WindowId) -> u64 {
 		for y in 0..h {
 			row.clear();
 			for x in 0..w {
-				row.extend_from_slice(&s.get_pixel(es, x, y).to_le_bytes());
+				row.extend_from_slice(&view.get_pixel(es, x, y).to_le_bytes());
 			}
 			hash = fnv1a64(&row, hash);
 		}

@@ -359,7 +359,7 @@ impl Editor {
 					&& i == 0
 					&& (!self.inputs.field(Field::Search).text.is_empty()
 						|| form.list != List::Buildings);
-			let mut b = row()
+			let mut row_data = row()
 				.id(("city-choice", i))
 				.relative()
 				.h(px(30.))
@@ -374,12 +374,15 @@ impl Editor {
 				Choice::Name => {}
 				Choice::Owner(owner, color) => {
 					current = owner == form.value.owner;
-					b = b.child(dot(color, 10.));
+					row_data = row_data.child(dot(color, 10.));
 				}
-				Choice::Building(id) => b = b.child(mark(cx, form.value.buildings.contains(&id))),
+				Choice::Building(id) => {
+					row_data = row_data.child(mark(cx, form.value.buildings.contains(&id)))
+				}
 			}
 			list = list.child(
-				b.tooltip(tip(item.label.clone()))
+				row_data
+					.tooltip(tip(item.label.clone()))
 					.child(div().flex_1().min_w_0().truncate().child(item.label))
 					.when(current, |b| b.child(icon("check", 14., accent(cx))))
 					.on_click(cx.listener(move |v, _, _, cx| {
@@ -421,64 +424,64 @@ impl Editor {
 			None
 		};
 		let id = self.selected_city().unwrap();
-		let f = self.form.as_mut().unwrap();
+		let form = self.form.as_mut().unwrap();
 		match button {
 			Revert => {
-				if f.edited(id, &self.inputs, self.view.as_ref().unwrap()) {
+				if form.edited(id, &self.inputs, self.view.as_ref().unwrap()) {
 					self.act(Action::Properties, cx);
 				}
 			}
 			KeepCapitals => {
 				let view = self.view.as_ref().unwrap();
-				if !f.other_capitals(id, view).is_empty() {
-					f.keep_capitals = Some(!f.keeps_other_capitals(id, view));
+				if !form.other_capitals(id, view).is_empty() {
+					form.keep_capitals = Some(!form.keeps_other_capitals(id, view));
 					self.inputs.focus(B(KeepCapitals));
 				}
 			}
 			Automatic => {
-				f.automatic = !f.automatic;
-				self.inputs.focus(if f.automatic {
+				form.automatic = !form.automatic;
+				self.inputs.focus(if form.automatic {
 					B(Automatic)
 				} else {
 					Field::Name
 				});
 			}
 			Names => {
-				let list = if f.list == List::Names {
+				let list = if form.list == List::Names {
 					List::Buildings
 				} else {
 					List::Names
 				};
-				f.show_list(list, &mut self.inputs);
+				form.show_list(list, &mut self.inputs);
 			}
 			OwnerButton => {
-				let list = if matches!(f.list, List::Owners(_)) {
+				let list = if matches!(form.list, List::Owners(_)) {
 					List::Buildings
 				} else {
-					List::Owners(if f.value.owner.kind == 3 { 3 } else { 2 })
+					List::Owners(if form.value.owner.kind == 3 { 3 } else { 2 })
 				};
-				f.show_list(list, &mut self.inputs);
+				form.show_list(list, &mut self.inputs);
 			}
 			ListItem => {
 				let Some(item) = selected else { return };
 				match item.data {
 					Choice::Owner(owner, _) => {
-						if f.value.owner != owner {
-							f.keep_capitals = None;
+						if form.value.owner != owner {
+							form.keep_capitals = None;
 						}
-						f.value.owner = owner;
-						f.show_list(List::Buildings, &mut self.inputs);
+						form.value.owner = owner;
+						form.show_list(List::Buildings, &mut self.inputs);
 						self.inputs.focus(B(OwnerButton));
 					}
 					Choice::Name => {
-						f.automatic = false;
+						form.automatic = false;
 						self.inputs.set_value(Field::Name, &item.label);
-						f.show_list(List::Buildings, &mut self.inputs);
+						form.show_list(List::Buildings, &mut self.inputs);
 						self.inputs.focus(Field::Name);
 					}
 					Choice::Building(id) => {
 						let rules = &self.view.as_ref().unwrap().world.as_ref().unwrap().rules;
-						f.toggle_building(rules, id);
+						form.toggle_building(rules, id);
 						self.inputs.focus(B(ListItem));
 					}
 				}
@@ -492,12 +495,12 @@ impl Editor {
 	pub(crate) fn city_key(
 		&mut self,
 		id: CityId,
-		e: &KeyDownEvent,
+		event: &KeyDownEvent,
 		window: &mut Window,
 		cx: &mut Context<Self>,
 	) {
-		let key = e.keystroke.key.as_str();
-		let mods = e.keystroke.modifiers;
+		let key = event.keystroke.key.as_str();
+		let mods = event.keystroke.modifiers;
 		let ctrl = mods.secondary(cx);
 		let active = self.inputs.active;
 		let list = self.form.as_ref().unwrap().list;
@@ -629,7 +632,7 @@ impl Editor {
 			}
 			"enter" => self.act(Action::AcceptCity, cx),
 			_ if !matches!(active, B(_)) => {
-				self.input_key(e, window, cx);
+				self.input_key(event, window, cx);
 			}
 			_ => {}
 		}

@@ -218,55 +218,57 @@ impl Task {
 	}
 	pub fn fields(self, catalog: &Catalog<'_>) -> Vec<Setting> {
 		use Key::*;
-		let s = Setup::from(catalog);
-		let mut f = Parameters::default();
+		let setup = Setup::from(catalog);
+		let mut fields = Parameters::default();
 		if let Self::Paint(brush) = self {
-			tiles::brush_fields(&mut f, catalog, brush);
+			tiles::brush_fields(&mut fields, catalog, brush);
 		} else if let Self::Tile(i) = self {
-			tiles::fields(&mut f, catalog, i);
+			tiles::fields(&mut fields, catalog, i);
 		} else if let Self::Overview(owner) = self {
-			f.group("Highlight on the minimap");
-			f.choose(
+			fields.group("Highlight on the minimap");
+			fields.choose(
 				Holder,
 				"Owner",
 				owner.key(),
 				objects::owners(catalog, true, true),
 			);
-			f.hint("White marks this owner’s cities, units, structures, camps, and starts. Their territory appears in team color.");
+			fields.hint("White marks this owner’s cities, units, structures, camps, and starts. Their territory appears in team color.");
 		} else if let Self::Active(owner) = self {
-			f.group("Ownership");
-			f.choose(
+			fields.group("Ownership");
+			fields.choose(
 				Holder,
 				"Owner",
 				owner.key(),
 				objects::owners(catalog, true, true),
 			);
-			f.hint("A player slot follows whoever takes that seat. A civilization keeps its objects only if it joins the game. Barbarians can own units and camps.");
+			fields.hint("A player slot follows whoever takes that seat. A civilization keeps its objects only if it joins the game. Barbarians can own units and camps.");
 		} else if let Self::Assign(target) = self {
 			let items = target.objects(catalog.data);
 			let owner = items[0].owner(catalog.data);
 			let any = items.iter().all(|o| o.tag == b"SLOC");
 			let tribes = items.iter().all(|o| o.tag == b"UNIT");
-			f.group("Ownership");
-			f.choose(
+			fields.group("Ownership");
+			fields.choose(
 				Holder,
 				"New owner",
 				owner.key(),
 				objects::owners(catalog, any, tribes),
 			);
 			if items.iter().any(|o| o.tag == b"SLOC") {
-				f.hint(START_HINT);
+				fields.hint(START_HINT);
 			}
 		} else if let Self::Place(placement, owner, tile) = self {
-			f.group("Placement");
+			fields.group("Placement");
 			match placement {
 				Placement::City(level) => {
 					let rules = catalog.source(b"RULE").row(b"RULE", 0);
 					let sizes = (0..3)
 						.map(|i| (i, crate::catalog::string(rules, i as usize * 32, 32)))
 						.collect();
-					f.choose(CitySize, "City size", level, sizes);
-					f.hint("Cities assigned to a player slot receive a name when the game starts.");
+					fields.choose(CitySize, "City size", level, sizes);
+					fields.hint(
+						"Cities assigned to a player slot receive a name when the game starts.",
+					);
 				}
 				Placement::Unit(spec) => {
 					let choices = match tile {
@@ -279,25 +281,26 @@ impl Task {
 						kind = choices.first().map_or(-1, |p| p.0);
 						strategy = -1;
 					}
-					f.choose(Prototype, "Unit type", kind, choices);
-					f.hint(
+					fields.choose(Prototype, "Unit type", kind, choices);
+					fields.hint(
 						"Ships can start on water or in cities. Aircraft can start on any tile.",
 					);
-					f.choose(
+					fields.choose(
 						Experience,
 						"Experience",
 						spec.experience,
 						catalog.choices(b"EXPR"),
 					);
-					f.number(Count, "Units per tile", spec.count as i32, 1..=1000);
-					f.choose(
+					fields.number(Count, "Units per tile", spec.count as i32, 1..=1000);
+					fields.choose(
 						Strategy,
 						"AI strategy",
 						strategy,
 						super::placed::strategies(catalog, kind, spec.king),
 					);
-					f.toggle(King, "Use civilization-specific king", spec.king);
-					f.hint("The owner’s king replaces the selected unit type when play begins.");
+					fields.toggle(King, "Use civilization-specific king", spec.king);
+					fields
+						.hint("The owner’s king replaces the selected unit type when play begins.");
 				}
 				Placement::Start => {}
 				Placement::Structure(kind) => {
@@ -307,7 +310,7 @@ impl Task {
 					} else {
 						choices[0].0
 					};
-					f.choose(Structure, "Structure", selected, choices);
+					fields.choose(Structure, "Structure", selected, choices);
 				}
 			}
 			let choices = objects::owners(
@@ -320,14 +323,14 @@ impl Task {
 			} else {
 				Owner::FIRST.key()
 			};
-			f.choose(Holder, "Owner", value, choices);
+			fields.choose(Holder, "Owner", value, choices);
 			if placement == Placement::Start {
-				f.hint(START_HINT);
+				fields.hint(START_HINT);
 			}
 		} else if let Self::Redistribute(what) = self {
-			f.group("Placement");
-			f.number(Seed, "Random seed", next_seed(), i32::MIN..=i32::MAX);
-			f.hint(match what {
+			fields.group("Placement");
+			fields.number(Seed, "Random seed", next_seed(), i32::MIN..=i32::MAX);
+			fields.hint(match what {
 				Distribution::Starts => {
 					"New starts are unassigned. Civilization and player settings stay unchanged."
 				}
@@ -342,86 +345,88 @@ impl Task {
 				}
 			});
 			if what == Distribution::Starts {
-				f.number(Count, "Starting locations", catalog.slots() as i32, 1..=31);
-				f.hint("The game will place as many starts as the available land allows.");
+				fields.number(Count, "Starting locations", catalog.slots() as i32, 1..=31);
+				fields.hint("The game will place as many starts as the available land allows.");
 			}
 		} else if self == Self::Crop {
-			f.group("Area to keep");
-			f.number(Left, "First column (X)", 0, 0..=s.grid.width - 16);
-			f.hint("All four boundaries must be even. Objects outside the crop will be removed.");
-			f.number(Right, "End column", s.grid.width, 16..=s.grid.width);
-			f.hint("The end column and row are excluded. The map must be at least 16 × 16.");
-			f.number(Top, "First row (Y)", 0, 0..=s.grid.height - 16);
-			f.number(Bottom, "End row", s.grid.height, 16..=s.grid.height);
+			fields.group("Area to keep");
+			fields.number(Left, "First column (X)", 0, 0..=setup.grid.width - 16);
+			fields.hint(
+				"All four boundaries must be even. Objects outside the crop will be removed.",
+			);
+			fields.number(Right, "End column", setup.grid.width, 16..=setup.grid.width);
+			fields.hint("The end column and row are excluded. The map must be at least 16 × 16.");
+			fields.number(Top, "First row (Y)", 0, 0..=setup.grid.height - 16);
+			fields.number(Bottom, "End row", setup.grid.height, 16..=setup.grid.height);
 		} else {
-			f.group("World size");
-			f.choose(Size, "Preset", s.size, catalog.choices(b"WSIZ"));
+			fields.group("World size");
+			fields.choose(Size, "Preset", setup.size, catalog.choices(b"WSIZ"));
 			if self.creates() {
 				if catalog.data.has(b"WMAP") {
-					f.hint(
+					fields.hint(
 						"This replaces the map and all its cities, units, and starting locations.",
 					);
 				}
-				f.number(Width, "Width", s.grid.width, 16..=362);
-				f.number(Height, "Height", s.grid.height, 16..=362);
-				f.hint(
+				fields.number(Width, "Width", setup.grid.width, 16..=362);
+				fields.number(Height, "Height", setup.grid.height, 16..=362);
+				fields.hint(
 					"Width and height must be even. Each row has half as many tiles as the width.",
 				);
 			} else {
-				f.hint(format!(
+				fields.hint(format!(
 					"The map stays {} × {} when you change the preset.",
-					s.grid.width, s.grid.height
+					setup.grid.width, setup.grid.height
 				));
 			}
 			if !catalog.data.has(b"LEAD") {
-				f.number(Players, "Player slots", s.players, 1..=31);
+				fields.number(Players, "Player slots", setup.players, 1..=31);
 			} else {
-				f.hint(format!(
+				fields.hint(format!(
 					"Change the number of custom player slots ({}) in Scenario properties.",
 					catalog.slots()
 				));
 			}
-			f.number(
+			fields.number(
 				Distance,
 				"Distance between civilizations",
-				s.distance,
+				setup.distance,
 				0..=362,
 			);
 			if self == Self::Blank {
-				f.group("Base terrain");
-				f.choose(Base, "Fill the map with", 13, terrain_choices(catalog));
-				f.toggle(Scatter, "Randomize bonus grassland", true);
+				fields.group("Base terrain");
+				fields.choose(Base, "Fill the map with", 13, terrain_choices(catalog));
+				fields.toggle(Scatter, "Randomize bonus grassland", true);
 			}
 			if self == Self::Generate {
-				f.group("Geography");
-				f.choose(
+				fields.group("Geography");
+				fields.choose(
 					Land,
 					"Land form",
-					s.land,
+					setup.land,
 					options(0, &["Archipelago", "Continents", "Pangaea", "Random"]),
 				);
-				f.choose(
+				fields.choose(
 					Water,
 					"Ocean coverage",
-					s.water,
+					setup.water,
 					options(0, &["80%", "70%", "60%", "Random"]),
 				);
-				f.choose(
+				fields.choose(
 					Climate,
 					"Climate",
-					s.climate,
+					setup.climate,
 					options(0, &["Arid", "Normal", "Wet", "Random"]),
 				);
-				f.choose(
+				fields.choose(
 					Temperature,
 					"Temperature",
-					s.temperature,
+					setup.temperature,
 					options(0, &["Cool", "Temperate", "Warm", "Random"]),
 				);
-				f.choose(
+				fields.choose(
 					Age,
 					"Age",
-					s.age,
+					setup.age,
 					options(
 						0,
 						&[
@@ -433,11 +438,11 @@ impl Task {
 					),
 				);
 			}
-			f.group("Map options");
-			f.choose(
+			fields.group("Map options");
+			fields.choose(
 				Barbarians,
 				"Barbarian activity",
-				s.barbarians,
+				setup.barbarians,
 				options(
 					-1,
 					&[
@@ -450,30 +455,34 @@ impl Task {
 					],
 				),
 			);
-			f.toggle(Ice, "Polar ice caps", s.grid.wrap & 4 != 0);
-			f.toggle(WrapX, "Wrap east to west", s.grid.wrap & 1 != 0);
-			f.toggle(WrapY, "Wrap north to south", s.grid.wrap & 2 != 0);
-			f.hint("Vertical wrapping hides polar ice.");
-			f.number(
+			fields.toggle(Ice, "Polar ice caps", setup.grid.wrap & 4 != 0);
+			fields.toggle(WrapX, "Wrap east to west", setup.grid.wrap & 1 != 0);
+			fields.toggle(WrapY, "Wrap north to south", setup.grid.wrap & 2 != 0);
+			fields.hint("Vertical wrapping hides polar ice.");
+			fields.number(
 				Seed,
 				"World seed",
-				if self.creates() { next_seed() } else { s.seed },
+				if self.creates() {
+					next_seed()
+				} else {
+					setup.seed
+				},
 				i32::MIN..=i32::MAX,
 			);
 			if self.creates() {
 				let old = if catalog.data.has(b"WMAP") {
-					format!(" The current map uses {}.", s.seed)
+					format!(" The current map uses {}.", setup.seed)
 				} else {
 					String::new()
 				};
-				f.hint(format!(
+				fields.hint(format!(
 					"Use the same seed and settings to repeat a map.{old}"
 				));
 			} else {
-				f.hint("Changing the seed here keeps the existing terrain.");
+				fields.hint("Changing the seed here keeps the existing terrain.");
 			}
 		}
-		f.fields
+		fields.fields
 	}
 
 	pub fn apply(self, root: &Path, catalog: &Catalog<'_>, fields: &[Setting]) -> Result<Outcome> {

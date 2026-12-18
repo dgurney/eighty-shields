@@ -322,11 +322,11 @@ impl ReplayEvent {
 	pub fn total_data_size(gs: &mut GameState, entry: ReplayEventRef) -> u32 {
 		let e = &mut gs.replay_entries[entry];
 		set_entry_block(entry, e);
-		let n = e.io.block_record_size();
-		if n == 0 {
+		let record_size = e.io.block_record_size();
+		if record_size == 0 {
 			return 0;
 		}
-		n + e.text.as_deref().map_or(1, text_size)
+		record_size + e.text.as_deref().map_or(1, text_size)
 	}
 }
 
@@ -419,11 +419,11 @@ impl ReplayTurn {
 	pub fn total_data_size(gs: &mut GameState, turn: ReplayTurnRef) -> u32 {
 		let t = &mut gs.replay_turns[turn];
 		t.io.set_block_of(BlockOwner::object(turn), &TURN_BLOCK);
-		let n = t.io.block_record_size() as i32;
-		if n <= 0 {
+		let record_size = t.io.block_record_size() as i32;
+		if record_size <= 0 {
 			return 0;
 		}
-		each_entry(gs, turn, None, n + 4) as u32
+		each_entry(gs, turn, None, record_size + 4) as u32
 	}
 }
 

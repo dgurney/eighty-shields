@@ -26,12 +26,12 @@ use crate::state::UiCx;
 const FIRST_PLAYER: usize = 1;
 const PLAYERS: usize = 32;
 
-fn in_game(cx: &UiCx<'_>, p: usize) -> bool {
-	cx.gs.game.active_players & bit(cx.gs.players[p].id) != 0
+fn in_game(cx: &UiCx<'_>, player_index: usize) -> bool {
+	cx.gs.game.active_players & bit(cx.gs.players[player_index].id) != 0
 }
 
-fn human(cx: &UiCx<'_>, p: usize) -> bool {
-	cx.gs.game.human_players & bit(cx.gs.players[p].id) != 0
+fn human(cx: &UiCx<'_>, player_index: usize) -> bool {
+	cx.gs.game.human_players & bit(cx.gs.players[player_index].id) != 0
 }
 
 /// The popup's text (its slot 0x170): the script's section `key`.

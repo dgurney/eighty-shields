@@ -35,31 +35,31 @@ impl CulturalOpinion {
 
 	/// The record reader (reader.rs): the name, then the rest as one group.
 	pub fn read(&mut self, file: &mut CrtFile) {
-		let mut r = RecordReader::new(file, self.unread);
-		r.read_length();
-		r.field_of(&mut self.name);
-		let _ = r.field_of(&mut self.propaganda_chance)
-			&& r.field_of(&mut self.ratio_percent)
-			&& r.field_of(&mut self.ratio_denominator)
-			&& r.field_of(&mut self.ratio_numerator)
-			&& r.field_of(&mut self.initial_resistance_chance)
-			&& r.field_of(&mut self.continued_resistance_chance);
-		self.unread = r.left();
-		r.finish();
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		reader.field_of(&mut self.name);
+		let _ = reader.field_of(&mut self.propaganda_chance)
+			&& reader.field_of(&mut self.ratio_percent)
+			&& reader.field_of(&mut self.ratio_denominator)
+			&& reader.field_of(&mut self.ratio_numerator)
+			&& reader.field_of(&mut self.initial_resistance_chance)
+			&& reader.field_of(&mut self.continued_resistance_chance);
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
 	/// order.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.name);
-		w.one_field(&self.propaganda_chance);
-		w.one_field(&self.ratio_percent);
-		w.one_field(&self.ratio_denominator);
-		w.one_field(&self.ratio_numerator);
-		w.one_field(&self.initial_resistance_chance);
-		w.one_field(&self.continued_resistance_chance);
-		w.finish();
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.name);
+		writer.one_field(&self.propaganda_chance);
+		writer.one_field(&self.ratio_percent);
+		writer.one_field(&self.ratio_denominator);
+		writer.one_field(&self.ratio_numerator);
+		writer.one_field(&self.initial_resistance_chance);
+		writer.one_field(&self.continued_resistance_chance);
+		writer.finish();
 	}
 }
 

@@ -48,10 +48,14 @@ pub fn as_holder<'a>(global: &'a mut Option<HeldPalette<'_>>) -> Option<&'a mut 
 	global.as_mut().map(|held| held as &mut dyn PaletteHolder)
 }
 
-/// release's body, of the palette `p` and graphsy's object `graphics`
+/// release's body, of the palette `palette` and graphsy's object `graphics`
 /// (`the_jgl`).
-pub(crate) fn release(jgl: &mut JglState, graphics: Option<JglSystemRef>, p: &mut Civ3Palette) {
-	if let Some(colours) = p.jgl_palette
+pub(crate) fn release(
+	jgl: &mut JglState,
+	graphics: Option<JglSystemRef>,
+	palette: &mut Civ3Palette,
+) {
+	if let Some(colours) = palette.jgl_palette
 		&& graphics.is_some()
 	{
 		// graphsy's delete slot (0x90): the palette's scalar deleting
@@ -60,9 +64,9 @@ pub(crate) fn release(jgl: &mut JglState, graphics: Option<JglSystemRef>, p: &mu
 		if jgl.palettes.contains(colours) {
 			JglPalette::delete(jgl, colours, None);
 		}
-		p.jgl_palette = None;
+		palette.jgl_palette = None;
 	}
-	for effect in &mut p.effects {
+	for effect in &mut palette.effects {
 		effect.index = -1;
 		// Deleted through slot 0 of its vtable, where there were one:
 		// nothing makes one.
@@ -77,16 +81,16 @@ pub(crate) fn release(jgl: &mut JglState, graphics: Option<JglSystemRef>, p: &mu
 	}
 }
 
-/// make_palette's body, of the palette `p` at `palette`.
+/// make_palette's body, of the palette `palette_data` at `palette`.
 fn make(
 	jgl: &mut JglState,
 	graphics: Option<JglSystemRef>,
 	palette: Civ3PaletteRef,
-	p: &mut Civ3Palette,
+	palette_data: &mut Civ3Palette,
 ) {
-	release(jgl, graphics, p);
-	p.jgl_palette = JglSystem::get_palette_data(jgl, Some(palette.cast()));
-	let made = p.jgl_palette.expect("graphsy makes the palette");
+	release(jgl, graphics, palette_data);
+	palette_data.jgl_palette = JglSystem::get_palette_data(jgl, Some(palette.cast()));
+	let made = palette_data.jgl_palette.expect("graphsy makes the palette");
 	jgl.palettes[made].init();
 }
 
@@ -169,11 +173,11 @@ impl Civ3Palette {
 
 /// The style at `index`: its text's colour, its shadow's, and the shadow's
 /// offset.
-fn style(s: &mut Buffer, index: usize, color: u32, shadow: u32, dx: u32, dy: u32) {
-	s.text_colors[index] = color as i32;
-	s.shadow_colors[index] = shadow as i32;
-	s.shadow_dx[index] = dx as i32;
-	s.shadow_dy[index] = dy as i32;
+fn style(buffer: &mut Buffer, index: usize, color: u32, shadow: u32, dx: u32, dy: u32) {
+	buffer.text_colors[index] = color as i32;
+	buffer.shadow_colors[index] = shadow as i32;
+	buffer.shadow_dx[index] = dx as i32;
+	buffer.shadow_dy[index] = dy as i32;
 }
 
 /// The rectangle at (x, y) of `width` by `height`.
@@ -248,13 +252,17 @@ impl Buffer {
 		self.set_clip(es, Some(&clip))
 	}
 
-	/// `p`'s jgl palette made its jgl surface's: 0, 7 without a jgl surface,
+	/// `palette_ref`'s jgl palette made its jgl surface's: 0, 7 without a jgl surface,
 	/// 3 without a palette.
-	pub fn sync_to_palette(&mut self, es: &mut EngineState, p: Option<Civ3PaletteRef>) -> u32 {
+	pub fn sync_to_palette(
+		&mut self,
+		es: &mut EngineState,
+		palette_ref: Option<Civ3PaletteRef>,
+	) -> u32 {
 		let Some(graphics) = self.jgl_buffer else {
 			return 7;
 		};
-		let Some(p) = p else {
+		let Some(p) = palette_ref else {
 			return 3;
 		};
 		let colours = es.palettes[p].jgl_palette;
@@ -394,10 +402,10 @@ impl Buffer {
 	}
 }
 
-/// The bits of `s`'s jgl surface's pixel format, whose format the original
+/// The bits of `buffer`'s jgl surface's pixel format, whose format the original
 /// reads through null without one.
-fn bits(s: &Buffer, es: &EngineState) -> i32 {
-	let graphics = s
+fn bits(buffer: &Buffer, es: &EngineState) -> i32 {
+	let graphics = buffer
 		.jgl_buffer
 		.expect("a dotted line's surface has its jgl surface");
 	es.jgl_state.surfaces[graphics].format().bits

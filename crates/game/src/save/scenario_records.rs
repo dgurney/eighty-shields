@@ -10,28 +10,28 @@ use crate::biq::records::{new_block, record_at};
 use crate::scenario::Scenario;
 
 /// A section's tag and its count of records, selected by its BIQ tag.
-fn sections(s: &Scenario) -> [(u32, i32); 20] {
+fn sections(scenario: &Scenario) -> [(u32, i32); 20] {
 	[
-		(fourcc(b"BLDG"), s.building_count),
-		(fourcc(b"CITY"), s.city_count),
-		(fourcc(b"CLNY"), s.colony_count),
-		(fourcc(b"CTZN"), s.citizen_count),
-		(fourcc(b"CULT"), s.culture_count),
-		(fourcc(b"DIFF"), s.difficulty_count),
-		(fourcc(b"ERAS"), s.era_count),
-		(fourcc(b"ESPN"), s.espionage_count),
-		(fourcc(b"EXPR"), s.experience_count),
-		(fourcc(b"GOOD"), s.resource_count),
-		(fourcc(b"GOVT"), s.government_count),
-		(fourcc(b"LEAD"), s.leader_count),
-		(fourcc(b"PRTO"), s.unit_type_count),
-		(fourcc(b"RACE"), s.civilization_count),
-		(fourcc(b"SLOC"), s.start_location_count),
-		(fourcc(b"TECH"), s.tech_count),
-		(fourcc(b"TFRM"), s.worker_job_count),
-		(fourcc(b"TERR"), s.terrain_count),
-		(fourcc(b"UNIT"), s.unit_count),
-		(fourcc(b"WSIZ"), s.world_size_count),
+		(fourcc(b"BLDG"), scenario.building_count),
+		(fourcc(b"CITY"), scenario.city_count),
+		(fourcc(b"CLNY"), scenario.colony_count),
+		(fourcc(b"CTZN"), scenario.citizen_count),
+		(fourcc(b"CULT"), scenario.culture_count),
+		(fourcc(b"DIFF"), scenario.difficulty_count),
+		(fourcc(b"ERAS"), scenario.era_count),
+		(fourcc(b"ESPN"), scenario.espionage_count),
+		(fourcc(b"EXPR"), scenario.experience_count),
+		(fourcc(b"GOOD"), scenario.resource_count),
+		(fourcc(b"GOVT"), scenario.government_count),
+		(fourcc(b"LEAD"), scenario.leader_count),
+		(fourcc(b"PRTO"), scenario.unit_type_count),
+		(fourcc(b"RACE"), scenario.civilization_count),
+		(fourcc(b"SLOC"), scenario.start_location_count),
+		(fourcc(b"TECH"), scenario.tech_count),
+		(fourcc(b"TFRM"), scenario.worker_job_count),
+		(fourcc(b"TERR"), scenario.terrain_count),
+		(fourcc(b"UNIT"), scenario.unit_count),
+		(fourcc(b"WSIZ"), scenario.world_size_count),
 	]
 }
 

@@ -56,27 +56,29 @@ fn with<T>(
 	result
 }
 
-fn art(a: &Animation) -> UnitTypeArtRef {
-	a.art().expect("an animation that steps has its art")
+fn art(animation: &Animation) -> UnitTypeArtRef {
+	animation
+		.art()
+		.expect("an animation that steps has its art")
 }
 
-fn frame_count(cx: &UiCx<'_>, a: &Animation, kind: i32) -> i32 {
-	cx.es.unit_type_arts[art(a)].anim_length(kind)
+fn frame_count(cx: &UiCx<'_>, animation: &Animation, kind: i32) -> i32 {
+	cx.es.unit_type_arts[art(animation)].anim_length(kind)
 }
 
-fn art_has(cx: &UiCx<'_>, a: &Animation, kind: i32) -> bool {
-	cx.es.unit_type_arts[art(a)].anim_exists(kind as u32) as u8 != 0
+fn art_has(cx: &UiCx<'_>, animation: &Animation, kind: i32) -> bool {
+	cx.es.unit_type_arts[art(animation)].anim_exists(kind as u32) as u8 != 0
 }
 
-fn frame_length_of(cx: &UiCx<'_>, a: &Animation, kind: i32) -> f64 {
-	cx.es.unit_type_arts[art(a)].anim_frame_time(kind)
+fn frame_length_of(cx: &UiCx<'_>, animation: &Animation, kind: i32) -> f64 {
+	cx.es.unit_type_arts[art(animation)].anim_frame_time(kind)
 }
 
 /// The kinds whose sound plays once, not each time a frame of theirs
 /// starts: an aircraft's flight (2), the workers' jobs (0xb, 0xd to 0x12),
 /// a fortify and a death.
-fn is_non_repeatable_sound(cx: &UiCx<'_>, a: &Animation, kind: i32) -> bool {
-	if let Some(unit) = a.object.and_then(|o| o.handle::<Unit>()) {
+fn is_non_repeatable_sound(cx: &UiCx<'_>, animation: &Animation, kind: i32) -> bool {
+	if let Some(unit) = animation.object.and_then(|o| o.handle::<Unit>()) {
 		let t = civ3_game::state::scenario::unit_type(cx.gs, cx.gs.units[unit].r#type);
 		if t.unit_class == civ3_game::biq::unit_type::UnitPrototype::AIR && kind == 2 {
 			return true;
@@ -87,8 +89,8 @@ fn is_non_repeatable_sound(cx: &UiCx<'_>, a: &Animation, kind: i32) -> bool {
 
 /// A kind's sound of the animation (its 0x138), which plays each frame
 /// where its flags (0x44) have 0x20: its slot 0x130 with the next frame.
-fn frame_sound(cx: &mut UiCx<'_>, a: &Animation, frame: i32) {
-	if let Some(sound) = a.sounds[a.status.current_animation as u32 as usize]
+fn frame_sound(cx: &mut UiCx<'_>, animation: &Animation, frame: i32) {
+	if let Some(sound) = animation.sounds[animation.status.current_animation as u32 as usize]
 		&& cx.es.sounds[sound].proxy().flags & 0x20 != 0
 	{
 		Sound::set_external_position(cx.es, sound, frame.wrapping_add(1) as u32);
@@ -104,13 +106,13 @@ fn frame_sound(cx: &mut UiCx<'_>, a: &Animation, frame: i32) {
 /// or plays once; a kind held at its last frame stays there; and the new
 /// kind's sound starts (where its art has the kind, else the idle one
 /// plays), but for a fidget of a unit that is not the current one. 0.
-fn set_animation(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32) {
-	let count = frame_count(cx, a, a.status.current_animation);
-	if a.frame < count {
-		let k = a.status.current_animation;
+fn set_animation(cx: &mut UiCx<'_>, animation: &mut Animation, kind: i32, direction: u32) {
+	let count = frame_count(cx, animation, animation.status.current_animation);
+	if animation.frame < count {
+		let k = animation.status.current_animation;
 		let cut = (k == 3 && kind != 4 && kind != 5)
 			|| (k == 7 && kind != 0 && kind != k)
-			|| a.moving != 0
+			|| animation.moving != 0
 			|| k == 2
 			|| kind == 6;
 		if !cut {
@@ -122,43 +124,46 @@ fn set_animation(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32
 			}
 		}
 	}
-	let old = a.status.current_animation;
-	if old == Animation::IDLE && kind == 0 && f64::from(a.fidget_countdown.get()) < 0.0 {
+	let old = animation.status.current_animation;
+	if old == Animation::IDLE && kind == 0 && f64::from(animation.fidget_countdown.get()) < 0.0 {
 		let r = cx.es.rand.rand() as i32;
-		a.fidget_countdown = F32::new((f64::from(r % 1000) * f64::from(0.1f32) + 90.0) as f32);
-		let last = a.last_direction as u32;
-		set_animation(cx, a, Animation::FIDGET, last);
+		animation.fidget_countdown =
+			F32::new((f64::from(r % 1000) * f64::from(0.1f32) + 90.0) as f32);
+		let last = animation.last_direction as u32;
+		set_animation(cx, animation, Animation::FIDGET, last);
 		return;
 	}
-	a.restarted = u8::from(kind != 1 && kind == old);
-	if ((a.restarted != 0 && is_non_repeatable_sound(cx, a, old)) || kind != old)
-		&& let Some(sound) = a.sounds[old as u32 as usize]
+	animation.restarted = u8::from(kind != 1 && kind == old);
+	if ((animation.restarted != 0 && is_non_repeatable_sound(cx, animation, old)) || kind != old)
+		&& let Some(sound) = animation.sounds[old as u32 as usize]
 	{
 		Sound::stop(cx.es, sound);
 	}
-	if a.status.current_animation == 6 {
-		a.visible = 0;
+	if animation.status.current_animation == 6 {
+		animation.visible = 0;
 	}
-	if a.status.current_animation == 7 && kind != 0 {
-		a.holds_last_frame = 0;
+	if animation.status.current_animation == 7 && kind != 0 {
+		animation.holds_last_frame = 0;
 	}
-	if a.holds_last_frame != 0 {
+	if animation.holds_last_frame != 0 {
 		if old != 7 && old != 6 && old != 0xc {
-			a.holds_last_frame = 0;
+			animation.holds_last_frame = 0;
 		}
-		if a.holds_last_frame != 0 && a.frame >= frame_count(cx, a, a.status.current_animation) {
-			a.frame = frame_count(cx, a, a.status.current_animation) - 1;
+		if animation.holds_last_frame != 0
+			&& animation.frame >= frame_count(cx, animation, animation.status.current_animation)
+		{
+			animation.frame = frame_count(cx, animation, animation.status.current_animation) - 1;
 			return;
 		}
 	}
-	a.status.current_direction = direction as i32;
-	a.status.current_animation = if art_has(cx, a, kind) {
+	animation.status.current_direction = direction as i32;
+	animation.status.current_animation = if art_has(cx, animation, kind) {
 		kind
 	} else {
 		Animation::IDLE
 	};
-	a.started = 1;
-	a.status.set_required_animation(0);
+	animation.started = 1;
+	animation.status.set_required_animation(0);
 	let screen = cx.ui.console.id;
 	let current = cx
 		.ui
@@ -166,25 +171,28 @@ fn set_animation(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32
 		.part::<Console>(screen)
 		.current_unit_holder
 		.current_unit;
-	let holder = a.object.and_then(|o| o.handle::<Unit>());
-	let quiet = (a.restarted != 0 && is_non_repeatable_sound(cx, a, a.status.current_animation))
-		|| (a.object.is_some() && current != holder && a.status.current_animation == 8);
+	let holder = animation.object.and_then(|o| o.handle::<Unit>());
+	let quiet = (animation.restarted != 0
+		&& is_non_repeatable_sound(cx, animation, animation.status.current_animation))
+		|| (animation.object.is_some()
+			&& current != holder
+			&& animation.status.current_animation == 8);
 	if !quiet {
-		match a.sounds[a.status.current_animation as u32 as usize] {
+		match animation.sounds[animation.status.current_animation as u32 as usize] {
 			Some(sound) => {
 				if Sound::is_playing(cx.es, sound) == 0 {
 					Sound::play(cx.es, sound);
 				}
 			}
 			None => {
-				let kind = a.status.current_animation as u32;
-				a.sound_result = UnitTypeArt::play_sound(cx, art(a), kind) as i32;
+				let kind = animation.status.current_animation as u32;
+				animation.sound_result = UnitTypeArt::play_sound(cx, art(animation), kind) as i32;
 			}
 		}
-		a.restarted = 0;
+		animation.restarted = 0;
 	}
-	a.frame = 0;
-	a.frame_time = F32::new(0.0);
+	animation.frame = 0;
+	animation.frame_time = F32::new(0.0);
 }
 
 /// The step of a move (0x00402990): the queued kind started (or, where
@@ -194,21 +202,24 @@ fn set_animation(cx: &mut UiCx<'_>, a: &mut Animation, kind: i32, direction: u32
 /// at its art's pace, else it moves by the share of the distance its
 /// seconds cover. Then its frames play for the seconds left, each one's
 /// sound, and its kind starts again at its last frame. 0.
-fn animate_move(cx: &mut UiCx<'_>, a: &mut Animation) {
-	let queued = a.status.required_animation;
-	if a.status.current_animation != queued && queued != 0 {
-		let direction = a.status.current_direction as u32;
-		set_animation(cx, a, queued, direction);
+fn animate_move(cx: &mut UiCx<'_>, animation: &mut Animation) {
+	let queued = animation.status.required_animation;
+	if animation.status.current_animation != queued && queued != 0 {
+		let direction = animation.status.current_direction as u32;
+		set_animation(cx, animation, queued, direction);
 	} else {
-		let (movement, k) = (a.movement_animation, a.status.current_animation);
+		let (movement, k) = (
+			animation.movement_animation,
+			animation.status.current_animation,
+		);
 		if k != movement && k != 3 && k != 4 && k != 5 && k != 6 && k != 9 {
-			let direction = a.status.current_direction as u32;
-			set_animation(cx, a, movement, direction);
+			let direction = animation.status.current_direction as u32;
+			set_animation(cx, animation, movement, direction);
 		}
 	}
-	let (to_x, to_y) = (a.status.requested_x, a.status.requested_y);
-	let dx = (to_x as u32).wrapping_sub(a.status.current_x as u32) as i32;
-	let dy = (to_y as u32).wrapping_sub(a.status.current_y as u32) as i32;
+	let (to_x, to_y) = (animation.status.requested_x, animation.status.requested_y);
+	let dx = (to_x as u32).wrapping_sub(animation.status.current_x as u32) as i32;
+	let dy = (to_y as u32).wrapping_sub(animation.status.current_y as u32) as i32;
 	let dy2 = (dy as u32).wrapping_mul(2) as i32;
 	let distance = f64::from(
 		(dy2 as u32)
@@ -216,15 +227,15 @@ fn animate_move(cx: &mut UiCx<'_>, a: &mut Animation) {
 			.wrapping_add((dx as u32).wrapping_mul(dx as u32)) as i32,
 	)
 	.sqrt();
-	let pending = f64::from(a.pending.get());
+	let pending = f64::from(animation.pending.get());
 	if dx != 0 {
-		a.elapsed_x = F32::new((pending + f64::from(a.elapsed_x.get())) as f32);
+		animation.elapsed_x = F32::new((pending + f64::from(animation.elapsed_x.get())) as f32);
 	}
 	if dy2 != 0 {
-		a.elapsed_y = F32::new((pending + f64::from(a.elapsed_y.get())) as f32);
+		animation.elapsed_y = F32::new((pending + f64::from(animation.elapsed_y.get())) as f32);
 	}
-	let fast_speed = cx.es.unit_type_arts[art(a)].fast_speed;
-	let rate = f64::from(fast_speed) * f64::from(a.speed.get());
+	let fast_speed = cx.es.unit_type_arts[art(animation)].fast_speed;
+	let rate = f64::from(fast_speed) * f64::from(animation.speed.get());
 	let duration = distance / rate;
 	// fcom sets C0|C3 for <= or unordered (NaN, as a Fast Speed of 0
 	// gives), skipping the move.
@@ -232,71 +243,78 @@ fn animate_move(cx: &mut UiCx<'_>, a: &mut Animation) {
 		let mut partial = false;
 		// test ah, 0x41; jp: true for > or unordered (NaN).
 		if dx != 0 {
-			partial = !(duration <= f64::from(a.elapsed_x.get()));
+			partial = !(duration <= f64::from(animation.elapsed_x.get()));
 		}
 		if !partial && dy2 != 0 {
-			partial = !(duration <= f64::from(a.elapsed_y.get()));
+			partial = !(duration <= f64::from(animation.elapsed_y.get()));
 		}
 		if partial {
 			let inv = f64::from(civ3_base::literals::source::FLOAT_1) / duration;
-			let ix = ftol((inv * f64::from(a.elapsed_x.get())) * f64::from(dx));
-			let iy = ftol((inv * f64::from(a.elapsed_y.get())) * f64::from(dy));
+			let ix = ftol((inv * f64::from(animation.elapsed_x.get())) * f64::from(dx));
+			let iy = ftol((inv * f64::from(animation.elapsed_y.get())) * f64::from(dy));
 			if ix != 0 {
-				a.elapsed_x = F32::new(0.0);
-				a.status.current_x = (a.status.current_x as u32).wrapping_add(ix as u32) as i32;
+				animation.elapsed_x = F32::new(0.0);
+				animation.status.current_x =
+					(animation.status.current_x as u32).wrapping_add(ix as u32) as i32;
 			}
 			if iy != 0 {
-				a.elapsed_y = F32::new(0.0);
-				a.status.current_y = (a.status.current_y as u32).wrapping_add(iy as u32) as i32;
+				animation.elapsed_y = F32::new(0.0);
+				animation.status.current_y =
+					(animation.status.current_y as u32).wrapping_add(iy as u32) as i32;
 			}
 		} else {
-			let left = (f64::from(a.pending.get()) - duration) as f32;
-			a.status.current_x = to_x;
-			a.status.current_y = to_y;
-			a.pending = F32::new(left);
+			let left = (f64::from(animation.pending.get()) - duration) as f32;
+			animation.status.current_x = to_x;
+			animation.status.current_y = to_y;
+			animation.pending = F32::new(left);
 		}
 	}
-	a.frame_length = F32::new(
-		(frame_length_of(cx, a, a.status.current_animation) / f64::from(a.speed.get())) as f32,
+	animation.frame_length = F32::new(
+		(frame_length_of(cx, animation, animation.status.current_animation)
+			/ f64::from(animation.speed.get())) as f32,
 	);
-	let count = frame_count(cx, a, a.status.current_animation);
-	let more = |a: &Animation| {
-		f64::from(a.frame_time.get()) + f64::from(a.pending.get()) > f64::from(a.frame_length.get())
+	let count = frame_count(cx, animation, animation.status.current_animation);
+	let more = |animation: &Animation| {
+		f64::from(animation.frame_time.get()) + f64::from(animation.pending.get())
+			> f64::from(animation.frame_length.get())
 	};
-	while more(a) {
-		let needed = f64::from(a.frame_length.get()) - f64::from(a.frame_time.get());
-		a.frame_time = F32::new(0.0);
-		a.frame = a.frame.wrapping_add(1);
-		a.pending = F32::new((f64::from(a.pending.get()) - needed) as f32);
-		let k = a.status.current_animation;
-		let sound = a.sounds[k as u32 as usize];
+	while more(animation) {
+		let needed =
+			f64::from(animation.frame_length.get()) - f64::from(animation.frame_time.get());
+		animation.frame_time = F32::new(0.0);
+		animation.frame = animation.frame.wrapping_add(1);
+		animation.pending = F32::new((f64::from(animation.pending.get()) - needed) as f32);
+		let k = animation.status.current_animation;
+		let sound = animation.sounds[k as u32 as usize];
 		match sound {
 			Some(sound) if cx.es.sounds[sound].proxy().flags & 0x20 != 0 => {
-				Sound::set_external_position(cx.es, sound, a.frame.wrapping_add(1) as u32);
+				Sound::set_external_position(cx.es, sound, animation.frame.wrapping_add(1) as u32);
 			}
 			_ => {
-				if !is_non_repeatable_sound(cx, a, k) {
-					let art_sound = cx.es.unit_type_arts[art(a)].sounds.items()[k as u32 as usize];
+				if !is_non_repeatable_sound(cx, animation, k) {
+					let art_sound =
+						cx.es.unit_type_arts[art(animation)].sounds.items()[k as u32 as usize];
 					if let Some(art_sound) = art_sound
 						&& Sound::is_playing(cx.es, art_sound) == 0
 					{
-						let kind = a.status.current_animation as u32;
-						a.sound_result = UnitTypeArt::play_sound(cx, art(a), kind) as i32;
+						let kind = animation.status.current_animation as u32;
+						animation.sound_result =
+							UnitTypeArt::play_sound(cx, art(animation), kind) as i32;
 					}
 				}
 			}
 		}
-		if a.frame == count {
+		if animation.frame == count {
 			let (kind, direction) = (
-				a.status.current_animation,
-				a.status.current_direction as u32,
+				animation.status.current_animation,
+				animation.status.current_direction as u32,
 			);
-			set_animation(cx, a, kind, direction);
+			set_animation(cx, animation, kind, direction);
 		}
 	}
-	let ft = (f64::from(a.frame_time.get()) + f64::from(a.pending.get())) as f32;
-	a.pending = F32::new(0.0);
-	a.frame_time = F32::new(ft);
+	let ft = (f64::from(animation.frame_time.get()) + f64::from(animation.pending.get())) as f32;
+	animation.pending = F32::new(0.0);
+	animation.frame_time = F32::new(ft);
 }
 
 /// The step of a kind played in place (0x00402c80): its frame's seconds
@@ -304,81 +322,84 @@ fn animate_move(cx: &mut UiCx<'_>, a: &mut Animation) {
 /// that comes next: the queued one, or at its end the idle one or the next
 /// of the kinds' table (unit_art_actions, where the art has it; a fortify
 /// and a capture's 0xc go back to idle). 0.
-fn animate_requested(cx: &mut UiCx<'_>, a: &mut Animation) {
-	let fl = frame_length_of(cx, a, a.status.current_animation) as f32;
-	let total = f64::from(a.pending.get()) + f64::from(a.frame_time.get());
-	a.frame_length = F32::new(fl);
+fn animate_requested(cx: &mut UiCx<'_>, animation: &mut Animation) {
+	let fl = frame_length_of(cx, animation, animation.status.current_animation) as f32;
+	let total = f64::from(animation.pending.get()) + f64::from(animation.frame_time.get());
+	animation.frame_length = F32::new(fl);
 	// fcom sets C0|C3 for <= or unordered (NaN).
 	if !(total > f64::from(fl)) {
-		a.frame_time = F32::new(total as f32);
-		a.pending = F32::new(0.0);
+		animation.frame_time = F32::new(total as f32);
+		animation.pending = F32::new(0.0);
 	} else {
-		if a.status.current_animation != 0 {
-			let rem = (f64::from(fl) - f64::from(a.frame_time.get())) as f32;
-			a.frame_time = F32::new(0.0);
-			a.frame_length = F32::new(rem);
+		if animation.status.current_animation != 0 {
+			let rem = (f64::from(fl) - f64::from(animation.frame_time.get())) as f32;
+			animation.frame_time = F32::new(0.0);
+			animation.frame_length = F32::new(rem);
 		}
-		let pend = (f64::from(a.pending.get()) - f64::from(a.frame_length.get())) as f32;
-		a.frame = a.frame.wrapping_add(1);
-		a.pending = F32::new(pend);
-		let frame = a.frame;
-		frame_sound(cx, a, frame);
+		let pend =
+			(f64::from(animation.pending.get()) - f64::from(animation.frame_length.get())) as f32;
+		animation.frame = animation.frame.wrapping_add(1);
+		animation.pending = F32::new(pend);
+		let frame = animation.frame;
+		frame_sound(cx, animation, frame);
 	}
-	let last = a.last_kind;
-	let last_direction = a.last_direction as u32;
-	if a.next_kind == 0 && last != 7 && last != 0xc {
-		if a.status.required_animation != 0 {
-			let queued = a.status.required_animation;
-			set_animation(cx, a, queued, last_direction);
+	let last = animation.last_kind;
+	let last_direction = animation.last_direction as u32;
+	if animation.next_kind == 0 && last != 7 && last != 0xc {
+		if animation.status.required_animation != 0 {
+			let queued = animation.status.required_animation;
+			set_animation(cx, animation, queued, last_direction);
 			return;
 		}
-		if a.frame >= frame_count(cx, a, a.status.current_animation) {
-			set_animation(cx, a, 0, last_direction);
+		if animation.frame >= frame_count(cx, animation, animation.status.current_animation) {
+			set_animation(cx, animation, 0, last_direction);
 		}
 		return;
 	}
-	if a.status.required_animation != 0 {
-		let queued = a.status.required_animation;
-		set_animation(cx, a, queued, last_direction);
+	if animation.status.required_animation != 0 {
+		let queued = animation.status.required_animation;
+		set_animation(cx, animation, queued, last_direction);
 		return;
 	}
-	if a.frame < frame_count(cx, a, a.status.current_animation) {
+	if animation.frame < frame_count(cx, animation, animation.status.current_animation) {
 		return;
 	}
-	if a.last_kind == 7 || a.last_kind == 0xc {
-		set_animation(cx, a, 0, last_direction);
+	if animation.last_kind == 7 || animation.last_kind == 0xc {
+		set_animation(cx, animation, 0, last_direction);
 		return;
 	}
-	let (next, next_direction) = (a.next_kind, a.next_direction as u32);
-	if art_has(cx, a, next) {
-		set_animation(cx, a, next, next_direction);
+	let (next, next_direction) = (animation.next_kind, animation.next_direction as u32);
+	if art_has(cx, animation, next) {
+		set_animation(cx, animation, next, next_direction);
 	} else {
-		let last = a.last_kind;
-		set_animation(cx, a, last, next_direction);
+		let last = animation.last_kind;
+		set_animation(cx, animation, last, next_direction);
 	}
 }
 
 /// The step of a turn (0x00403330): its frame's seconds played, the next
 /// frame where they are over (its sound), and it faces its direction.
-fn turn(cx: &mut UiCx<'_>, a: &mut Animation) {
-	let fl = frame_length_of(cx, a, a.status.current_animation) as f32;
-	a.frame_length = F32::new(fl);
-	let total = f64::from(a.pending.get()) + f64::from(a.frame_time.get());
+fn turn(cx: &mut UiCx<'_>, animation: &mut Animation) {
+	let fl = frame_length_of(cx, animation, animation.status.current_animation) as f32;
+	animation.frame_length = F32::new(fl);
+	let total = f64::from(animation.pending.get()) + f64::from(animation.frame_time.get());
 	// fcom sets C0|C3 for <= or unordered (NaN).
 	if !(total > f64::from(fl)) {
-		a.pending = F32::new(0.0);
-		a.frame_time = F32::new(total as f32);
-		a.status.current_direction = a.status.required_direction;
+		animation.pending = F32::new(0.0);
+		animation.frame_time = F32::new(total as f32);
+		animation.status.current_direction = animation.status.required_direction;
 		return;
 	}
-	let rem = (f64::from(fl) - f64::from(a.frame_time.get())) as f32;
-	a.frame_time = F32::new(0.0);
-	a.frame = a.frame.wrapping_add(1);
-	a.frame_length = F32::new(rem);
-	a.pending = F32::new((f64::from(a.pending.get()) - f64::from(a.frame_length.get())) as f32);
-	let frame = a.frame;
-	frame_sound(cx, a, frame);
-	a.status.current_direction = a.status.required_direction;
+	let rem = (f64::from(fl) - f64::from(animation.frame_time.get())) as f32;
+	animation.frame_time = F32::new(0.0);
+	animation.frame = animation.frame.wrapping_add(1);
+	animation.frame_length = F32::new(rem);
+	animation.pending = F32::new(
+		(f64::from(animation.pending.get()) - f64::from(animation.frame_length.get())) as f32,
+	);
+	let frame = animation.frame;
+	frame_sound(cx, animation, frame);
+	animation.status.current_direction = animation.status.required_direction;
 }
 
 /// The step's run (0x00402e40): while seconds are left, the kind and the
@@ -387,50 +408,53 @@ fn turn(cx: &mut UiCx<'_>, a: &mut Animation) {
 /// where it goes, else a kind in place (held at its last frame for a
 /// fortify, a death and a capture's 0xc); a move's end stops it, starting
 /// its queued kind (where it does not animate on). 0.
-fn animate(cx: &mut UiCx<'_>, a: &mut Animation) {
+fn animate(cx: &mut UiCx<'_>, animation: &mut Animation) {
 	// test ah, 0x44; jp: true for != 0.0 (a NaN included).
-	let left = |a: &Animation| f64::from(a.pending.get()) != 0.0;
-	if !left(a) {
+	let left = |animation: &Animation| f64::from(animation.pending.get()) != 0.0;
+	if !left(animation) {
 		return;
 	}
 	loop {
-		let (kind, direction) = (a.status.current_animation, a.status.current_direction);
+		let (kind, direction) = (
+			animation.status.current_animation,
+			animation.status.current_direction,
+		);
 		let index = (kind as u32).wrapping_mul(9).wrapping_add(direction as u32) as usize;
-		let note = |cx: &UiCx<'_>, a: &mut Animation| {
-			a.last_kind = kind;
-			a.last_direction = direction;
-			a.next_kind = cx.es.unit_art_actions[index];
-			a.next_direction = cx.es.unit_art_directions[index];
+		let note = |cx: &UiCx<'_>, animation: &mut Animation| {
+			animation.last_kind = kind;
+			animation.last_direction = direction;
+			animation.next_kind = cx.es.unit_art_actions[index];
+			animation.next_direction = cx.es.unit_art_directions[index];
 		};
-		note(cx, a);
-		if direction != a.status.required_direction {
-			turn(cx, a);
-		} else if a.status.current_x == a.status.requested_x
-			&& a.status.current_y == a.status.requested_y
+		note(cx, animation);
+		if direction != animation.status.required_direction {
+			turn(cx, animation);
+		} else if animation.status.current_x == animation.status.requested_x
+			&& animation.status.current_y == animation.status.requested_y
 		{
-			if a.moving != 0 {
-				a.elapsed_x = F32::new(0.0);
-				a.elapsed_y = F32::new(0.0);
-				if a.defer_required_animation == 0 {
+			if animation.moving != 0 {
+				animation.elapsed_x = F32::new(0.0);
+				animation.elapsed_y = F32::new(0.0);
+				if animation.defer_required_animation == 0 {
 					let (queued, playing) = (
-						a.status.required_animation,
-						a.status.current_direction as u32,
+						animation.status.required_animation,
+						animation.status.current_direction as u32,
 					);
-					set_animation(cx, a, queued, playing);
+					set_animation(cx, animation, queued, playing);
 				}
-				a.moving = 0;
+				animation.moving = 0;
 				return;
 			}
-			note(cx, a);
+			note(cx, animation);
 			if kind == 7 || kind == 6 || kind == 0xc {
-				a.holds_last_frame = 1;
+				animation.holds_last_frame = 1;
 			}
-			animate_requested(cx, a);
+			animate_requested(cx, animation);
 		} else {
-			a.moving = 1;
-			animate_move(cx, a);
+			animation.moving = 1;
+			animate_move(cx, animation);
 		}
-		if !left(a) {
+		if !left(animation) {
 			break;
 		}
 	}

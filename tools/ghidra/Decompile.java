@@ -22,52 +22,52 @@ public class Decompile extends GhidraScript {
 		String[] args = getScriptArgs();
 		File out = new File(args[0]);
 		boolean only = args.length > 2 && args[2].equals("only");
-		FunctionManager fm = currentProgram.getFunctionManager();
+		FunctionManager functions = currentProgram.getFunctionManager();
 
 		List<Function> selected = new ArrayList<>();
 		if (args.length > 1) {
-			for (String l : Files.readAllLines(Paths.get(args[1]))) {
-				l = l.trim();
-				if (l.isEmpty()) continue;
-				Address a = toAddr(Long.parseLong(l.startsWith("0x") ? l.substring(2) : l, 16));
-				if (fm.getFunctionAt(a) == null) {
-					if (getInstructionAt(a) == null) disassemble(a);
-					CreateFunctionCmd cmd = new CreateFunctionCmd(a);
+			for (String line : Files.readAllLines(Paths.get(args[1]))) {
+				line = line.trim();
+				if (line.isEmpty()) continue;
+				Address address = toAddr(Long.parseLong(line.startsWith("0x") ? line.substring(2) : line, 16));
+				if (functions.getFunctionAt(address) == null) {
+					if (getInstructionAt(address) == null) disassemble(address);
+					CreateFunctionCmd cmd = new CreateFunctionCmd(address);
 					if (!cmd.applyTo(currentProgram, monitor))
-						printerr("cannot create a function at " + a + ": " + cmd.getStatusMsg());
+						printerr("cannot create a function at " + address + ": " + cmd.getStatusMsg());
 				}
-				Function f = fm.getFunctionAt(a);
-				if (f != null) selected.add(f);
+				Function function = functions.getFunctionAt(address);
+				if (function != null) selected.add(function);
 			}
 		}
 		if (!only) {
 			selected.clear();
-			for (Function f : fm.getFunctions(true))
-				if (!f.isExternal()) selected.add(f);
+			for (Function function : functions.getFunctions(true))
+				if (!function.isExternal()) selected.add(function);
 		}
 
-		DecompInterface ifc = new DecompInterface();
-		ifc.setOptions(new DecompileOptions());
-		ifc.toggleCCode(true);
-		ifc.toggleSyntaxTree(false);
-		ifc.setSimplificationStyle("decompile");
-		ifc.openProgram(currentProgram);
+		DecompInterface decompiler = new DecompInterface();
+		decompiler.setOptions(new DecompileOptions());
+		decompiler.toggleCCode(true);
+		decompiler.toggleSyntaxTree(false);
+		decompiler.setSimplificationStyle("decompile");
+		decompiler.openProgram(currentProgram);
 		int failed = 0;
-		try (PrintWriter w = new PrintWriter(new BufferedWriter(new FileWriter(out)))) {
-			for (Function f : selected) {
+		try (PrintWriter writer = new PrintWriter(new BufferedWriter(new FileWriter(out)))) {
+			for (Function function : selected) {
 				if (monitor.isCancelled()) break;
-				DecompileResults res = ifc.decompileFunction(f, 60, monitor);
-				w.println("// ==== " + f.getEntryPoint() + " " + f.getName() + " (" +
-					f.getCallingConventionName() + ", purge " + f.getStackPurgeSize() + ")");
-				if (res != null && res.decompileCompleted()) {
-					w.println(res.getDecompiledFunction().getC());
+				DecompileResults result = decompiler.decompileFunction(function, 60, monitor);
+				writer.println("// ==== " + function.getEntryPoint() + " " + function.getName() + " (" +
+					function.getCallingConventionName() + ", purge " + function.getStackPurgeSize() + ")");
+				if (result != null && result.decompileCompleted()) {
+					writer.println(result.getDecompiledFunction().getC());
 				} else {
 					failed++;
-					w.println("// decompilation failed: " + (res == null ? "null" : res.getErrorMessage()));
+					writer.println("// decompilation failed: " + (result == null ? "null" : result.getErrorMessage()));
 				}
 			}
 		}
-		ifc.dispose();
+		decompiler.dispose();
 		println("decompiled " + selected.size() + " functions (" + failed + " failed) -> " + out);
 	}
 }

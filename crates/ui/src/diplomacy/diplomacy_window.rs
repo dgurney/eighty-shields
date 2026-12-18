@@ -59,9 +59,9 @@ const DIPLOMACY_MUSIC_NAMES: [Text; 20] = [
 
 const STR_PICK_WHOM: &[u8] = b"PICKWHOM";
 
-/// Whether player `p` is in the game.
-fn in_game(cx: &UiCx<'_>, p: i32) -> bool {
-	let player_id = cx.gs.players[p as usize].id;
+/// Whether `player` is in the game.
+fn in_game(cx: &UiCx<'_>, player: i32) -> bool {
+	let player_id = cx.gs.players[player as usize].id;
 	cx.gs.game.active_players & (1u32 << (player_id as u32 & 31)) != 0
 }
 
@@ -91,15 +91,15 @@ impl DiplomacyWindow {
 			DiplomacyWindow::end_diplomacy(cx, id);
 			return;
 		}
-		let f = form(cx, id);
-		if milliseconds().wrapping_sub(f.fade_time) > 0x32 && f.advice_fades != 0 {
-			let shade = (f.advice_shade + 0x33).min(0xff);
+		let form_data = form(cx, id);
+		if milliseconds().wrapping_sub(form_data.fade_time) > 0x32 && form_data.advice_fades != 0 {
+			let shade = (form_data.advice_shade + 0x33).min(0xff);
 			form_mut(cx, id).advice_shade = shade;
 			if shade == 0xff {
-				let f = form_mut(cx, id);
-				f.advice_fades = 0;
-				f.advice_shade = 0;
-				f.advice_stays = 0;
+				let form_data = form_mut(cx, id);
+				form_data.advice_fades = 0;
+				form_data.advice_shade = 0;
+				form_data.advice_stays = 0;
 				// The original reads the other party at the global form's.
 				let global = cx.ui.diplomacy_window.id;
 				let other = form(cx, global).other;
@@ -110,14 +110,16 @@ impl DiplomacyWindow {
 			}
 			form_mut(cx, id).drawn_advice = 1;
 		}
-		let f = form(cx, id);
-		let stands = (f.advice_stays as u32)
+		let form_data = form(cx, id);
+		let stands = (form_data.advice_stays as u32)
 			.wrapping_mul(10000)
 			.wrapping_add(5000);
-		if milliseconds().wrapping_sub(f.advice_time) > stands && f.advice_fades == 0 {
-			let f = form_mut(cx, id);
-			f.advice_fades = 1;
-			f.fade_time = milliseconds();
+		if milliseconds().wrapping_sub(form_data.advice_time) > stands
+			&& form_data.advice_fades == 0
+		{
+			let form_data = form_mut(cx, id);
+			form_data.advice_fades = 1;
+			form_data.fade_time = milliseconds();
 		}
 	}
 
@@ -232,17 +234,18 @@ impl DiplomacyWindow {
 			let mut any = false;
 			// Each other player in the game whom it has met: the
 			// civilization's formal name, then at war or at peace with it.
-			for p in 1..32 {
-				if p == me
-					|| !in_game(cx, p)
-					|| cx.gs.players[me as usize].contact[p as usize] & Leader::HAS_CONTACT == 0
+			for player in 1..32 {
+				if player == me
+					|| !in_game(cx, player)
+					|| cx.gs.players[me as usize].contact[player as usize] & Leader::HAS_CONTACT
+						== 0
 				{
 					continue;
 				}
 				cx.es.temp_str.chars[0] = 0;
-				let name = Leader::civ_formal_name(&mut cx.rules(), p);
+				let name = Leader::civ_formal_name(&mut cx.rules(), player);
 				cx.es.temp_str.append(&name);
-				let war = cx.gs.players[me as usize].at_war[p as usize] != 0;
+				let war = cx.gs.players[me as usize].at_war[player as usize] != 0;
 				cx.es.temp_str.append(literals::STR_SPACE.get());
 				cx.es.temp_str.append(literals::STR_OPEN_PAREN.get());
 				let label = label_at(
@@ -257,7 +260,7 @@ impl DiplomacyWindow {
 				cx.es.temp_str.append(literals::STR_CLOSE_PAREN.get());
 				let text = cx.es.temp_str.view().to_vec();
 				let choices = cx.ui.windows.part::<BasePopup>(popup).choices_id();
-				Dialogs::add_choice(cx, choices, Some(&text), p);
+				Dialogs::add_choice(cx, choices, Some(&text), player);
 				any = true;
 			}
 			if !any {
@@ -346,8 +349,8 @@ impl DiplomacyWindow {
 					return DiplomacyWindow::send_chat(cx, id);
 				}
 			} else {
-				let f = form(cx, id);
-				let asks = f.meeting != 0 || f.outcome == 5;
+				let form_data = form(cx, id);
+				let asks = form_data.meeting != 0 || form_data.outcome == 5;
 				// Leaving a meeting, or with war declared, asks first.
 				if !asks || DiplomacyWindow::confirm_war(cx, other) {
 					DiplomacyWindow::end_diplomacy(cx, id);
@@ -383,52 +386,52 @@ impl DiplomacyWindow {
 	pub fn reset_form(cx: &mut UiCx<'_>, id: WindowId) {
 		let resources = cx.gs.scenario.resource_count;
 		let techs = cx.gs.scenario.tech_count;
-		let f = form_mut(cx, id);
-		f.mode = 1;
-		f.trade_state = 1;
-		f.other = -1;
-		f.messages_said = 0;
-		f.drawn = 0;
-		f.drawn_choices = 0;
-		f.drawn_theirs = 0;
-		f.drawn_ours = 0;
-		f.drawn_table = 0;
-		f.drawn_advice = 0;
-		f.drawn_expressions = 0;
-		f.is_open = 0;
-		f.meeting = 0;
-		f.outcome = 0;
-		f.hovered_choice = -1;
-		f.hovered_ours = -1;
-		f.hovered_theirs = -1;
-		f.hovered_their_offer = -1;
-		f.hovered_our_offer = -1;
-		f.first_ours = 0;
-		f.first_theirs = 0;
-		f.first_their_offer = 0;
-		f.first_our_offer = 0;
-		f.first_deal = 0;
-		f.fade_time = 0;
-		f.advice_shade = 0;
-		f.advice_time = 0;
-		f.advice_fades = 0;
-		f.their_proposal = 0;
-		f.leader_time = 0;
-		f.advice_stays = 0;
-		f.can_say = [0; 7];
-		f.expanded = [0; 11];
-		f.our_open = [0; 11];
-		f.their_open = [0; 11];
-		f.our_counts = [0; 11];
-		f.their_counts = [0; 11];
-		for (theirs, ours) in f.their_offers.iter_mut().zip(&mut f.our_offers) {
+		let form = form_mut(cx, id);
+		form.mode = 1;
+		form.trade_state = 1;
+		form.other = -1;
+		form.messages_said = 0;
+		form.drawn = 0;
+		form.drawn_choices = 0;
+		form.drawn_theirs = 0;
+		form.drawn_ours = 0;
+		form.drawn_table = 0;
+		form.drawn_advice = 0;
+		form.drawn_expressions = 0;
+		form.is_open = 0;
+		form.meeting = 0;
+		form.outcome = 0;
+		form.hovered_choice = -1;
+		form.hovered_ours = -1;
+		form.hovered_theirs = -1;
+		form.hovered_their_offer = -1;
+		form.hovered_our_offer = -1;
+		form.first_ours = 0;
+		form.first_theirs = 0;
+		form.first_their_offer = 0;
+		form.first_our_offer = 0;
+		form.first_deal = 0;
+		form.fade_time = 0;
+		form.advice_shade = 0;
+		form.advice_time = 0;
+		form.advice_fades = 0;
+		form.their_proposal = 0;
+		form.leader_time = 0;
+		form.advice_stays = 0;
+		form.can_say = [0; 7];
+		form.expanded = [0; 11];
+		form.our_open = [0; 11];
+		form.their_open = [0; 11];
+		form.our_counts = [0; 11];
+		form.their_counts = [0; 11];
+		for (theirs, ours) in form.their_offers.iter_mut().zip(&mut form.our_offers) {
 			theirs.clear();
 			ours.clear();
 		}
-		f.our_choices.clear();
-		f.their_message = -1;
-		f.their_message_arg = 0;
-		f.their_message_lines = 0;
+		form.our_choices.clear();
+		form.their_message = -1;
+		form.their_message_arg = 0;
+		form.their_message_lines = 0;
 		// The categories' names, each tradable on both sides; each list's
 		// items on neither and offered by none, as many as its kind has.
 		let items = |list: &mut Option<Vec<crate::diplomacy_form::NegotiableItem>>,
@@ -445,7 +448,7 @@ impl DiplomacyWindow {
 				item.offered = 0;
 			}
 		};
-		items(&mut f.categories, DiplomacyWindow::CATEGORY_COUNT, 1);
+		items(&mut form.categories, DiplomacyWindow::CATEGORY_COUNT, 1);
 		const COUNTS: [i32; 11] = [3, 32, 32, 2, 32, 0, 0, 2, 0, 0x200, 0x2000];
 		for k in 0..DiplomacyWindow::CATEGORY_COUNT {
 			let count =
@@ -456,9 +459,9 @@ impl DiplomacyWindow {
 				} else {
 					COUNTS[k as usize]
 				};
-			items(&mut f.items[k as usize], count, 0);
+			items(&mut form.items[k as usize], count, 0);
 		}
-		f.book_cursor = 0;
+		form.book_cursor = 0;
 	}
 
 	/// The meeting ended (0x00517150): no longer meeting, and the deals
@@ -481,17 +484,17 @@ impl DiplomacyWindow {
 	/// ends: the AI's proposal over, both sides' offers deleted, a meeting
 	/// ended with its deals, and the table's first rows reset.
 	pub fn clear_table(cx: &mut UiCx<'_>, id: WindowId) {
-		let f = form_mut(cx, id);
-		f.their_proposal = 0;
-		let other = f.other as usize;
-		f.their_offers[other].clear();
-		f.our_offers[other].clear();
-		if f.meeting != 0 {
+		let form = form_mut(cx, id);
+		form.their_proposal = 0;
+		let other = form.other as usize;
+		form.their_offers[other].clear();
+		form.our_offers[other].clear();
+		if form.meeting != 0 {
 			DiplomacyWindow::end_meeting(cx, id);
 		}
-		let f = form_mut(cx, id);
-		f.first_their_offer = 0;
-		f.first_our_offer = 0;
+		let form = form_mut(cx, id);
+		form.first_their_offer = 0;
+		form.first_our_offer = 0;
 	}
 
 	/// The screen's idle (0x0051b4e0, which the window's run takes): the
@@ -558,14 +561,14 @@ impl DiplomacyWindow {
 			}
 			show(cx, 0x19b, 0x3b, 0xc8, 0xf0);
 		}
-		let f = form_mut(cx, id);
-		f.drawn = 0;
-		f.drawn_choices = 0;
-		f.drawn_theirs = 0;
-		f.drawn_ours = 0;
-		f.drawn_table = 0;
-		f.drawn_advice = 0;
-		f.drawn_expressions = 0;
+		let form_data = form_mut(cx, id);
+		form_data.drawn = 0;
+		form_data.drawn_choices = 0;
+		form_data.drawn_theirs = 0;
+		form_data.drawn_ours = 0;
+		form_data.drawn_table = 0;
+		form_data.drawn_advice = 0;
+		form_data.drawn_expressions = 0;
 	}
 
 	/// The leader's art lent out of the form to `f`, which takes the context

@@ -154,35 +154,35 @@ impl LeaderInfo {
 	/// them: the units' counts clamped to 1 to 25. Where an array the count
 	/// asks for is not there (its allocation failed), its entries are
 	/// skipped rather than read or written through null.
-	pub fn assign(&mut self, o: &LeaderInfo) {
-		self.unread = o.unread;
-		self.custom_civ_data = o.custom_civ_data;
-		self.human = o.human;
-		self.name.assign_padded(o.name.view());
-		self.set_start_unit_count(o.start_unit_count as u32);
+	pub fn assign(&mut self, leader: &LeaderInfo) {
+		self.unread = leader.unread;
+		self.custom_civ_data = leader.custom_civ_data;
+		self.human = leader.human;
+		self.name.assign_padded(leader.name.view());
+		self.set_start_unit_count(leader.start_unit_count as u32);
 		let units = self.start_unit_count.max(0) as usize;
-		if let (Some(to), Some(from)) = (self.start_units.as_mut(), o.start_units.as_deref()) {
+		if let (Some(to), Some(from)) = (self.start_units.as_mut(), leader.start_units.as_deref()) {
 			for (to, from) in to.iter_mut().zip(from).take(units) {
 				to.count = clamp_int(from.count, 1, 25);
 				to.unit_type = from.unit_type;
 			}
 		}
-		self.gender = o.gender;
-		self.set_start_tech_count(o.start_tech_count as u32);
+		self.gender = leader.gender;
+		self.set_start_tech_count(leader.start_tech_count as u32);
 		let techs = self.start_tech_count.max(0) as usize;
-		if let (Some(to), Some(from)) = (self.start_techs.as_mut(), o.start_techs.as_deref()) {
+		if let (Some(to), Some(from)) = (self.start_techs.as_mut(), leader.start_techs.as_deref()) {
 			for (to, &from) in to.iter_mut().zip(from).take(techs) {
 				*to = from;
 			}
 		}
-		self.difficulty = o.difficulty;
-		self.initial_era = o.initial_era;
-		self.start_cash = clamp_int(o.start_cash, 0, 1_000_000);
-		self.government = o.government;
-		self.civ = o.civ;
-		self.color = o.color.clamp(0, 32);
-		self.skip_first_turn = o.skip_first_turn;
-		self.start_embassies = o.start_embassies;
+		self.difficulty = leader.difficulty;
+		self.initial_era = leader.initial_era;
+		self.start_cash = clamp_int(leader.start_cash, 0, 1_000_000);
+		self.government = leader.government;
+		self.civ = leader.civ;
+		self.color = leader.color.clamp(0, 32);
+		self.skip_first_turn = leader.skip_first_turn;
+		self.start_embassies = leader.start_embassies;
 	}
 
 	/// The reader (reader.rs): the arrays of starting units and techs
@@ -191,50 +191,50 @@ impl LeaderInfo {
 	/// if it stops early, and start_embassies, cleared where the record ends
 	/// before it. A record whose record_version is below 1, as the reader clears
 	/// it before reading, gets the default difficulty for 6.
-	pub fn read(&mut self, f: &mut CrtFile) {
+	pub fn read(&mut self, file: &mut CrtFile) {
 		self.record_version = 0;
-		let mut r = RecordReader::new(f, self.unread);
-		r.read_length();
-		let _ = r.field_of(&mut self.custom_civ_data) && r.field_of(&mut self.human);
-		r.field_of(&mut self.name);
+		let mut reader = RecordReader::new(file, self.unread);
+		reader.read_length();
+		let _ = reader.field_of(&mut self.custom_civ_data) && reader.field_of(&mut self.human);
+		reader.field_of(&mut self.name);
 		// A count read, and its array reallocated by its setter.
-		if r.left() >= 4 {
-			r.field_of(&mut self.start_unit_count);
+		if reader.left() >= 4 {
+			reader.field_of(&mut self.start_unit_count);
 			self.set_start_unit_count(self.start_unit_count as u32);
 		}
 		if self.start_unit_count != 0
 			&& let Some(units) = self.start_units.as_mut()
 		{
-			r.items(&mut units[..]);
+			reader.items(&mut units[..]);
 		}
-		if r.field_of(&mut self.gender) && r.left() >= 4 {
-			r.field_of(&mut self.start_tech_count);
+		if reader.field_of(&mut self.gender) && reader.left() >= 4 {
+			reader.field_of(&mut self.start_tech_count);
 			self.set_start_tech_count(self.start_tech_count as u32);
 		}
 		if self.start_tech_count != 0
 			&& let Some(techs) = self.start_techs.as_mut()
 		{
-			r.items(&mut techs[..]);
+			reader.items(&mut techs[..]);
 		}
-		if !(r.field_of(&mut self.difficulty)
-			&& r.field_of(&mut self.initial_era)
-			&& r.field_of(&mut self.start_cash)
-			&& r.field_of(&mut self.government)
-			&& r.field_of(&mut self.civ)
-			&& r.field_of(&mut self.color)
-			&& r.field_of(&mut self.skip_first_turn))
+		if !(reader.field_of(&mut self.difficulty)
+			&& reader.field_of(&mut self.initial_era)
+			&& reader.field_of(&mut self.start_cash)
+			&& reader.field_of(&mut self.government)
+			&& reader.field_of(&mut self.civ)
+			&& reader.field_of(&mut self.color)
+			&& reader.field_of(&mut self.skip_first_turn))
 		{
 			self.skip_first_turn = 0;
 		}
-		r.field_of(&mut self.record_version);
-		if !r.field_of(&mut self.start_embassies) {
+		reader.field_of(&mut self.record_version);
+		if !reader.field_of(&mut self.start_embassies) {
 			self.start_embassies = 0;
 		}
 		if self.record_version < 1 && self.difficulty == Self::OLD_DEFAULT_DIFFICULTY {
 			self.difficulty = Self::DEFAULT_DIFFICULTY;
 		}
-		self.unread = r.left();
-		r.finish();
+		self.unread = reader.left();
+		reader.finish();
 	}
 
 	/// write(file): the record (writer.rs), its fields in the reader's
@@ -242,36 +242,36 @@ impl LeaderInfo {
 	/// count that is not 0 and the array, whatever the count. unread is not
 	/// written.
 	pub fn write(&self, file: &mut CrtFile) {
-		let mut w = RecordWriter::new(file);
-		w.one_field(&self.custom_civ_data);
-		w.one_field(&self.human);
-		w.one_field(&self.name);
-		w.one_field(&self.start_unit_count);
+		let mut writer = RecordWriter::new(file);
+		writer.one_field(&self.custom_civ_data);
+		writer.one_field(&self.human);
+		writer.one_field(&self.name);
+		writer.one_field(&self.start_unit_count);
 		let n = self.start_unit_count as u32;
 		if n != 0
 			&& let Some(units) = self.start_units.as_deref()
 		{
 			// The count's units, as far as the array has them.
-			w.items(&units[..(n as usize).min(units.len())]);
+			writer.items(&units[..(n as usize).min(units.len())]);
 		}
-		w.one_field(&self.gender);
-		w.one_field(&self.start_tech_count);
+		writer.one_field(&self.gender);
+		writer.one_field(&self.start_tech_count);
 		let n = self.start_tech_count as u32;
 		if n != 0
 			&& let Some(techs) = self.start_techs.as_deref()
 		{
-			w.items(&techs[..(n as usize).min(techs.len())]);
+			writer.items(&techs[..(n as usize).min(techs.len())]);
 		}
-		w.one_field(&self.difficulty);
-		w.one_field(&self.initial_era);
-		w.one_field(&self.start_cash);
-		w.one_field(&self.government);
-		w.one_field(&self.civ);
-		w.one_field(&self.color);
-		w.one_field(&self.skip_first_turn);
-		w.one_field(&self.record_version);
-		w.one_field(&self.start_embassies);
-		w.finish();
+		writer.one_field(&self.difficulty);
+		writer.one_field(&self.initial_era);
+		writer.one_field(&self.start_cash);
+		writer.one_field(&self.government);
+		writer.one_field(&self.civ);
+		writer.one_field(&self.color);
+		writer.one_field(&self.skip_first_turn);
+		writer.one_field(&self.record_version);
+		writer.one_field(&self.start_embassies);
+		writer.finish();
 	}
 }
 

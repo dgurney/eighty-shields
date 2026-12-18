@@ -127,8 +127,8 @@ impl CivHead {
 		} else if is_civilization {
 			names(cx, who, 0)
 		} else {
-			let p = player(cx.gs, who as u32);
-			let (race, of_era) = (p.race, p.era);
+			let leader = player(cx.gs, who as u32);
+			let (race, of_era) = (leader.race, leader.era);
 			names(cx, race, of_era)
 		}
 	}

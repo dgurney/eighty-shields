@@ -96,11 +96,11 @@ fn button_text(cx: &mut UiCx<'_>, id: WindowId, ok: bool) {
 	} else {
 		source_literals::STR_CANCEL
 	};
-	let p = popup(cx, id);
+	let popup_data = popup(cx, id);
 	let text = if ok {
-		&mut p.ok_text
+		&mut popup_data.ok_text
 	} else {
-		&mut p.cancel_text
+		&mut popup_data.cancel_text
 	};
 	if text.is_none() && !none {
 		*text = Some(label.unwrap_or_else(|| builtin.to_vec()));
@@ -117,15 +117,15 @@ fn style_button(
 	button: WindowId,
 	pictures: Option<[Option<SpriteRef>; 3]>,
 ) {
-	let p = popup(cx, id).clone_look();
+	let popup_data = popup(cx, id).clone_look();
 	let b = cx.ui.windows.part_mut::<FlatButton>(button);
 	match pictures {
 		Some(pictures) if pictures.iter().all(Option::is_some) => b.images = pictures,
 		_ => {
 			for k in 0..3 {
-				b.state_fills[k] = p.button_art.state_fills[k];
+				b.state_fills[k] = popup_data.button_art.state_fills[k];
 				for kind in 0..9 {
-					b.piece_sprites[kind][k] = p.button_art.piece_sprites[kind][k];
+					b.piece_sprites[kind][k] = popup_data.button_art.piece_sprites[kind][k];
 				}
 			}
 		}
@@ -137,18 +137,18 @@ fn style_button(
 		.surface
 		.set_font(
 			es,
-			p.button_fonts[0],
-			p.button_fonts[1],
-			p.button_fonts[2],
+			popup_data.button_fonts[0],
+			popup_data.button_fonts[1],
+			popup_data.button_fonts[2],
 			None,
 		);
 	crate::dispatch::redraw(cx, button);
 	for k in 0..3 {
 		let (colour, shadow, dx, dy) = (
-			u32::from(p.button_text_colors[k]),
-			p.button_shadow_colors[k] as u32,
-			p.button_shadow_dx[k],
-			p.button_shadow_dy[k],
+			u32::from(popup_data.button_text_colors[k]),
+			popup_data.button_shadow_colors[k] as u32,
+			popup_data.button_shadow_dx[k],
+			popup_data.button_shadow_dy[k],
 		);
 		match k {
 			0 => BaseButton::set_text_color(cx, button, colour, shadow, dx, dy),
@@ -157,12 +157,12 @@ fn style_button(
 		};
 	}
 	let control = cx.ui.windows.part_mut::<BaseButton>(button);
-	control.back_color = i32::from(p.button_back_color);
-	control.upper_bevel_color = p.button_upper_bevel_color;
-	control.lower_bevel_color = p.button_lower_bevel_color;
-	control.bevel_thickness = p.button_bevel_thickness;
-	control.border_color = p.button_border_color;
-	control.focus_box_color = p.button_focus_box_color;
+	control.back_color = i32::from(popup_data.button_back_color);
+	control.upper_bevel_color = popup_data.button_upper_bevel_color;
+	control.lower_bevel_color = popup_data.button_lower_bevel_color;
+	control.bevel_thickness = popup_data.button_bevel_thickness;
+	control.border_color = popup_data.button_border_color;
+	control.focus_box_color = popup_data.button_focus_box_color;
 }
 
 /// What `style_button` reads of the popup.
@@ -211,9 +211,9 @@ impl BasePopup {
 	/// sprite of its caller's frame that is about to go, so that no later
 	/// show draws a sprite gone.
 	pub fn drop_picture(cx: &mut UiCx<'_>, id: WindowId, picture: SpriteRef) {
-		let p = popup(cx, id);
-		if p.inline_picture == Some(picture) {
-			p.inline_picture = None;
+		let popup_data = popup(cx, id);
+		if popup_data.inline_picture == Some(picture) {
+			popup_data.inline_picture = None;
 		}
 	}
 
@@ -225,11 +225,11 @@ impl BasePopup {
 		id: WindowId,
 		script: &[u8],
 		key: &[u8],
-		a: i32,
-		b: Option<&[u8]>,
+		choice: i32,
+		text: Option<&[u8]>,
 		flags: u32,
 	) -> i32 {
-		crate::dispatch::start_popup(cx, id, script, key, a, b, flags, None)
+		crate::dispatch::start_popup(cx, id, script, key, choice, text, flags, None)
 	}
 
 	/// The same with all six of the slot's arguments.
@@ -239,12 +239,12 @@ impl BasePopup {
 		id: WindowId,
 		script: &[u8],
 		key: &[u8],
-		a: i32,
-		b: Option<&[u8]>,
+		choice: i32,
+		text: Option<&[u8]>,
 		flags: u32,
-		c6: Option<WindowId>,
+		owner_frame: Option<WindowId>,
 	) -> i32 {
-		crate::dispatch::start_popup(cx, id, script, key, a, b, flags, c6)
+		crate::dispatch::start_popup(cx, id, script, key, choice, text, flags, owner_frame)
 	}
 
 	/// A line of the popup's text, its alignment from a leading "^" (alone
@@ -292,21 +292,21 @@ impl BasePopup {
 	pub fn construct(cx: &mut UiCx<'_>, id: WindowId) {
 		GraphicWindow::construct(cx, id);
 		let (arena, ok, cancel, picture, choices) = {
-			let p = popup(cx, id);
+			let popup_data = popup(cx, id);
 			(
-				p.choices_arena.0,
-				p.ok_button.id,
-				p.cancel_button.id,
-				p.picture_sprite.0,
-				p.choices_id(),
+				popup_data.choices_arena.0,
+				popup_data.ok_button.id,
+				popup_data.cancel_button.id,
+				popup_data.picture_sprite.0,
+				popup_data.choices_id(),
 			)
 		};
 		cx.es.arenas[arena] = Arena::new();
 		FlatButton::construct(cx, ok);
 		FlatButton::construct(cx, cancel);
 		cx.es.sprites[picture] = Sprite::new();
-		let p = popup(cx, id);
-		for list in [&mut p.script_button_labels, &mut p.texts] {
+		let popup_data = popup(cx, id);
+		for list in [&mut popup_data.script_button_labels, &mut popup_data.texts] {
 			*list = NameList::default();
 			list.list.vtable = NameList::LIST_CLASS;
 		}
@@ -334,95 +334,100 @@ impl BasePopup {
 		let parent = cx.ui.popup_parent;
 		let owner = cx.ui.popup_owner;
 		let owner_size = cx.ui.popup_owner_size;
-		let p = popup(cx, id);
-		p.keep_look = 0;
-		p.style = style;
-		p.choices_hook = hook;
-		p.choices_shown = shown;
-		p.choices_hidden = hidden;
-		p.button_art.state_fills = button_art.state_fills;
-		p.button_art.piece_sprites = button_art.piece_sprites;
-		p.content_indent = 0;
-		p.text_style = -1;
-		p.ok_text = None;
-		p.cancel_text = None;
-		p.ok_tooltip = None;
-		p.cancel_tooltip = None;
-		p.frame = Some(id);
-		p.script_button_count = 0;
-		p.result = 0;
-		p.flags = 0;
-		p.script_extra = 0;
-		p.preset = -1;
-		p.choice_buttons = [None; 8];
-		p.title = None;
+		let popup_data = popup(cx, id);
+		popup_data.keep_look = 0;
+		popup_data.style = style;
+		popup_data.choices_hook = hook;
+		popup_data.choices_shown = shown;
+		popup_data.choices_hidden = hidden;
+		popup_data.button_art.state_fills = button_art.state_fills;
+		popup_data.button_art.piece_sprites = button_art.piece_sprites;
+		popup_data.content_indent = 0;
+		popup_data.text_style = -1;
+		popup_data.ok_text = None;
+		popup_data.cancel_text = None;
+		popup_data.ok_tooltip = None;
+		popup_data.cancel_tooltip = None;
+		popup_data.frame = Some(id);
+		popup_data.script_button_count = 0;
+		popup_data.result = 0;
+		popup_data.flags = 0;
+		popup_data.script_extra = 0;
+		popup_data.preset = -1;
+		popup_data.choice_buttons = [None; 8];
+		popup_data.title = None;
 		// The last two the other way round.
 		for k in 0..4 {
-			p.edge_padding[k] = margins[if k < 2 { k } else { 5 - k }];
+			popup_data.edge_padding[k] = margins[if k < 2 { k } else { 5 - k }];
 		}
-		p.margin_padding = margin_padding;
-		p.object_padding = object_padding;
+		popup_data.margin_padding = margin_padding;
+		popup_data.object_padding = object_padding;
 		let mut picture_sprite = std::mem::take(&mut cx.es.sprites[picture]);
 		picture_sprite.close(cx.es);
 		cx.es.sprites[picture] = picture_sprite;
-		let p = popup(cx, id);
-		p.picture = None;
-		p.inline_picture = None;
-		p.backgrounds = popup_backgrounds;
-		p.button_count = 0;
-		p.x = 0;
-		p.y = 0;
-		p.width = 0;
-		p.height = 0;
-		p.choices_height = 0;
-		p.reserved_choice_metric = 0;
-		p.button_width = 0;
-		p.button_height = 0;
-		p.text_height = 0;
-		p.picture_space = 0;
-		p.picture_height = 0;
-		p.scaled_margin_padding = 0;
-		p.scaled_object_padding = 0;
-		p.margin_top = 0;
-		p.margin_bottom = 0;
-		p.margin_left = 0;
-		p.margin_right = 0;
-		p.want_x = BasePopup::CENTRED;
-		p.want_y = BasePopup::CENTRED;
-		p.answer_button = 0;
-		p.sprite_scale_num = defaults.sprite_scale_num;
-		p.sprite_scale_den = defaults.sprite_scale_den;
-		p.background_color = defaults.background_color;
+		let popup_data = popup(cx, id);
+		popup_data.picture = None;
+		popup_data.inline_picture = None;
+		popup_data.backgrounds = popup_backgrounds;
+		popup_data.button_count = 0;
+		popup_data.x = 0;
+		popup_data.y = 0;
+		popup_data.width = 0;
+		popup_data.height = 0;
+		popup_data.choices_height = 0;
+		popup_data.reserved_choice_metric = 0;
+		popup_data.button_width = 0;
+		popup_data.button_height = 0;
+		popup_data.text_height = 0;
+		popup_data.picture_space = 0;
+		popup_data.picture_height = 0;
+		popup_data.scaled_margin_padding = 0;
+		popup_data.scaled_object_padding = 0;
+		popup_data.margin_top = 0;
+		popup_data.margin_bottom = 0;
+		popup_data.margin_left = 0;
+		popup_data.margin_right = 0;
+		popup_data.want_x = BasePopup::CENTRED;
+		popup_data.want_y = BasePopup::CENTRED;
+		popup_data.answer_button = 0;
+		popup_data.sprite_scale_num = defaults.sprite_scale_num;
+		popup_data.sprite_scale_den = defaults.sprite_scale_den;
+		popup_data.background_color = defaults.background_color;
 		for k in 0..4 {
-			p.fonts[k] = fonts[k];
-			p.text_colors[k] = defaults.text_colors[k];
-			p.shadow_colors[k] = defaults.text_shadow_colors[k];
-			p.shadow_dx[k] = defaults.text_shadow_dx[k];
-			p.shadow_dy[k] = defaults.text_shadow_dy[k];
+			popup_data.fonts[k] = fonts[k];
+			popup_data.text_colors[k] = defaults.text_colors[k];
+			popup_data.shadow_colors[k] = defaults.text_shadow_colors[k];
+			popup_data.shadow_dx[k] = defaults.text_shadow_dx[k];
+			popup_data.shadow_dy[k] = defaults.text_shadow_dy[k];
 		}
-		p.grid_handlers = [None; 3];
+		popup_data.grid_handlers = [None; 3];
 		for k in 0..3 {
-			p.button_fonts[k] = button_fonts[k];
-			p.button_text_colors[k] = defaults.button_text_colors[k].value;
-			p.button_shadow_colors[k] = defaults.button_shadow_colors[k];
-			p.button_shadow_dx[k] = defaults.button_shadow_dx[k];
-			p.button_shadow_dy[k] = defaults.button_shadow_dy[k];
+			popup_data.button_fonts[k] = button_fonts[k];
+			popup_data.button_text_colors[k] = defaults.button_text_colors[k].value;
+			popup_data.button_shadow_colors[k] = defaults.button_shadow_colors[k];
+			popup_data.button_shadow_dx[k] = defaults.button_shadow_dx[k];
+			popup_data.button_shadow_dy[k] = defaults.button_shadow_dy[k];
 		}
-		p.button_back_color = defaults.button_back_color.value;
-		p.button_upper_bevel_color = defaults.button_upper_bevel_color;
-		p.button_lower_bevel_color = defaults.button_lower_bevel_color;
-		p.button_bevel_thickness = defaults.button_bevel_thickness;
-		p.button_border_color = button_border_color;
-		p.button_focus_box_color = button_focus_box_color;
+		popup_data.button_back_color = defaults.button_back_color.value;
+		popup_data.button_upper_bevel_color = defaults.button_upper_bevel_color;
+		popup_data.button_lower_bevel_color = defaults.button_lower_bevel_color;
+		popup_data.button_bevel_thickness = defaults.button_bevel_thickness;
+		popup_data.button_border_color = button_border_color;
+		popup_data.button_focus_box_color = button_focus_box_color;
 
-		p.default_parent = parent;
-		p.owner = owner.window;
-		p.owner_x = owner.x as i32;
-		p.owner_y = owner.y as i32;
-		p.owner_width = owner_size[0] as i32;
-		p.owner_height = owner_size[1] as i32;
-		if p.owner.is_some() {
-			let (w, h, x, y) = (p.owner_width, p.owner_height, p.owner_x, p.owner_y);
+		popup_data.default_parent = parent;
+		popup_data.owner = owner.window;
+		popup_data.owner_x = owner.x as i32;
+		popup_data.owner_y = owner.y as i32;
+		popup_data.owner_width = owner_size[0] as i32;
+		popup_data.owner_height = owner_size[1] as i32;
+		if popup_data.owner.is_some() {
+			let (w, h, x, y) = (
+				popup_data.owner_width,
+				popup_data.owner_height,
+				popup_data.owner_x,
+				popup_data.owner_y,
+			);
 			BasePopup::set_choice_height(cx, id, w);
 			BasePopup::set_choice_spacing(cx, id, h);
 			BasePopup::set_position(cx, id, x, y);
@@ -473,16 +478,21 @@ impl BasePopup {
 			None => false,
 		};
 		if owner_shown {
-			let p = popup(cx, id);
-			let (w, h, x, y) = (p.owner_width, p.owner_height, p.owner_x, p.owner_y);
+			let popup_data = popup(cx, id);
+			let (w, h, x, y) = (
+				popup_data.owner_width,
+				popup_data.owner_height,
+				popup_data.owner_x,
+				popup_data.owner_y,
+			);
 			BasePopup::set_choice_height(cx, id, w);
 			BasePopup::set_choice_spacing(cx, id, h);
 			BasePopup::set_position(cx, id, x, y);
 			choices_part(cx, id).flags |= 3;
 		} else {
-			let p = popup(cx, id);
-			p.owner = None;
-			p.flags &= !BasePopup::IN_OWNER;
+			let popup_data = popup(cx, id);
+			popup_data.owner = None;
+			popup_data.flags &= !BasePopup::IN_OWNER;
 		}
 		let error = crate::dispatch::calculate_dimensions(cx, id);
 		if error != 0 {
@@ -492,16 +502,20 @@ impl BasePopup {
 			return 0;
 		}
 
-		let p = popup(cx, id);
-		let parent = p.owner.or(p.default_parent);
-		let flags = p.flags;
-		let mut style = p.style;
+		let popup_data = popup(cx, id);
+		let parent = popup_data.owner.or(popup_data.default_parent);
+		let flags = popup_data.flags;
+		let mut style = popup_data.style;
 		if flags & Window::OVER_SIBLINGS != 0 {
 			style |= Window::OVER_SIBLINGS;
 		}
-		style |= if p.owner.is_some() { OWNED } else { FRAMED };
-		let has_owner = p.owner.is_some();
-		let has_picture = p.picture.is_some();
+		style |= if popup_data.owner.is_some() {
+			OWNED
+		} else {
+			FRAMED
+		};
+		let has_owner = popup_data.owner.is_some();
+		let has_picture = popup_data.picture.is_some();
 		if cx.ui.window_frame_defaults[0].is_some() {
 			style |= TOPMOST;
 		}
@@ -538,8 +552,12 @@ impl BasePopup {
 				style &= !FRAMED;
 			}
 			let (w, h, title) = {
-				let p = popup(cx, id);
-				(p.width, p.height, p.title.clone())
+				let popup_data = popup(cx, id);
+				(
+					popup_data.width,
+					popup_data.height,
+					popup_data.title.clone(),
+				)
 			};
 			let error = GraphicWindow::init(
 				cx,
@@ -557,9 +575,13 @@ impl BasePopup {
 			if error != 0 {
 				return error as i32;
 			}
-			let p = popup(cx, id);
-			let (shadow_colors, shadow_dx, shadow_dy, fonts) =
-				(p.shadow_colors, p.shadow_dx, p.shadow_dy, p.fonts);
+			let popup_data = popup(cx, id);
+			let (shadow_colors, shadow_dx, shadow_dy, fonts) = (
+				popup_data.shadow_colors,
+				popup_data.shadow_dx,
+				popup_data.shadow_dy,
+				popup_data.fonts,
+			);
 			let es = &*cx.es;
 			let surface = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
 			for k in 0..4 {
@@ -599,8 +621,8 @@ impl BasePopup {
 		// drawn in another).
 		let frame = popup(cx, id).frame.expect("a popup has its frame");
 		let (want_x, want_y) = {
-			let p = popup(cx, id);
-			(p.want_x, p.want_y)
+			let popup_data = popup(cx, id);
+			(popup_data.want_x, popup_data.want_y)
 		};
 		let (x, y);
 		if own_frame {
@@ -608,8 +630,11 @@ impl BasePopup {
 			let (fw, fh) = if !child {
 				(form_width(cx, frame), form_height(cx, frame))
 			} else {
-				let w = cx.ui.windows.window(frame);
-				(w.right - w.left, w.bottom - w.top)
+				let window_data = cx.ui.windows.window(frame);
+				(
+					window_data.right - window_data.left,
+					window_data.bottom - window_data.top,
+				)
 			};
 			x = if want_x == BasePopup::CENTRED || want_x < 0 {
 				place_x(want_x, crate::controls::window::screen_width(cx), fw)
@@ -623,8 +648,8 @@ impl BasePopup {
 			};
 		} else {
 			let (w, h) = {
-				let p = popup(cx, id);
-				(p.width, p.height)
+				let popup_data = popup(cx, id);
+				(popup_data.width, popup_data.height)
 			};
 			x = if want_x == BasePopup::CENTRED || want_x < 0 {
 				place_x(want_x, form_width(cx, frame), w)
@@ -643,14 +668,14 @@ impl BasePopup {
 
 		// The choices' list, of its kind, in the frame, at its line's place.
 		let mut top = cx.ui.popup_choices_top;
-		let p = popup(cx, id);
-		if p.text_height != 0 {
-			top += p.scaled_object_padding;
+		let popup_data = popup(cx, id);
+		if popup_data.text_height != 0 {
+			top += popup_data.scaled_object_padding;
 		}
-		let left = if p.text_style < 0 {
+		let left = if popup_data.text_style < 0 {
 			cx.ui.popup_choices_left
 		} else {
-			p.text_style
+			popup_data.text_style
 		};
 		let kind = cx.ui.windows.part::<Dialogs>(choices).kind;
 		if kind as i32 != -1 {
@@ -665,15 +690,18 @@ impl BasePopup {
 
 		// The buttons, along their row from the left, or from the right
 		// where x is negative.
-		let p = popup(cx, id);
-		let step = p.button_width + p.scaled_object_padding;
-		let first_x = p.scaled_margin_padding;
-		let at_y = p.height - p.scaled_margin_padding - p.button_height - p.margin_bottom;
+		let popup_data = popup(cx, id);
+		let step = popup_data.button_width + popup_data.scaled_object_padding;
+		let first_x = popup_data.scaled_margin_padding;
+		let at_y = popup_data.height
+			- popup_data.scaled_margin_padding
+			- popup_data.button_height
+			- popup_data.margin_bottom;
 		let mut at_x = first_x;
 		let toggle = 0u32;
-		let ok_pictures = p.ok_pictures;
-		let cancel_pictures = p.cancel_pictures;
-		if ok_pictures.iter().all(Option::is_some) && p.flags & BasePopup::NO_OK == 0 {
+		let ok_pictures = popup_data.ok_pictures;
+		let cancel_pictures = popup_data.cancel_pictures;
+		if ok_pictures.iter().all(Option::is_some) && popup_data.flags & BasePopup::NO_OK == 0 {
 			let fw = form_width(cx, id);
 			let width = cx.es.sprites[ok_pictures[0].expect("all three")].width;
 			at_x = fw - 3 * width;
@@ -693,8 +721,8 @@ impl BasePopup {
 				}
 				button_text(cx, id, true);
 				let (mut bw, mut bh) = {
-					let p = popup(cx, id);
-					(p.button_width, p.button_height)
+					let popup_data = popup(cx, id);
+					(popup_data.button_width, popup_data.button_height)
 				};
 				if let Some(first) = ok_pictures[0] {
 					bw = cx.es.sprites[first].width;
@@ -715,11 +743,11 @@ impl BasePopup {
 					toggled,
 				);
 				style_button(cx, id, ok, Some(ok_pictures));
-				let p = popup(cx, id);
-				let tip = p
+				let popup_data = popup(cx, id);
+				let tip = popup_data
 					.ok_tooltip
 					.clone()
-					.or_else(|| p.ok_text.clone())
+					.or_else(|| popup_data.ok_text.clone())
 					.or_else(|| cx.ui.popup_ok_label.clone());
 				FlatButton::set_bubble_text(cx, ok, tip.as_deref());
 				crate::dispatch::hide(cx, ok);
@@ -732,8 +760,8 @@ impl BasePopup {
 			list_seek_last(cx, &mut names);
 			let count = names.list.count;
 			let (bw, bh) = {
-				let p = popup(cx, id);
-				(p.button_width, p.button_height)
+				let popup_data = popup(cx, id);
+				(popup_data.button_width, popup_data.button_height)
 			};
 			for k in 0..count.max(0) {
 				let made = cx.ui.windows.make::<FlatButton>(cx.es).id;
@@ -764,8 +792,8 @@ impl BasePopup {
 				}
 				button_text(cx, id, false);
 				let (mut bw, mut bh) = {
-					let p = popup(cx, id);
-					(p.button_width, p.button_height)
+					let popup_data = popup(cx, id);
+					(popup_data.button_width, popup_data.button_height)
 				};
 				if let Some(first) = cancel_pictures[0] {
 					let fw = form_width(cx, id);
@@ -788,11 +816,11 @@ impl BasePopup {
 					toggled,
 				);
 				style_button(cx, id, cancel, Some(cancel_pictures));
-				let p = popup(cx, id);
-				let tip = p
+				let popup_data = popup(cx, id);
+				let tip = popup_data
 					.cancel_tooltip
 					.clone()
-					.or_else(|| p.cancel_text.clone())
+					.or_else(|| popup_data.cancel_text.clone())
 					.or_else(|| cx.ui.popup_cancel_label.clone());
 				FlatButton::set_bubble_text(cx, cancel, tip.as_deref());
 				crate::dispatch::hide(cx, cancel);
@@ -861,11 +889,11 @@ impl BasePopup {
 				text_param_string(cx.es, k, &text, -1, -1);
 			}
 		}
-		let p = popup(cx, id);
+		let popup_data = popup(cx, id);
 		if ran == 0 {
-			return p.result;
+			return popup_data.result;
 		}
-		if p.flags & BasePopup::CANCEL != 0 {
+		if popup_data.flags & BasePopup::CANCEL != 0 {
 			-1
 		} else {
 			cx.ui.popup_cancelled
@@ -875,17 +903,17 @@ impl BasePopup {
 	/// The choices' hook, as the popup is shown and hidden, but for a popup
 	/// that asks for none: given the transition's sound record.
 	fn call_hook(cx: &mut UiCx<'_>, id: WindowId, shown: bool) {
-		let p = popup(cx, id);
-		if p.flags & BasePopup::NO_HOOK != 0 {
+		let popup_data = popup(cx, id);
+		if popup_data.flags & BasePopup::NO_HOOK != 0 {
 			return;
 		}
-		let Some(hook) = p.choices_hook else {
+		let Some(hook) = popup_data.choices_hook else {
 			return;
 		};
 		let sound = if shown {
-			p.choices_shown
+			popup_data.choices_shown
 		} else {
-			p.choices_hidden
+			popup_data.choices_hidden
 		};
 		match hook {
 			civ3_game::state::DialogsHook::UnitSoundEvent => {
@@ -1002,8 +1030,8 @@ impl GamePopup {
 		if centred != 0 {
 			crate::dispatch::calculate_dimensions(cx, id);
 			let (w, h) = {
-				let p = popup(cx, id);
-				(p.width, p.height)
+				let popup_data = popup(cx, id);
+				(popup_data.width, popup_data.height)
 			};
 			let y = (cx.gs.scenario.screen_height - h) / 2;
 			let x = (cx.gs.scenario.screen_width - w) / 2;

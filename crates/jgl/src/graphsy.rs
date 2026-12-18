@@ -727,17 +727,18 @@ impl JglSystem {
 		let source = surface::live(jgl, surface).get_hdc();
 		let palette = global_jgl_palette(global_palette(global));
 		JglBuffer::set_current_palette(jgl, surface, palette);
-		let s = surface::live(jgl, surface);
+		let surface_data = surface::live(jgl, surface);
 		if let Some(&rect) = rect {
-			let area = civ3_window::Rect::from(rect).intersect((*s.bounds_rect()).into());
+			let area =
+				civ3_window::Rect::from(rect).intersect((*surface_data.bounds_rect()).into());
 			if !area.empty() {
 				display::present_surface(source, area, area.left, area.top);
 			}
 		} else {
 			// Its height from one call of the bounds' slot and its width
 			// from a second, as the original's.
-			let first = *s.bounds_rect();
-			let second = *s.bounds_rect();
+			let first = *surface_data.bounds_rect();
+			let second = *surface_data.bounds_rect();
 			let (width, height) = (second.right - second.left, first.bottom - first.top);
 			display::present_surface(
 				source,

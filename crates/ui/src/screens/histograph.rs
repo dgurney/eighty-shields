@@ -337,12 +337,12 @@ impl HistographView {
 			top = 0;
 		}
 		// The first turn of the span.
-		let Some(mut t) = cx.gs.history.first else {
+		let Some(mut turn_node) = cx.gs.history.first else {
 			return;
 		};
 		let axis = status(cx, id).axis;
 		loop {
-			let turn = &cx.gs.history.turns[t];
+			let turn = &cx.gs.history.turns[turn_node];
 			if axis == HistographView::TURNS {
 				if turn.turn >= from {
 					break;
@@ -357,20 +357,20 @@ impl HistographView {
 			let Some(next) = turn.next else {
 				return;
 			};
-			t = next;
+			turn_node = next;
 		}
 		// A date of the span's frame at `turn`, as text in temp_str. The
 		// first date is made here and the last after the rows, as the
 		// original makes them.
-		let date_of = |cx: &mut UiCx<'_>, d: &mut GameDate, turn: i32| {
+		let date_of = |cx: &mut UiCx<'_>, date: &mut GameDate, turn: i32| {
 			temp_clear(cx);
-			d.set_turn(cx.gs, turn);
+			date.set_turn(cx.gs, turn);
 			let mut out = *cx.es.temp_str.data();
-			say_date(&mut cx.rules(), &mut out, d);
+			say_date(&mut cx.rules(), &mut out, date);
 			*cx.es.temp_str.data_mut() = out;
 		};
 		let mut first_date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
-		let first_turn = cx.gs.history.turns[t].turn;
+		let first_turn = cx.gs.history.turns[turn_node].turn;
 		date_of(cx, &mut first_date, first_turn);
 		if !plain {
 			let text = temp(cx);
@@ -387,21 +387,21 @@ impl HistographView {
 		// Each row: its place in the span, the turn it starts in
 		// (`row_turn`), and how much of it is that turn's and how much the
 		// next's.
-		let mut row_turn = t;
+		let mut row_turn = turn_node;
 		let origin = from as f32;
 		let row_x = left + x;
 		let mut row_y = top + y;
 		for k in 0..rows {
-			row_turn = t;
+			row_turn = turn_node;
 			let at = (f64::from(k) * f64::from(step) + f64::from(origin)) as f32;
 			let next_at = (f64::from(k + 1) * f64::from(step) + f64::from(origin)) as f32;
 			let mut weight = 1.0f32;
 			let mut next_share = 0.0f32;
 			let key;
-			let next = cx.gs.history.turns[t].next;
+			let next = cx.gs.history.turns[turn_node].next;
 			if axis == HistographView::TURNS {
 				match next {
-					None => key = cx.gs.history.turns[t].turn,
+					None => key = cx.gs.history.turns[turn_node].turn,
 					Some(next) => {
 						// By turns: the next turn's share the place's
 						// fraction, the turn the last whose turn is not
@@ -411,36 +411,38 @@ impl HistographView {
 						weight = (1.0 - fraction) as f32;
 						key = cx.gs.history.turns[next].turn;
 						let last = ftol(f64::from(next_at));
-						while let Some(n) = cx.gs.history.turns[t].next {
+						while let Some(n) = cx.gs.history.turns[turn_node].next {
 							if cx.gs.history.turns[n].turn > last {
 								break;
 							}
-							t = n;
+							turn_node = n;
 						}
 					}
 				}
 			} else {
 				match next {
-					None => key = cx.gs.history.turns[t].year,
+					None => key = cx.gs.history.turns[turn_node].year,
 					Some(next) => {
 						// By years: the share the place's way from the
 						// turn's year to the next's, and the turn on while
 						// the next row's floor is not below the next turn's
 						// year.
-						let (year, next_year) =
-							(cx.gs.history.turns[t].year, cx.gs.history.turns[next].year);
+						let (year, next_year) = (
+							cx.gs.history.turns[turn_node].year,
+							cx.gs.history.turns[next].year,
+						);
 						key = next_year;
 						let fraction =
 							(f64::from(at) - f64::from(year)) / f64::from(next_year - year);
 						next_share = fraction as f32;
 						weight = (1.0 - fraction) as f32;
-						while let Some(n) = cx.gs.history.turns[t].next {
+						while let Some(n) = cx.gs.history.turns[turn_node].next {
 							// False for NaN (fcom sets C0|C2|C3), advancing
 							// as the original did.
 							if f64::from(next_at).floor() < f64::from(cx.gs.history.turns[n].year) {
 								break;
 							}
-							t = n;
+							turn_node = n;
 						}
 					}
 				}
@@ -537,10 +539,10 @@ impl HistographView {
 		// The score's parts that game_turn_score fills, and the ranking,
 		// above the calls in the original's aligned frame.
 		let s = SurfaceAt::Form(id);
-		let sp = cx.ui.screen_player();
+		let screen_player = cx.ui.screen_player();
 		let alliances = alliances_win(cx);
 		let own_alliance = if alliances {
-			alliance_of(cx, cx.gs.players[sp as usize].race)
+			alliance_of(cx, cx.gs.players[screen_player as usize].race)
 		} else {
 			0
 		};
@@ -549,12 +551,12 @@ impl HistographView {
 		let top = centred(cx.gs.scenario.screen_height, art_height);
 		let left = centred(cx.gs.scenario.screen_width, art_width);
 		let x = left + 0x32a;
-		let (score_now, [happy, content, territory, future]) = compute_score(cx.gs, sp);
+		let (score_now, [happy, content, territory, future]) = compute_score(cx.gs, screen_player);
 		// A value of the screen player's, or the sum of its alliance's
 		// members'.
 		let own = |cx: &UiCx<'_>, of: &dyn Fn(&Leader) -> f32| -> f32 {
 			if !(alliances && own_alliance != 0) {
-				return of(&cx.gs.players[sp as usize]);
+				return of(&cx.gs.players[screen_player as usize]);
 			}
 			let mut sum = 0f32;
 			for p in 1..Leader::COUNT as i32 {
@@ -637,11 +639,11 @@ impl HistographView {
 		let mut count = 0i32;
 		// An entry's value: its real score with Shift held, else its
 		// averaged one.
-		let value_of = |cx: &mut UiCx<'_>, p: i32| -> f64 {
+		let value_of = |cx: &mut UiCx<'_>, player: i32| -> f64 {
 			if !real_scores(cx, id) {
-				return f64::from(cx.gs.players[p as usize].score.get());
+				return f64::from(cx.gs.players[player as usize].score.get());
 			}
-			f64::from(compute_score(cx.gs, p).0)
+			f64::from(compute_score(cx.gs, player).0)
 		};
 		for p in 1..Leader::COUNT as i32 {
 			let a = alliance_index(cx, alliances, p);
@@ -816,9 +818,9 @@ impl HistographView {
 			set_font(cx, s, f);
 			let text = label_text(cx, what);
 			let y1 = wrapped(cx, s, text.as_deref(), x, at_y + 5, 0x96) + 1;
-			let sp = cx.ui.screen_player();
+			let screen_player = cx.ui.screen_player();
 			let a = if alliances {
-				alliance_of(cx, cx.gs.players[sp as usize].race)
+				alliance_of(cx, cx.gs.players[screen_player as usize].race)
 			} else {
 				0
 			};
@@ -831,7 +833,7 @@ impl HistographView {
 					}
 				}
 			} else {
-				v = of(&cx.gs.players[sp as usize]);
+				v = of(&cx.gs.players[screen_player as usize]);
 			}
 			append_decimal(cx, v);
 			at_y = fitted(cx, s, x, y1, 0x96);
@@ -871,11 +873,11 @@ impl HistographView {
 /// A player's alliance where the scenario's alliances win together, else
 /// none. An alliance past the four, of an edited scenario, is none, where
 /// the original indexes its slots and names past them.
-fn alliance_index(cx: &UiCx<'_>, alliances: bool, p: i32) -> i32 {
+fn alliance_index(cx: &UiCx<'_>, alliances: bool, player: i32) -> i32 {
 	if !alliances {
 		return 0;
 	}
-	let a = alliance_of(cx, cx.gs.players[p as usize].race);
+	let a = alliance_of(cx, cx.gs.players[player as usize].race);
 	if (a as u32 as usize) < ALLIANCE_SLOTS {
 		a
 	} else {

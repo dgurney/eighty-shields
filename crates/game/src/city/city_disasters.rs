@@ -82,8 +82,8 @@ impl City {
 		let tell = |cx: &mut Cx<'_>| {
 			let name = city_name(cx.gs, city);
 			text(cx, 0, &name);
-			let c = &cx.gs.cities[city];
-			let (x, y) = (i32::from(c.x), i32::from(c.y));
+			let city_data = &cx.gs.cities[city];
+			let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
 			cx.ui
 				.map_message(cx.gs, cx.es, x, y, STR_SUMMARY_DISEASE, 1);
 		};
@@ -101,29 +101,29 @@ impl City {
 				}
 			}
 			if draw(cx.gs, 0x80) > cx.gs.cities[city].population.size {
-				let c = &mut cx.gs.cities[city];
-				c.diseased = 0;
-				c.disease_kind = 0;
+				let city_data = &mut cx.gs.cities[city];
+				city_data.diseased = 0;
+				city_data.disease_kind = 0;
 			}
 			return;
 		}
 		let mut counts = [0i32; TERRAIN_SLOTS];
 		let mut total = 0;
 		let gs = &*cx.gs;
-		let m = &gs.scenario.map;
+		let map = &gs.scenario.map;
 		for n in 0..AREA_TILES {
 			let (dx, dy) = neighbor_offset(n);
-			let c = &gs.cities[city];
-			let x = m.wrap_x((i32::from(c.x) as u32).wrapping_add(dx as u32) as i32);
-			let y = m.wrap_y((i32::from(c.y) as u32).wrapping_add(dy as u32) as i32);
-			if !(0..m.width).contains(&x) || !(0..m.height).contains(&y) {
+			let city_data = &gs.cities[city];
+			let x = map.wrap_x((i32::from(city_data.x) as u32).wrapping_add(dx as u32) as i32);
+			let y = map.wrap_y((i32::from(city_data.y) as u32).wrapping_add(dy as u32) as i32);
+			if !(0..map.width).contains(&x) || !(0..map.height).contains(&y) {
 				continue;
 			}
-			let t = m.tile(gs, tile_index(gs, x, y));
-			if i32::from(gs.tiles[t].city_area) != c.id {
+			let tile = map.tile(gs, tile_index(gs, x, y));
+			if i32::from(gs.tiles[tile].city_area) != city_data.id {
 				continue;
 			}
-			let kind = gs.tiles[t].terrain_type();
+			let kind = gs.tiles[tile].terrain_type();
 			// The original's bound passes one past the last terrain,
 			// reading past the scenario's 14 records and corrupting its
 			// return address if counted; a terrain past the records causes
@@ -176,9 +176,9 @@ impl City {
 					if cx.gs.cities[city].population.size <= 1 {
 						return;
 					}
-					let c = &mut cx.gs.cities[city];
-					c.diseased = 1;
-					c.disease_kind = 3;
+					let city_data = &mut cx.gs.cities[city];
+					city_data.diseased = 1;
+					city_data.disease_kind = 3;
 					if screens {
 						if told(cx) && !is_multiplayer(cx.gs) {
 							tell(cx);
@@ -289,18 +289,18 @@ impl City {
 		for n in 1..9 {
 			let (dx, dy) = neighbor_offset(n);
 			let gs = &*cx.gs;
-			let m = &gs.scenario.map;
-			let c = &gs.cities[city];
-			let x = m.wrap_x((i32::from(c.x) as u32).wrapping_add(dx as u32) as i32);
-			let y = m.wrap_y((i32::from(c.y) as u32).wrapping_add(dy as u32) as i32);
-			if !(0..m.width).contains(&x) || !(0..m.height).contains(&y) {
+			let map = &gs.scenario.map;
+			let city_data = &gs.cities[city];
+			let x = map.wrap_x((i32::from(city_data.x) as u32).wrapping_add(dx as u32) as i32);
+			let y = map.wrap_y((i32::from(city_data.y) as u32).wrapping_add(dy as u32) as i32);
+			if !(0..map.width).contains(&x) || !(0..map.height).contains(&y) {
 				continue;
 			}
-			let t = m.tile(gs, tile_index(gs, x, y));
-			if gs.tiles[t].is_water() {
+			let tile = map.tile(gs, tile_index(gs, x, y));
+			if gs.tiles[tile].is_water() {
 				continue;
 			}
-			Tile::set_flags(cx, t, 0, Tile::POLLUTION, x, y);
+			Tile::set_flags(cx, tile, 0, Tile::POLLUTION, x, y);
 		}
 		if i32::from(cx.gs.cities[city].owner) != cx.ui.screen_player() {
 			return;

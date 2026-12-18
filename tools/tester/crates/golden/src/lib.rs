@@ -198,28 +198,28 @@ fn play_cmd(argv: &[String]) -> i32 {
 		&saves.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
 	);
 	let work = Work::new();
-	let mut o = base_options(&repo, &work.0);
-	o.unset = unset;
-	o.watch = watch.is_some();
-	o.keep_saves = saves;
-	if o.watch {
-		o.jobs = 1;
+	let mut options = base_options(&repo, &work.0);
+	options.unset = unset;
+	options.watch = watch.is_some();
+	options.keep_saves = saves;
+	if options.watch {
+		options.jobs = 1;
 		if let Some(Some(names)) = &watch {
 			only = Some(names.clone());
 		}
 	}
-	make_dirs(&o.logs);
+	make_dirs(&options.logs);
 	let chosen = selected(&all, &only);
 	let jobs: Vec<Job> = chosen
 		.iter()
 		.map(|s| Job {
 			exe: &build.exe,
 			session: s,
-			options: &o,
+			options: &options,
 			tag: String::new(),
 		})
 		.collect();
-	let reports = play::all(&jobs, o.jobs);
+	let reports = play::all(&jobs, options.jobs);
 	let mut failed = false;
 	for r in &reports {
 		for l in &r.lines {
@@ -255,8 +255,8 @@ fn run_pairs(
 	for (k, pair) in pairs.iter().enumerate() {
 		let dir = work.0.join(k.to_string());
 		std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-		let o = base_options(repo, &dir);
-		make_dirs(&o.logs);
+		let options = base_options(repo, &dir);
+		make_dirs(&options.logs);
 		// A pair's own folder when there are more than one.
 		let kept = keep.map(|d| {
 			if pairs.len() == 1 {
@@ -268,7 +268,7 @@ fn run_pairs(
 		if let Some(k) = &kept {
 			std::fs::create_dir_all(k).map_err(|e| format!("{}: {e}", k.display()))?;
 		}
-		let outcome = check::run(pair, &selected(&all, only), &o, kept.as_deref())?;
+		let outcome = check::run(pair, &selected(&all, only), &options, kept.as_deref())?;
 		failed |= outcome.failed;
 	}
 	Ok(!failed)
@@ -326,7 +326,7 @@ pub(crate) fn mp_check_sessions(
 	candidate: &Path,
 	oracle: &Path,
 	chosen: &[&mp::Session],
-	o: &Options,
+	options: &Options,
 ) -> Result<(bool, std::collections::BTreeMap<String, Vec<String>>), String> {
 	let mut plays = Vec::new();
 	for s in chosen {
@@ -339,7 +339,7 @@ pub(crate) fn mp_check_sessions(
 			});
 		}
 	}
-	let results = mp::play_all(&plays, o, o.jobs);
+	let results = mp::play_all(&plays, options, options.jobs);
 	let mut same = true;
 	let mut recorded = std::collections::BTreeMap::new();
 	for (k, s) in chosen.iter().enumerate() {
@@ -422,8 +422,8 @@ fn mp_check_builds(
 		}
 	}
 	let work = Work::new();
-	let o = base_options(repo, &work.0);
-	Ok(mp_check_sessions(candidate, oracle, &chosen, &o)?.0)
+	let options = base_options(repo, &work.0);
+	Ok(mp_check_sessions(candidate, oracle, &chosen, &options)?.0)
 }
 
 #[cfg(unix)]
@@ -511,12 +511,12 @@ fn mp_cmd(argv: &[String]) -> i32 {
 			.filter(|s| only.as_ref().is_none_or(|n| n.contains(&s.name)))
 			.collect();
 		let work = Work::new();
-		let mut o = base_options(&repo, &work.0);
-		o.keep_saves = keep.clone();
+		let mut options = base_options(&repo, &work.0);
+		options.keep_saves = keep.clone();
 		if let Some(k) = &keep {
-			o.work = k.clone();
+			options.work = k.clone();
 		}
-		make_dirs(&o.logs);
+		make_dirs(&options.logs);
 		let plays: Vec<mp::Play> = chosen
 			.iter()
 			.map(|s| {
@@ -536,7 +536,10 @@ fn mp_cmd(argv: &[String]) -> i32 {
 			})
 			.collect();
 		let mut failed = false;
-		for (p, r) in plays.iter().zip(mp::play_all(&plays, &o, o.jobs)) {
+		for (p, r) in plays
+			.iter()
+			.zip(mp::play_all(&plays, &options, options.jobs))
+		{
 			match r {
 				Err(e) => {
 					eprintln!("{}: {e}", p.session.name);
@@ -579,10 +582,10 @@ fn seeds_cmd(argv: &[String]) -> i32 {
 	let lock = heavy::acquire(&format!("golden seeds {}", argv.join(" ")), &[]);
 	let repo = repo_root();
 	let work = Work::new();
-	let o = base_options(&repo, &work.0);
+	let options = base_options(&repo, &work.0);
 	let same = pairs
 		.iter()
-		.map(|p| seeds::run(p, first, seeds, &o))
+		.map(|p| seeds::run(p, first, seeds, &options))
 		.fold(true, |a, b| a && b);
 	heavy::release(lock);
 	i32::from(!same)
@@ -684,8 +687,8 @@ fn verify_selected(
 	first_failure: bool,
 ) -> Result<verify::Verdict, String> {
 	let work = Work::new();
-	let o = base_options(repo, &work.0);
-	verify::verify(exe, sp_only, mp_only, only, &o, first_failure)
+	let options = base_options(repo, &work.0);
+	verify::verify(exe, sp_only, mp_only, only, &options, first_failure)
 }
 
 #[cfg(unix)]
@@ -784,8 +787,12 @@ fn record_cmd(argv: &[String]) -> i32 {
 	})
 	.and_then(|()| {
 		let work = Work::new();
-		let o = base_options(&repo, &work.0);
-		verify::record(&build.exe, oracle.as_ref().map(|o| o.exe.as_path()), &o)
+		let options = base_options(&repo, &work.0);
+		verify::record(
+			&build.exe,
+			oracle.as_ref().map(|o| o.exe.as_path()),
+			&options,
+		)
 	});
 	heavy::release(lock);
 	eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
@@ -803,8 +810,8 @@ fn roundtrip_build(
 	repo: &Path,
 ) -> Result<(bool, Vec<String>), String> {
 	let work = Work::new();
-	let o = base_options(repo, &work.0);
-	roundtrip::run(exe, only, keep, verbose, &o)
+	let options = base_options(repo, &work.0);
+	roundtrip::run(exe, only, keep, verbose, &options)
 }
 
 fn roundtrip_cmd(argv: &[String]) -> i32 {

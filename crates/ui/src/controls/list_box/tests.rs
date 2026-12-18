@@ -13,11 +13,11 @@ use crate::controls::list_part::{
 };
 use crate::state::InterfaceState;
 
-fn part(cx: &UiCx<'_>, id: WindowId, o: &mut String) {
-	let b = cx.ui.windows.part::<ListBox>(id);
-	let p = &b.part;
+fn part(cx: &UiCx<'_>, id: WindowId, output: &mut String) {
+	let list = cx.ui.windows.part::<ListBox>(id);
+	let p = &list.part;
 	writeln!(
-		o,
+		output,
 		"part flags {} x {} y {} w {} h {} gap {} cc {} mcr {} bg {} c {} {} {} sh {} dx {} dy {} 4c {} sel {} hov {} alloc {} b8 {} f0 {} margin {} indent {}",
 		p.flags,
 		p.x,
@@ -45,51 +45,51 @@ fn part(cx: &UiCx<'_>, id: WindowId, o: &mut String) {
 	)
 	.unwrap();
 	writeln!(
-		o,
+		output,
 		"box mx {} my {} 0c {} 18 {} rc {} 20 {} top {} shown {} lines {} 38 {} 3c {} 40 {} layout {} look {}",
-		b.mouse_x,
-		b.mouse_y,
-		b.multi_select,
-		b.selected_text,
-		b.row_color,
-		b.selected_tint_percent,
-		b.top,
-		b.shown,
-		b.lines,
-		b.selected_frame_light,
-		b.selected_frame_dark,
-		b.selected_frame_width,
-		b.layout,
-		b.look
+		list.mouse_x,
+		list.mouse_y,
+		list.multi_select,
+		list.selected_text,
+		list.row_color,
+		list.selected_tint_percent,
+		list.top,
+		list.shown,
+		list.lines,
+		list.selected_frame_light,
+		list.selected_frame_dark,
+		list.selected_frame_width,
+		list.layout,
+		list.look
 	)
 	.unwrap();
 }
 
-fn rows(cx: &mut UiCx<'_>, id: WindowId, o: &mut String) {
-	let r = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
+fn rows(cx: &mut UiCx<'_>, id: WindowId, output: &mut String) {
+	let list = &mut cx.ui.windows.part_mut::<ListBoxBase>(id).rows;
 	write!(
-		o,
+		output,
 		"rows {} index {} arena {}:",
-		r.list.count,
-		r.list.index,
-		u8::from(r.list.arena.is_some())
+		list.list.count,
+		list.list.index,
+		u8::from(list.list.arena.is_some())
 	)
 	.unwrap();
-	for k in 0..r.list.count {
-		r.seek(cx.es, k);
-		let item = r.list.current(&cx.es.name_nodes).unwrap();
+	for k in 0..list.list.count {
+		list.seek(cx.es, k);
+		let item = list.list.current(&cx.es.name_nodes).unwrap();
 		let item = &cx.es.name_items[item];
 		write!(
-			o,
+			output,
 			" {}={}/{}/{}",
-			r.cursor_id(cx.es),
-			String::from_utf8_lossy(r.cursor_name(cx.es).unwrap()),
+			list.cursor_id(cx.es),
+			String::from_utf8_lossy(list.cursor_name(cx.es).unwrap()),
 			item.tag,
 			item.metadata
 		)
 		.unwrap();
 	}
-	writeln!(o).unwrap();
+	writeln!(output).unwrap();
 }
 
 #[test]
@@ -99,19 +99,24 @@ fn list_box_layout_and_selection() {
 	let mut ui = Box::new(InterfaceState::new(&mut es));
 	let id = ui.windows.make::<ListBox>(&mut es).id;
 	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
-	let o = &mut String::new();
+	let output = &mut String::new();
 	ListBox::construct(cx, id);
-	part(cx, id, o);
-	writeln!(o, "bounds {}", list_part_set_bounds(cx, id, 5, 6, 0, 0, 0)).unwrap();
-	part(cx, id, o);
+	part(cx, id, output);
+	writeln!(
+		output,
+		"bounds {}",
+		list_part_set_bounds(cx, id, 5, 6, 0, 0, 0)
+	)
+	.unwrap();
+	part(cx, id, output);
 	let names: [&[u8]; 5] = [b"delta", b"Alpha", b"charlie", b"bravo", b"Echo"];
 	for (k, name) in names.iter().enumerate() {
 		let single = u32::from(k != 2);
 		let added = ListBox::add_item(cx, id, Some(name), 10 + k as i32, single);
-		writeln!(o, "add {added}").unwrap();
+		writeln!(output, "add {added}").unwrap();
 	}
-	rows(cx, id, o);
-	part(cx, id, o);
+	rows(cx, id, output);
+	part(cx, id, output);
 	let finds = [
 		ListBox::find_entry(cx, id, Some(b"ALPHA")),
 		ListBox::find_entry(cx, id, Some(b"echo")),
@@ -120,34 +125,39 @@ fn list_box_layout_and_selection() {
 	];
 	let index = cx.ui.windows.part::<ListBoxBase>(id).rows.list.index;
 	writeln!(
-		o,
+		output,
 		"find {} {} {} {} index {index}",
 		finds[0], finds[1], finds[2], finds[3]
 	)
 	.unwrap();
 	ListBox::set_selected_id(cx, id, 13);
-	writeln!(o, "select 13: {}", list_box_selected(cx, id)).unwrap();
+	writeln!(output, "select 13: {}", list_box_selected(cx, id)).unwrap();
 	ListBox::set_selected_id(cx, id, 99);
-	writeln!(o, "select 99: {}", list_box_selected(cx, id)).unwrap();
+	writeln!(output, "select 99: {}", list_box_selected(cx, id)).unwrap();
 	cx.ui.windows.part_mut::<ListBox>(id).shown = 2;
 	for (row, label) in [(4, "row 4"), (1, "row 1"), (1, "again")] {
 		ListBox::set_selected_pos(cx, id, row, 0);
-		let b = cx.ui.windows.part::<ListBox>(id);
-		writeln!(o, "{label}: sel {} top {}", b.part.selected, b.top).unwrap();
+		let list = cx.ui.windows.part::<ListBox>(id);
+		writeln!(
+			output,
+			"{label}: sel {} top {}",
+			list.part.selected, list.top
+		)
+		.unwrap();
 	}
 	let at = list_box_id_at(cx, id, 2);
 	let found = list_part_find_id(cx, id, 12);
 	let missing = list_part_find_id(cx, id, 99);
 	let index = cx.ui.windows.part::<ListBoxBase>(id).rows.list.index;
 	writeln!(
-		o,
+		output,
 		"id_at 2 {at} find 12 {found} find 99 {missing} index {index}"
 	)
 	.unwrap();
 	list_part_select_id(cx, id, 14);
 	let selected = list_box_selected(cx, id);
 	writeln!(
-		o,
+		output,
 		"select_id 14 {selected} selected_id {}",
 		list_box_selected_id(cx, id)
 	)
@@ -155,7 +165,7 @@ fn list_box_layout_and_selection() {
 	list_set_default_text_style(cx, 1, 2, 3, 4, 3);
 	let i = &cx.ui.list_part_image_defaults;
 	writeln!(
-		o,
+		output,
 		"style3 sh {} dx {} dy {} flags {} c0 {}",
 		i.shadows[0], i.dx[0], i.dy[0], i.flags, i.colors[0]
 	)
@@ -163,48 +173,51 @@ fn list_box_layout_and_selection() {
 	list_set_default_text_style(cx, 5, 6, 7, 8, 7);
 	let i = &cx.ui.list_part_image_defaults;
 	writeln!(
-		o,
+		output,
 		"style7 c {} sh {} dx {} dy {}",
 		i.colors[0], i.shadows[0], i.dx[0], i.dy[0]
 	)
 	.unwrap();
 	list_set_selected_text_style(cx, id, 9, 10, 11, 12);
-	let p = cx.ui.windows.part::<ListBoxBase>(id);
+	let list_box = cx.ui.windows.part::<ListBoxBase>(id);
 	writeln!(
-		o,
+		output,
 		"sel style {} {} {} {}",
-		p.text_colors[1], p.shadow_colors[1], p.shadow_dx[1], p.shadow_dy[1]
+		list_box.text_colors[1],
+		list_box.shadow_colors[1],
+		list_box.shadow_dx[1],
+		list_box.shadow_dy[1]
 	)
 	.unwrap();
 	ListBox::close(cx, id);
-	part(cx, id, o);
-	rows(cx, id, o);
-	writeln!(o, "alloc {}", list_part_set_allocation(cx, id, 0x100)).unwrap();
+	part(cx, id, output);
+	rows(cx, id, output);
+	writeln!(output, "alloc {}", list_part_set_allocation(cx, id, 0x100)).unwrap();
 	let arena = cx.ui.windows.part::<ListBoxBase>(id).arena.0;
 	writeln!(
-		o,
+		output,
 		"arena size {} free {}",
 		cx.es.arenas[arena].size, cx.es.arenas[arena].free
 	)
 	.unwrap();
 	let a = choice_list_add(cx, id, Some(b"x"), 7);
 	let b = choice_list_add(cx, id, None, 8);
-	writeln!(o, "choice {a} {b}").unwrap();
-	rows(cx, id, o);
-	part(cx, id, o);
-	writeln!(o, "prepare {}", list_part_prepare(cx, id)).unwrap();
-	rows(cx, id, o);
+	writeln!(output, "choice {a} {b}").unwrap();
+	rows(cx, id, output);
+	part(cx, id, output);
+	writeln!(output, "prepare {}", list_part_prepare(cx, id)).unwrap();
+	rows(cx, id, output);
 	list_part_reset(cx, id);
-	writeln!(o, "prepare after reset {}", list_part_prepare(cx, id)).unwrap();
-	assert_eq!(*o, include_str!("expected.txt"));
+	writeln!(output, "prepare after reset {}", list_part_prepare(cx, id)).unwrap();
+	assert_eq!(*output, include_str!("expected.txt"));
 }
 
-fn show(cx: &UiCx<'_>, id: WindowId, what: &str, result: u32, o: &mut String) {
-	let b = cx.ui.windows.part::<ListBox>(id);
+fn show(cx: &UiCx<'_>, id: WindowId, what: &str, result: u32, output: &mut String) {
+	let list = cx.ui.windows.part::<ListBox>(id);
 	writeln!(
-		o,
+		output,
 		"{what} -> {result}: sel {} top {} hov {} mx {} my {}",
-		b.part.selected, b.top, b.part.hovered_row, b.mouse_x, b.mouse_y
+		list.part.selected, list.top, list.part.hovered_row, list.mouse_x, list.mouse_y
 	)
 	.unwrap();
 }
@@ -221,20 +234,20 @@ fn list_box_input_handling() {
 	let mut ui = Box::new(InterfaceState::new(&mut es));
 	let id = ui.windows.make::<ListBox>(&mut es).id;
 	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
-	let o = &mut String::new();
+	let output = &mut String::new();
 	ListBox::construct(cx, id);
 	list_part_set_bounds(cx, id, 0, 0, 0, 0, 0);
 	let names: [&[u8]; 5] = [b"delta", b"Alpha", b"charlie", b"bravo", b"Echo"];
 	for (k, name) in names.iter().enumerate() {
 		ListBox::add_item(cx, id, Some(name), 10 + k as i32, 1);
 	}
-	let b = cx.ui.windows.part_mut::<ListBox>(id);
-	b.part.columns = 1;
-	b.part.column_rows = 1;
-	b.part.row_height = 10;
-	b.part.gap = 2;
-	b.part.top_margin = 3;
-	b.shown = 1;
+	let list = cx.ui.windows.part_mut::<ListBox>(id);
+	list.part.columns = 1;
+	list.part.column_rows = 1;
+	list.part.row_height = 10;
+	list.part.gap = 2;
+	list.part.top_margin = 3;
+	list.shown = 1;
 	cx.ui.windows.window_mut(id).flags = ListBox::SCROLLS_DOWN;
 	for (what, key) in [
 		("down", 0x28),
@@ -247,42 +260,42 @@ fn list_box_input_handling() {
 		("z", 0x5a),
 	] {
 		let result = list_box_key_down(cx, id, key);
-		show(cx, id, what, result, o);
+		show(cx, id, what, result, output);
 	}
 	list_box_wheel(cx, id, 1, 0, 0);
-	show(cx, id, "wheel up", 0, o);
+	show(cx, id, "wheel up", 0, output);
 	list_box_wheel(cx, id, -1, 0, 0);
-	show(cx, id, "wheel down", 0, o);
+	show(cx, id, "wheel down", 0, output);
 	cx.ui.windows.part_mut::<ListBox>(id).top = 4;
 	list_box_wheel(cx, id, -1, 0, 0);
-	show(cx, id, "wheel at the end", 0, o);
+	show(cx, id, "wheel at the end", 0, output);
 	list_box_scroll(cx, id, -1, 2);
-	show(cx, id, "scroll row 2", 0, o);
+	show(cx, id, "scroll row 2", 0, output);
 	list_box_scroll(cx, id, -2, 3);
-	show(cx, id, "scroll column 3", 0, o);
+	show(cx, id, "scroll column 3", 0, output);
 	cx.ui.windows.part_mut::<ListBoxBase>(id).hovered_row = 3;
 	list_box_chosen(cx, id, 0, 0);
-	show(cx, id, "chosen", 0, o);
+	show(cx, id, "chosen", 0, output);
 	cx.ui.windows.part_mut::<ListBox>(id).top = 0;
 	list_box_mouse_down(cx, id, 5, 30);
-	show(cx, id, "press 5 30", 0, o);
+	show(cx, id, "press 5 30", 0, output);
 	list_box_mouse_down(cx, id, 5, 1);
-	show(cx, id, "press 5 1", 0, o);
+	show(cx, id, "press 5 1", 0, output);
 	cx.ui.windows.part_mut::<ListBox>(id).shown = 5;
 	list_box_mouse_down(cx, id, 5, 30);
-	show(cx, id, "press 5 30 shown 5", 0, o);
+	show(cx, id, "press 5 30 shown 5", 0, output);
 	list_box_mouse_down(cx, id, 5, 200);
-	show(cx, id, "press 5 200", 0, o);
-	let p = &mut cx.ui.windows.part_mut::<ListBox>(id).part;
-	p.columns = 2;
-	p.column_rows = 2;
-	p.column_width = 40;
-	p.margin = 4;
+	show(cx, id, "press 5 200", 0, output);
+	let list_box = &mut cx.ui.windows.part_mut::<ListBox>(id).part;
+	list_box.columns = 2;
+	list_box.column_rows = 2;
+	list_box.column_width = 40;
+	list_box.margin = 4;
 	list_box_mouse_down(cx, id, 50, 15);
-	show(cx, id, "press columns 50 15", 0, o);
-	let b = cx.ui.windows.part_mut::<ListBox>(id);
-	b.shown = 4;
-	b.top = 0;
+	show(cx, id, "press columns 50 15", 0, output);
+	let list = cx.ui.windows.part_mut::<ListBox>(id);
+	list.shown = 4;
+	list.top = 0;
 	for (what, key) in [
 		("right", 0x27),
 		("right", 0x27),
@@ -290,7 +303,7 @@ fn list_box_input_handling() {
 		("up", 0x26),
 	] {
 		let result = list_box_key_down(cx, id, key);
-		show(cx, id, what, result, o);
+		show(cx, id, what, result, output);
 	}
-	assert_eq!(*o, include_str!("expected_input.txt"));
+	assert_eq!(*output, include_str!("expected_input.txt"));
 }

@@ -61,14 +61,14 @@ impl DiplomacyWindow {
 		}
 		offers_mut(cx, id, false).insert_at_beginning(category, sub, amount);
 		offers_mut(cx, id, true).insert_at_beginning(category, sub, amount);
-		let f = form_mut(cx, id);
-		set_offered(f, category, sub, |mark| {
+		let form = form_mut(cx, id);
+		set_offered(form, category, sub, |mark| {
 			mark | DiplomacyWindow::BY_THEM | DiplomacyWindow::BY_US
 		});
-		if let Some(count) = count_mut(f, true, category) {
+		if let Some(count) = count_mut(form, true, category) {
 			*count -= 1;
 		}
-		if let Some(count) = count_mut(f, false, category) {
+		if let Some(count) = count_mut(form, false, category) {
 			*count -= 1;
 		}
 		if category == DiplomacyWindow::TREATIES {
@@ -96,9 +96,9 @@ impl DiplomacyWindow {
 		} else {
 			DiplomacyWindow::BY_THEM
 		};
-		let f = form_mut(cx, id);
-		set_offered(f, category, sub, |mark| mark | bit);
-		if let Some(count) = count_mut(f, ours, category) {
+		let form = form_mut(cx, id);
+		set_offered(form, category, sub, |mark| mark | bit);
+		if let Some(count) = count_mut(form, ours, category) {
 			*count -= 1;
 		}
 	}
@@ -116,12 +116,12 @@ impl DiplomacyWindow {
 		offer: OfferNodeRef,
 		from: i32,
 	) {
-		let f = form_mut(cx, id);
-		set_offered(f, category, sub, |_| 0);
-		if let Some(count) = count_mut(f, true, category) {
+		let form_data = form_mut(cx, id);
+		set_offered(form_data, category, sub, |_| 0);
+		if let Some(count) = count_mut(form_data, true, category) {
 			*count += 1;
 		}
-		if let Some(count) = count_mut(f, false, category) {
+		if let Some(count) = count_mut(form_data, false, category) {
 			*count += 1;
 		}
 		if category == DiplomacyWindow::TREATIES && sub == 0 {
@@ -200,9 +200,11 @@ impl DiplomacyWindow {
 					continue;
 				}
 				let next = offers(cx, id, kept).nodes[n].next;
-				let f = form_mut(cx, id);
-				set_offered(f, item[0], item[1], |mark| mark & !DiplomacyWindow::BY_US);
-				if let Some(count) = count_mut(f, from_screen, item[0]) {
+				let form_data = form_mut(cx, id);
+				set_offered(form_data, item[0], item[1], |mark| {
+					mark & !DiplomacyWindow::BY_US
+				});
+				if let Some(count) = count_mut(form_data, from_screen, item[0]) {
 					*count += 1;
 				}
 				offers_mut(cx, id, kept).delete(n);
@@ -210,11 +212,11 @@ impl DiplomacyWindow {
 			}
 		}
 		offers_mut(cx, id, cleared).clear();
-		let f = form_mut(cx, id);
+		let form_data = form_mut(cx, id);
 		if from_screen {
-			f.first_their_offer = 0;
+			form_data.first_their_offer = 0;
 		} else {
-			f.first_our_offer = 0;
+			form_data.first_our_offer = 0;
 		}
 		DiplomacyWindow::rebuild_table(cx, id);
 		DiplomacyWindow::reset_our_message_choices(cx, id);
@@ -269,9 +271,9 @@ impl DiplomacyWindow {
 		} else {
 			DiplomacyWindow::BY_THEM
 		};
-		let f = form_mut(cx, id);
-		set_offered(f, category, sub, |mark| mark & !bit);
-		if let Some(count) = count_mut(f, ours, category) {
+		let form_data = form_mut(cx, id);
+		set_offered(form_data, category, sub, |mark| mark & !bit);
+		if let Some(count) = count_mut(form_data, ours, category) {
 			*count += 1;
 		}
 		offers_mut(cx, id, ours).delete(offer);

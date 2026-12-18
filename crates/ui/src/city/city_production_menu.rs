@@ -59,10 +59,10 @@ fn item_turns(cx: &mut UiCx<'_>, turns: i32, spaced: bool) {
 fn each_unit_type(cx: &mut UiCx<'_>, mut offer: impl FnMut(&mut UiCx<'_>, i32)) {
 	for era in 0..4 {
 		for kind in [UnitPrototype::LAND, UnitPrototype::SEA, UnitPrototype::AIR] {
-			for t in 0..cx.gs.scenario.unit_type_count as u32 as i32 {
+			for unit_type in 0..cx.gs.scenario.unit_type_count as u32 as i32 {
 				let (class, tech) = {
-					let u = scenario::unit_type(cx.gs, t);
-					(u.unit_class, u.required_tech)
+					let prototype = scenario::unit_type(cx.gs, unit_type);
+					(prototype.unit_class, prototype.required_tech)
 				};
 				if class != kind {
 					continue;
@@ -75,7 +75,7 @@ fn each_unit_type(cx: &mut UiCx<'_>, mut offer: impl FnMut(&mut UiCx<'_>, i32)) 
 				if tech_era != era {
 					continue;
 				}
-				offer(cx, t);
+				offer(cx, unit_type);
 			}
 		}
 	}
@@ -97,15 +97,15 @@ impl Menu {
 
 	/// A unit's item: its icon of the city's owner's kind in the screen
 	/// player's colours.
-	fn unit(&self, cx: &mut UiCx<'_>, t: i32) {
-		let name = scenario::unit_type(cx.gs, t).name.view().to_vec();
+	fn unit(&self, cx: &mut UiCx<'_>, unit_type: i32) {
+		let name = scenario::unit_type(cx.gs, unit_type).name.view().to_vec();
 		item_text(cx, &name);
 		let pedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::entry_index(cx.ui, pedia, t, UNIT_LINK);
-		let turns = City::turns_to_build(cx.gs, self.city, City::UNIT, t, true);
+		let link = Civilopedia::entry_index(cx.ui, pedia, unit_type, UNIT_LINK);
+		let turns = City::turns_to_build(cx.gs, self.city, City::UNIT, unit_type, true);
 		item_turns(cx, turns, false);
 		let owner = i32::from(cx.gs.cities[self.city].owner);
-		let index = icon_index(&mut cx.rules(), t, owner, 0);
+		let index = icon_index(&mut cx.rules(), unit_type, owner, 0);
 		let icon = crate::city::city_form_methods::unit_icon(cx, index);
 		let scheme = cx.gs.players[screen_player(cx) as u32 as usize].colour;
 		let mut colours = [0u8; 0x300];
@@ -114,16 +114,16 @@ impl Menu {
 		self.add(cx, link, icon);
 	}
 
-	fn building(&self, cx: &mut UiCx<'_>, b: i32) {
-		let name = scenario::building(cx.gs, b).name.view().to_vec();
+	fn building(&self, cx: &mut UiCx<'_>, building_id: i32) {
+		let name = scenario::building(cx.gs, building_id).name.view().to_vec();
 		item_text(cx, &name);
-		let kind = civilopedia_kind(cx.gs, b as u32);
+		let kind = civilopedia_kind(cx.gs, building_id as u32);
 		let pedia = cx.ui.civilopedia.id;
-		let link = Civilopedia::entry_index(cx.ui, pedia, b, kind as i32);
-		let turns = City::turns_to_build(cx.gs, self.city, City::IMPROVEMENT, b, true);
+		let link = Civilopedia::entry_index(cx.ui, pedia, building_id, kind as i32);
+		let turns = City::turns_to_build(cx.gs, self.city, City::IMPROVEMENT, building_id, true);
 		item_turns(cx, turns, false);
 		let screen = city_form(cx);
-		let icon = CityManagementWindow::sprite_for_improvement(cx, screen, b, false);
+		let icon = CityManagementWindow::sprite_for_improvement(cx, screen, building_id, false);
 		self.add(cx, link, Some(icon));
 	}
 
@@ -190,21 +190,21 @@ pub fn city_production_picker(cx: &mut UiCx<'_>, city: CityRef, picker: ComboBox
 		let text = cx.es.temp_str.view().to_vec();
 		ComboBox::add_item(cx, picker, Some(&text), link);
 	};
-	let unit = |cx: &mut UiCx<'_>, t: i32, spaced: bool| {
-		let name = scenario::unit_type(cx.gs, t).name.view().to_vec();
+	let unit = |cx: &mut UiCx<'_>, unit_type: i32, spaced: bool| {
+		let name = scenario::unit_type(cx.gs, unit_type).name.view().to_vec();
 		item_text(cx, &name);
-		let link = Civilopedia::entry_index(cx.ui, pedia, t, UNIT_LINK);
-		let turns = City::turns_to_build(cx.gs, city, City::UNIT, t, true);
+		let link = Civilopedia::entry_index(cx.ui, pedia, unit_type, UNIT_LINK);
+		let turns = City::turns_to_build(cx.gs, city, City::UNIT, unit_type, true);
 		item_turns(cx, turns, spaced);
 		add(cx, link);
 		link
 	};
-	let building = |cx: &mut UiCx<'_>, b: i32, spaced: bool| {
-		let name = scenario::building(cx.gs, b).name.view().to_vec();
+	let building = |cx: &mut UiCx<'_>, building_id: i32, spaced: bool| {
+		let name = scenario::building(cx.gs, building_id).name.view().to_vec();
 		item_text(cx, &name);
-		let kind = civilopedia_kind(cx.gs, b as u32);
-		let link = Civilopedia::entry_index(cx.ui, pedia, b, kind as i32);
-		let turns = City::turns_to_build(cx.gs, city, City::IMPROVEMENT, b, true);
+		let kind = civilopedia_kind(cx.gs, building_id as u32);
+		let link = Civilopedia::entry_index(cx.ui, pedia, building_id, kind as i32);
+		let turns = City::turns_to_build(cx.gs, city, City::IMPROVEMENT, building_id, true);
 		item_turns(cx, turns, spaced);
 		add(cx, link);
 		link

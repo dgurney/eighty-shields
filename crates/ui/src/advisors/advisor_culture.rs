@@ -454,8 +454,8 @@ impl CultureAdvisor {
 		let cross = if selected >= 0
 			&& let Some(city) = city_at(cx, slot(cx, id, selected))
 		{
-			let c = &cx.gs.cities[city];
-			Some((i32::from(c.x), i32::from(c.y)))
+			let city_data = &cx.gs.cities[city];
+			Some((i32::from(city_data.x), i32::from(city_data.y)))
 		} else {
 			None
 		};
@@ -497,20 +497,20 @@ impl CultureAdvisor {
 		style_black(cx, surface);
 		label_at(cx, 20, font(cx, 0xe), 0x7c, 0x107);
 		temp_clear(cx);
-		let f = font(cx, 0xc);
+		let font_ref = font(cx, 0xc);
 		let text = label(cx, id, 0);
 		temp_append(cx, &text);
-		draw_temp_at(cx, surface, f, 0xed, 0x107);
-		label_at(cx, 7, f, 0x12d, 0x107);
+		draw_temp_at(cx, surface, font_ref, 0xed, 0x107);
+		label_at(cx, 7, font_ref, 0x12d, 0x107);
 		style(cx, surface, 0x800014d2);
-		label_at(cx, 0, f, 0x180, 0x100);
-		let mut y = crate::advisor_text::baseline_height(cx, f) + 0x107;
-		label_at(cx, 1, f, 0x180, y);
-		y -= crate::advisor_text::baseline_height(cx, f);
+		label_at(cx, 0, font_ref, 0x180, 0x100);
+		let mut y = crate::advisor_text::baseline_height(cx, font_ref) + 0x107;
+		label_at(cx, 1, font_ref, 0x180, y);
+		y -= crate::advisor_text::baseline_height(cx, font_ref);
 		style(cx, surface, 0x800041e0);
-		label_at(cx, 3, f, 0x1cb, y);
+		label_at(cx, 3, font_ref, 0x1cb, y);
 		style(cx, surface, 0x80007984);
-		label_at(cx, 5, f, 0x239, y);
+		label_at(cx, 5, font_ref, 0x239, y);
 		temp_clear(cx);
 		let heading = font(cx, 0x18);
 		set_font(cx, surface, heading);
@@ -562,7 +562,7 @@ impl CultureAdvisor {
 			if advisor(cx, id).selected_row == k {
 				style(cx, surface, 0x800001d7);
 			}
-			let f = font(cx, 0xe);
+			let font_ref = font(cx, 0xe);
 			// Each listed city is the player's, which the paint lists anew
 			// before it draws.
 			let Some(city) = city_at(cx, slot(cx, id, k)) else {
@@ -571,16 +571,16 @@ impl CultureAdvisor {
 			temp_clear(cx);
 			let name = cx.gs.cities[city].name.view().to_vec();
 			temp_append(cx, &name);
-			fit_by_font(cx, f, 0x64);
+			fit_by_font(cx, font_ref, 0x64);
 			let (x, y) = (place.left + 0xa, place.top);
-			draw_temp_at(cx, surface, f, x, y + 7);
+			draw_temp_at(cx, surface, font_ref, x, y + 7);
 			if let Some(meter) = advisor(cx, id).meter {
 				draw_sprite(cx, meter, surface, x, y + 0x19);
 			}
 			// The bar: the player's culture in the city, against the next
 			// power of the border factor.
-			let c = &cx.gs.cities[city];
-			let culture = c.culture[c.owner as usize];
+			let city_data = &cx.gs.cities[city];
+			let culture = city_data.culture[city_data.owner as usize];
 			let factor = cx.gs.scenario.rules.border_factor;
 			let mut next = factor as u32;
 			if factor > 1 {
@@ -617,18 +617,19 @@ impl CultureAdvisor {
 	pub fn draw_row(cx: &mut UiCx<'_>, id: WindowId, city: CityRef, row: i32) {
 		let surface = SurfaceAt::Form(id);
 		let y = row * 0x2d + 0x14b;
-		let f = font(cx, 0xc);
-		let centered = |cx: &mut UiCx<'_>, x: i32| draw_temp_centered(cx, surface, f, x, y, 0xa);
+		let font_ref = font(cx, 0xc);
+		let centered =
+			|cx: &mut UiCx<'_>, x: i32| draw_temp_centered(cx, surface, font_ref, x, y, 0xa);
 		temp_clear(cx);
 		style_black(cx, surface);
-		let c = &cx.gs.cities[city];
+		let city_data = &cx.gs.cities[city];
 		let (culture, level, income) = (
-			c.culture[c.owner as usize],
-			c.culture_level,
-			c.culture_income,
+			city_data.culture[city_data.owner as usize],
+			city_data.culture_level,
+			city_data.culture_income,
 		);
 		temp_append_int(cx, culture);
-		draw_temp_centered(cx, surface, f, 0xf2, y, 0x1e);
+		draw_temp_centered(cx, surface, font_ref, 0xf2, y, 0x1e);
 		temp_clear(cx);
 		temp_append_int(cx, level);
 		centered(cx, 0x147);
@@ -704,12 +705,12 @@ impl CultureAdvisor {
 		let text = temp(cx);
 		Buffer::draw_text_in_rect(cx, surface, &text, &mut rect, text.len() as i32);
 		advisor_mut(cx, id).shown_buildings = [-1; BUILDING_ROWS as usize];
-		let f = font(cx, 0xa);
-		set_font(cx, surface, f);
+		let font_ref = font(cx, 0xa);
+		set_font(cx, surface, font_ref);
 		let mut more = false;
 		// A wonder (or great wonder) in one colour, others in another.
-		let kind_colour = |cx: &mut UiCx<'_>, b: i32| {
-			let flags = scenario::building(cx.gs, b).characteristics;
+		let kind_colour = |cx: &mut UiCx<'_>, building_id: i32| {
+			let flags = scenario::building(cx.gs, building_id).characteristics;
 			let colour = if flags & 4 == 0 && flags & 8 == 0 {
 				0x800041e0
 			} else {
@@ -717,12 +718,12 @@ impl CultureAdvisor {
 			};
 			style(cx, surface, colour);
 		};
-		for b in 0..cx.gs.scenario.building_count {
-			if !City::has_improvement(cx.gs, city, b, false) {
+		for building_id in 0..cx.gs.scenario.building_count {
+			if !City::has_improvement(cx.gs, city, building_id, false) {
 				continue;
 			}
-			let obsolete = City::improvement_obsolete(cx.gs, city, b);
-			let record = scenario::building(cx.gs, b);
+			let obsolete = City::improvement_obsolete(cx.gs, city, building_id);
+			let record = scenario::building(cx.gs, building_id);
 			if obsolete && record.characteristics & 4 == 0 {
 				continue;
 			}
@@ -732,17 +733,18 @@ impl CultureAdvisor {
 			let screen = advisor(cx, id);
 			let row = screen.building_count - screen.first_building;
 			if (0..BUILDING_ROWS as i32).contains(&row) {
-				advisor_mut(cx, id).shown_buildings[row as usize] = b;
+				advisor_mut(cx, id).shown_buildings[row as usize] = building_id;
 				let place = advisor(cx, id).building_boxes[row as usize];
 				let (left, top) = (place.left + 0xa, place.top);
 				let city_form = cx.ui.city_management.id;
-				let icon = CityManagementWindow::sprite_for_improvement(cx, city_form, b, false);
+				let icon =
+					CityManagementWindow::sprite_for_improvement(cx, city_form, building_id, false);
 				draw_sprite(cx, icon, surface, left, top);
-				kind_colour(cx, b);
+				kind_colour(cx, building_id);
 				let mut x = left + 0x37;
 				let mut y = top + 5;
 				temp_clear(cx);
-				let name = scenario::building(cx.gs, b).name.view().to_vec();
+				let name = scenario::building(cx.gs, building_id).name.view().to_vec();
 				temp_append(cx, &name);
 				temp_append(cx, b" ");
 				let text = label(cx, id, 11);
@@ -750,8 +752,8 @@ impl CultureAdvisor {
 				temp_append(cx, b" ");
 				let name = cx.gs.cities[city].name.view().to_vec();
 				temp_append(cx, &name);
-				fit_by_font(cx, f, 0x8f);
-				draw_temp_at(cx, surface, f, x, y);
+				fit_by_font(cx, font_ref, 0x8f);
+				draw_temp_at(cx, surface, font_ref, x, y);
 				temp_clear(cx);
 				y += 0xf;
 				style_black(cx, surface);
@@ -759,25 +761,25 @@ impl CultureAdvisor {
 				temp_append(cx, &text);
 				temp_append(cx, b" ");
 				// Its year, BC where it is below 0.
-				let year = building_entry(cx.gs, city, b).year;
+				let year = building_entry(cx.gs, city, building_id).year;
 				temp_append_int(cx, year.wrapping_abs());
 				temp_append(cx, b" ");
 				let era = game_label(cx, if year < 0 { 0x4a8 } else { 0x4ac });
 				temp_append(cx, &era);
-				draw_temp_at(cx, surface, f, x, y);
+				draw_temp_at(cx, surface, font_ref, x, y);
 				temp_clear(cx);
 				y += 0xf;
 				let text = label(cx, id, 26);
 				temp_append(cx, &text);
-				draw_temp_at(cx, surface, f, x, y);
+				draw_temp_at(cx, surface, font_ref, x, y);
 				let text = temp(cx);
-				x += font_text_width(cx, f, &text);
+				x += font_text_width(cx, font_ref, &text);
 				temp_clear(cx);
 				temp_append(cx, b" ");
-				kind_colour(cx, b);
-				let culture = building_entry(cx.gs, city, b).culture;
+				kind_colour(cx, building_id);
+				let culture = building_entry(cx.gs, city, building_id).culture;
 				temp_append_int(cx, culture);
-				draw_temp_at(cx, surface, f, x, y);
+				draw_temp_at(cx, surface, font_ref, x, y);
 				style_black(cx, surface);
 			} else {
 				more = true;
@@ -1182,8 +1184,8 @@ impl CultureAdvisor {
 				}
 				let value = match column {
 					2 => {
-						let c = &cx.gs.cities[city];
-						c.culture[c.owner as usize]
+						let city_data = &cx.gs.cities[city];
+						city_data.culture[city_data.owner as usize]
 					}
 					3 => cx.gs.cities[city].culture_level,
 					4 => cx.gs.cities[city].culture_income,
@@ -1301,12 +1303,16 @@ impl CultureAdvisor {
 
 /// A city's entry of a building; a city's entries cover every building of
 /// the scenario.
-fn building_entry(gs: &GameState, city: CityRef, b: i32) -> civ3_game::city::BuildingEntry {
+fn building_entry(
+	gs: &GameState,
+	city: CityRef,
+	building_id: i32,
+) -> civ3_game::city::BuildingEntry {
 	gs.cities[city]
 		.buildings
 		.entries
 		.as_ref()
-		.and_then(|entries| entries.get(b as u32 as usize))
+		.and_then(|entries| entries.get(building_id as u32 as usize))
 		.copied()
 		.unwrap_or_default()
 }
@@ -1355,13 +1361,13 @@ fn param_text(cx: &mut UiCx<'_>, index: u32, text: &[u8]) {
 /// record's 0x1c at 0x00a94b34: bytes 0x14 to 0x17 of saved_search_folder
 /// (0x00a94b20). Its contact is the first of the screen player's treaties,
 /// which follow its contacts.
-fn met_in_game(cx: &UiCx<'_>, p: u32) -> bool {
+fn met_in_game(cx: &UiCx<'_>, player_slot: u32) -> bool {
 	let me = screen_player(cx);
-	if p as i32 == me {
+	if player_slot as i32 == me {
 		return false;
 	}
-	let id = if p < 32 {
-		cx.gs.players[p as usize].id
+	let id = if player_slot < 32 {
+		cx.gs.players[player_slot as usize].id
 	} else {
 		let folder = cx.gs.saved_search_folder.data();
 		i32::from_le_bytes([folder[0x14], folder[0x15], folder[0x16], folder[0x17]])
@@ -1370,10 +1376,10 @@ fn met_in_game(cx: &UiCx<'_>, p: u32) -> bool {
 		return false;
 	}
 	let mine = &cx.gs.players[me as usize];
-	let contact = if p < 32 {
-		mine.contact[p as usize]
+	let contact = if player_slot < 32 {
+		mine.contact[player_slot as usize]
 	} else {
-		mine.treaties[(p - 32) as usize]
+		mine.treaties[(player_slot - 32) as usize]
 	};
 	contact & Leader::HAS_CONTACT != 0
 }
@@ -1386,7 +1392,7 @@ fn each_buildable(
 	want: &impl Fn(&Building) -> bool,
 	on: &mut impl FnMut(&mut UiCx<'_>, i32) -> bool,
 ) -> bool {
-	for b in 0..cx.gs.scenario.building_count {
+	for building_id in 0..cx.gs.scenario.building_count {
 		for k in 0..=cx.gs.city_list.last {
 			let Some(city) = cx.gs.city_list.object(k) else {
 				continue;
@@ -1394,10 +1400,10 @@ fn each_buildable(
 			if i32::from(cx.gs.cities[city].owner) != screen_player(cx) {
 				continue;
 			}
-			if !City::can_build_improvement(cx.gs, city, b, true) {
+			if !City::can_build_improvement(cx.gs, city, building_id, true) {
 				continue;
 			}
-			if want(scenario::building(cx.gs, b)) && on(cx, b) {
+			if want(scenario::building(cx.gs, building_id)) && on(cx, building_id) {
 				return true;
 			}
 		}
@@ -1407,8 +1413,8 @@ fn each_buildable(
 
 /// A building's name, copied into the game's temporary text as the
 /// parameter (its strcat onto an emptied temp_str).
-fn building_param(cx: &mut UiCx<'_>, b: i32) {
-	let name = scenario::building(cx.gs, b).name.view().to_vec();
+fn building_param(cx: &mut UiCx<'_>, building_id: i32) {
+	let name = scenario::building(cx.gs, building_id).name.view().to_vec();
 	cx.es.temp_str.assign(&name);
 	let text = temp(cx);
 	param_text(cx, 0, &text);

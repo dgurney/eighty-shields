@@ -92,9 +92,9 @@ fn screen_player(cx: &UiCx<'_>) -> i32 {
 
 /// The temporary string with `text` appended.
 fn temp_append(cx: &mut UiCx<'_>, text: &[u8]) {
-	let mut s = cx.es.temp_str.view().to_vec();
-	s.extend_from_slice(cstr::view(text));
-	cx.es.temp_str.assign(&s);
+	let mut view = cx.es.temp_str.view().to_vec();
+	view.extend_from_slice(cstr::view(text));
+	cx.es.temp_str.assign(&view);
 }
 
 /// lstrcpynA's copy: at most `n` - 1 bytes and a NUL.

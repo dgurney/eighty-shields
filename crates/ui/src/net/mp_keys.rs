@@ -52,9 +52,9 @@ fn current_unit(cx: &UiCx<'_>) -> Option<UnitRef> {
 }
 
 /// The tile of the unit, by map_tile's index.
-fn tile_of(cx: &UiCx<'_>, u: UnitRef) -> civ3_game::map::TileRef {
+fn tile_of(cx: &UiCx<'_>, unit_ref: UnitRef) -> civ3_game::map::TileRef {
 	let map = &cx.gs.scenario.map;
-	let unit = &cx.gs.units[u];
+	let unit = &cx.gs.units[unit_ref];
 	let index = ((map.width >> 1) as u32)
 		.wrapping_mul(unit.y as u32)
 		.wrapping_add((unit.x as u32 & 0xffff) >> 1)
@@ -67,13 +67,13 @@ fn screen_player(cx: &UiCx<'_>) -> i32 {
 }
 
 /// The unit type's AI strategy `bit` of the selected unit.
-fn strategy(cx: &UiCx<'_>, u: UnitRef, bit: u32) -> bool {
-	let r#type = cx.gs.units[u].r#type;
+fn strategy(cx: &UiCx<'_>, unit: UnitRef, bit: u32) -> bool {
+	let r#type = cx.gs.units[unit].r#type;
 	(scenario::unit_type(cx.gs, r#type).ai_strategies >> bit) & 1 != 0
 }
 
-fn unit_class(cx: &UiCx<'_>, u: UnitRef) -> i32 {
-	scenario::unit_type(cx.gs, cx.gs.units[u].r#type).unit_class
+fn unit_class(cx: &UiCx<'_>, unit: UnitRef) -> i32 {
+	scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).unit_class
 }
 
 /// The selected unit's command sent to the others (mp_send_unit_action).
@@ -219,11 +219,11 @@ pub fn key_down(cx: &mut UiCx<'_>, ch: i32, key: i32) {
 			if cx.ui.windows.part::<GameInterface>(gui).open != 0 {
 				GameInterface::hide_interface(cx, gui, 0);
 			} else {
-				let g = cx.ui.windows.part::<GameInterface>(gui);
+				let interface = cx.ui.windows.part::<GameInterface>(gui);
 				let panels = [
-					g.civilopedia_button.id,
-					g.menu_button.id,
-					g.advisors_button.id,
+					interface.civilopedia_button.id,
+					interface.menu_button.id,
+					interface.advisors_button.id,
 				];
 				for panel in panels {
 					crate::dispatch::show(cx, panel, 0);
@@ -298,9 +298,9 @@ fn characters(cx: &mut UiCx<'_>, character: i32, ctrl: bool, screen: WindowId, g
 		}
 		b'+' | b'=' | b'-' | b'_' => {
 			let up = character == i32::from(b'+') || character == i32::from(b'=');
-			let s = cx.ui.windows.part_mut::<Console>(screen);
-			let speed = s.scroll_speed + if up { 1 } else { -1 };
-			s.scroll_speed = speed.clamp(0, 2);
+			let console = cx.ui.windows.part_mut::<Console>(screen);
+			let speed = console.scroll_speed + if up { 1 } else { -1 };
+			console.scroll_speed = speed.clamp(0, 2);
 		}
 		b',' => Console::zoom_key(cx, screen, 1, 0),
 		b'.' => Console::zoom_key(cx, screen, 0, 0),
@@ -787,15 +787,15 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 	// ids.
 	let mut upgradable = Vec::new();
 	for id in 0..=cx.gs.unit_list.last {
-		let Some(u) = find_unit(cx.gs, id) else {
+		let Some(unit_ref) = find_unit(cx.gs, id) else {
 			continue;
 		};
-		let unit = &cx.gs.units[u];
+		let unit = &cx.gs.units[unit_ref];
 		if unit.owner == self_id
 			&& unit.r#type == r#type
-			&& Unit::can_perform_action(&mut cx.rules(), u, UnitPrototype::UPGRADE_ACTION)
+			&& Unit::can_perform_action(&mut cx.rules(), unit_ref, UnitPrototype::UPGRADE_ACTION)
 		{
-			upgradable.push(u);
+			upgradable.push(unit_ref);
 		}
 	}
 	let mut count = 0;
@@ -826,8 +826,8 @@ pub fn player_upgrade_all_units(cx: &mut UiCx<'_>, player: i32, r#type: i32) {
 		BasePopup::exec(cx, form, 0, None);
 		return;
 	}
-	let p = &cx.gs.players[player as u32 as usize];
-	if cost as i32 > (p.gold_rest as u32).wrapping_add(p.gold_key as u32) as i32 {
+	let leader = &cx.gs.players[player as u32 as usize];
+	if cost as i32 > (leader.gold_rest as u32).wrapping_add(leader.gold_key as u32) as i32 {
 		text_param_int(cx.es, 0, cost as i32);
 		crate::dispatch::start_popup(
 			cx,

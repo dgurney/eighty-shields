@@ -42,22 +42,22 @@ fn screen_player(h: &Harness) -> i32 {
 /// another race. In the saved Mesoamerica game the Aztecs know Ritual
 /// Sacrifice, the scenario's tech of that flag, and hold a captured Mayan
 /// Worker.
-fn test_sacrifice_wait(h: &mut Harness) {
-	h.load_save("saves/aztecs_captive_worker.SAV");
-	let captive = (0..=h.gs.unit_list.last)
-		.filter_map(|id| find_unit(&h.gs, id))
+fn test_sacrifice_wait(harness: &mut Harness) {
+	harness.load_save("saves/aztecs_captive_worker.SAV");
+	let captive = (0..=harness.gs.unit_list.last)
+		.filter_map(|id| find_unit(&harness.gs, id))
 		.find(|&u| {
-			let unit = &h.gs.units[u];
-			unit.owner != 0 && h.gs.players[unit.owner as usize].race != unit.race
+			let unit = &harness.gs.units[u];
+			unit.owner != 0 && harness.gs.players[unit.owner as usize].race != unit.race
 		});
-	h.require(
+	harness.require(
 		captive.is_some(),
 		"The saved game has a captured unit of another race",
 	);
 	let captive = captive.unwrap();
-	let owner_id = h.gs.units[captive].owner;
-	h.require(
-		Leader::has_tech_flag(&h.gs, owner_id, 0x100000),
+	let owner_id = harness.gs.units[captive].owner;
+	harness.require(
+		Leader::has_tech_flag(&harness.gs, owner_id, 0x100000),
 		"The captive's owner knows Ritual Sacrifice",
 	);
 
@@ -65,64 +65,80 @@ fn test_sacrifice_wait(h: &mut Harness) {
 	// with the loser's race (0x005b70b3, unit_capture_units). No AI of the
 	// save knows Ritual Sacrifice yet, so the first one of another race
 	// learns it as research gives it (player_unlock_technology).
-	let captive_race = h.gs.units[captive].race;
-	let game = &h.gs.game;
+	let captive_race = harness.gs.units[captive].race;
+	let game = &harness.gs.game;
 	let ai_id = (1..32).find(|&i| {
 		let bit = 1u32 << i;
 		game.active_players & bit != 0
 			&& game.human_players & bit == 0
-			&& h.gs.players[i as usize].race != captive_race
+			&& harness.gs.players[i as usize].race != captive_race
 	});
-	h.require(
+	harness.require(
 		ai_id.is_some(),
 		"The game has an AI civilization of another race",
 	);
 	let ai_id = ai_id.unwrap();
-	let sacrifice =
-		(0..h.gs.scenario.tech_count).find(|&t| scenario::tech(&h.gs, t).flags & 0x100000 != 0);
-	h.require(
+	let sacrifice = (0..harness.gs.scenario.tech_count)
+		.find(|&t| scenario::tech(&harness.gs, t).flags & 0x100000 != 0);
+	harness.require(
 		sacrifice.is_some(),
 		"The scenario has a tech of flag 0x100000",
 	);
 	let sacrifice = sacrifice.unwrap();
-	h.set_game_rng(SEED);
-	h.set_crt_rng(SEED);
-	Leader::tech_achieved(&mut h.cx(), ai_id, sacrifice, false, 1, false);
-	h.require(
-		Leader::has_tech_flag(&h.gs, ai_id, 0x100000),
+	harness.set_game_rng(SEED);
+	harness.set_crt_rng(SEED);
+	Leader::tech_achieved(&mut harness.cx(), ai_id, sacrifice, false, 1, false);
+	harness.require(
+		Leader::has_tech_flag(&harness.gs, ai_id, 0x100000),
 		"The AI knows Ritual Sacrifice",
 	);
-	let beside = (0..=h.gs.unit_list.last)
-		.filter_map(|id| find_unit(&h.gs, id))
+	let beside = (0..=harness.gs.unit_list.last)
+		.filter_map(|id| find_unit(&harness.gs, id))
 		.find(|&u| {
-			let unit = &h.gs.units[u];
-			unit.owner == ai_id && city_at(&h.gs, unit.x, unit.y).is_none()
+			let unit = &harness.gs.units[u];
+			unit.owner == ai_id && city_at(&harness.gs, unit.x, unit.y).is_none()
 		});
-	h.require(beside.is_some(), "The AI has a unit outside its cities");
+	harness.require(beside.is_some(), "The AI has a unit outside its cities");
 	let beside = beside.unwrap();
-	let (x, y) = (h.gs.units[beside].x, h.gs.units[beside].y);
-	let r#type = h.gs.units[captive].r#type;
-	let field = Leader::spawn_unit(&mut h.cx(), ai_id, r#type, x, y, -1, -1, 1, 0, captive_race);
-	h.require(
+	let (x, y) = (harness.gs.units[beside].x, harness.gs.units[beside].y);
+	let r#type = harness.gs.units[captive].r#type;
+	let field = Leader::spawn_unit(
+		&mut harness.cx(),
+		ai_id,
+		r#type,
+		x,
+		y,
+		-1,
+		-1,
+		1,
+		0,
+		captive_race,
+	);
+	harness.require(
 		field.is_some(),
 		"The capture's spawn makes the AI's captive in the field",
 	);
 	let field = field.unwrap();
-	h.set_game_rng(SEED);
-	h.set_crt_rng(SEED);
-	let id = h.gs.units[field].id;
-	let dead = Unit::ai_move(&mut h.cx(), field);
-	let after = find_unit(&h.gs, id);
-	let mut r = Record::new()
+	harness.set_game_rng(SEED);
+	harness.set_crt_rng(SEED);
+	let id = harness.gs.units[field].id;
+	let dead = Unit::ai_move(&mut harness.cx(), field);
+	let after = find_unit(&harness.gs, id);
+	let mut record = Record::new()
 		.add("ai", ai_id)
 		.add("dead", dead)
 		.add("exists", after.is_some());
 	if let Some(after) = after {
-		let u = &h.gs.units[after];
-		r = r.add("state", u.orders).add("x", u.x).add("y", u.y);
+		let unit_data = &harness.gs.units[after];
+		record = record
+			.add("state", unit_data.orders)
+			.add("x", unit_data.x)
+			.add("y", unit_data.y);
 	}
-	let r = r.hex("rng", h.game_rng()).hex("crt_rng", h.crt_rng());
-	h.check_in(
+	let r = record
+		.hex("rng", harness.game_rng())
+		.hex("crt_rng", harness.crt_rng());
+	harness.check_in(
 		"unit_take_order",
 		"0x00466a60",
 		"captive_outside_city_waits",
@@ -136,29 +152,29 @@ fn test_sacrifice_wait(h: &mut Harness) {
 /// reads such minors from major 0x11 on (0x005921ec), and below 0x11 sets 0
 /// (0x005921ff). The case writes a saved city's record, drops its DATE and
 /// reads it back as minor 3.
-fn test_old_founding_date(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let city = (0..=h.gs.city_list.last).find_map(|id| find_city(&h.gs, id));
-	h.require(city.is_some(), "The saved game has a city");
+fn test_old_founding_date(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let city = (0..=harness.gs.city_list.last).find_map(|id| find_city(&harness.gs, id));
+	harness.require(city.is_some(), "The saved game has a city");
 	let city = city.unwrap();
-	let minor = h.gs.save_minor;
-	let start = h.gs.scenario.game_setup.start_year;
+	let minor = harness.gs.save_minor;
+	let start = harness.gs.scenario.game_setup.start_year;
 	for (name, year) in [
 		("start_year", start),
 		("first_part", start + 1234),
 		("later_part", 1500),
 		("before_start", start - 50),
 	] {
-		h.gs.cities[city].old_founding_year = year;
+		harness.gs.cities[city].old_founding_year = year;
 		let mut record_key = city;
-		let size = record_key.record_size(&mut h.cx());
+		let size = record_key.record_size(&mut harness.cx());
 		let mut buffer = vec![0u8; size as usize + 16];
-		let written = record_key.write(&mut h.cx(), &mut buffer);
+		let written = record_key.write(&mut harness.cx(), &mut buffer);
 		let mut date = DateAt::Founded(city);
-		let date_size = date.record_size(&mut h.cx());
+		let date_size = date.record_size(&mut harness.cx());
 		let mut date_buffer = vec![0u8; date_size as usize + 16];
-		let date_written = date.write(&mut h.cx(), &mut date_buffer);
-		h.require(
+		let date_written = date.write(&mut harness.cx(), &mut date_buffer);
+		harness.require(
 			date_written == date_size,
 			"The DATE record is written alone",
 		);
@@ -172,16 +188,16 @@ fn test_old_founding_date(h: &mut Harness) {
 				.windows(date_record.len())
 				.any(|w| w == date_record)
 		});
-		h.require(once, "The city's record holds its DATE once");
+		harness.require(once, "The city's record holds its DATE once");
 		let at = found.unwrap();
 		record.drain(at..at + date_record.len());
 		let record_len = record.len();
 		// The read's buffer, NUL-terminated as the original's string is.
 		record.push(0);
-		h.gs.save_minor = 3;
-		let read = record_key.read(&mut h.cx(), &record);
-		h.gs.save_minor = minor;
-		let founded = &h.gs.cities[city].founded;
+		harness.gs.save_minor = 3;
+		let read = record_key.read(&mut harness.cx(), &record);
+		harness.gs.save_minor = minor;
+		let founded = &harness.gs.cities[city].founded;
 		let r = Record::new()
 			.add("year", year)
 			.add("read_all", read as usize == record_len)
@@ -193,7 +209,7 @@ fn test_old_founding_date(h: &mut Harness) {
 				"text",
 				String::from_utf8_lossy(founded.text.view()).as_ref(),
 			);
-		h.check_in("year_to_turn", "0x005df710", name, r);
+		harness.check_in("year_to_turn", "0x005df710", name, r);
 	}
 }
 
@@ -227,21 +243,21 @@ fn describe_flavors(h: &Harness) -> Record {
 			.as_deref()
 			.expect("the rules' flavours");
 	let size = flavors.flavors.size();
-	let mut r = Record::new().add("count", flavors.count).add("size", size);
+	let mut record = Record::new().add("count", flavors.count).add("size", size);
 	for (i, f) in flavors.flavors.first.iter().enumerate() {
 		let relations = f.relations.items()[..f.relation_count as usize]
 			.iter()
 			.map(ToString::to_string)
 			.collect::<Vec<_>>()
 			.join(",");
-		r = r
+		record = record
 			.add(
 				&format!("name{i}"),
 				String::from_utf8_lossy(f.name.view()).as_ref(),
 			)
 			.add(&format!("rel{i}"), relations);
 	}
-	r
+	record
 }
 
 fn open_flavor_file(h: &Harness, path: &[u8], mode: &[u8]) -> CrtFile {
@@ -250,10 +266,12 @@ fn open_flavor_file(h: &Harness, path: &[u8], mode: &[u8]) -> CrtFile {
 	file.unwrap()
 }
 
-fn test_flavor_counts(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	h.require(
-		h.gs.scenario
+fn test_flavor_counts(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	harness.require(
+		harness
+			.gs
+			.scenario
 			.flavors
 			.as_deref()
 			.is_some_and(|f| f.count == GameFlavor::DEFAULT_RELATION_COUNT),
@@ -263,8 +281,10 @@ fn test_flavor_counts(h: &mut Harness) {
 	let path: &[u8] = br"C:\Civ3\Conquests\rule-flavors.bin";
 	// The rules' own flavours, put back after the case: a later fixture's
 	// load may keep these rules.
-	let mut file = open_flavor_file(h, saved_path, b"w+b");
-	h.gs.scenario
+	let mut file = open_flavor_file(harness, saved_path, b"w+b");
+	harness
+		.gs
+		.scenario
 		.flavors
 		.as_deref_mut()
 		.unwrap()
@@ -282,39 +302,39 @@ fn test_flavor_counts(h: &mut Harness) {
 	};
 	// Six flavours: the erase of the reset's seventh destroys it
 	// (flavor_destruct, 0x0052dd45 in flavor_vector_erase).
-	read_section(h, 6);
-	let r = describe_flavors(h);
-	h.check_in(
+	read_section(harness, 6);
+	let r = describe_flavors(harness);
+	harness.check_in(
 		"flavor_destruct",
 		"0x0052d290",
 		"read_six_destroys_seventh",
 		r,
 	);
-	read_section(h, 3);
-	let r = describe_flavors(h);
-	h.check_in(
+	read_section(harness, 3);
+	let r = describe_flavors(harness);
+	harness.check_in(
 		"flavor_vector_erase",
 		"0x0052dcc0",
 		"read_fewer_than_seven",
 		r,
 	);
-	read_section(h, 9);
-	let r = describe_flavors(h);
-	h.check_in(
+	read_section(harness, 9);
+	let r = describe_flavors(harness);
+	harness.check_in(
 		"flavor_vector_insert",
 		"0x0052d900",
 		"read_more_than_seven",
 		r,
 	);
-	GameFlavor::reset(&mut h.cx());
-	let r = describe_flavors(h);
-	h.check_in("flavor_vector_erase", "0x0052dcc0", "reset_after_nine", r);
+	GameFlavor::reset(&mut harness.cx());
+	let r = describe_flavors(harness);
+	harness.check_in("flavor_vector_erase", "0x0052dcc0", "reset_after_nine", r);
 
-	let mut file = open_flavor_file(h, saved_path, b"rb");
-	GameFlavor::read(&mut h.cx(), &mut file);
+	let mut file = open_flavor_file(harness, saved_path, b"rb");
+	GameFlavor::read(&mut harness.cx(), &mut file);
 	fclose(file);
-	let r = describe_flavors(h);
-	h.check("restored", r);
+	let r = describe_flavors(harness);
+	harness.check("restored", r);
 }
 
 /// A timer's first argument as the integer the original reads.
@@ -331,30 +351,39 @@ fn word_integer(word: Word) -> u32 {
 /// window timer); the first tick, event 1, restarts it at the repeat
 /// interval through EngineTimer::set_method (0x0060b9ea in
 /// Button::timer_event); later ticks press the arrow again (slot 0x78).
-fn test_scroll_arrow_repeat(h: &mut Harness) {
-	h.load_save("saves/middle_ages_histograph.SAV");
-	let screen = h.ui.histograph_view.id;
-	h.ui.windows.part_mut::<HistographView>(screen).game_over = 1;
-	HistographView::init(&mut h.ui_cx(), screen, false);
-	let history = &h.gs.history;
-	h.require(
+fn test_scroll_arrow_repeat(harness: &mut Harness) {
+	harness.load_save("saves/middle_ages_histograph.SAV");
+	let screen = harness.ui.histograph_view.id;
+	harness
+		.ui
+		.windows
+		.part_mut::<HistographView>(screen)
+		.game_over = 1;
+	HistographView::init(&mut harness.ui_cx(), screen, false);
+	let history = &harness.gs.history;
+	harness.require(
 		history.first.is_some() && history.last.is_some(),
 		"The saved game has a history range",
 	);
 	let from = history.turns[history.first.unwrap()].turn;
 	let to = history.turns[history.last.unwrap()].turn;
 	{
-		let s = h.ui.windows.part_mut::<HistographView>(screen);
+		let s = harness.ui.windows.part_mut::<HistographView>(screen);
 		s.range_from = from;
 		s.range_to = to;
 	}
-	civ3_ui::controls::window::window_show(&mut h.ui_cx(), screen, 0);
-	HistographView::on_key(&mut h.ui_cx(), screen, i32::from(b's'), 0x53);
-	HistographView::on_redraw(&mut h.ui_cx(), screen);
-	let bar = h.ui.windows.part::<HistographView>(screen).scroll_bar.id;
-	let shown = Window::shown(&mut h.ui_cx(), bar) != 0;
-	h.require(shown, "The ranking scrollbar is shown");
-	let arrow = h.ui.windows.part::<ScrollBar>(bar).last.id;
+	civ3_ui::controls::window::window_show(&mut harness.ui_cx(), screen, 0);
+	HistographView::on_key(&mut harness.ui_cx(), screen, i32::from(b's'), 0x53);
+	HistographView::on_redraw(&mut harness.ui_cx(), screen);
+	let bar = harness
+		.ui
+		.windows
+		.part::<HistographView>(screen)
+		.scroll_bar
+		.id;
+	let shown = Window::shown(&mut harness.ui_cx(), bar) != 0;
+	harness.require(shown, "The ranking scrollbar is shown");
+	let arrow = harness.ui.windows.part::<ScrollBar>(bar).last.id;
 	let record = |h: &Harness| {
 		let control = h.ui.windows.part::<BaseButton>(arrow);
 		let timer = &control.repeat_timer;
@@ -368,30 +397,35 @@ fn test_scroll_arrow_repeat(h: &mut Harness) {
 			.add("thumb", h.ui.windows.part::<ScrollBar>(bar).position)
 			.add("top", s.scroll)
 	};
-	BaseButton::press(&mut h.ui_cx(), arrow);
-	let r = record(h);
-	h.check_in("button_press", "0x0060b400", "arrow_held", r);
-	civ3_ui::controls::FlatButton::timer_callback(&mut h.ui_cx(), arrow, 1);
-	let r = record(h);
-	h.check_in(
+	BaseButton::press(&mut harness.ui_cx(), arrow);
+	let player_record = record(harness);
+	harness.check_in("button_press", "0x0060b400", "arrow_held", player_record);
+	civ3_ui::controls::FlatButton::timer_callback(&mut harness.ui_cx(), arrow, 1);
+	let player_record = record(harness);
+	harness.check_in(
 		"timer_set_method",
 		"0x00620600",
 		"first_tick_restarts_repeat",
-		r,
+		player_record,
 	);
-	civ3_ui::controls::FlatButton::timer_callback(&mut h.ui_cx(), arrow, 2);
-	let r = record(h);
-	h.check_in(
+	civ3_ui::controls::FlatButton::timer_callback(&mut harness.ui_cx(), arrow, 2);
+	let player_record = record(harness);
+	harness.check_in(
 		"button_timer_event",
 		"0x0060b900",
 		"repeat_tick_presses_again",
-		r,
+		player_record,
 	);
-	BaseButton::button_up(&mut h.ui_cx(), arrow);
-	let r = record(h);
-	h.check_in("button_release", "0x0060b530", "arrow_released", r);
+	BaseButton::button_up(&mut harness.ui_cx(), arrow);
+	let player_record = record(harness);
+	harness.check_in(
+		"button_release",
+		"0x0060b530",
+		"arrow_released",
+		player_record,
+	);
 
-	dispatch::hide(&mut h.ui_cx(), screen);
+	dispatch::hide(&mut harness.ui_cx(), screen);
 }
 
 /// Sound Effects ticked again in a cancelled Preferences dialog
@@ -402,8 +436,8 @@ fn test_scroll_arrow_repeat(h: &mut Harness) {
 /// AMBs that it would release (Ambience::unload) are not members here: the
 /// rule runner's AMB opens do not leave one in the channel, so its members
 /// are the game's waves.
-fn test_effects_channel_off(h: &mut Harness) {
-	h.load_save("saves/pacific_kamikaze.SAV");
+fn test_effects_channel_off(harness: &mut Harness) {
+	harness.load_save("saves/pacific_kamikaze.SAV");
 	let wave = SoundDevicePlace::Wave;
 	let members = |h: &Harness| {
 		let mut n = 0;
@@ -418,26 +452,29 @@ fn test_effects_channel_off(h: &mut Harness) {
 		}
 		n
 	};
-	let mut r = Record::new().add(
+	let mut record = Record::new().add(
 		"disabled_at_load",
-		u32::from(SoundDevice::mixer_disabled(&mut h.es, wave, 1)),
+		u32::from(SoundDevice::mixer_disabled(&mut harness.es, wave, 1)),
 	);
-	SoundDevice::mixer_enable(&mut h.es, wave, 1);
-	r = r
+	SoundDevice::mixer_enable(&mut harness.es, wave, 1);
+	record = record
 		.add(
 			"disabled_ticked",
-			u32::from(SoundDevice::mixer_disabled(&mut h.es, wave, 1)),
+			u32::from(SoundDevice::mixer_disabled(&mut harness.es, wave, 1)),
 		)
-		.add("members", members(h));
-	r = r.add("result", SoundDevice::mixer_disable(&mut h.es, wave, 1));
-	r = r
+		.add("members", members(harness));
+	record = record.add(
+		"result",
+		SoundDevice::mixer_disable(&mut harness.es, wave, 1),
+	);
+	record = record
 		.add(
 			"disabled_after",
-			u32::from(SoundDevice::mixer_disabled(&mut h.es, wave, 1)),
+			u32::from(SoundDevice::mixer_disabled(&mut harness.es, wave, 1)),
 		)
-		.add("members_after", members(h));
-	h.check("effects_channel_disabled", r);
-	SoundDevice::mixer_enable(&mut h.es, wave, 1);
+		.add("members_after", members(harness));
+	harness.check("effects_channel_disabled", record);
+	SoundDevice::mixer_enable(&mut harness.es, wave, 1);
 }
 
 /// A popup without an owner is made with window style 1 (framed,
@@ -446,9 +483,9 @@ fn test_effects_channel_off(h: &mut Harness) {
 /// (0x00608770), which answers 2; WindowEventSink::left_down (0x0063049c)
 /// starts the drag, and each move goes to Window::drag (0x0063032c) until
 /// the release. Escape then cancels it.
-fn test_popup_drag(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let mut cx = h.ui_cx();
+fn test_popup_drag(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let mut cx = harness.ui_cx();
 	let cx = &mut cx;
 	let popup = popup_form(cx);
 	let script = cx.ui.script_path.view().to_vec();
@@ -470,15 +507,15 @@ fn test_popup_drag(h: &mut Harness) {
 	);
 	let result = BasePopup::exec(cx, popup, 0, None);
 	let shown = Window::shown(cx, popup) != 0;
-	let w = cx.ui.windows.window(popup);
-	let r = Record::new()
+	let window = cx.ui.windows.window(popup);
+	let record = Record::new()
 		.add("result", result)
-		.add("left", w.left)
-		.add("top", w.top)
-		.add("right", w.right)
-		.add("bottom", w.bottom)
+		.add("left", window.left)
+		.add("top", window.top)
+		.add("right", window.right)
+		.add("bottom", window.bottom)
 		.add("shown", shown);
-	h.check_in("window_drag", "0x006094b0", "popup_frame_dragged", r);
+	harness.check_in("window_drag", "0x006094b0", "popup_frame_dragged", record);
 }
 
 /// A travelers' report (Console::show_traveler_report, 0x004dd514) shows its
@@ -489,24 +526,24 @@ fn test_popup_drag(h: &mut Harness) {
 /// 0x00555d52) only where the notice's advisor (GameInterface+0x57c) is below 6
 /// (0x00555cd8); the GUI's constructor sets 6 (0x00558b36) and the notice
 /// leaves it, so the click restores nothing.
-fn test_notice_restore(h: &mut Harness) {
-	h.load_save("saves/benchmark_civ3complete.SAV");
-	let screen = h.ui.console.id;
-	let gui = h.ui.game_interface();
-	let me = screen_player(h);
+fn test_notice_restore(harness: &mut Harness) {
+	harness.load_save("saves/benchmark_civ3complete.SAV");
+	let screen = harness.ui.console.id;
+	let gui = harness.ui.game_interface();
+	let me = screen_player(harness);
 	let rival = (1..32).find(|&i| {
 		i != me
-			&& h.gs.game.active_players & (1u32 << i) != 0
-			&& h.gs.players[me as usize].contact[i as usize] & 1 != 0
+			&& harness.gs.game.active_players & (1u32 << i) != 0
+			&& harness.gs.players[me as usize].contact[i as usize] & 1 != 0
 	});
-	h.require(rival.is_some(), "The screen player has met a rival");
+	harness.require(rival.is_some(), "The screen player has met a rival");
 	let rival = rival.unwrap();
-	let wonder = (0..h.gs.scenario.building_count)
-		.find(|&b| scenario::building(&h.gs, b).characteristics & Building::WONDER != 0);
-	h.require(wonder.is_some(), "The rules have a great wonder");
+	let wonder = (0..harness.gs.scenario.building_count)
+		.find(|&b| scenario::building(&harness.gs, b).characteristics & Building::WONDER != 0);
+	harness.require(wonder.is_some(), "The rules have a great wonder");
 	let wonder = wonder.unwrap();
 	// The player's preference for travelers' reports (0x4000000).
-	h.gs.game.preferences |= 0x400_0000;
+	harness.gs.game.preferences |= 0x400_0000;
 	let texts = |h: &Harness, mut r: Record, prefix: &str| {
 		for (k, text) in h.es.entered_text[..2].iter().enumerate() {
 			r = r.add(
@@ -521,18 +558,18 @@ fn test_notice_restore(h: &mut Harness) {
 		)
 		.add(&format!("{prefix}target"), link.target)
 	};
-	h.queue_input("key ESCAPE");
-	Console::show_traveler_report(&mut h.ui_cx(), screen, rival, wonder);
-	let g = h.ui.windows.part::<GameInterface>(gui);
+	harness.queue_input("key ESCAPE");
+	Console::show_traveler_report(&mut harness.ui_cx(), screen, rival, wonder);
+	let interface = harness.ui.windows.part::<GameInterface>(gui);
 	let shown = Record::new()
 		.add("rival", rival)
 		.add("wonder", wonder)
-		.add("notice", g.notice.is_some())
-		.add("notice_shown", g.notice_shown)
-		.add("advisor", g.notice_advisor)
-		.add("has_action", g.notice_action.is_some());
-	let shown = texts(h, shown, "text");
-	h.check_in(
+		.add("notice", interface.notice.is_some())
+		.add("notice_shown", interface.notice_shown)
+		.add("advisor", interface.notice_advisor)
+		.add("has_action", interface.notice_action.is_some());
+	let shown = texts(harness, shown, "text");
+	harness.check_in(
 		"main_gui_show_notice",
 		"0x005565b0",
 		"travelers_report_notice",
@@ -540,16 +577,16 @@ fn test_notice_restore(h: &mut Harness) {
 	);
 
 	// Another popup's parameters in between.
-	text_param_string(&mut h.es, 0, b"Intervening", -1, -1);
-	text_param_string(&mut h.es, 1, b"Intervening", -1, -1);
-	GameInterface::click_players_panel(&mut h.ui_cx(), gui, 2, 760);
-	let g = h.ui.windows.part::<GameInterface>(gui);
+	text_param_string(&mut harness.es, 0, b"Intervening", -1, -1);
+	text_param_string(&mut harness.es, 1, b"Intervening", -1, -1);
+	GameInterface::click_players_panel(&mut harness.ui_cx(), gui, 2, 760);
+	let interface = harness.ui.windows.part::<GameInterface>(gui);
 	let clicked = Record::new()
-		.add("notice", g.notice.is_some())
-		.add("notice_shown", g.notice_shown);
-	let advisor = g.notice_advisor;
-	let clicked = texts(h, clicked, "text").add("advisor", advisor);
-	h.check_in(
+		.add("notice", interface.notice.is_some())
+		.add("notice_shown", interface.notice_shown);
+	let advisor = interface.notice_advisor;
+	let clicked = texts(harness, clicked, "text").add("advisor", advisor);
+	harness.check_in(
 		"main_gui_click_players_panel",
 		"0x00555cc0",
 		"no_advisor_keeps_parameters",

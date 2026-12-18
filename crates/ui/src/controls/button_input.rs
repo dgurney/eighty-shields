@@ -401,8 +401,8 @@ impl BaseButton {
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c: while the control
 	/// holds the pressed pointer, out of it unpresses it (its repeat
 	/// stopped and its parent told), and back in presses it again.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, raw_x: u32, raw_y: u32) {
+		let (x, y) = (raw_x as i32, raw_y as i32);
 		let rect = own_area(cx, id);
 		if pointer_window(cx) != Some(id) || cx.ui.window_system.internal_capture_which == 0 {
 			return;
@@ -561,8 +561,8 @@ impl FlatButton {
 	/// move is the control's; otherwise the pointer onto the button hovers
 	/// it (the system's hover hook, its sound, the parent told and its
 	/// tooltip timed or shown), and off it ends its hover.
-	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, a0: u32, a1: u32) {
-		let (x, y) = (a0 as i32, a1 as i32);
+	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, raw_x: u32, raw_y: u32) {
+		let (x, y) = (raw_x as i32, raw_y as i32);
 		if pointer_window(cx) == Some(id) {
 			BaseButton::on_mouse_move(cx, id, x as u32, y as u32);
 			return;
@@ -762,79 +762,79 @@ impl Draw {
 /// The nine pieces of the button's frame of state `st`: the corners
 /// there are, then the edges between their corners, then the centre where
 /// all eight are there.
-fn draw_pieces(cx: &mut UiCx<'_>, d: &Draw, st: u32) {
+fn draw_pieces(cx: &mut UiCx<'_>, draw: &Draw, st: u32) {
 	use piece::*;
-	let s = |cx: &UiCx<'_>, part: usize| d.sprite(cx, part, st);
+	let s = |cx: &UiCx<'_>, part: usize| draw.sprite(cx, part, st);
 	let w_of = |cx: &UiCx<'_>, sprite: Option<SpriteRef>| size_of(cx, sprite.expect("a piece")).0;
 	let h_of = |cx: &UiCx<'_>, sprite: Option<SpriteRef>| size_of(cx, sprite.expect("a piece")).1;
 	let top_left_sprite = s(cx, TOP_LEFT).expect("the button's top left piece");
-	d.draw(cx, top_left_sprite, 0, 0);
+	draw.draw(cx, top_left_sprite, 0, 0);
 	let mut pieces = 1;
 	if let Some(sprite) = s(cx, TOP_RIGHT) {
 		pieces = 2;
-		let x = d.width(cx) - size_of(cx, sprite).0;
-		d.draw(cx, sprite, x, 0);
+		let x = draw.width(cx) - size_of(cx, sprite).0;
+		draw.draw(cx, sprite, x, 0);
 	}
 	if let Some(sprite) = s(cx, BOTTOM_LEFT) {
 		pieces += 1;
-		let y = d.height(cx) - size_of(cx, sprite).1;
-		d.draw(cx, sprite, 0, y);
+		let y = draw.height(cx) - size_of(cx, sprite).1;
+		draw.draw(cx, sprite, 0, y);
 	}
 	if let Some(sprite) = s(cx, BOTTOM_RIGHT) {
 		pieces += 1;
-		let h = d.height(cx);
-		let w = d.width(cx);
+		let h = draw.height(cx);
+		let w = draw.width(cx);
 		let (sw, sh) = size_of(cx, sprite);
-		d.draw(cx, sprite, w - sw, h - sh);
+		draw.draw(cx, sprite, w - sw, h - sh);
 	}
 	if let (Some(sprite), Some(_), Some(_)) = (s(cx, LEFT), s(cx, TOP_LEFT), s(cx, BOTTOM_LEFT)) {
 		pieces += 1;
-		let h = d.height(cx);
+		let h = draw.height(cx);
 		let y = h_of(cx, s(cx, TOP_LEFT));
 		let w = w_of(cx, Some(sprite));
 		let height = h - h_of(cx, s(cx, BOTTOM_LEFT)) - h_of(cx, s(cx, TOP_LEFT));
-		d.tile(cx, sprite, 0, y, w, height);
+		draw.tile(cx, sprite, 0, y, w, height);
 	}
 	if let (Some(sprite), Some(_), Some(_)) = (s(cx, RIGHT), s(cx, TOP_RIGHT), s(cx, BOTTOM_RIGHT))
 	{
 		pieces += 1;
-		let h = d.height(cx);
-		let w = d.width(cx);
+		let h = draw.height(cx);
+		let w = draw.width(cx);
 		let sw = w_of(cx, Some(sprite));
 		let y = h_of(cx, s(cx, TOP_RIGHT));
 		let height = h - h_of(cx, s(cx, BOTTOM_RIGHT)) - h_of(cx, s(cx, TOP_RIGHT));
-		d.tile(cx, sprite, w - sw, y, sw, height);
+		draw.tile(cx, sprite, w - sw, y, sw, height);
 	}
 	if let (Some(sprite), Some(_), Some(_)) = (s(cx, TOP), s(cx, TOP_LEFT), s(cx, TOP_RIGHT)) {
 		pieces += 1;
-		let w = d.width(cx);
+		let w = draw.width(cx);
 		let x = w_of(cx, s(cx, TOP_LEFT));
 		let width = w - w_of(cx, s(cx, TOP_RIGHT)) - w_of(cx, s(cx, TOP_LEFT));
 		let sh = h_of(cx, Some(sprite));
-		d.tile(cx, sprite, x, 0, width, sh);
+		draw.tile(cx, sprite, x, 0, width, sh);
 	}
 	if let (Some(sprite), Some(_), Some(_)) =
 		(s(cx, BOTTOM), s(cx, BOTTOM_LEFT), s(cx, BOTTOM_RIGHT))
 	{
 		pieces += 1;
-		let w = d.width(cx);
-		let h = d.height(cx);
+		let w = draw.width(cx);
+		let h = draw.height(cx);
 		let x = w_of(cx, s(cx, BOTTOM_LEFT));
 		let sh = h_of(cx, Some(sprite));
 		let width = w - w_of(cx, s(cx, BOTTOM_LEFT)) - w_of(cx, s(cx, BOTTOM_RIGHT));
-		d.tile(cx, sprite, x, h - sh, width, sh);
+		draw.tile(cx, sprite, x, h - sh, width, sh);
 	}
 	if let Some(sprite) = s(cx, CENTRE)
 		&& pieces == 8
 	{
-		let h = d.height(cx);
-		let w = d.width(cx);
+		let h = draw.height(cx);
+		let w = draw.width(cx);
 		// The original uses the right edge's width for the centre's x.
 		let x = w_of(cx, s(cx, RIGHT));
 		let y = h_of(cx, s(cx, TOP));
 		let width = w - w_of(cx, s(cx, LEFT)) - w_of(cx, s(cx, RIGHT));
 		let height = h - h_of(cx, s(cx, BOTTOM)) - h_of(cx, s(cx, TOP));
-		d.tile(cx, sprite, x, y, width, height);
+		draw.tile(cx, sprite, x, y, width, height);
 	}
 }
 
@@ -855,7 +855,7 @@ impl FlatButton {
 		if cx.es.jgl.is_some() {
 			JglSystem::set_sprite_scale(&mut cx.es.jgl_state, 1, 1, 1);
 		}
-		let mut d = Draw {
+		let mut draw = Draw {
 			button: id,
 			rect: UiRect::default(),
 		};
@@ -865,9 +865,9 @@ impl FlatButton {
 			.part_mut::<GraphicWindow>(id)
 			.surface
 			.sync_to_palette(cx.es, palette);
-		let drawing = jgl_surface_of(cx, d.surface());
+		let drawing = jgl_surface_of(cx, draw.surface());
 		if let Some(drawing) = drawing {
-			d.rect = *cx.es.jgl_state.surfaces[drawing].bounds_rect();
+			draw.rect = *cx.es.jgl_state.surfaces[drawing].bounds_rect();
 		}
 		let clear = match drawing {
 			Some(drawing) => cx.es.jgl_state.surfaces[drawing].clear_colour(),
@@ -875,7 +875,7 @@ impl FlatButton {
 		};
 		GraphicWindow::fill(cx, id, clear);
 		let button = cx.ui.windows.part::<FlatButton>(id);
-		let s = if (0..3).contains(&button.draw_state_override) {
+		let draw_state = if (0..3).contains(&button.draw_state_override) {
 			button.draw_state_override as u32
 		} else {
 			let control = &button.control;
@@ -887,21 +887,26 @@ impl FlatButton {
 		};
 		let button = cx.ui.windows.part::<FlatButton>(id);
 		let (picture, alpha, canvas, fill) = (
-			button.images[s as usize],
+			button.images[draw_state as usize],
 			button.alpha,
 			button.alpha_background,
-			button.state_fills[s as usize],
+			button.state_fills[draw_state as usize],
 		);
 		if let Some(picture) = picture {
 			let (pw, ph) = size_of(cx, picture);
 			if let (Some(alpha), Some(canvas)) = (alpha, canvas) {
 				// The picture blended over the parent's background through
 				// the alpha sprite.
-				let h0 = d.height(cx);
-				let w0 = d.width(cx);
+				let h0 = draw.height(cx);
+				let w0 = draw.width(cx);
 				let mut local = Buffer::new(cx);
 				local.init(cx, w0 as u32, h0 as u32, 0x10, 1, 0);
-				let (h1, w1, h2, w2) = (d.height(cx), d.width(cx), d.height(cx), d.width(cx));
+				let (h1, w1, h2, w2) = (
+					draw.height(cx),
+					draw.width(cx),
+					draw.height(cx),
+					draw.width(cx),
+				);
 				let window = cx.ui.windows.window(id);
 				let (area_left, area_top) = (window.area_left, window.area_top);
 				let copy = |cx: &mut UiCx<'_>, from: &Buffer, local: &Buffer| {
@@ -932,8 +937,8 @@ impl FlatButton {
 						cx.ui.windows.part_mut::<GraphicWindow>(form).surface = from;
 					}
 				}
-				let h = d.height(cx);
-				let w = d.width(cx);
+				let h = draw.height(cx);
+				let w = draw.width(cx);
 				let (x, y) = (((w - pw) / 2) as u32, ((h - ph) / 2) as u32);
 				let mut sprite = std::mem::take(&mut cx.es.sprites[picture]);
 				let mask = std::mem::take(&mut cx.es.sprites[alpha]);
@@ -944,31 +949,31 @@ impl FlatButton {
 				cx.es.sprites[picture] = sprite;
 				local.destruct(cx);
 			} else {
-				let h = d.height(cx);
-				let w = d.width(cx);
-				d.draw(cx, picture, (w - pw) / 2, (h - ph) / 2);
+				let h = draw.height(cx);
+				let w = draw.width(cx);
+				draw.draw(cx, picture, (w - pw) / 2, (h - ph) / 2);
 			}
 		} else if let Some(fill) = fill {
-			let rect = d.rect;
+			let rect = draw.rect;
 			<Buffer as SurfaceSpriteFrame>::draw_sprite_frame(
 				cx,
-				d.surface(),
+				draw.surface(),
 				Some(&rect),
 				Some(fill),
 			);
-		} else if d.sprite(cx, piece::TOP_LEFT, s).is_some() {
-			draw_pieces(cx, &d, s);
+		} else if draw.sprite(cx, piece::TOP_LEFT, draw_state).is_some() {
+			draw_pieces(cx, &draw, draw_state);
 		} else {
 			let mut drawn = 0;
 			let outline = cx.ui.windows.part::<BaseButton>(id).border_color as u32;
 			if outline != 0xffffffff {
-				d.frame(cx, outline, outline);
-				d.inset();
+				draw.frame(cx, outline, outline);
+				draw.inset();
 				let flags = cx.ui.windows.window(parent).flags;
 				if flags & 0x1000 == 0 && Window::is_focused(cx, id) != 0 {
 					let outline = cx.ui.windows.part::<BaseButton>(id).border_color as u32;
-					d.frame(cx, outline, outline);
-					d.inset();
+					draw.frame(cx, outline, outline);
+					draw.inset();
 					drawn = 1;
 				}
 			}
@@ -981,17 +986,17 @@ impl FlatButton {
 			);
 			for _ in drawn..count {
 				if pressed {
-					d.frame(cx, dark, light);
+					draw.frame(cx, dark, light);
 				} else {
-					d.frame(cx, light, dark);
+					draw.frame(cx, light, dark);
 				}
-				d.inset();
+				draw.inset();
 			}
 			if pressed {
-				d.rect.left += count;
-				d.rect.top += count;
-				d.rect.right += count;
-				d.rect.bottom += count;
+				draw.rect.left += count;
+				draw.rect.top += count;
+				draw.rect.right += count;
+				draw.rect.bottom += count;
 			}
 		}
 		let Some(text) = cx.ui.windows.part::<BaseButton>(id).text.clone() else {
@@ -1000,7 +1005,7 @@ impl FlatButton {
 		if text.is_empty() {
 			return;
 		}
-		let style = cx.ui.windows.part::<FlatButton>(id).text_colors[s as usize];
+		let style = cx.ui.windows.part::<FlatButton>(id).text_colors[draw_state as usize];
 		if style >= 0 {
 			BaseButton::set_text_color(cx, id, style as u32, 0xffffffff, 1, 1);
 		}
@@ -1010,53 +1015,53 @@ impl FlatButton {
 		if dispatch::on_button_text_draw(cx, text_parent) != 0 {
 			return;
 		}
-		if s == 2 {
+		if draw_state == 2 {
 			let control = cx.ui.windows.part::<BaseButton>(id);
 			let (dx, dy) = (control.text_offset_x as i32, control.text_offset_y as i32);
-			d.rect.left += dx;
-			d.rect.top += dy;
-			d.rect.right += dx;
-			d.rect.bottom += dy;
+			draw.rect.left += dx;
+			draw.rect.top += dy;
+			draw.rect.right += dx;
+			draw.rect.bottom += dy;
 		}
-		let at = d.surface();
+		let at = draw.surface();
 		let height = <Buffer as SurfaceTextMarkup>::wrap(
 			cx,
 			at,
 			Some(&text),
-			d.rect.right - d.rect.left - 6,
+			draw.rect.right - draw.rect.left - 6,
 			None,
 			None,
 		) as i32;
 		let line = <Buffer as SurfaceTextAlignment>::line_height(cx, at) as i32;
 		let base = <Buffer as SurfaceTextAlignment>::baseline_height(cx, at) as i32;
-		let top = d.rect.top;
-		let y = (d.rect.bottom - top - (height - line + base)) / 2 + top;
+		let top = draw.rect.top;
+		let y = (draw.rect.bottom - top - (height - line + base)) / 2 + top;
 		if y >= 0 {
 			let fits = cx.ui.windows.part::<GraphicWindow>(id).surface.lines >= 2 || {
-				let room = d.rect.right - d.rect.left - 6;
+				let room = draw.rect.right - draw.rect.left - 6;
 				let width = <Buffer as SurfaceTextMarkup>::text_width(cx, at, Some(&text)) as i32;
 				width <= room
 			};
 			if fits {
-				let left = d.rect.left;
+				let left = draw.rect.left;
 				<Buffer as SurfaceTextFlow>::draw_text_fit(
 					cx,
 					at,
 					Some(&text),
 					left + 3,
 					y,
-					d.rect.right - left - 6,
+					draw.rect.right - left - 6,
 				);
 				return;
 			}
 		}
 		// The text cut with "..." where it does not fit.
-		d.rect.left += 3;
-		d.rect.right -= 3;
+		draw.rect.left += 3;
+		draw.rect.right -= 3;
 		let ellipsis = STR_ELLIPSIS;
 		let dots = <Buffer as SurfaceTextMarkup>::text_width(cx, at, Some(ellipsis)) as i32;
-		d.rect.right -= dots;
-		let clip = d.rect;
+		draw.rect.right -= dots;
+		let clip = draw.rect;
 		cx.ui
 			.windows
 			.part_mut::<GraphicWindow>(id)
@@ -1066,13 +1071,19 @@ impl FlatButton {
 			cx,
 			at,
 			&text,
-			&mut d.rect,
+			&mut draw.rect,
 			text.len() as i32,
 		);
 		reset_clip(cx, at);
-		let span = d.rect.right - d.rect.left;
-		d.rect.right += span;
-		d.rect.left += span;
-		<Buffer as SurfaceTextAlignment>::draw_text_left_in_rect(cx, at, ellipsis, &mut d.rect, 3);
+		let span = draw.rect.right - draw.rect.left;
+		draw.rect.right += span;
+		draw.rect.left += span;
+		<Buffer as SurfaceTextAlignment>::draw_text_left_in_rect(
+			cx,
+			at,
+			ellipsis,
+			&mut draw.rect,
+			3,
+		);
 	}
 }

@@ -302,33 +302,33 @@ impl Editor {
 			_ => unreachable!(),
 		}
 	}
-	fn command(&self, cx: &Context<Editor>, id: &'static str, a: Action) -> Stateful<Div> {
-		let label: String = match a {
+	fn command(&self, cx: &Context<Editor>, id: &'static str, action: Action) -> Stateful<Div> {
+		let label: String = match action {
 			Action::ZoomIn => "Zoom in (+)".into(),
 			Action::ZoomOut => "Zoom out (−)".into(),
 			Action::Sidebar => "Show or hide sidebar (Ctrl+B)".into(),
 			Action::Locate => "Center on selection".into(),
-			Action::Prev => format!("{} (Page Up)", self.navigation_label(a)),
-			Action::Next => format!("{} (Page Down)", self.navigation_label(a)),
+			Action::Prev => format!("{} (Page Up)", self.navigation_label(action)),
+			Action::Next => format!("{} (Page Down)", self.navigation_label(action)),
 			Action::Dismiss if matches!(self.popup, Some(Popup::Book | Popup::Properties(_))) => {
 				"Close (Ctrl+W)".into()
 			}
 			Action::Dismiss => "Close (Esc)".into(),
 			_ => unreachable!(),
 		};
-		if !self.enabled(a) {
+		if !self.enabled(action) {
 			return button_frame(id)
 				.w(px(30.))
 				.px_0()
 				.child(icon(id, 16., DISABLED));
 		}
-		if matches!(a, Action::Dismiss)
+		if matches!(action, Action::Dismiss)
 			&& matches!(self.popup, Some(Popup::Book | Popup::Properties(_)))
 		{
 			control(id)
 				.on_click(cx.listener(|v, _, _, cx| v.request_close(Intent::CloseDialog, cx)))
 		} else {
-			button(cx, id, a)
+			button(cx, id, action)
 		}
 		.w(px(30.))
 		.px_0()
@@ -483,26 +483,26 @@ impl Editor {
 			.gap(px(4.))
 			.border_b_1()
 			.border_color(rgb(LINE));
-		if let Some(m) = &self.view {
+		if let Some(view) = &self.view {
 			tools = tools.child(
 				div()
 					.id("scenario-title")
-					.tooltip(tip(m.document.path().display().to_string()))
+					.tooltip(tip(view.document.path().display().to_string()))
 					.flex_1()
 					.min_w_0()
 					.truncate()
 					.font_weight(FontWeight::SEMIBOLD)
 					.text_size(px(15.))
-					.child(title(m.document.path())),
+					.child(title(view.document.path())),
 			);
 			#[cfg(target_os = "macos")]
 			{
 				tools = self.roster_button(tools, cx);
 			}
-			if m.world.is_some() {
+			if view.world.is_some() {
 				let active = self.tools.mode != Mode::Select;
-				let label = self.tools.label(m);
-				let owner = self.tools.owner.label(&m.catalog());
+				let label = self.tools.label(view);
+				let owner = self.tools.owner.label(&view.catalog());
 				tools = tools
 					.child(
 						dropdown(cx, "brush", Menu::Brush)
@@ -601,7 +601,7 @@ impl Editor {
 		}
 		layers
 	}
-	fn inspect(&self, m: &World, doc: &Document, cx: &mut Context<Self>) -> Div {
+	fn inspect(&self, world: &World, doc: &Document, cx: &mut Context<Self>) -> Div {
 		let focused = self.tools.pane == Pane::Inspector;
 		let target = self.selected_object();
 		let body = col().flex_1().min_h_0().child(
@@ -634,8 +634,8 @@ impl Editor {
 			};
 			return body.child(muted(summary).px(px(16.)));
 		};
-		let t = &m.cells[i];
-		let (x, y) = m.coords(i);
+		let cell = &world.cells[i];
+		let (x, y) = world.coords(i);
 		let mut list = col()
 			.id(("inspector", i))
 			.track_scroll(&self.inspector_scroll)
@@ -645,7 +645,9 @@ impl Editor {
 			.pr(px(13.))
 			.pb(px(10.))
 			.gap(px(4.));
-		let highlight = t.selected_start_color(target).unwrap_or_else(|| accent(cx));
+		let highlight = cell
+			.selected_start_color(target)
+			.unwrap_or_else(|| accent(cx));
 		let entry = |id: gpui::ElementId, object| {
 			let active = target == object;
 			col()
@@ -679,14 +681,14 @@ impl Editor {
 				}))
 				.on_mouse_up(
 					MouseButton::Right,
-					cx.listener(move |v, e: &MouseUpEvent, _, cx| {
+					cx.listener(move |v, event: &MouseUpEvent, _, cx| {
 						cx.stop_propagation();
-						v.show_tile_menu(i, Selection::exact(object), Some(e.position), cx);
+						v.show_tile_menu(i, Selection::exact(object), Some(event.position), cx);
 						v.tools.pane = Pane::Inspector;
 					}),
 				)
 		};
-		if let Some(c) = m.city(t) {
+		if let Some(c) = world.city(cell) {
 			let city = doc.data().city(c.id);
 			let object = Object {
 				tag: b"CITY",
@@ -740,7 +742,7 @@ impl Editor {
 		let mut tile = entry("tile".into(), None).child(
 			row()
 				.gap(px(8.))
-				.child(div().flex_1().min_w_0().child(t.name.clone()))
+				.child(div().flex_1().min_w_0().child(cell.name.clone()))
 				.child(muted(format!("{x}, {y}")).flex_none()),
 		);
 		let owner = paint::territory_owner(doc.data().row(b"TILE", i));
@@ -749,50 +751,50 @@ impl Editor {
 			tile = tile.child(
 				row()
 					.gap(px(7.))
-					.child(dot(m.territory.edges[i].1, 9.))
+					.child(dot(world.territory.edges[i].1, 9.))
 					.child(muted(format!("Territory · {}", owner.label(&catalog))).min_w_0()),
 			);
 		}
-		let mut items = t.items.clone();
-		if let Some(r) = &t.resource {
+		let mut items = cell.items.clone();
+		if let Some(r) = &cell.resource {
 			items.insert(
 				0,
-				if t.missing_icon {
+				if cell.missing_icon {
 					format!("{r} (missing icon)")
 				} else {
 					r.clone()
 				},
 			);
 		}
-		if t.vp {
+		if cell.vp {
 			items.push("Victory point".into())
 		}
 		if !items.is_empty() {
 			tile = tile.child(muted(items.join("  ·  ")));
 		}
 		list = list.child(tile);
-		if let Some(start) = &t.start {
+		if let Some(start) = &cell.start {
 			list = list.child(
 				entry("start".into(), Some(start.object)).child(format!("Start · {}", start.owner)),
 			);
 		}
-		if let Some(o) = t.structure {
+		if let Some(o) = cell.structure {
 			let owner = o.owner(doc.data()).label(&catalog);
 			list = list.child(
 				entry("structure".into(), Some(o)).child(format!("{} · {owner}", o.name(&catalog))),
 			);
 		}
-		if !t.units.is_empty() {
+		if !cell.units.is_empty() {
 			list = list.child(rule()).child(
 				row()
 					.flex_none()
 					.pl(px(7.))
 					.min_h(px(26.))
 					.child(
-						muted(format!("Units ({})", t.units.len()))
+						muted(format!("Units ({})", cell.units.len()))
 							.font_weight(FontWeight::SEMIBOLD),
 					)
-					.when(t.units.len() > 1, |b| {
+					.when(cell.units.len() > 1, |b| {
 						b.child(div().flex_1()).child(
 							button(cx, "find-unit", Action::Tool(ToolCommand::ChooseUnit))
 								.h(px(26.))
@@ -803,7 +805,7 @@ impl Editor {
 						)
 					}),
 			);
-			for (index, u) in t.units.iter().enumerate() {
+			for (index, u) in cell.units.iter().enumerate() {
 				let object = Object {
 					tag: b"UNIT",
 					id: u.id,
@@ -822,7 +824,7 @@ impl Editor {
 							col()
 								.flex_1()
 								.min_w_0()
-								.child(if t.units.len() > 1 {
+								.child(if cell.units.len() > 1 {
 									format!("{}. {}", index + 1, u.name)
 								} else {
 									u.name.clone()
@@ -835,7 +837,7 @@ impl Editor {
 				);
 			}
 		}
-		if let Some(c) = m.city(t)
+		if let Some(c) = world.city(cell)
 			&& !c.buildings.is_empty()
 		{
 			list = list
@@ -857,7 +859,7 @@ impl Editor {
 				.child(scrollbar("inspector-track", &self.inspector_scroll)),
 		)
 	}
-	fn panel(&self, m: &World, doc: &Document, cx: &mut Context<Self>) -> Div {
+	fn panel(&self, world: &World, doc: &Document, cx: &mut Context<Self>) -> Div {
 		col()
 			.w(px(PANEL))
 			.h_full()
@@ -887,16 +889,16 @@ impl Editor {
 						)
 						.child(div().flex_1())
 						.child(
-							muted(format!("{} × {}", m.width, m.height))
+							muted(format!("{} × {}", world.width, world.height))
 								.when(self.tools.pane == Pane::Mini, |b| {
 									b.text_color(rgb(accent(cx)))
 								}),
 						),
 				)
-				.child(self.minimap(m, cx))
+				.child(self.minimap(world, cx))
 				.child(rule())
 			})
-			.child(self.inspect(m, doc, cx))
+			.child(self.inspect(world, doc, cx))
 			.child(rule())
 			.child(self.layers(cx))
 	}
@@ -926,7 +928,7 @@ impl Editor {
 				|| message.chars().count() as f32 * 7. > width - 210.)
 	}
 
-	fn status(&self, view: &ScenarioView, m: &World) -> Div {
+	fn status(&self, view: &ScenarioView, world: &World) -> Div {
 		let mut status = row()
 			.w_full()
 			.h(px(FOOT))
@@ -939,11 +941,11 @@ impl Editor {
 			.text_size(px(12.))
 			.text_color(rgb(MUTED));
 		if let Some(i) = self.hover.or(self.selected) {
-			let (x, y) = m.coords(i);
+			let (x, y) = world.coords(i);
 			status = status
 				.child(format!("{x}, {y}"))
 				.child(sep())
-				.child(m.cells[i].name.clone());
+				.child(world.cells[i].name.clone());
 		}
 		if !self.map_message().is_empty() && !self.message_overlay() {
 			let message = self.map_message().to_owned();
@@ -965,23 +967,23 @@ impl Editor {
 				format!("{} civilizations", view.civs)
 			})
 			.child(sep())
-			.child(if m.cities.len() == 1 {
+			.child(if world.cities.len() == 1 {
 				"1 city".into()
 			} else {
-				format!("{} cities", m.cities.len())
+				format!("{} cities", world.cities.len())
 			})
 			.child(sep())
-			.child(if m.units == 1 {
+			.child(if world.units == 1 {
 				"1 unit".into()
 			} else {
-				format!("{} units", m.units)
+				format!("{} units", world.units)
 			})
 			.child(sep())
 			.child(format!("BIQ {}", view.version))
 	}
-	pub(crate) fn responses(&self, p: Popup) -> Vec<(&'static str, Action)> {
+	pub(crate) fn responses(&self, popup: Popup) -> Vec<(&'static str, Action)> {
 		use Action::*;
-		match p {
+		match popup {
 			Popup::Unapplied(_) => {
 				let mut buttons = vec![("Keep editing", Dismiss), ("Discard edits", DiscardEdits)];
 				if self.book.as_ref().is_none_or(book::Book::can_apply) {
@@ -1033,28 +1035,28 @@ impl Editor {
 		}
 		buttons
 	}
-	fn dialog(&self, p: Popup, window: &Window, cx: &mut Context<Self>) -> Div {
+	fn dialog(&self, popup: Popup, window: &Window, cx: &mut Context<Self>) -> Div {
 		let height = window.viewport_size().height.into();
-		if p == Popup::Help {
+		if popup == Popup::Help {
 			return self.help_window(height, window.last_input_was_keyboard(), cx);
 		}
-		if p == Popup::Find {
+		if popup == Popup::Find {
 			return self.find_window(height, cx);
 		}
-		if p == Popup::Assets {
+		if popup == Popup::Assets {
 			return self.assets_window(height, cx);
 		}
-		if p == Popup::Import {
+		if popup == Popup::Import {
 			return self.import_window(height, cx);
 		}
-		if let Popup::Change(change) = p {
+		if let Popup::Change(change) = popup {
 			return self.change_window(change, cx);
 		}
-		if p == Popup::Book {
+		if popup == Popup::Book {
 			return self.book_window(height, cx);
 		}
 		let mut body = dialog_panel(500.).max_h(px(height - 72.)).gap(px(12.));
-		if p == Popup::Confirm {
+		if popup == Popup::Confirm {
 			let view = self.view.as_ref().unwrap();
 			let question = if view.document.untitled() {
 				"Save this scenario?"
@@ -1088,9 +1090,9 @@ impl Editor {
 						),
 					)
 				})
-				.child(self.choice_buttons(&self.responses(p), cx));
+				.child(self.choice_buttons(&self.responses(popup), cx));
 		}
-		let label = match p {
+		let label = match popup {
 			Popup::Options if cfg!(target_os = "macos") => "Settings",
 			Popup::Options => "Editor options",
 			Popup::Paint if self.tools.pending.as_ref().unwrap().paste => {
@@ -1108,15 +1110,16 @@ impl Editor {
 				.flex_none()
 				.gap(px(6.))
 				.child(dialog_title(label).flex_1())
-				.when(matches!(p, Popup::Properties(_) | Popup::Options), |b| {
-					b.child(help_button(cx))
-				})
+				.when(
+					matches!(popup, Popup::Properties(_) | Popup::Options),
+					|b| b.child(help_button(cx)),
+				)
 				.child(self.command(cx, "cross", Action::Dismiss)),
 		);
-		match p {
+		match popup {
 			Popup::Options => return self.options_dialog(body, cx),
 			Popup::Paint | Popup::Revert | Popup::Unapplied(_) => {
-				let message = match p {
+				let message = match popup {
 					Popup::Paint => {
 						let edit = self.tools.pending.as_ref().unwrap();
 						let action = if edit.paste { "Pasting" } else { "This change" };
@@ -1131,7 +1134,7 @@ impl Editor {
 				};
 				body = body
 					.child(message)
-					.child(self.choice_buttons(&self.responses(p), cx));
+					.child(self.choice_buttons(&self.responses(popup), cx));
 			}
 			Popup::Error => {
 				body = body
@@ -1319,15 +1322,15 @@ impl Render for Editor {
 				);
 			}
 		}
-		if let Some(p) = self.popup {
+		if let Some(popup) = self.popup {
 			let overlay = div()
 				.absolute()
 				.inset_0()
 				.occlude()
 				.on_any_mouse_down(cx.listener(|v, _, _, cx| v.act(Action::Dismiss, cx)));
-			if p == Popup::Picking {
+			if popup == Popup::Picking {
 				root = root.child(div().absolute().inset_0().occlude().bg(rgba(0x040a1055)));
-			} else if let Popup::Menu(menu, selected) = p {
+			} else if let Popup::Menu(menu, selected) = popup {
 				// Keep the entire menu bar interactive while blocking the map and toolbar.
 				root = root
 					.child(overlay.top(px(MENU_HEIGHT)).on_mouse_up(
@@ -1353,7 +1356,7 @@ impl Render for Editor {
 							.flex()
 							.items_center()
 							.justify_center()
-							.child(self.dialog(p, window, cx).occlude()),
+							.child(self.dialog(popup, window, cx).occlude()),
 					);
 			}
 		}

@@ -157,8 +157,8 @@ impl CityManagementWindow {
 				CityView::goto_city(cx, aerial, Some(city));
 				cx.gs.scenario.map.renderer.city = form(cx, id).city;
 				let (x, y) = {
-					let c = &cx.gs.cities[city];
-					(i32::from(c.x), i32::from(c.y))
+					let city_data = &cx.gs.cities[city];
+					(i32::from(city_data.x), i32::from(city_data.y))
 				};
 				let main = cx.ui.console.id;
 				crate::main_screen::Console::center_on(cx, main, x, y + 2, 1, 0);
@@ -315,12 +315,12 @@ pub fn city_management_draw_production_row(
 pub fn city_management_draw_production_text(
 	cx: &mut UiCx<'_>,
 	on: WindowId,
-	b: &mut UiRect,
+	rect: &mut UiRect,
 	text: Option<&[u8]>,
 ) -> u32 {
 	// The row's box and its text, locals whose addresses the original
 	// passes on: the text is two, a name and the turns, apart at its `|`.
-	let mut r = *b;
+	let mut r = *rect;
 	let mut line = FixedString::<0x100>::new();
 	// Cut to the buffer, which a long labels.txt name runs the original's
 	// on past.
@@ -333,7 +333,7 @@ pub fn city_management_draw_production_text(
 	// The name's box ends at half the box's width (as a right edge, from
 	// the screen's left, whatever the box's left): what the name has of it
 	// past the left.
-	let half = (b.right - b.left) / 2;
+	let half = (rect.right - rect.left) / 2;
 	r.right = half;
 	let surface = SurfaceAt::Form(on);
 	let width = Buffer::text_width(cx, surface, Some(&name)) as i32;
@@ -347,7 +347,7 @@ pub fn city_management_draw_production_text(
 	r.right += 0x26;
 	Buffer::draw_wrapped_text(cx, surface, Some(&name), &mut r, None, None);
 	r.left = r.right + 4;
-	r.right = b.right;
+	r.right = rect.right;
 	Buffer::draw_wrapped_text(cx, surface, Some(&second), &mut r, None, None);
 	1
 }
@@ -364,7 +364,7 @@ impl CityManagementWindow {
 		let height = surface_height(cx, SurfaceAt::Form(window)) as i32;
 		let bottom = height - cx.ui.windows.window(queue).area_bottom - 0x1e;
 		let width = surface_width(cx, SurfaceAt::Form(window)) as i32;
-		let r = UiRect {
+		let rect = UiRect {
 			left: 0,
 			top: 0,
 			right: width - 10,
@@ -389,7 +389,7 @@ impl CityManagementWindow {
 			tagged.values = Some(vec![0; ((4 * rows as u32) / 4) as usize]);
 		}
 		tagged.count = 0;
-		ClickOnlyListBox::set_rect(cx, list, &r);
+		ClickOnlyListBox::set_rect(cx, list, &rect);
 		let lb = cx.ui.windows.part_mut::<ListBox>(list);
 		lb.selecting = 1;
 		lb.row_draw = Some(ListRowDraw::CityManagementWindowDrawProductionRow);
@@ -408,7 +408,7 @@ impl CityManagementWindow {
 		lb.part.frame_width = 0;
 		lb.part.text_indent = 0x20;
 		lb.part.gap = 0;
-		lb.part.height = r.bottom - r.top;
+		lb.part.height = rect.bottom - rect.top;
 		lb.on_select = Some(ListBoxSelect::CityManagementWindowProductionChoose);
 		cx.ui.windows.window_mut(list).flags |= PARENT_BACKGROUND | ListBox::SCROLLS_DOWN;
 		let add = |cx: &mut UiCx<'_>, order: i32, r#type: i32, value: u32| {
@@ -422,10 +422,10 @@ impl CityManagementWindow {
 		// none), and in each by land, sea and air.
 		for era in 0..4 {
 			for kind in [UnitPrototype::LAND, UnitPrototype::SEA, UnitPrototype::AIR] {
-				for t in 0..cx.gs.scenario.unit_type_count {
+				for unit_type in 0..cx.gs.scenario.unit_type_count {
 					let (class, tech) = {
-						let u = scenario::unit_type(cx.gs, t);
-						(u.unit_class, u.required_tech)
+						let prototype = scenario::unit_type(cx.gs, unit_type);
+						(prototype.unit_class, prototype.required_tech)
 					};
 					if class != kind {
 						continue;
@@ -438,10 +438,10 @@ impl CityManagementWindow {
 					if tech_era != era {
 						continue;
 					}
-					if !City::can_build_unit(cx.gs, city, t, true, false) {
+					if !City::can_build_unit(cx.gs, city, unit_type, true, false) {
 						continue;
 					}
-					add(cx, t, City::UNIT, 0);
+					add(cx, unit_type, City::UNIT, 0);
 				}
 			}
 		}
@@ -476,7 +476,7 @@ impl CityManagementWindow {
 		let more = i32::from(count != City::QUEUE_CAPACITY);
 		let window = form(cx, id).queue_window.id;
 		let width = surface_width(cx, SurfaceAt::Form(window)) as i32;
-		let r = UiRect {
+		let rect = UiRect {
 			left: 0,
 			top: 0,
 			right: width - 10,
@@ -491,7 +491,7 @@ impl CityManagementWindow {
 			tagged.values = Some(vec![0; City::QUEUE_CAPACITY as usize]);
 		}
 		tagged.count = 0;
-		ClickOnlyListBox::set_rect(cx, list, &r);
+		ClickOnlyListBox::set_rect(cx, list, &rect);
 		let lb = cx.ui.windows.part_mut::<ListBox>(list);
 		lb.selecting = 1;
 		lb.part.fixed_row_height = QUEUE_ROW_HEIGHT;
@@ -500,7 +500,7 @@ impl CityManagementWindow {
 		list_set_selected_text_style(cx, list, 0x80000000u32 as i32, -1, 1, 1);
 		list_set_alternate_text_style(cx, list, 0x80000000u32 as i32, -1, 1, 1);
 		let lb = cx.ui.windows.part_mut::<ListBox>(list);
-		lb.part.height = r.bottom - r.top;
+		lb.part.height = rect.bottom - rect.top;
 		lb.selected_frame_width = 0;
 		lb.selected_text = CHOSEN_COLOR as i32;
 		lb.row_color = !0;
@@ -676,8 +676,8 @@ impl CityManagementWindow {
 	/// The mouse's wheel (0x004257c0, the vtable's slot 0x64): over the
 	/// units in the city, their rows scrolled by one.
 	pub fn wheel(cx: &mut UiCx<'_>, id: WindowId, delta: i32, x: i32, y: i32) {
-		let b = form(cx, id).units_box;
-		if x < b[0] || x > b[2] || y > b[3] || y < b[1] {
+		let form_data = form(cx, id).units_box;
+		if x < form_data[0] || x > form_data[2] || y > form_data[3] || y < form_data[1] {
 			return;
 		}
 		let f = form_mut(cx, id);

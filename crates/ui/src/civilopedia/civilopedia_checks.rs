@@ -158,21 +158,21 @@ fn entries(cx: &UiCx<'_>, id: civ3_engine::regions::WindowId) -> Vec<String> {
 		}
 		lines.push(line);
 	}
-	let s = &cx.gs.scenario;
+	let scenario = &cx.gs.scenario;
 	let sizes = [
 		0,
-		s.resource_count,
-		s.resource_count,
-		s.resource_count,
-		s.government_count,
-		s.building_count,
-		s.tech_count,
-		s.worker_job_count + 1,
-		s.terrain_count + 3,
-		s.unit_type_count,
-		s.building_count,
-		s.building_count,
-		s.civilization_count,
+		scenario.resource_count,
+		scenario.resource_count,
+		scenario.resource_count,
+		scenario.government_count,
+		scenario.building_count,
+		scenario.tech_count,
+		scenario.worker_job_count + 1,
+		scenario.terrain_count + 3,
+		scenario.unit_type_count,
+		scenario.building_count,
+		scenario.building_count,
+		scenario.civilization_count,
 		17,
 		0,
 		0,

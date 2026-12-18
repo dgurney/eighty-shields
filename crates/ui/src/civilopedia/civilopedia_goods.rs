@@ -237,10 +237,10 @@ impl Entry {
 /// The Civilopedia's section of a resource (0x004c9820), which its links
 /// name: 2 for a luxury, 3 for a strategic one, else 1.
 pub fn resource_pedia_section(cx: &UiCx<'_>, good: i32) -> i32 {
-	let r = scenario::resource(cx.gs, good);
-	if r.is_luxury() {
+	let resource = scenario::resource(cx.gs, good);
+	if resource.is_luxury() {
 		2
-	} else if r.is_strategic() {
+	} else if resource.is_strategic() {
 		3
 	} else {
 		1

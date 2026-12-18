@@ -27,8 +27,8 @@ pub fn receive_tax_change(cx: &mut UiCx<'_>, message: &TaxChangeMessage) {
 	// The rate moved and the other of luxury and science, by their index
 	// from luxury_rate; tax is the third.
 	let (moved, other) = if message.science != 0 { (1, 0) } else { (0, 1) };
-	fn rate<'a>(cx: &'a mut UiCx<'_>, p: i32, k: u32) -> &'a mut i32 {
-		let pl = &mut cx.gs.players[p as usize];
+	fn rate<'a>(cx: &'a mut UiCx<'_>, player: i32, k: u32) -> &'a mut i32 {
+		let pl = &mut cx.gs.players[player as usize];
 		if k != 0 {
 			&mut pl.science_rate
 		} else {
@@ -90,10 +90,10 @@ pub fn receive_governor_settings(cx: &mut UiCx<'_>, message: &GovernorSettingsMe
 	if u32::from(cx.gs.cities[city].owner) != message.owner {
 		return;
 	}
-	let c = &mut cx.gs.cities[city];
-	c.set_governor(message.governor);
-	c.set_build_never(message.build_never);
-	c.set_build_often(message.build_often);
+	let city_data = &mut cx.gs.cities[city];
+	city_data.set_governor(message.governor);
+	city_data.set_build_never(message.build_never);
+	city_data.set_build_often(message.build_often);
 }
 
 /// (0x00477620, mp_receive_citizen_click) A citizen of a city made of a

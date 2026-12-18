@@ -28,18 +28,18 @@ impl BasePopup {
 		let choices = popup(cx, id).choices_id();
 		Dialogs::destruct(cx, choices);
 		for texts in [true, false] {
-			let p = popup(cx, id);
+			let popup_data = popup(cx, id);
 			let mut list = std::mem::take(if texts {
-				&mut p.texts
+				&mut popup_data.texts
 			} else {
-				&mut p.script_button_labels
+				&mut popup_data.script_button_labels
 			});
 			list.destruct(cx.es);
-			let p = popup(cx, id);
+			let popup_data = popup(cx, id);
 			*(if texts {
-				&mut p.texts
+				&mut popup_data.texts
 			} else {
-				&mut p.script_button_labels
+				&mut popup_data.script_button_labels
 			}) = list;
 		}
 		let picture = popup(cx, id).picture_sprite.0;
@@ -47,8 +47,8 @@ impl BasePopup {
 		lent.destruct(cx.es);
 		cx.es.sprites[picture] = lent;
 		let (ok, cancel) = {
-			let p = popup(cx, id);
-			(p.ok_button.id, p.cancel_button.id)
+			let popup_data = popup(cx, id);
+			(popup_data.ok_button.id, popup_data.cancel_button.id)
 		};
 		crate::controls::FlatButton::destruct(cx, cancel);
 		crate::controls::FlatButton::destruct(cx, ok);

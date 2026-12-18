@@ -58,8 +58,8 @@ const MOST_RESEARCHERS: i32 = 4;
 // The value's least.
 const LEAST_VALUE: i32 = 10;
 
-fn has_civ_bonus(gs: &GameState, p: i32, t: i32) -> bool {
-	scenario::civilization(gs, gs.players[p as usize].race).has_civ_bonus(t)
+fn has_civ_bonus(gs: &GameState, player: i32, t: i32) -> bool {
+	scenario::civilization(gs, gs.players[player as usize].race).has_civ_bonus(t)
 }
 
 /// The affinity of two sets of flavours, by the scenario's flavours, which
@@ -105,7 +105,7 @@ impl Leader {
 	/// and improvements and the war weariness it would suffer, scaled by the
 	/// civilization's favourite and shunned governments.
 	pub fn ai_government_value(gs: &mut GameState, player: i32, gov: i32) -> i32 {
-		let p = player as usize;
+		let player_index = player as usize;
 		let g = scenario::government(gs, gov);
 		let (kind, tile_penalty, trade_bonus, corruption, police) = (
 			g.war_weariness,
@@ -119,7 +119,7 @@ impl Leader {
 		{
 			return i32::MIN;
 		}
-		let cities = |gs: &GameState, k: i32| gs.players[p].city_count * k;
+		let cities = |gs: &GameState, k: i32| gs.players[player_index].city_count * k;
 		let mut v = 0;
 		if tile_penalty == 0 {
 			v = cities(gs, 8);
@@ -135,26 +135,28 @@ impl Leader {
 			5 => v += cities(gs, 4),
 			_ => {}
 		}
-		let count = gs.players[p].city_count;
+		let count = gs.players[player_index].city_count;
 		let units = Leader::unit_support_cost(gs, player, gov);
 		let improvements = Leader::city_maintenance_cost(gs, player, gov);
 		v = v + police * count - units - improvements;
 		if kind != WEARINESS_NONE {
 			let high = kind == WEARINESS_HIGH;
-			for q in 1..Leader::COUNT as usize {
-				if !player_in_game(gs, gs.players[q].id) || gs.players[p].at_war[q] == 0 {
+			for other in 1..Leader::COUNT as usize {
+				if !player_in_game(gs, gs.players[other].id)
+					|| gs.players[player_index].at_war[other] == 0
+				{
 					continue;
 				}
 				let step = weariness_step(
-					gs.players[p].war_weariness_by_player[q],
+					gs.players[player_index].war_weariness_by_player[other],
 					if high { 4 } else { 2 },
 					if high { 8 } else { 4 },
 					if high { 16 } else { 8 },
 				);
-				v -= step * gs.players[p].city_count;
+				v -= step * gs.players[player_index].city_count;
 			}
 		}
-		let civ = scenario::civilization(gs, gs.players[p].race);
+		let civ = scenario::civilization(gs, gs.players[player_index].race);
 		if civ.favourite_government == gov {
 			v = (if v > 0 { v * 9 } else { v * 7 }) / 8;
 		}
@@ -188,39 +190,41 @@ impl Leader {
 	/// (slot 0x20): the civilization's trait is asked twice, the second time
 	/// only where the first said no, so its 8 turns never apply.
 	pub fn ai_revolution(cx: &mut Cx<'_>, player: i32) {
-		let p = player as usize;
-		if cx.gs.players[p].government_timer >= 1
-			|| cx.gs.players[p].government == cx.gs.scenario.transition_government
+		let player_index = player as usize;
+		if cx.gs.players[player_index].government_timer >= 1
+			|| cx.gs.players[player_index].government == cx.gs.scenario.transition_government
 		{
 			return;
 		}
 		let best = Leader::ai_best_government(cx.gs, player);
-		if best == -1 || best == cx.gs.players[p].government {
+		if best == -1 || best == cx.gs.players[player_index].government {
 			return;
 		}
 		Leader::revolution(cx, player);
 		if has_civ_bonus(cx.gs, player, GameRace::RELIGIOUS) {
 			return;
 		}
-		let wait = cx.gs.players[p].anarchy_turns;
-		cx.gs.players[p].government_timer = (if has_civ_bonus(cx.gs, player, GameRace::RELIGIOUS) {
-			GOVERNMENT_WAIT / 2
-		} else {
-			GOVERNMENT_WAIT
-		}) + wait;
+		let wait = cx.gs.players[player_index].anarchy_turns;
+		cx.gs.players[player_index].government_timer =
+			(if has_civ_bonus(cx.gs, player, GameRace::RELIGIOUS) {
+				GOVERNMENT_WAIT / 2
+			} else {
+				GOVERNMENT_WAIT
+			}) + wait;
 	}
 
 	/// At a turn's start (slot 0x24): the timer counts down, or a draw of 1
 	/// in a chance that a golden age doubles, peace and the trait halve and
 	/// war weariness divides, calls ai_revolution.
 	pub fn ai_revolution_upkeep(cx: &mut Cx<'_>, player: i32) {
-		let p = player as usize;
-		if cx.gs.players[p].government_timer > 0 {
-			cx.gs.players[p].government_timer -= 1;
+		let player_index = player as usize;
+		if cx.gs.players[player_index].government_timer > 0 {
+			cx.gs.players[player_index].government_timer -= 1;
 			return;
 		}
-		let kind = scenario::government(cx.gs, cx.gs.players[p].government).war_weariness;
-		let mut chance = if cx.gs.game.turn < cx.gs.players[p].golden_age_end {
+		let kind =
+			scenario::government(cx.gs, cx.gs.players[player_index].government).war_weariness;
+		let mut chance = if cx.gs.game.turn < cx.gs.players[player_index].golden_age_end {
 			REVOLUTION_CHANCE * 2
 		} else {
 			REVOLUTION_CHANCE
@@ -233,13 +237,15 @@ impl Leader {
 		}
 		if kind != WEARINESS_NONE {
 			let high = kind == WEARINESS_HIGH;
-			for q in 1..Leader::COUNT as usize {
+			for other in 1..Leader::COUNT as usize {
 				let gs = &*cx.gs;
-				if !player_in_game(gs, gs.players[q].id) || gs.players[p].at_war[q] == 0 {
+				if !player_in_game(gs, gs.players[other].id)
+					|| gs.players[player_index].at_war[other] == 0
+				{
 					continue;
 				}
 				let step = weariness_step(
-					gs.players[p].war_weariness_by_player[q],
+					gs.players[player_index].war_weariness_by_player[other],
 					if high { 2 } else { 1 },
 					if high { 4 } else { 2 },
 					if high { 8 } else { 4 },
@@ -264,16 +270,16 @@ impl Leader {
 	/// it that have cities on its capital's landmass exceeds theirs from it
 	/// by more than 32.
 	pub fn ai_mobilization_upkeep(gs: &mut GameState, player: i32) {
-		let p = player as usize;
-		if gs.players[p].government == gs.scenario.transition_government
-			|| gs.players[p].mobilized == 1
+		let player_index = player as usize;
+		if gs.players[player_index].government == gs.scenario.transition_government
+			|| gs.players[player_index].mobilized == 1
 		{
 			return;
 		}
 		if !Leader::has_tech_flag(gs, player, TECH_FLAG_MOBILIZE) {
 			return;
 		}
-		let Some(capital) = find_city(gs, gs.players[p].capital) else {
+		let Some(capital) = find_city(gs, gs.players[player_index].capital) else {
 			return;
 		};
 		let map = &gs.scenario.map;
@@ -281,13 +287,15 @@ impl Leader {
 		let index =
 			(((map.width >> 1) * i32::from(cy)) as u32 + (u32::from(cx as u16) >> 1)) & 0xffff;
 		let landmass = i32::from(gs.tiles[map.tile(gs, index as i32)].continent());
-		let id = gs.players[p].id as u32 as usize;
+		let id = gs.players[player_index].id as u32 as usize;
 		let mut lead = 0;
-		for q in 1..Leader::COUNT as usize {
-			if !player_in_game(gs, gs.players[q].id) || gs.players[p].at_war[q] == 0 {
+		for other_player in 1..Leader::COUNT as usize {
+			if !player_in_game(gs, gs.players[other_player].id)
+				|| gs.players[player_index].at_war[other_player] == 0
+			{
 				continue;
 			}
-			let other = &gs.players[q];
+			let other = &gs.players[other_player];
 			if landmass_count(other.cities_on_landmass.as_deref(), landmass) <= 0 {
 				continue;
 			}
@@ -298,12 +306,14 @@ impl Leader {
 				.relations
 				.get(id)
 				.map_or(0, |r| r[Leader::AGGRESSION as usize]);
-			lead = lead + gs.players[p].relations[q][Leader::AGGRESSION as usize] - theirs;
+			lead = lead
+				+ gs.players[player_index].relations[other_player][Leader::AGGRESSION as usize]
+				- theirs;
 		}
 		if lead <= MOBILIZE_ABOVE {
 			return;
 		}
-		gs.players[p].mobilized = 1;
+		gs.players[player_index].mobilized = 1;
 		Leader::all_city_yield(gs, player);
 	}
 
@@ -315,77 +325,77 @@ impl Leader {
 	/// game. The original keeps the value in a local of its frame and three
 	/// flags in its bytes.
 	pub fn ai_tech_value(gs: &mut GameState, player: i32, tech: i32, ai: bool, noise: bool) -> i32 {
-		let p = player as usize;
+		let player_index = player as usize;
 		let flags = scenario::tech(gs, tech).flags;
 		let either = |big: i32, small: i32| if ai { big } else { small };
-		let mut v = 40;
+		let mut value = 40;
 		let mut doubled = false;
 		let mut spaceship = false;
 		let mut no_era = false;
 		if flags & 1 != 0 {
-			v = either(48, 42);
+			value = either(48, 42);
 		}
 		if flags & 2 != 0 {
-			v += 4;
+			value += 4;
 		}
 		if flags & 4 != 0 {
-			v += 2;
+			value += 2;
 		}
 		if flags & 8 != 0 {
-			v += 4;
+			value += 4;
 		}
 		if flags & 0x10 != 0 {
-			v += 1;
+			value += 1;
 			doubled = true;
 		}
 		if flags & 0x20 != 0 {
-			v += 1;
+			value += 1;
 			doubled = true;
 		}
 		if flags & 0x40 != 0 {
-			v += 1;
+			value += 1;
 		}
 		if flags & 0x80 != 0 {
-			v += 1;
+			value += 1;
 		}
 		let mut f = 0x100u32;
 		while f <= 0x800 {
 			if flags & f != 0 {
-				v += either(8, 2);
+				value += either(8, 2);
 			}
 			f <<= 1;
 		}
 		if flags & 0x1000 != 0 {
-			v += 2;
+			value += 2;
 		}
 		if flags & 0x2000 != 0 {
-			v += 4;
+			value += 4;
 		}
 		if flags & 0x4000 != 0 {
-			v += 8;
+			value += 8;
 		}
 		if flags & 0x8000 != 0 {
-			v += 2;
+			value += 2;
 		}
 		if flags & 0x10000 != 0 {
-			v += 2;
+			value += 2;
 		}
 		if flags & TECH_FLAG_NO_ERA != 0 {
 			no_era = true;
 		} else {
-			v += 1;
+			value += 1;
 		}
 		if flags & 0x40000 != 0 {
-			v += 8;
+			value += 8;
 		}
 		for j in 0..WORKER_JOBS {
 			if scenario::record(gs.scenario.worker_jobs.as_deref(), j).required_tech == tech {
-				v += 1;
+				value += 1;
 			}
 		}
 		for g in 0..gs.scenario.resource_count {
 			if scenario::resource(gs, g).required_tech == tech {
-				v += 0x10;
+				value += 0x10;
 			}
 		}
 		// The techs it leads to, and under the spaceship's flag their parts.
@@ -393,24 +403,24 @@ impl Leader {
 			scenario::building(gs, b).characteristics & BUILDING_WONDER == 0
 				|| gs.game.has_wonder_been_built(b) == 0
 		};
-		for t in 0..gs.scenario.tech_count {
+		for tech_id in 0..gs.scenario.tech_count {
 			for k in 0..4 {
-				if scenario::tech(gs, t).prerequisites[k] != tech {
+				if scenario::tech(gs, tech_id).prerequisites[k] != tech {
 					continue;
 				}
-				v += 1;
+				value += 1;
 				if gs.game.flags & GAME_FLAG_SPACESHIP == 0 {
 					continue;
 				}
-				for b in 0..gs.scenario.building_count {
-					let building = scenario::building(gs, b);
-					if building.required_tech != t
-						|| !counts(gs, b)
+				for building_id in 0..gs.scenario.building_count {
+					let building = scenario::building(gs, building_id);
+					if building.required_tech != tech_id
+						|| !counts(gs, building_id)
 						|| building.spaceship_part == -1
 					{
 						continue;
 					}
-					v += 1;
+					value += 1;
 					spaceship = true;
 				}
 			}
@@ -418,13 +428,15 @@ impl Leader {
 		// The unit types it makes available to the civilization.
 		for i in 0..gs.scenario.unit_type_count {
 			let r#type = scenario::unit_type(gs, i);
-			if !gs.unit_available_to(i, gs.players[p].race) || r#type.required_tech != tech {
+			if !gs.unit_available_to(i, gs.players[player_index].race)
+				|| r#type.required_tech != tech
+			{
 				continue;
 			}
-			v += 2;
+			value += 2;
 			let strategies = r#type.ai_strategies;
 			if strategies & (STRATEGY_OFFENCE | STRATEGY_DEFENCE) != 0 {
-				v += 4;
+				value += 4;
 				no_era = false;
 				let mut free = true;
 				for r in 0..3 {
@@ -441,58 +453,58 @@ impl Leader {
 					if !ai {
 						military = 4;
 					}
-					v += military;
+					value += military;
 				}
 			}
-			let owner = &gs.players[p];
+			let owner = &gs.players[player_index];
 			if r#type.ai_strategies & STRATEGY_DEFENCE != 0
 				&& i32::from(owner.units_in_production[1]) + i32::from(owner.units_by_strategy[1])
 					== 0
 			{
-				v += either(0x40, 4);
+				value += either(0x40, 4);
 			}
 			if r#type.ai_strategies & STRATEGY_NAVAL_TRANSPORT != 0
 				&& owner.units_by_strategy[10] == 0
 			{
-				v += either(0x20, 4);
+				value += either(0x20, 4);
 			}
 		}
 		for gov in 0..gs.scenario.government_count {
 			if scenario::government(gs, gov).required_tech == tech {
-				v += 1;
+				value += 1;
 				doubled = true;
 			}
 		}
-		for b in 0..gs.scenario.building_count {
-			let building = scenario::building(gs, b);
-			if building.required_tech != tech || !counts(gs, b) {
+		for building_id in 0..gs.scenario.building_count {
+			let building = scenario::building(gs, building_id);
+			if building.required_tech != tech || !counts(gs, building_id) {
 				continue;
 			}
-			v += 2;
+			value += 2;
 			if building.characteristics & BUILDING_WONDER != 0 {
-				v += 4;
+				value += 4;
 			}
 			if building.flags & BUILDING_FLAGS_EXTRA != 0 {
-				v += either(16, 4);
+				value += either(16, 4);
 			}
 			if gs.game.flags & GAME_FLAG_SPACESHIP != 0 && building.spaceship_part != -1 {
-				v += 1;
+				value += 1;
 				spaceship = true;
 			}
-			let theirs = scenario::civilization(gs, gs.players[p].race).flavours;
+			let theirs = scenario::civilization(gs, gs.players[player_index].race).flavours;
 			let a = affinity(gs, building.flavours, theirs);
-			v = v + (a * 100) / 100 - 50;
+			value = value + (a * 100) / 100 - 50;
 		}
 		for k in 0..gs.scenario.citizen_count {
 			if scenario::record(gs.scenario.citizens.as_deref(), k).required_tech == tech {
-				v += 2;
+				value += 2;
 			}
 		}
-		if v > 0 {
+		if value > 0 {
 			if !ai {
-				v += Leader::tech_cost(gs, player, tech, true);
+				value += Leader::tech_cost(gs, player, tech, true);
 			} else {
-				v += checked_div(
+				value += checked_div(
 					0x100,
 					Leader::tech_turns_left(gs, player, tech, true),
 					"Leader::ai_tech_value",
@@ -501,74 +513,75 @@ impl Leader {
 				// network's own noise (the C runtime's rand) follows a test of
 				// a network game that the test before it has ruled out.
 				if noise && !is_multiplayer(gs) {
-					v += gs.game.random.draw(0x20) & 0xffff;
-					v += gs.game.random.draw(0x20) & 0xffff;
+					value += gs.game.random.draw(0x20) & 0xffff;
+					value += gs.game.random.draw(0x20) & 0xffff;
 				}
 			}
 		}
 		if doubled {
-			v = v + v;
+			value = value + value;
 		}
 		if spaceship {
-			v = v + v;
+			value = value + value;
 		}
-		let mut result = v;
+		let mut result = value;
 		if ai {
-			if !player_is_human(gs, gs.players[p].id) {
-				let often = scenario::civilization(gs, gs.players[p].race).build_often;
+			if !player_is_human(gs, gs.players[player_index].id) {
+				let often = scenario::civilization(gs, gs.players[player_index].race).build_often;
 				if game_entry(gs.game.tech_governor_flags.as_deref(), tech) as u32 & often != 0 {
-					v = (v * 3) / 2;
+					value = (value * 3) / 2;
 				}
 				// Shared among the players in contact that research it.
 				let mut researchers = 0;
-				for q in 1..Leader::COUNT as usize {
-					if player_in_game(gs, gs.players[q].id)
-						&& gs.players[p].contact[q] & 1 != 0
-						&& gs.players[q].research == tech
+				for other in 1..Leader::COUNT as usize {
+					if player_in_game(gs, gs.players[other].id)
+						&& gs.players[player_index].contact[other] & 1 != 0
+						&& gs.players[other].research == tech
 					{
 						researchers += 1;
 					}
 				}
-				result = v / if researchers < 1 {
-					1
-				} else if researchers > MOST_RESEARCHERS {
-					MOST_RESEARCHERS
-				} else {
-					researchers
-				};
+				result = value
+					/ if researchers < 1 {
+						1
+					} else if researchers > MOST_RESEARCHERS {
+						MOST_RESEARCHERS
+					} else {
+						researchers
+					};
 			}
 		} else {
 			let mut knowers = 0;
-			for q in 1..Leader::COUNT as i32 {
-				if player_in_game(gs, gs.players[q as usize].id)
-					&& gs.players[p].contact[q as usize] & 1 != 0
-					&& Leader::has_tech(gs, q, tech)
+			for other in 1..Leader::COUNT as i32 {
+				if player_in_game(gs, gs.players[other as usize].id)
+					&& gs.players[player_index].contact[other as usize] & 1 != 0
+					&& Leader::has_tech(gs, other, tech)
 				{
 					knowers += 1;
 				}
 			}
 			if knowers < 2 {
-				v = v + v;
+				value = value + value;
 			}
-			if gs.players[p].research == tech {
-				let bulbs = gs.players[p].research_bulbs;
+			if gs.players[player_index].research == tech {
+				let bulbs = gs.players[player_index].research_bulbs;
 				let mut left = 0;
 				if Leader::tech_cost(gs, player, tech, true) - bulbs >= 0 {
-					let now = gs.players[p].research_bulbs;
+					let now = gs.players[player_index].research_bulbs;
 					left = Leader::tech_cost(gs, player, tech, true) - now;
 				}
-				v = checked_div(
-					left * v,
+				value = checked_div(
+					left * value,
 					Leader::tech_cost(gs, player, tech, true),
 					"Leader::ai_tech_value",
 				);
 			}
-			result = (v * 2) / 3;
+			result = (value * 2) / 3;
 		}
 		// The civilization's flavours: half again as much at the most
 		// affinity, else by its square, where the tech has flavours.
 		let tech_flavours = scenario::tech(gs, tech).flavours;
-		let theirs = scenario::civilization(gs, gs.players[p].race).flavours;
+		let theirs = scenario::civilization(gs, gs.players[player_index].race).flavours;
 		let a = affinity(gs, tech_flavours, theirs);
 		let factor = if a >= AFFINITY_WHOLE {
 			f64::from(game_literals::FLOAT_1_5)
@@ -603,14 +616,14 @@ impl Leader {
 		if count <= 0 {
 			return count;
 		}
-		for t in 0..gs.scenario.tech_count {
+		for tech in 0..gs.scenario.tech_count {
 			// The original tests all of eax, which the real function leaves
 			// 0 or 1.
-			if Leader::tech_available(gs, player, t) {
-				let v = Leader::ai_tech_value(gs, player, t, true, noise);
+			if Leader::tech_available(gs, player, tech) {
+				let v = Leader::ai_tech_value(gs, player, tech, true, noise);
 				if v > best {
 					best = v;
-					choice = t;
+					choice = tech;
 				}
 			}
 		}
@@ -635,12 +648,14 @@ impl Leader {
 		let human = player_is_human(gs, id);
 		let mut value = 0;
 		for i in 0..i32::from(map.tile_count) {
-			let t = &gs.tiles[map.tile_unchecked(i)];
-			if t.explored & theirs == 0 || (own_territory && i32::from(t.territory()) != other) {
+			let tile = &gs.tiles[map.tile_unchecked(i)];
+			if tile.explored & theirs == 0
+				|| (own_territory && i32::from(tile.territory()) != other)
+			{
 				continue;
 			}
-			if t.explored & ours == 0 {
-				if t.is_water() {
+			if tile.explored & ours == 0 {
+				if tile.is_water() {
 					value += 1;
 					continue;
 				}
@@ -648,14 +663,14 @@ impl Leader {
 				if human {
 					let mut explorers = gs.players[1..]
 						.iter()
-						.filter(|p| player_in_game(gs, p.id) && t.explored & bit(p.id) != 0);
+						.filter(|p| player_in_game(gs, p.id) && tile.explored & bit(p.id) != 0);
 					if explorers.nth(1).is_none() {
 						value += 8;
 					}
 				}
 			} else {
-				let truth = t.overlays(0);
-				if t.overlays(other as u32) == truth && t.overlays(id as u32) != truth {
+				let truth = tile.overlays(0);
+				if tile.overlays(other as u32) == truth && tile.overlays(id as u32) != truth {
 					value += 2;
 				}
 			}

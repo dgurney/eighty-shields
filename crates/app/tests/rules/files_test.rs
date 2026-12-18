@@ -46,15 +46,15 @@ struct GameFile {
 }
 
 fn read_file(path: &[u8]) -> GameFile {
-	let Some(mut f) = fopen(path, b"rb") else {
+	let Some(mut file) = fopen(path, b"rb") else {
 		return GameFile::default();
 	};
-	fseek(&mut f, 0, 2);
-	let size = ftell(&mut f);
-	fseek(&mut f, 0, 0);
+	fseek(&mut file, 0, 2);
+	let size = ftell(&mut file);
+	fseek(&mut file, 0, 0);
 	let mut buffer = vec![0u8; size as usize + 1];
-	let got = fread(&mut buffer, 1, size as u32, &mut f);
-	fclose(f);
+	let got = fread(&mut buffer, 1, size as u32, &mut file);
+	fclose(file);
 	buffer.truncate(got as usize);
 	GameFile {
 		found: true,
@@ -63,15 +63,15 @@ fn read_file(path: &[u8]) -> GameFile {
 }
 
 fn write_file(path: &[u8], bytes: &[u8]) -> bool {
-	let Some(mut f) = fopen(path, b"wb") else {
+	let Some(mut file) = fopen(path, b"wb") else {
 		return false;
 	};
 	let written = if bytes.is_empty() {
 		0
 	} else {
-		fwrite(bytes, 1, bytes.len() as u32, &mut f)
+		fwrite(bytes, 1, bytes.len() as u32, &mut file)
 	};
-	fclose(f) == 0 && written as usize == bytes.len()
+	fclose(file) == 0 && written as usize == bytes.len()
 }
 
 fn exists(path: &[u8]) -> bool {
@@ -137,9 +137,9 @@ fn prefs_path(h: &Harness) -> Vec<u8> {
 	h.gs.prefs_file.get().to_vec()
 }
 
-fn test_prefs_reads(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let ini = prefs_path(h);
+fn test_prefs_reads(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let ini = prefs_path(harness);
 	let _kept = KeptFile::new(&ini);
 	let read_text =
 		|h: &mut Harness, key: &[u8], value: &[u8]| prefs::read_string(&mut h.cx(), key, value, 0);
@@ -155,13 +155,13 @@ fn test_prefs_reads(h: &mut Harness) {
 	);
 	body.extend_from_slice(&long_value);
 	body.extend_from_slice(b"\r\n");
-	h.require(
+	harness.require(
 		write_file(&ini, &body),
 		"The preferences file can be written",
 	);
-	let value = read_number(h, b"RuleTestNumber", 7);
-	let missing = read_number(h, b"RuleTestMissing", -3);
-	h.check_in(
+	let value = read_number(harness, b"RuleTestNumber", 7);
+	let missing = read_number(harness, b"RuleTestMissing", -3);
+	harness.check_in(
 		"prefs_read_int",
 		"0x00585b00",
 		"quoted_white_space",
@@ -170,10 +170,10 @@ fn test_prefs_reads(h: &mut Harness) {
 	// Format 2 asks the file: a key it lacks gives the default without the
 	// spaces at its end, and a long value is cut to the 0x100 bytes of the
 	// value buffer, its NUL included (0x00585a30).
-	let padded = read_text(h, b"RuleTestMissing", b"Default text   ");
-	let from_file = read_text(h, b"RuleTestText", b"default");
-	let cut = read_text(h, b"RuleTestLong", b"default");
-	h.check_in(
+	let padded = read_text(harness, b"RuleTestMissing", b"Default text   ");
+	let from_file = read_text(harness, b"RuleTestText", b"default");
+	let cut = read_text(harness, b"RuleTestLong", b"default");
+	harness.check_in(
 		"prefs_read_string",
 		"0x00585a30",
 		"format_2",
@@ -191,12 +191,12 @@ fn test_prefs_reads(h: &mut Harness) {
 			body.extend_from_slice(format!("Prefs Format={format}\r\n").as_bytes());
 		}
 		body.extend_from_slice(b"RuleTestText=from file\r\n");
-		h.require(
+		harness.require(
 			write_file(&ini, &body),
 			"The preferences file can be written",
 		);
-		let value = read_text(h, b"RuleTestText", b"default");
-		h.check_in(
+		let value = read_text(harness, b"RuleTestText", b"default");
+		harness.check_in(
 			"prefs_read_string",
 			"0x00585a30",
 			if format.is_empty() {
@@ -212,21 +212,21 @@ fn test_prefs_reads(h: &mut Harness) {
 /// The new-game setup's write (0x00587090), as the game's start writes it:
 /// the game's preferences go into the setup's first, and "Prefs Format" is
 /// written before the keys.
-fn test_prefs_write_setup(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let ini = prefs_path(h);
+fn test_prefs_write_setup(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let ini = prefs_path(harness);
 	let _kept = KeptFile::new(&ini);
-	h.require(
+	harness.require(
 		write_file(&ini, INI_HEAD),
 		"The preferences file can be written",
 	);
-	let game_preferences = h.gs.game.preferences;
+	let game_preferences = harness.gs.game.preferences;
 	// The setup's own differ from the game's: the options screen changes
 	// the game's (preferences 0x00585xxx keys of the in-game options).
-	h.gs.new_game.preferences = game_preferences ^ 0x0000_0101;
-	prefs::write_setup(&mut h.cx());
+	harness.gs.new_game.preferences = game_preferences ^ 0x0000_0101;
+	prefs::write_setup(&mut harness.cx());
 	let written = read_file(&ini);
-	h.require(written.found, "The setup was written");
+	harness.require(written.found, "The setup was written");
 	let find = |what: &[u8]| written.bytes.windows(what.len()).position(|w| w == what);
 	let format_at = find(b"Prefs Format=");
 	let difficulty_at = find(b"Difficulty=");
@@ -242,7 +242,7 @@ fn test_prefs_write_setup(h: &mut Harness) {
 		}
 	};
 	let format_first = format_at.is_some_and(|at| at < difficulty_at.unwrap_or(usize::MAX));
-	h.check_in(
+	harness.check_in(
 		"prefs_write_setup",
 		"0x00587090",
 		"game_preferences",
@@ -250,7 +250,7 @@ fn test_prefs_write_setup(h: &mut Harness) {
 			.add("format_first", format_first)
 			.add(
 				"setup_is_game",
-				h.gs.new_game.preferences == game_preferences,
+				harness.gs.new_game.preferences == game_preferences,
 			)
 			.add("preferences", preferences)
 			.add("file_hash", fnv1a(&written.bytes))
@@ -297,8 +297,8 @@ impl DataIO for RawRecord {
 /// than the block (a later format's) fills the block and no more and gives
 /// its own size, and one whose block overlaps the bytes it is read from is
 /// copied forwards.
-fn test_dataio_read(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_dataio_read(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	const SIZE: u32 = 16;
 	let mut io = DataIOBase::new();
 	io.fourcc = 0x5449_4e55; // "UNIT"
@@ -343,28 +343,28 @@ fn test_dataio_read(h: &mut Harness) {
 	set_block(&mut r, 0x20);
 	r.io.last_error = 0;
 	fill(&mut r, 0x5449_4e56, SIZE); // "VNIT": its low byte differs
-	let result = read(h, &mut r);
-	h.check("other_fourcc", record(&r, result, 0x20));
+	let result = read(harness, &mut r);
+	harness.check("other_fourcc", record(&r, result, 0x20));
 	r.io.last_error = 0;
 	fill(&mut r, 0x5549_4e55, SIZE); // "UNIU": only its high byte differs
-	let result = read(h, &mut r);
-	h.check("other_fourcc_high_byte", record(&r, result, 0x20));
+	let result = read(harness, &mut r);
+	harness.check("other_fourcc_high_byte", record(&r, result, 0x20));
 	r.io.last_error = 0;
 	fill(&mut r, 0x5449_4e55, SIZE + 1);
-	let result = read(h, &mut r);
-	h.check("longer_by_one", record(&r, result, 0x20));
+	let result = read(harness, &mut r);
+	harness.check("longer_by_one", record(&r, result, 0x20));
 	fill(&mut r, 0x5449_4e55, SIZE + 8);
-	let result = read(h, &mut r);
-	h.check("longer", record(&r, result, 0x20));
+	let result = read(harness, &mut r);
+	harness.check("longer", record(&r, result, 0x20));
 	fill(&mut r, 0x5449_4e55, SIZE - 4);
-	let result = read(h, &mut r);
-	h.check("shorter", record(&r, result, 0x20));
+	let result = read(harness, &mut r);
+	harness.check("shorter", record(&r, result, 0x20));
 	// The block four bytes past the record's own block.
 	let at = DataIOBase::HEADER as u32 + 4;
 	set_block(&mut r, at);
 	fill(&mut r, 0x5449_4e55, SIZE);
-	let result = read(h, &mut r);
-	h.check("overlapping", record(&r, result, at as usize));
+	let result = read(harness, &mut r);
+	harness.check("overlapping", record(&r, result, at as usize));
 }
 
 // ------------------------------------------------------------ the DCL
@@ -373,7 +373,7 @@ fn test_dataio_read(h: &mut Harness) {
 /// UNIT payload (unit_write, 0x005cd050). The fixture has the exact input
 /// bytes for the recorded compression check. Only substitute those bytes
 /// after checking the native writer zeroed them in every unit.
-fn restore_fixture_unit_padding(h: &Harness, fixture: &[u8], saved: &mut [u8]) {
+fn restore_fixture_unit_padding(harness: &Harness, fixture: &[u8], saved: &mut [u8]) {
 	let mut header = b"UNIT".to_vec();
 	header.extend_from_slice(&le32(0x1d8));
 	let mut cursor = 0;
@@ -385,7 +385,7 @@ fn restore_fixture_unit_padding(h: &Harness, fixture: &[u8], saved: &mut [u8]) {
 		let pos = cursor + found;
 		let payload = pos + header.len();
 		cursor = payload + 0x1d8;
-		h.require(
+		harness.require(
 			cursor <= fixture.len()
 				&& cursor <= saved.len()
 				&& saved[pos..pos + header.len() + 4] == fixture[pos..pos + header.len() + 4],
@@ -394,12 +394,12 @@ fn restore_fixture_unit_padding(h: &Harness, fixture: &[u8], saved: &mut [u8]) {
 		for i in [
 			0x3e, 0x3f, 0x49, 0x4a, 0x4b, 0x1bd, 0x1be, 0x1bf, 0x1c9, 0x1ce, 0x1cf,
 		] {
-			h.require(saved[payload + i] == 0, "UNIT file padding is zero");
+			harness.require(saved[payload + i] == 0, "UNIT file padding is zero");
 			saved[payload + i] = fixture[payload + i];
 		}
 		units += 1;
 	}
-	h.require(
+	harness.require(
 		units == 128,
 		"All 128 UNIT records in rome_multiplayer.SAV were checked",
 	);
@@ -407,8 +407,8 @@ fn restore_fixture_unit_padding(h: &Harness, fixture: &[u8], saved: &mut [u8]) {
 
 /// Repeated lines exercise compression across several input blocks. The
 /// line numbers keep the compressed output long enough to cut mid-block.
-fn test_dcl(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_dcl(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	let source = br"Saves\RuleTest\repeated.txt";
 	let plain: String = (0..4096)
 		.map(|i| format!("Repeated line {i:04}\r\n"))
@@ -421,7 +421,7 @@ fn test_dcl(h: &mut Harness) {
 		let r = temp.compress_file(source, Some(packed_path));
 		drop(temp);
 		let out = read_file(packed_path);
-		h.check_in(
+		harness.check_in(
 			"compress_file",
 			"0x005f7540",
 			"repeated_lines",
@@ -435,7 +435,7 @@ fn test_dcl(h: &mut Harness) {
 		let to_out = temp.decompress_file(packed_path, Some(unpacked_path)) == unpacked_path;
 		drop(temp);
 		let out = read_file(unpacked_path);
-		h.check_in(
+		harness.check_in(
 			"decompress_file",
 			"0x005f76c0",
 			"repeated_lines",
@@ -449,15 +449,15 @@ fn test_dcl(h: &mut Harness) {
 	// which repeat an eleven-letter text twice before the third: implode
 	// takes the first repetition of exactly that length it finds.
 	{
-		let me = screen_player(h) as usize;
-		let p = &mut h.gs.players[me];
-		p.custom_leader_name.assign_padded(b"Rule Harbor1");
-		p.custom_leader_title.assign_padded(b"Rule Harbor2");
-		p.custom_formal_name.assign_padded(b"The Rule Harbor3");
+		let me = screen_player(harness) as usize;
+		let leader = &mut harness.gs.players[me];
+		leader.custom_leader_name.assign_padded(b"Rule Harbor1");
+		leader.custom_leader_title.assign_padded(b"Rule Harbor2");
+		leader.custom_formal_name.assign_padded(b"The Rule Harbor3");
 		let game_packed: &[u8] = br"Saves\RuleTest\rule-dcl.SAV";
 		// The network game's GUID, which a save of one keeps.
 		let guid = *b"0123456789abcdef";
-		let written = save_game(&mut h.cx(), game_packed, true, Some(&guid));
+		let written = save_game(&mut harness.cx(), game_packed, true, Some(&guid));
 		// The original file is 60370 bytes. Its checked prefix ends at
 		// 56274, even when the size of the trailing RPLE records changes.
 		const CHECKED_BYTES: usize = 60370 - 0x1000;
@@ -465,25 +465,25 @@ fn test_dcl(h: &mut Harness) {
 		// Running the original save_game (0x00591bb0) with only the eleven
 		// UNIT padding bytes cleared in each of the fixture's 128 units
 		// gives this hash over the very same prefix of its DCL output.
-		h.require(
+		harness.require(
 			actual.bytes.len() >= CHECKED_BYTES
 				&& fnv1a(&actual.bytes[..CHECKED_BYTES]) == 0x9a7a_1884,
 			"The saved file matches the original compressor on zero-padded units",
 		);
 		let comparison: &[u8] = br"Saves\RuleTest\rule-dcl-comparison.SAV";
 		let mut temp = TempFile::new();
-		h.require(
+		harness.require(
 			temp.decompress_file(game_packed, Some(comparison)) == comparison,
 			"The compressed game can be decompressed",
 		);
 		let fixture = read_file(br"Saves\RuleTest\test.SAV");
 		let mut comparison_game = read_file(comparison);
-		restore_fixture_unit_padding(h, &fixture.bytes, &mut comparison_game.bytes);
-		h.require(
+		restore_fixture_unit_padding(harness, &fixture.bytes, &mut comparison_game.bytes);
+		harness.require(
 			write_file(comparison, &comparison_game.bytes),
 			"The comparison copy was written",
 		);
-		h.require(
+		harness.require(
 			temp.compress_file(comparison, None) == 0,
 			"The comparison copy was compressed",
 		);
@@ -491,11 +491,11 @@ fn test_dcl(h: &mut Harness) {
 		let packed_game = read_file(comparison);
 		remove_file(comparison);
 		remove_file(game_packed);
-		h.require(
+		harness.require(
 			packed_game.bytes.len() >= CHECKED_BYTES,
 			"The saved game contains the checked prefix",
 		);
-		h.check_in(
+		harness.check_in(
 			"save_game",
 			"0x00591bb0",
 			"compressed_custom_names",
@@ -508,13 +508,13 @@ fn test_dcl(h: &mut Harness) {
 	// read past the cut ends the explosion.
 	{
 		let whole = read_file(packed_path);
-		h.require(
+		harness.require(
 			whole.bytes.len() > 0x1000,
 			"The compressed file is more than two of explode's reads",
 		);
 		let cut_path: &[u8] = br"Saves\RuleTest\rule-dcl-cut.bin";
 		let cut_out: &[u8] = br"Saves\RuleTest\rule-dcl-cut.txt";
-		h.require(
+		harness.require(
 			write_file(cut_path, &whole.bytes[..0xa40]),
 			"The cut file can be written",
 		);
@@ -524,7 +524,7 @@ fn test_dcl(h: &mut Harness) {
 		let temp_name = temp.name.view().to_vec();
 		let left = read_file(&temp_name);
 		drop(temp);
-		h.check_in(
+		harness.check_in(
 			"explode",
 			"0x00649400",
 			"cut_short",
@@ -545,7 +545,7 @@ fn test_dcl(h: &mut Harness) {
 		let head = &plain.as_bytes()[..0x800];
 		let crc = civ3_base::dcl::crc32(head, 0xffff_ffff);
 		let continued = civ3_base::dcl::crc32(head, crc);
-		h.check_in(
+		harness.check_in(
 			"crc32",
 			"0x006488e0",
 			"repeated_lines_block",
@@ -562,22 +562,24 @@ fn test_dcl(h: &mut Harness) {
 /// The campaign record's and the saves' file (0x0062aee0 to 0x0062b0c0):
 /// the size an open keeps, a file made over a longer one, and the handle a
 /// close gives back, which the next open takes again.
-fn test_mapped_files(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_mapped_files(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	let path: &[u8] = br"Saves\RuleTest\rule-mapped.bin";
-	h.require(write_file(path, &[b'M'; 0x123]), "The file can be written");
+	harness.require(write_file(path, &[b'M'; 0x123]), "The file can be written");
 	let mut file = MappedFile::new();
-	let first_byte = file.open(&mut h.es.search_paths, path).map(|view| view[0]);
-	h.require(first_byte.is_some(), "The file maps");
+	let first_byte = file
+		.open(&mut harness.es.search_paths, path)
+		.map(|view| view[0]);
+	harness.require(first_byte.is_some(), "The file maps");
 	let first_handle = file.handle;
 	let size = file.file_size;
 	file.close();
 	let closed_handle = file.handle;
-	let again = file.open(&mut h.es.search_paths, path).is_some();
-	h.require(again, "The file maps again");
+	let again = file.open(&mut harness.es.search_paths, path).is_some();
+	harness.require(again, "The file maps again");
 	let second_handle = file.handle;
 	file.close();
-	h.check_in(
+	harness.check_in(
 		"mapped_file_open",
 		"0x0062aee0",
 		"existing",
@@ -585,7 +587,7 @@ fn test_mapped_files(h: &mut Harness) {
 			.add("size", size)
 			.add("first_byte", first_byte.unwrap()),
 	);
-	h.check_in(
+	harness.check_in(
 		"mapped_file_close",
 		"0x0062b0c0",
 		"reopened",
@@ -595,10 +597,10 @@ fn test_mapped_files(h: &mut Harness) {
 	);
 	// Made at 0x20 bytes over the file of 0x123.
 	let made = file.create(path, 0x20).map(|view| view[0] = b'N');
-	h.require(made.is_some(), "The file is made");
+	harness.require(made.is_some(), "The file is made");
 	file.close();
 	let after = read_file(path);
-	h.check_in(
+	harness.check_in(
 		"mapped_file_create",
 		"0x0062afa0",
 		"over_longer",
@@ -647,8 +649,8 @@ fn save_header(major: i32, minor: i32, guid: &[u8]) -> Vec<u8> {
 /// Headers of older formats, which the load (0x005920e0) refuses or reads
 /// on, and the network game's check of a save's GUID (0x00592b10), which
 /// only a format with one has.
-fn test_save_headers(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_save_headers(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	let guid = *b"0123456789abcdef";
 	let path: &[u8] = br"Saves\RuleTest\rule-header.SAV";
 	// The saved game's records under the header of an older format, which
@@ -668,29 +670,31 @@ fn test_save_headers(h: &mut Harness) {
 	}
 	remove_file(br"Saves\RuleTest\rule-plain.SAV");
 	let header_bytes = <SaveHeader as civ3_base::layout::OriginalLayout>::LAYOUT.size as usize;
-	h.require(
+	harness.require(
 		plain.found && plain.bytes.starts_with(b"CIV3") && plain.bytes.len() > header_bytes,
 		"The saved game decompresses",
 	);
 	for minor in [1, 2] {
 		let mut bytes = save_header(0x18, minor, b"");
 		bytes.extend_from_slice(&plain.bytes[header_bytes..]);
-		h.require(write_file(path, &bytes), "The saved game can be written");
-		let r = load_game(&mut h.cx(), path);
-		h.gs.scenario.loaded = 0;
-		h.check_in(
+		harness.require(write_file(path, &bytes), "The saved game can be written");
+		let r = load_game(&mut harness.cx(), path);
+		harness.gs.scenario.loaded = 0;
+		harness.check_in(
 			"load_game",
 			"0x005920e0",
 			format!("minor_{minor}"),
-			Record::new().add("result", r).add("turn", h.gs.game.turn),
+			Record::new()
+				.add("result", r)
+				.add("turn", harness.gs.game.turn),
 		);
 	}
 	for minor in [6, 7] {
-		h.require(
+		harness.require(
 			write_file(path, &save_header(0x18, minor, &guid)),
 			"The header can be written",
 		);
-		h.check_in(
+		harness.check_in(
 			"save_present_with_guid",
 			"0x00592b10",
 			format!("minor_{minor}"),
@@ -703,24 +707,24 @@ fn test_save_headers(h: &mut Harness) {
 /// Two saves in a row (0x00591bb0): the play time is brought up to each,
 /// the ticks since the last one, one less where the clock has not moved
 /// past it.
-fn test_save_play_time(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_save_play_time(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	let path: &[u8] = br"Saves\RuleTest\rule-play-time.SAV";
-	let before = h.gs.game.elapsed_time_ms;
-	let first = save_game(&mut h.cx(), path, false, None);
-	let after_first = h.gs.game.elapsed_time_ms;
+	let before = harness.gs.game.elapsed_time_ms;
+	let first = save_game(&mut harness.cx(), path, false, None);
+	let after_first = harness.gs.game.elapsed_time_ms;
 	// The tick count of the last save ahead of the clock, as after a save
 	// on a machine whose clock has wrapped round since.
-	h.gs.game.elapsed_time_start_ms = 0xffff_ffff;
-	let second = save_game(&mut h.cx(), path, false, None);
-	let after_second = h.gs.game.elapsed_time_ms;
+	harness.gs.game.elapsed_time_start_ms = 0xffff_ffff;
+	let second = save_game(&mut harness.cx(), path, false, None);
+	let after_second = harness.gs.game.elapsed_time_ms;
 	// The second save adds the ticks from 0xffffffff to its own stamp,
 	// which is wherever the clock is after the cases before: what it adds
 	// beyond the stamp is what the rule decides.
-	let stamp = h.gs.game.elapsed_time_start_ms;
+	let stamp = harness.gs.game.elapsed_time_start_ms;
 	let written = read_file(path);
 	remove_file(path);
-	h.check_in(
+	harness.check_in(
 		"save_game",
 		"0x00591bb0",
 		"two_saves",
@@ -739,29 +743,29 @@ fn test_save_play_time(h: &mut Harness) {
 
 /// HighScores.cv3 written by a game's end (0x00540710) and read by the Hall
 /// of Fame (0x00540820): a leader's name with a space is kept with '_'.
-fn test_high_scores(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_high_scores(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	let path: &[u8] = b"HighScores.cv3";
 	let _kept = KeptFile::new(path);
-	h.require(
+	harness.require(
 		write_file(path, b"Abe_Lincoln 2 1200 3 1 1\r\n"),
 		"The high scores can be written",
 	);
-	let me = screen_player(h) as usize;
+	let me = screen_player(harness) as usize;
 	// A custom leader's name of the new game's screen.
-	h.gs.players[me]
+	harness.gs.players[me]
 		.custom_leader_name
 		.assign_padded(b"Gaius Julius");
-	let hall = h.ui.windows.make::<HallOfFame>(&mut h.es).id;
-	HallOfFame::construct(&mut h.ui_cx(), hall);
-	scores_write(&mut h.cx(), 3, 1);
+	let hall = harness.ui.windows.make::<HallOfFame>(&mut harness.es).id;
+	HallOfFame::construct(&mut harness.ui_cx(), hall);
+	scores_write(&mut harness.cx(), 3, 1);
 	let written = read_file(path);
-	HallOfFame::read_and_sort_scores(&mut h.ui_cx(), hall);
+	HallOfFame::read_and_sort_scores(&mut harness.ui_cx(), hall);
 	let mut names = String::new();
 	let mut n = 0;
-	let mut e = h.ui.windows.part::<HallOfFame>(hall).scores.first;
+	let mut e = harness.ui.windows.part::<HallOfFame>(hall).scores.first;
 	while let Some(at) = e {
-		let s = &h.ui.high_scores[at];
+		let s = &harness.ui.high_scores[at];
 		names.push_str(&format!("{}/{};", text(s.name.view()), s.score));
 		n += 1;
 		e = s.next;
@@ -775,13 +779,13 @@ fn test_high_scores(h: &mut Harness) {
 		.iter()
 		.position(|&b| b == b' ')
 		.map_or(written.bytes.len(), |k| line + k);
-	h.check_in(
+	harness.check_in(
 		"high_scores_write",
 		"0x00540710",
 		"spaced_leader",
 		Record::new().add("file", text(&written.bytes[line..end])),
 	);
-	h.check_in(
+	harness.check_in(
 		"high_scores_read",
 		"0x00540820",
 		"underscores",
@@ -791,27 +795,39 @@ fn test_high_scores(h: &mut Harness) {
 	// the word read past, and the numbers after it read.
 	let mut body = vec![b'A'; 300];
 	body.extend_from_slice(b" 2 1200 3 1 1\r\n");
-	h.require(write_file(path, &body), "The high scores can be written");
-	HallOfFame::read_and_sort_scores(&mut h.ui_cx(), hall);
-	let first = h.ui.windows.part::<HallOfFame>(hall).scores.first.unwrap();
-	let s = &h.ui.high_scores[first];
+	harness.require(write_file(path, &body), "The high scores can be written");
+	HallOfFame::read_and_sort_scores(&mut harness.ui_cx(), hall);
+	let first = harness
+		.ui
+		.windows
+		.part::<HallOfFame>(hall)
+		.scores
+		.first
+		.unwrap();
+	let s = &harness.ui.high_scores[first];
 	let r = Record::new()
 		.add("name_length", s.name.view().len() as i32)
 		.add("race", s.race)
 		.add("score", s.score)
 		.add("next", s.next.is_some());
-	h.check_in("high_scores_read", "0x00540820", "long_name", r);
+	harness.check_in("high_scores_read", "0x00540820", "long_name", r);
 	// Two 0x100-byte names without NULs sorted by name: each reads on into
 	// `race` by name (and stops at `won` when no field has a zero byte).
 	let mut body = vec![b'A'; 256];
 	body.extend_from_slice(b" 2 1200 3 1 1\r\n");
 	body.extend_from_slice(&[b'A'; 256]);
 	body.extend_from_slice(b" 1 1200 3 1 1\r\n");
-	h.require(write_file(path, &body), "The high scores can be written");
-	HallOfFame::read_and_sort_scores(&mut h.ui_cx(), hall);
-	HighScoreList::sort(&mut h.ui_cx(), hall, ListAt::Scores, 1, 0);
-	let sorted_first = h.ui.windows.part::<HallOfFame>(hall).scores.first.unwrap();
-	let sorted_second = h.ui.high_scores[sorted_first].next.unwrap();
+	harness.require(write_file(path, &body), "The high scores can be written");
+	HallOfFame::read_and_sort_scores(&mut harness.ui_cx(), hall);
+	HighScoreList::sort(&mut harness.ui_cx(), hall, ListAt::Scores, 1, 0);
+	let sorted_first = harness
+		.ui
+		.windows
+		.part::<HallOfFame>(hall)
+		.scores
+		.first
+		.unwrap();
+	let sorted_second = harness.ui.high_scores[sorted_first].next.unwrap();
 	let mut all_nonzero = HighScore::default();
 	all_nonzero.name.data_mut().fill(b'A');
 	all_nonzero.race = 0x4141_4141;
@@ -821,22 +837,22 @@ fn test_high_scores(h: &mut Harness) {
 	all_nonzero.won = 0x4545_4545;
 	all_nonzero.next = Some(sorted_first);
 	let (a, b) = (
-		&h.ui.high_scores[sorted_first],
-		&h.ui.high_scores[sorted_second],
+		&harness.ui.high_scores[sorted_first],
+		&harness.ui.high_scores[sorted_second],
 	);
-	let r = Record::new()
+	let record = Record::new()
 		.add("first_race", a.race)
 		.add("second_race", b.race)
 		.add("first_text_len", a.name_text().len() as i32)
 		.add("all_nonzero_len", all_nonzero.name_text().len() as i32);
-	h.check_in(
+	harness.check_in(
 		"high_score_order_name",
 		"0x00541360",
 		"unterminated_name",
-		r,
+		record,
 	);
-	HallOfFame::destruct(&mut h.ui_cx(), hall);
-	h.ui.windows.free(&mut h.es, hall);
+	HallOfFame::destruct(&mut harness.ui_cx(), hall);
+	harness.ui.windows.free(&mut harness.es, hall);
 }
 
 // ------------------------------------------------------------ file dialogs
@@ -848,8 +864,8 @@ fn answer_dialog(path: &[u8]) {
 	civ3_window::dialog::answer(real);
 }
 
-fn test_file_dialogs(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_file_dialogs(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	// As the save and load callers set them up (0x005923a9, 0x00592dba),
 	// asked for the chosen file's name (the argument 1): a new file to save
 	// to, and the loaded save to open.
@@ -864,24 +880,24 @@ fn test_file_dialogs(h: &mut Harness) {
 		} else {
 			dialog.open(true)
 		};
-		let r = Record::new()
+		let record = Record::new()
 			.add("chosen", chosen.is_some())
 			.add("result", text(chosen.as_deref().unwrap_or_default()))
 			.add("is_title", chosen.as_deref() == Some(dialog.title.view()))
 			.add("title", text(dialog.title.view()))
 			.add("file", text(dialog.file.view()));
-		h.check_in(function, address, "chosen_name", r);
+		h.check_in(function, address, "chosen_name", record);
 		dialog.destruct();
 	};
 	choose(
-		h,
+		harness,
 		"file_dialog_save",
 		"0x0062e250",
 		true,
 		br"C:\Civ3\Conquests\Saves\RuleTest\Rule Dialog.SAV",
 	);
 	choose(
-		h,
+		harness,
 		"file_dialog_open",
 		"0x0062e360",
 		false,
@@ -891,26 +907,26 @@ fn test_file_dialogs(h: &mut Harness) {
 
 /// The Save command during the player's turn (0x00592c50): the file the
 /// Windows file box gives, saved compressed, and Latest Save.
-fn test_save_dialog(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let ini = prefs_path(h);
+fn test_save_dialog(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let ini = prefs_path(harness);
 	let _kept = KeptFile::new(&ini);
 	let mut body = INI_HEAD.to_vec();
 	body.extend_from_slice(b"Prefs Format=2\r\n");
-	h.require(
+	harness.require(
 		write_file(&ini, &body),
 		"The preferences file can be written",
 	);
 	let path: &[u8] = br"C:\Civ3\Conquests\Saves\RuleTest\Rule Saved.SAV";
 	remove_file(path);
-	h.ui.set_turn_waiting(true);
+	harness.ui.set_turn_waiting(true);
 	answer_dialog(path);
-	save_game_dialog(&mut h.cx());
-	h.ui.set_turn_waiting(false);
+	save_game_dialog(&mut harness.cx());
+	harness.ui.set_turn_waiting(false);
 	let saved = read_file(path);
-	let latest = prefs::read_string(&mut h.cx(), b"Latest Save", b"none", 0);
+	let latest = prefs::read_string(&mut harness.cx(), b"Latest Save", b"none", 0);
 	remove_file(path);
-	h.check_in(
+	harness.check_in(
 		"save_game_dialog",
 		"0x00592c50",
 		"players_turn",
@@ -925,13 +941,13 @@ fn test_save_dialog(h: &mut Harness) {
 
 /// Eleven matching files force the campaign record to grow past its initial
 /// ten slots. An unrelated scenario must stay out of the record.
-fn test_campaign_record(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_campaign_record(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	let file: &[u8] = br".\CampaignRecord.hof";
 	let _kept = KeptFile::new(file);
 	civ3_game::testing::isolate_scenario_folder(b"Conquests");
-	let label = h.gs.campaign_labels[10];
-	h.gs.campaign_labels[10].assign(b"Islands");
+	let label = harness.gs.campaign_labels[10];
+	harness.gs.campaign_labels[10].assign(b"Islands");
 	let names: Vec<_> = (0..11).map(|i| format!("Islands {i:02}")).collect();
 	for name in &names {
 		assert!(write_file(
@@ -958,12 +974,12 @@ fn test_campaign_record(h: &mut Harness) {
 			)
 	};
 	remove_file(file);
-	CampaignRecord::load(&mut h.cx());
+	CampaignRecord::load(&mut harness.cx());
 	let made = read_file(file);
-	let r = entries(&h.gs.campaign_record)
+	let r = entries(&harness.gs.campaign_record)
 		.add("file_size", made.bytes.len() as u32)
 		.hex("file_hash", fnv1a(&made.bytes));
-	h.check_in(
+	harness.check_in(
 		"campaign_record_create",
 		"0x004a9050",
 		"eleven_campaign_files",
@@ -973,13 +989,13 @@ fn test_campaign_record(h: &mut Harness) {
 		remove_file(format!(r"Conquests\{name}.biq").as_bytes());
 	}
 	remove_file(br"Conquests\Unrelated.biq");
-	h.gs.campaign_labels[10] = label;
-	CampaignRecord::load(&mut h.cx());
-	let r = entries(&h.gs.campaign_record);
-	h.check_in("campaign_record_reload", "0x004a9560", "from_its_file", r);
+	harness.gs.campaign_labels[10] = label;
+	CampaignRecord::load(&mut harness.cx());
+	let r = entries(&harness.gs.campaign_record);
+	harness.check_in("campaign_record_reload", "0x004a9560", "from_its_file", r);
 	// An entry whose text fields hold no NULs: each read runs across the
 	// named members after it and stops at the entry's end.
-	let e = &mut h.gs.campaign_record.entries.first[0];
+	let e = &mut harness.gs.campaign_record.entries.first[0];
 	e.name.data_mut().fill(b'N');
 	e.civilization_name.data_mut().fill(b'C');
 	e.difficulty_name.data_mut().fill(b'D');
@@ -997,18 +1013,19 @@ fn test_campaign_record(h: &mut Harness) {
 	let diff_to_end = e.difficulty_name_text().len() as i32;
 	// Round-trip through the record file and run CampaignRecord::add_better_record
 	// against it.
-	let saved_name = h.gs.campaign_record.entry(1).name.view().to_vec();
+	let saved_name = harness.gs.campaign_record.entry(1).name.view().to_vec();
 	{
 		// A frame's zero-filled mapped file, which no constructor set up.
 		let mut mapped = MappedFile::default();
-		let bytes = h.gs.campaign_record.total_data_size();
+		let bytes = harness.gs.campaign_record.total_data_size();
 		if let Some(view) = mapped.create(file, bytes) {
-			h.gs.campaign_record.write_data(view);
+			harness.gs.campaign_record.write_data(view);
 		}
 		mapped.close();
 	}
-	let added = CampaignRecord::add_better_record(&mut h.cx(), 1, &saved_name, 1, 500, 1, 0, 1);
-	h.check_in(
+	let added =
+		CampaignRecord::add_better_record(&mut harness.cx(), 1, &saved_name, 1, 500, 1, 0, 1);
+	harness.check_in(
 		"campaign_record_add",
 		"0x004a97a0",
 		"unterminated_entry",
@@ -1026,64 +1043,67 @@ fn test_campaign_record(h: &mut Harness) {
 /// A saved game's scenario looked for where its file was moved (0x00597fe0,
 /// from the "BIC " record's read): Scenarios\ has a file of its name, but
 /// another one (the Adler-32 of the missing file is 1).
-fn test_find_folder(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let s = &h.gs.scenario;
+fn test_find_folder(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let scenario = &harness.gs.scenario;
 	let (path, file, changed) = (
-		s.path.view().to_vec(),
-		s.file.view().to_vec(),
-		s.path_changed,
+		scenario.path.view().to_vec(),
+		scenario.file.view().to_vec(),
+		scenario.path_changed,
 	);
 	civ3_game::testing::isolate_scenario_folder(b"Scenarios");
 	let other = br"Scenarios\Rule Copy.biq";
 	assert!(write_file(other, b"BICQ"));
-	Scenario::find_scenario_folder(&mut h.cx(), br"C:\Civ3\Conquests\Moved\Rule Copy.biq");
+	Scenario::find_scenario_folder(&mut harness.cx(), br"C:\Civ3\Conquests\Moved\Rule Copy.biq");
 	remove_file(other);
-	let s = &h.gs.scenario;
-	let r = Record::new()
-		.add("path", text(s.path.view()))
-		.add("file", text(s.file.view()))
-		.add("changed", s.path_changed);
-	h.check_in(
+	let scenario = &harness.gs.scenario;
+	let record = Record::new()
+		.add("path", text(scenario.path.view()))
+		.add("file", text(scenario.file.view()))
+		.add("changed", scenario.path_changed);
+	harness.check_in(
 		"scenario_find_folder",
 		"0x00597fe0",
 		"other_file_of_its_name",
-		r,
+		record,
 	);
-	let s = &mut h.gs.scenario;
-	s.path.assign_padded(&path);
-	s.file.assign_padded(&file);
-	s.path_changed = changed;
+	let scenario = &mut harness.gs.scenario;
+	scenario.path.assign_padded(&path);
+	scenario.file.assign_padded(&file);
+	scenario.path_changed = changed;
 }
 
 /// A file looked for in a scenario's folder too long for the resolver's
 /// `found` with the file's name (0x00598580): nothing found there, as
 /// Windows finds no path that long, the scenario's fields after `found`
 /// left as they were, and the file found in the game's folder.
-fn test_resolve_long_folder(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let path = h.gs.scenario.path.view().to_vec();
+fn test_resolve_long_folder(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let path = harness.gs.scenario.path.view().to_vec();
 	let mut folder = br"C:\Civ3\Conquests\Scenarios\".to_vec();
 	folder.extend_from_slice(&[b'x'; 220]);
 	folder.push(b'\\');
-	h.gs.scenario.path.assign_padded(&folder);
-	let sections = h.gs.scenario.sections_loaded;
-	let (citizen, buildings) = (h.gs.scenario.default_citizen, h.gs.scenario.building_count);
+	harness.gs.scenario.path.assign_padded(&folder);
+	let sections = harness.gs.scenario.sections_loaded;
+	let (citizen, buildings) = (
+		harness.gs.scenario.default_citizen,
+		harness.gs.scenario.building_count,
+	);
 	let fallback = br"C:\Civ3\Rule fallback asset.bin";
 	assert!(write_file(fallback, b"base"));
-	let found = Scenario::resolve(&mut h.cx(), b"Rule fallback asset.bin", false).to_vec();
+	let found = Scenario::resolve(&mut harness.cx(), b"Rule fallback asset.bin", false).to_vec();
 	let contents = read_file(&found);
 	remove_file(fallback);
-	let s = &h.gs.scenario;
-	let r = Record::new()
+	let scenario = &harness.gs.scenario;
+	let record = Record::new()
 		.add("found", contents.bytes == b"base")
-		.add("sections_kept", s.sections_loaded == sections)
+		.add("sections_kept", scenario.sections_loaded == sections)
 		.add(
 			"counts_kept",
-			s.default_citizen == citizen && s.building_count == buildings,
+			scenario.default_citizen == citizen && scenario.building_count == buildings,
 		);
-	h.check_in("scenario_resolve", "0x00598580", "folder_too_long", r);
-	h.gs.scenario.path.assign_padded(&path);
+	harness.check_in("scenario_resolve", "0x00598580", "folder_too_long", record);
+	harness.gs.scenario.path.assign_padded(&path);
 }
 
 /// The game's exit removes the scenario's two temporary files (0x0059a240).
@@ -1140,9 +1160,9 @@ fn test_version_read(h: &mut Harness) {
 			bytes.extend_from_slice(&le32(v));
 		}
 		h.require(write_file(path, &bytes), "The record can be written");
-		let f = fopen(path, b"rb");
-		h.require(f.is_some(), "The record can be read");
-		let mut f = f.unwrap();
+		let file = fopen(path, b"rb");
+		h.require(file.is_some(), "The record can be read");
+		let mut f = file.unwrap();
 		let mut v = BiqVersion::default();
 		v.reset();
 		v.read(&mut f);
@@ -1193,21 +1213,21 @@ fn world_fields(w: &mut WorldCharacteristics) -> [&mut i32; 13] {
 
 impl KeptScenario {
 	fn new(h: &mut Harness) -> Self {
-		let s = &mut h.gs.scenario;
+		let scenario = &mut h.gs.scenario;
 		KeptScenario {
-			version: s.version.clone(),
-			old_format: s.old_format,
-			biq_size: s.biq_size,
-			load_path: s.load_path.view().to_vec(),
-			sections: s.sections_loaded,
-			world: world_fields(&mut s.map.world).map(|f| *f),
+			version: scenario.version.clone(),
+			old_format: scenario.old_format,
+			biq_size: scenario.biq_size,
+			load_path: scenario.load_path.view().to_vec(),
+			sections: scenario.sections_loaded,
+			world: world_fields(&mut scenario.map.world).map(|f| *f),
 		}
 	}
 
 	/// Where the recorded case's scope ended.
 	fn restore(self, h: &mut Harness) {
-		let s = &mut h.gs.scenario;
-		let v = &mut s.version;
+		let scenario = &mut h.gs.scenario;
+		let v = &mut scenario.version;
 		v.unread = self.version.unread;
 		v.unused_word = self.version.unused_word;
 		v.reserved = self.version.reserved;
@@ -1215,11 +1235,14 @@ impl KeptScenario {
 		v.minor = self.version.minor;
 		v.title.assign_padded(self.version.title.view());
 		v.description.assign_padded(self.version.description.view());
-		s.old_format = self.old_format;
-		s.biq_size = self.biq_size;
-		s.load_path.assign_padded(&self.load_path);
-		s.sections_loaded = self.sections;
-		for (field, value) in world_fields(&mut s.map.world).into_iter().zip(self.world) {
+		scenario.old_format = self.old_format;
+		scenario.biq_size = self.biq_size;
+		scenario.load_path.assign_padded(&self.load_path);
+		scenario.sections_loaded = self.sections;
+		for (field, value) in world_fields(&mut scenario.map.world)
+			.into_iter()
+			.zip(self.world)
+		{
 			*field = value;
 		}
 	}
@@ -1229,9 +1252,9 @@ impl KeptScenario {
 /// (12), a CULT section of a file before 4.00 skipped with the 8 bytes those
 /// files have more, and a WCHR record of a file that ends before the
 /// world's size, which keeps the reset's.
-fn test_load_file(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let kept = KeptScenario::new(h);
+fn test_load_file(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let kept = KeptScenario::new(harness);
 	let path: &[u8] = br"Saves\RuleTest\rule-load.biq";
 	let load = |h: &mut Harness, sections: &[Vec<u8>], word0: u32, word1: u32| {
 		let mut bytes = b"BICQ".to_vec();
@@ -1242,13 +1265,13 @@ fn test_load_file(h: &mut Harness) {
 		Scenario::load(&mut h.cx(), path, &[word0, word1, 0, 0, 0])
 	};
 	for major in [12u32, 13] {
-		let r = load(h, &[version_section(major, 8, b"Rule Version")], 0, 0);
-		let v = &h.gs.scenario.version;
+		let r = load(harness, &[version_section(major, 8, b"Rule Version")], 0, 0);
+		let v = &harness.gs.scenario.version;
 		let rec = Record::new()
 			.add("result", r)
 			.add("major", v.major)
 			.add("title", text(v.title.view()));
-		h.check_in(
+		harness.check_in(
 			"scenario_load_file",
 			"0x00594290",
 			format!("major_{major}"),
@@ -1267,13 +1290,13 @@ fn test_load_file(h: &mut Harness) {
 			cult,
 			version_section(3, 0, b"Second"),
 		];
-		let r = load(h, &sections, 0, 0);
-		let v = &h.gs.scenario.version;
+		let r = load(harness, &sections, 0, 0);
+		let v = &harness.gs.scenario.version;
 		let rec = Record::new()
 			.add("result", r)
 			.add("major", v.major)
 			.add("title", text(v.title.view()));
-		h.check_in(
+		harness.check_in(
 			"scenario_load_file",
 			"0x00594290",
 			"old_culture_skipped",
@@ -1288,14 +1311,19 @@ fn test_load_file(h: &mut Harness) {
 		for k in 0..12u32 {
 			wchr.extend_from_slice(&le32(k % 3));
 		}
-		let r = load(h, &[version_section(12, 8, b"World"), wchr], 0, 0xffff_ffff);
-		let w = &h.gs.scenario.map.world;
+		let r = load(
+			harness,
+			&[version_section(12, 8, b"World"), wchr],
+			0,
+			0xffff_ffff,
+		);
+		let w = &harness.gs.scenario.map.world;
 		let rec = Record::new()
 			.add("result", r)
 			.add("aridity", w.aridity)
 			.add("final_age", w.final_age)
 			.add("world_size", w.world_size);
-		h.check_in(
+		harness.check_in(
 			"scenario_read_world_characteristics",
 			"0x00596ef0",
 			"without_size",
@@ -1303,23 +1331,23 @@ fn test_load_file(h: &mut Harness) {
 		);
 	}
 	remove_file(path);
-	kept.restore(h);
+	kept.restore(harness);
 }
 
 // ------------------------------------------------------------ the scenario lists
 
 fn list_names(h: &Harness, list: &NameList) -> String {
-	let mut s = String::new();
+	let mut output = String::new();
 	let mut cursor = list.list.first;
 	for _ in 0..list.list.count {
 		let node = &h.es.name_nodes[cursor.unwrap()];
 		let item = &h.es.name_items[node.item.unwrap()];
 		let name = text(item.name.as_deref().unwrap());
 		let tag = item.tag.to_le_bytes();
-		s.push_str(&format!("{name}#{}/{};", node.id, text(tag.trim_ascii())));
+		output.push_str(&format!("{name}#{}/{};", node.id, text(tag.trim_ascii())));
 		cursor = node.next;
 	}
-	s
+	output
 }
 
 /// A frame's scenario screen (the recorded case's ScratchObject), made and
@@ -1338,21 +1366,21 @@ fn end_scenario_screen(h: &mut Harness, id: WindowId) {
 }
 
 fn screen_list(h: &Harness, id: WindowId) -> Record {
-	let s = h.ui.windows.part::<ScenarioScreen>(id);
-	let base = h.ui.windows.part::<ListBoxBase>(s.list.id);
+	let screen = h.ui.windows.part::<ScenarioScreen>(id);
+	let base = h.ui.windows.part::<ListBoxBase>(screen.list.id);
 	Record::new()
 		.add("rows", base.rows.list.count)
 		.add("selected", base.selected)
-		.add("has_file", !s.path.view().is_empty())
-		.add("previewed", s.previewed)
+		.add("has_file", !screen.path.view().is_empty())
+		.add("previewed", screen.previewed)
 }
 
 /// The latest scenario is in a different folder from the first BIQ. Its
 /// sorted row differs from its id, and the saved path differs in case.
-fn test_scenario_lists(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_scenario_lists(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	civ3_game::testing::isolate_scenario_folders();
-	let ini = prefs_path(h);
+	let ini = prefs_path(harness);
 	let _kept = KeptFile::new(&ini);
 	let mut body = INI_HEAD.to_vec();
 	body.extend_from_slice(
@@ -1360,7 +1388,7 @@ fn test_scenario_lists(h: &mut Harness) {
 	);
 	assert!(write_file(&ini, &body));
 	let latest = br"C:\Civ3\civ3PTW\Scenarios\Zulu.biq";
-	civ3_game::testing::write_scenario_map(&mut h.gs, latest, b"Latest map");
+	civ3_game::testing::write_scenario_map(&mut harness.gs, latest, b"Latest map");
 	let files: &[&[u8]] = &[
 		br"Scenarios\Local.biq",
 		br"C:\Civ3\Scenarios\alpha.biq",
@@ -1372,19 +1400,22 @@ fn test_scenario_lists(h: &mut Harness) {
 		assert!(write_file(file, b"BICQ"));
 	}
 	civ3_io::file::make_directory(br"Scenarios\Rule Folder.biq").unwrap();
-	let (sw, sh) = (h.gs.scenario.screen_width, h.gs.scenario.screen_height);
+	let (sw, sh) = (
+		harness.gs.scenario.screen_width,
+		harness.gs.scenario.screen_height,
+	);
 	{
-		let screen = scenario_screen(h, 1);
-		ScenarioScreen::load_text(&mut h.ui_cx(), screen);
-		ScenarioScreen::load_art(&mut h.ui_cx());
-		ScenarioScreen::load_scenarios(&mut h.ui_cx(), screen);
+		let screen = scenario_screen(harness, 1);
+		ScenarioScreen::load_text(&mut harness.ui_cx(), screen);
+		ScenarioScreen::load_art(&mut harness.ui_cx());
+		ScenarioScreen::load_scenarios(&mut harness.ui_cx(), screen);
 		let lists = Record::new()
-			.add("biq", list_names(h, &h.ui.scenario_list_biq))
-			.add("bix", list_names(h, &h.ui.scenario_list_bix))
-			.add("bic", list_names(h, &h.ui.scenario_list_bic));
-		h.check_in("scenario_lists_fill", "0x0059dd50", "players_files", lists);
+			.add("biq", list_names(harness, &harness.ui.scenario_list_biq))
+			.add("bix", list_names(harness, &harness.ui.scenario_list_bix))
+			.add("bic", list_names(harness, &harness.ui.scenario_list_bic));
+		harness.check_in("scenario_lists_fill", "0x0059dd50", "players_files", lists);
 		GraphicWindow::init(
-			&mut h.ui_cx(),
+			&mut harness.ui_cx(),
 			screen,
 			0,
 			0,
@@ -1396,26 +1427,27 @@ fn test_scenario_lists(h: &mut Harness) {
 			None,
 			None,
 		);
-		ScenarioScreen::init_buttons(&mut h.ui_cx(), screen);
-		ScenarioScreen::init_list(&mut h.ui_cx(), screen);
-		let r = screen_list(h, screen).add("title", text(h.gs.scenario.version.title.view()));
-		h.check_in(
+		ScenarioScreen::init_buttons(&mut harness.ui_cx(), screen);
+		ScenarioScreen::init_list(&mut harness.ui_cx(), screen);
+		let r = screen_list(harness, screen)
+			.add("title", text(harness.gs.scenario.version.title.view()));
+		harness.check_in(
 			"scenario_screen_list",
 			"0x0059d220",
 			"latest_in_other_case",
 			r,
 		);
-		ScenarioScreen::close(&mut h.ui_cx(), screen);
-		end_scenario_screen(h, screen);
+		ScenarioScreen::close(&mut harness.ui_cx(), screen);
+		end_scenario_screen(harness, screen);
 	}
 	// The screen shown with the lists the destructor emptied, as a folder
 	// without scenario files leaves them: no row to select.
 	{
-		let screen = scenario_screen(h, 0);
-		ScenarioScreen::load_text(&mut h.ui_cx(), screen);
-		ScenarioScreen::load_art(&mut h.ui_cx());
+		let screen = scenario_screen(harness, 0);
+		ScenarioScreen::load_text(&mut harness.ui_cx(), screen);
+		ScenarioScreen::load_art(&mut harness.ui_cx());
 		GraphicWindow::init(
-			&mut h.ui_cx(),
+			&mut harness.ui_cx(),
 			screen,
 			0,
 			0,
@@ -1427,12 +1459,12 @@ fn test_scenario_lists(h: &mut Harness) {
 			None,
 			None,
 		);
-		ScenarioScreen::init_buttons(&mut h.ui_cx(), screen);
-		ScenarioScreen::init_list(&mut h.ui_cx(), screen);
-		let r = screen_list(h, screen);
-		h.check_in("scenario_screen_list", "0x0059d220", "no_files", r);
-		ScenarioScreen::close(&mut h.ui_cx(), screen);
-		end_scenario_screen(h, screen);
+		ScenarioScreen::init_buttons(&mut harness.ui_cx(), screen);
+		ScenarioScreen::init_list(&mut harness.ui_cx(), screen);
+		let r = screen_list(harness, screen);
+		harness.check_in("scenario_screen_list", "0x0059d220", "no_files", r);
+		ScenarioScreen::close(&mut harness.ui_cx(), screen);
+		end_scenario_screen(harness, screen);
 	}
 	remove_file(latest);
 	for file in files {
@@ -1444,9 +1476,9 @@ fn test_scenario_lists(h: &mut Harness) {
 /// for a campaign's file in Conquests!' folder: the list it makes at its
 /// first call keeps what it listed after a find, so a file added since is
 /// listed after the kept ones; a find without a file empties it.
-fn test_conquests_find(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
-	let screen = scenario_screen(h, 0);
+fn test_conquests_find(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
+	let screen = scenario_screen(harness, 0);
 	let find = |h: &mut Harness, case_name: &str, name: &[u8]| {
 		let found = ScenarioScreen::find_scenario_by_substring(&mut h.ui_cx(), screen, name);
 		let path = h.ui.windows.part::<ScenarioScreen>(screen).path.view();
@@ -1465,15 +1497,15 @@ fn test_conquests_find(h: &mut Harness) {
 	let first = br"Conquests\B Rule Islands.biq";
 	let added = br"Conquests\A Rule Islands.biq";
 	assert!(write_file(first, b"original"));
-	find(h, "first", b"Rule Islands");
+	find(harness, "first", b"Rule Islands");
 	assert!(write_file(added, b"added"));
-	find(h, "after_added_file", b"Rule Islands");
-	find(h, "none", b"Rule Campaign Missing");
-	find(h, "none_again", b"Rule Campaign Missing");
-	find(h, "after_none", b"Rule Islands");
+	find(harness, "after_added_file", b"Rule Islands");
+	find(harness, "none", b"Rule Campaign Missing");
+	find(harness, "none_again", b"Rule Campaign Missing");
+	find(harness, "after_none", b"Rule Islands");
 	remove_file(added);
 	remove_file(first);
-	end_scenario_screen(h, screen);
+	end_scenario_screen(harness, screen);
 }
 
 /// The rules written by save_to_file_stream's write of the scenario (0x00597070
@@ -1507,8 +1539,8 @@ fn test_write_rules(h: &mut Harness) {
 /// far as their NUL into its frame (0x0059ad0d on), and a description that
 /// fills VER#'s 640 bytes runs on with the title into the temporary file's
 /// name, so the empty file of the failed explosion stays.
-fn test_load_sequence(h: &mut Harness) {
-	h.load_save("saves/rome_multiplayer.SAV");
+fn test_load_sequence(harness: &mut Harness) {
+	harness.load_save("saves/rome_multiplayer.SAV");
 	let path: &[u8] = br"Saves\RuleTest\Rule Long.biq";
 	let mut bytes = b"BICQVER#".to_vec();
 	bytes.extend_from_slice(&le32(1));
@@ -1519,7 +1551,7 @@ fn test_load_sequence(h: &mut Harness) {
 	let mut title = b"Rule Long".to_vec();
 	title.resize(64, 0);
 	bytes.extend_from_slice(&title);
-	h.require(write_file(path, &bytes), "The scenario can be written");
+	harness.require(write_file(path, &bytes), "The scenario can be written");
 	let temps: [&[u8]; 5] = [
 		b"save0.tmp",
 		b"save1.tmp",
@@ -1530,7 +1562,7 @@ fn test_load_sequence(h: &mut Harness) {
 	for temp in temps {
 		remove_file(temp);
 	}
-	let r = Scenario::load_scenario(&mut h.cx(), path, &[u32::MAX; 5]);
+	let r = Scenario::load_scenario(&mut harness.cx(), path, &[u32::MAX; 5]);
 	let left: String = temps
 		.iter()
 		.filter(|temp| exists(temp))
@@ -1543,8 +1575,8 @@ fn test_load_sequence(h: &mut Harness) {
 	let rec = Record::new()
 		.add("result", r)
 		.add("temp_left", left)
-		.add("terrains", h.gs.scenario.terrain_count);
-	h.check_in(
+		.add("terrains", harness.gs.scenario.terrain_count);
+	harness.check_in(
 		"scenario_load_sequence",
 		"0x0059ab50",
 		"description_fills_record",
@@ -1581,24 +1613,24 @@ fn test_surface_init(h: &mut Harness) {
 /// Persia's diplomat sent to establish an embassy with a civilization of
 /// the player's choice (0x00524500): the popup lists the civilizations
 /// without one, and the player takes the first.
-fn test_start_embassy(h: &mut Harness) {
-	h.load_save("saves/xerxes_espionage.SAV");
-	let me = screen_player(h);
-	h.set_game_rng(0x2468_ace0);
-	h.set_crt_rng(0x2468_ace0);
-	h.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
-	let started = Espionage::start_mission_establish_embassy(&mut h.cx(), me, 0, me);
-	let embassies: String = h.gs.players[me as usize].contact[1..]
+fn test_start_embassy(harness: &mut Harness) {
+	harness.load_save("saves/xerxes_espionage.SAV");
+	let me = screen_player(harness);
+	harness.set_game_rng(0x2468_ace0);
+	harness.set_crt_rng(0x2468_ace0);
+	harness.queue_input("key RETURN; wait idle; key RETURN; wait idle; key RETURN");
+	let started = Espionage::start_mission_establish_embassy(&mut harness.cx(), me, 0, me);
+	let embassies: String = harness.gs.players[me as usize].contact[1..]
 		.iter()
 		.map(|contact| format!("{contact},"))
 		.collect();
-	let r = Record::new()
+	let record = Record::new()
 		.add("me", me)
 		.add("started", started)
 		.add("contact", embassies)
-		.hex("rng", h.game_rng())
-		.hex("crt_rng", h.crt_rng());
-	h.check("first_choice", r);
+		.hex("rng", harness.game_rng())
+		.hex("crt_rng", harness.crt_rng());
+	harness.check("first_choice", record);
 }
 
 pub const TESTS: &[TestEntry] = &[

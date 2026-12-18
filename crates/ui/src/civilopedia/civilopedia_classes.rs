@@ -13,17 +13,17 @@ impl Civilopedia {
 		crate::game::folded_methods::form_poll_network(cx)
 	}
 	/// `uint32_t on_button_clicked(int32_t)`, slot 0xd4.
-	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, a0: i32) -> u32 {
-		Civilopedia::button(cx, id, a0);
+	pub fn on_button_clicked(cx: &mut UiCx<'_>, id: WindowId, button: i32) -> u32 {
+		Civilopedia::button(cx, id, button);
 		0
 	}
 	/// `uint32_t on_left_click(int32_t, int32_t)`, slot 0x74.
-	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		Civilopedia::click(cx, id, a0, a1);
+	pub fn on_left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
+		Civilopedia::click(cx, id, x, y);
 		0
 	}
 	/// `uint32_t on_scrolled(int32_t, int32_t)`, slot 0xe4.
-	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, a0: i32, a1: i32) -> u32 {
-		crate::advisors::advisor_foreign::window_scroll_tracked(cx, id, a0 as u32, a1 as u32)
+	pub fn on_scrolled(cx: &mut UiCx<'_>, id: WindowId, bar: i32, position: i32) -> u32 {
+		crate::advisors::advisor_foreign::window_scroll_tracked(cx, id, bar as u32, position as u32)
 	}
 }

@@ -29,18 +29,18 @@ fn places(f: &TargetFinder) -> i32 {
 	(side as u32 * side as u32) as i32
 }
 
-fn at_war(gs: &GameState, p: i32, other: i32) -> bool {
-	gs.players[p as usize].is_at_war_with(other as u32)
+fn at_war(gs: &GameState, player: i32, other: i32) -> bool {
+	gs.players[player as usize].is_at_war_with(other as u32)
 }
 
-fn allied(gs: &GameState, p: i32, other: i32) -> bool {
-	gs.players[p as usize].treaties[other as usize] & Leader::TREATY_LOCKED_ALLIANCE != 0
+fn allied(gs: &GameState, player: i32, other: i32) -> bool {
+	gs.players[player as usize].treaties[other as usize] & Leader::TREATY_LOCKED_ALLIANCE != 0
 }
 
-fn explored(gs: &GameState, t: TileRef) -> bool {
+fn explored(gs: &GameState, tile: TileRef) -> bool {
 	let f = &gs.target_finder;
 	let id = gs.players[f.player as usize].id;
-	gs.tiles[t].explored & 1u32 << (id as u32 & 31) != 0
+	gs.tiles[tile].explored & 1u32 << (id as u32 & 31) != 0
 }
 
 /// Whether the owner of a unit or a city there counts by the relations: none
@@ -212,7 +212,7 @@ impl TargetFinder {
 		let mut first_next = 0;
 		let (fx, fy) = (gs.target_finder.x, gs.target_finder.y);
 		gs.tiles[map::tile_at(gs, fx, fy)].is_water();
-		let Some(u) = find_unit(&gs.unit_list, gs.target_finder.unit) else {
+		let Some(unit) = find_unit(&gs.unit_list, gs.target_finder.unit) else {
 			return -1;
 		};
 		let mut best = -1;
@@ -231,8 +231,8 @@ impl TargetFinder {
 				continue;
 			}
 			if gs.target_finder.kinds & TargetFinder::NOT_ALLIED != 0 {
-				let sea = Unit::has_ability(gs, u, UnitPrototype::LETHAL_SEA as i32);
-				let land = Unit::has_ability(gs, u, UnitPrototype::LETHAL_LAND as i32);
+				let sea = Unit::has_ability(gs, unit, UnitPrototype::LETHAL_SEA as i32);
+				let land = Unit::has_ability(gs, unit, UnitPrototype::LETHAL_LAND as i32);
 				let mut hit = false;
 				let mut id = first_unit_at(gs, x, y, &mut first_next);
 				while id != -1 {
@@ -255,10 +255,10 @@ impl TargetFinder {
 			let t = map::tile_at(gs, x, y);
 			let mut id = Stack { next: &mut next }.first(gs, t);
 			while id != -1 {
-				if let Some(v) = find_unit(&gs.unit_list, id)
-					&& v != u
+				if let Some(other_unit) = find_unit(&gs.unit_list, id)
+					&& other_unit != unit
 				{
-					best = TargetFinder::unit_counts(gs, u, v, best);
+					best = TargetFinder::unit_counts(gs, unit, other_unit, best);
 				}
 				id = Stack { next: &mut next }.after(gs);
 			}
@@ -312,52 +312,57 @@ impl TargetFinder {
 		})
 	}
 
-	/// What a unit `v` of a searched tile makes of the units' answer so far,
-	/// `best`, for the searching unit `u`.
-	fn unit_counts(gs: &mut GameState, u: UnitRef, v: UnitRef, best: i32) -> i32 {
+	/// What a unit `other_unit` of a searched tile makes of the units' answer so far,
+	/// `best`, for the searching unit `unit`.
+	fn unit_counts(gs: &mut GameState, unit: UnitRef, other_unit: UnitRef, best: i32) -> i32 {
 		let kinds = gs.target_finder.kinds;
 		if kinds & TargetFinder::ARMED != 0 {
-			let armed = Unit::attack_strength(gs, v) > 0
-				|| Unit::defence_strength(gs, v) > 0
-				|| scenario::unit_type(gs, gs.units[v].r#type).bombard_strength > 0
-				|| Unit::has_ability(gs, v, UnitPrototype::NUCLEAR as i32);
+			let armed = Unit::attack_strength(gs, other_unit) > 0
+				|| Unit::defence_strength(gs, other_unit) > 0
+				|| scenario::unit_type(gs, gs.units[other_unit].r#type).bombard_strength > 0
+				|| Unit::has_ability(gs, other_unit, UnitPrototype::NUCLEAR as i32);
 			// The original also asks the cruise missile's ability of a unit
 			// with a bombard strength, which decides nothing.
 			if !armed {
 				return best;
 			}
 		}
-		if kinds & TargetFinder::CARRIERS != 0 && !Unit::can_carry(gs, v, u) {
+		if kinds & TargetFinder::CARRIERS != 0 && !Unit::can_carry(gs, other_unit, unit) {
 			return best;
 		}
-		let owner = gs.units[v].owner;
+		let owner = gs.units[other_unit].owner;
 		if !counts(gs, owner) || left_out_as_ally(gs, owner) {
 			return best;
 		}
 		if gs.target_finder.kinds & TargetFinder::WITH_ABILITY != 0
-			&& !Unit::has_ability(gs, v, gs.target_finder.ability)
+			&& !Unit::has_ability(gs, other_unit, gs.target_finder.ability)
 		{
 			return best;
 		}
 		let p = gs.target_finder.player;
-		let (vx, vy) = (gs.units[v].x, gs.units[v].y);
+		let (vx, vy) = (gs.units[other_unit].x, gs.units[other_unit].y);
 		if !Game::has_debug_bit(gs, SEES_ALL)
 			&& !Leader::sees_tile(gs, p, vx, vy)
-			&& !Unit::owner_on_military_map_of(gs, v, p)
+			&& !Unit::owner_on_military_map_of(gs, other_unit, p)
 		{
 			return best;
 		}
-		if !Unit::is_visible_to(gs, v, gs.target_finder.player, 1) {
+		if !Unit::is_visible_to(gs, other_unit, gs.target_finder.player, 1) {
 			return best;
 		}
 		let searcher = gs.target_finder.player;
-		let hidden = Unit::has_ability(gs, v, UnitPrototype::HIDDEN_NATIONALITY as i32)
+		let hidden = Unit::has_ability(gs, other_unit, UnitPrototype::HIDDEN_NATIONALITY as i32)
 			&& searcher != -1
 			&& searcher != 0
-			&& searcher != gs.units[v].owner;
-		if best > (if hidden { 0 } else { gs.units[v].owner }) {
+			&& searcher != gs.units[other_unit].owner;
+		if best
+			> (if hidden {
+				0
+			} else {
+				gs.units[other_unit].owner
+			}) {
 			return best;
 		}
-		Unit::owner_seen_by(gs, v, gs.target_finder.player)
+		Unit::owner_seen_by(gs, other_unit, gs.target_finder.player)
 	}
 }

@@ -20,30 +20,32 @@ const PCX_MAGIC8: &[u8] = b"monkey sweats on a tuesday";
 /// The header's checks, which both decoders make alike: a file of 8-bit
 /// RLE PCX, and of version 4 or later (which has the palette) if a palette
 /// is asked for.
-fn readable(h: &PcxHeader, palette: bool) -> bool {
-	h.manufacturer == PcxHeader::ZSOFT
-		&& h.encoding == PcxHeader::RLE
-		&& (h.version >= PcxHeader::PALETTE_VERSION || !palette)
+fn readable(header: &PcxHeader, palette: bool) -> bool {
+	header.manufacturer == PcxHeader::ZSOFT
+		&& header.encoding == PcxHeader::RLE
+		&& (header.version >= PcxHeader::PALETTE_VERSION || !palette)
 }
 
 /// 256 colours: planes << bits, so that bits is not 0 in the line's
 /// division.
-fn of_256_colours(h: &PcxHeader) -> bool {
-	u32::from(h.planes) * (1u32 << (u32::from(h.bits_per_pixel) & 31)) == 0x100
+fn of_256_colours(header: &PcxHeader) -> bool {
+	u32::from(header.planes) * (1u32 << (u32::from(header.bits_per_pixel) & 31)) == 0x100
 }
 
 /// The image's size, and the bytes of its line: the planes times the bytes
 /// a plane's line has, times the pixels a byte holds.
-fn width_of(h: &PcxHeader) -> u32 {
-	u32::from(h.xmax) - u32::from(h.xmin) + 1
+fn width_of(header: &PcxHeader) -> u32 {
+	u32::from(header.xmax) - u32::from(header.xmin) + 1
 }
 
-fn height_of(h: &PcxHeader) -> u32 {
-	u32::from(h.ymax) - u32::from(h.ymin) + 1
+fn height_of(header: &PcxHeader) -> u32 {
+	u32::from(header.ymax) - u32::from(header.ymin) + 1
 }
 
-fn line_of(h: &PcxHeader) -> u32 {
-	u32::from(h.planes) * u32::from(h.bytes_per_line) * (8 / u32::from(h.bits_per_pixel))
+fn line_of(header: &PcxHeader) -> u32 {
+	u32::from(header.planes)
+		* u32::from(header.bytes_per_line)
+		* (8 / u32::from(header.bits_per_pixel))
 }
 
 /// Where the file's data starts: past the prefix and its NUL if it starts
@@ -370,49 +372,49 @@ enum Axis {
 }
 
 impl Axis {
-	fn lo(self, r: &Clip) -> i32 {
+	fn lo(self, clip: &Clip) -> i32 {
 		match self {
-			Axis::Horizontal => r.top,
-			Axis::Vertical => r.left,
+			Axis::Horizontal => clip.top,
+			Axis::Vertical => clip.left,
 		}
 	}
-	fn hi(self, r: &Clip) -> i32 {
+	fn hi(self, clip: &Clip) -> i32 {
 		match self {
-			Axis::Horizontal => r.bottom,
-			Axis::Vertical => r.right,
+			Axis::Horizontal => clip.bottom,
+			Axis::Vertical => clip.right,
 		}
 	}
-	fn from(self, r: &Clip) -> i32 {
+	fn from(self, clip: &Clip) -> i32 {
 		match self {
-			Axis::Horizontal => r.left,
-			Axis::Vertical => r.top,
+			Axis::Horizontal => clip.left,
+			Axis::Vertical => clip.top,
 		}
 	}
-	fn to(self, r: &Clip) -> i32 {
+	fn to(self, clip: &Clip) -> i32 {
 		match self {
-			Axis::Horizontal => r.right,
-			Axis::Vertical => r.bottom,
+			Axis::Horizontal => clip.right,
+			Axis::Vertical => clip.bottom,
 		}
 	}
 }
 
-/// The dotted lines' loop: every other pixel of the `n` from `p` set,
-/// `step` bytes apart, n / 2 of them, the first always (the original's
-/// `loop` stores before it counts). For n of 1 the original's count of 0
+/// The dotted lines' loop: every other pixel of the `length` from `offset` set,
+/// `step` bytes apart, length / 2 of them, the first always (the original's
+/// `loop` stores before it counts). For length of 1 the original's count of 0
 /// wraps around and it writes on past the line and the surface until it
 /// faults; this sets the one pixel, which lies inside the clip, and stops
 /// there.
-pub fn dotted(pixels: &mut [u8], mut p: u32, n: u32, step: u32, value: u32, words: bool) {
-	let mut k = (n >> 1).max(1);
+pub fn dotted(pixels: &mut [u8], mut offset: u32, length: u32, step: u32, value: u32, words: bool) {
+	let mut remaining = (length >> 1).max(1);
 	loop {
 		if words {
-			civ3_base::raw::store(pixels, p as usize, value as u16);
+			civ3_base::raw::store(pixels, offset as usize, value as u16);
 		} else {
-			pixels[p as usize] = value as u8;
+			pixels[offset as usize] = value as u8;
 		}
-		p += step;
-		k -= 1;
-		if k == 0 {
+		offset += step;
+		remaining -= 1;
+		if remaining == 0 {
 			break;
 		}
 	}

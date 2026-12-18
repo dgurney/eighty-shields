@@ -13,10 +13,10 @@ const FIRST_BUCKETS: i32 = 0x20;
 const LEAST_SHRUNK: i32 = 0x40;
 
 /// Every bucket emptied: its value 0 and its key -1.
-fn empty(h: &mut PlayerHash) {
-	h.count = 0;
-	let count = usize::try_from(h.bucket_count).unwrap_or(0);
-	let buckets = h.buckets.as_mut().expect("a table's buckets");
+fn empty(hash: &mut PlayerHash) {
+	hash.count = 0;
+	let count = usize::try_from(hash.bucket_count).unwrap_or(0);
+	let buckets = hash.buckets.as_mut().expect("a table's buckets");
 	buckets[..count].fill(PlayerHashBucket {
 		key: NONE,
 		value: 0,
@@ -27,18 +27,18 @@ fn empty(h: &mut PlayerHash) {
 /// inlines it: the buckets allocated where there are none, grown where the
 /// table is too full, then the key's bucket or the first empty one after
 /// it, round to the start; a key there already is left as it is.
-fn insert(h: &mut PlayerHash, key: i32, value: u32) {
-	if h.buckets.is_none() {
-		h.allocate_buckets();
+fn insert(hash: &mut PlayerHash, key: i32, value: u32) {
+	if hash.buckets.is_none() {
+		hash.allocate_buckets();
 	}
-	if h.too_full() {
-		h.grow_buckets();
+	if hash.too_full() {
+		hash.grow_buckets();
 	}
-	let mut i = h.bucket_for(key);
-	let count = h.bucket_count;
+	let mut i = hash.bucket_for(key);
+	let count = hash.bucket_count;
 	// The table's first buckets are 32 and it grows by doubling while it is
 	// at least half full, so the heap never refuses its blocks.
-	let Some(buckets) = h.buckets.as_mut() else {
+	let Some(buckets) = hash.buckets.as_mut() else {
 		return;
 	};
 	loop {
@@ -54,23 +54,23 @@ fn insert(h: &mut PlayerHash, key: i32, value: u32) {
 	let entry = &mut buckets[i as usize];
 	entry.value = value;
 	entry.key = key;
-	h.count += 1;
+	hash.count += 1;
 }
 
 /// The buckets anew at a size, and the old ones' keys put back and freed.
-fn rehash(h: &mut PlayerHash, size: i32) {
-	let old_count = h.bucket_count;
-	let old = h.buckets.take();
-	h.bucket_count = size;
-	h.mask = (size - 1) as u32;
-	h.buckets = heap_array::<PlayerHashBucket>(size as u32, PlayerHash::BUCKET_SIZE);
-	if h.buckets.is_some() {
-		empty(h);
+fn rehash(hash: &mut PlayerHash, size: i32) {
+	let old_count = hash.bucket_count;
+	let old = hash.buckets.take();
+	hash.bucket_count = size;
+	hash.mask = (size - 1) as u32;
+	hash.buckets = heap_array::<PlayerHashBucket>(size as u32, PlayerHash::BUCKET_SIZE);
+	if hash.buckets.is_some() {
+		empty(hash);
 	}
 	if let Some(old) = old {
 		let old_count = usize::try_from(old_count).unwrap_or(0);
 		for entry in old[..old_count].iter().filter(|entry| entry.key != NONE) {
-			insert(h, entry.key, entry.value);
+			insert(hash, entry.key, entry.value);
 		}
 	}
 }
@@ -129,42 +129,45 @@ impl Leader {
 	/// every city, and the one it gives its continent's, keyed by the
 	/// landmass.
 	pub fn update_free_buildings(gs: &mut GameState, player: i32) {
-		let p = player as usize;
-		if gs.players[p].hash.buckets.is_some() {
-			empty(&mut gs.players[p].hash);
+		let player_index = player as usize;
+		if gs.players[player_index].hash.buckets.is_some() {
+			empty(&mut gs.players[player_index].hash);
 		}
-		for b in 0..gs.scenario.building_count {
-			let bldg = scenario::building(gs, b);
+		for building_id in 0..gs.scenario.building_count {
+			let bldg = scenario::building(gs, building_id);
 			let (every, continent) = (bldg.gain_in_every_city, bldg.gain_on_continent);
 			if bldg.characteristics & Building::WONDER == 0 || (every == -1 && continent == -1) {
 				continue;
 			}
 			let gov = bldg.required_government;
-			if gov != -1 && gov != gs.players[p].government {
+			if gov != -1 && gov != gs.players[player_index].government {
 				continue;
 			}
 			let obsolete = bldg.obsolete_by;
 			if obsolete != -1 && Leader::has_tech(gs, player, obsolete) {
 				continue;
 			}
-			let Some(city) = find_city(gs, gs.game.wonder_location(b)) else {
+			let Some(city) = find_city(gs, gs.game.wonder_location(building_id)) else {
 				continue;
 			};
-			if i32::from(gs.cities[city].owner) != gs.players[p].id {
+			if i32::from(gs.cities[city].owner) != gs.players[player_index].id {
 				continue;
 			}
 			if every != -1 {
-				insert(&mut gs.players[p].hash, every, 0);
+				insert(&mut gs.players[player_index].hash, every, 0);
 			}
 			if continent == -1 {
 				continue;
 			}
 			let map = &gs.scenario.map;
-			let c = &gs.cities[city];
-			let tile = map.tile(gs, map.tile_index(i32::from(c.x), i32::from(c.y)));
+			let city_data = &gs.cities[city];
+			let tile = map.tile(
+				gs,
+				map.tile_index(i32::from(city_data.x), i32::from(city_data.y)),
+			);
 			let landmass = i32::from(gs.tiles[tile].continent());
 			let key = (landmass + 1) * gs.scenario.building_count + continent;
-			insert(&mut gs.players[p].hash, key, 0);
+			insert(&mut gs.players[player_index].hash, key, 0);
 		}
 	}
 }

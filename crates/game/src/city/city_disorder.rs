@@ -53,8 +53,8 @@ fn release(cx: &mut Cx<'_>, city: CityRef) {
 }
 
 fn city_place(gs: &GameState, city: CityRef) -> (i32, i32) {
-	let c = &gs.cities[city];
-	(i32::from(c.x), i32::from(c.y))
+	let city_data = &gs.cities[city];
+	(i32::from(city_data.x), i32::from(city_data.y))
 }
 
 impl Civ3Tutorial {
@@ -239,13 +239,13 @@ impl City {
 				release(cx, city);
 			}
 			let gs = &*cx.gs;
-			let m = &gs.scenario.map;
+			let map = &gs.scenario.map;
 			let (x, y) = city_place(gs, city);
-			let index = ((((m.width >> 1) as u32).wrapping_mul(y as u32))
+			let index = ((((map.width >> 1) as u32).wrapping_mul(y as u32))
 				+ ((x as u32 & 0xffff) >> 1))
 				& 0xffff;
 			let seen = 1u32 << (player(gs, cx.ui.screen_player() as u32).id as u32 & 31);
-			if gs.tiles[m.tile(gs, index as i32)].explored & seen != 0 {
+			if gs.tiles[map.tile(gs, index as i32)].explored & seen != 0 {
 				City::attach_animation(cx, city, CELEBRATION_ANIMATION, true);
 			}
 			cx.gs.cities[city].status |= City::CELEBRATING;

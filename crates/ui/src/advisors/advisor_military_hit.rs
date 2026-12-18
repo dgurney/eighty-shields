@@ -25,22 +25,23 @@ fn shown(cx: &UiCx<'_>, id: WindowId) -> i32 {
 	screen(cx, id).shown_player
 }
 
-/// Whether the screen's player has `q`'s military map. A `q` outside the
+/// Whether the screen's player has `other`'s military map. An `other` outside the
 /// players (the shown player's -1) has none: the original reads the word
 /// before the contacts there, and whatever it holds the hit test's answer
 /// is no unit and no city.
-fn contact(cx: &UiCx<'_>, q: i32) -> bool {
+fn contact(cx: &UiCx<'_>, other: i32) -> bool {
 	let me = screen_player(cx);
-	(0..32).contains(&q) && player(cx.gs, me as u32).contact[q as usize] & Leader::MILITARY_MAP != 0
+	(0..32).contains(&other)
+		&& player(cx.gs, me as u32).contact[other as usize] & Leader::MILITARY_MAP != 0
 }
 
-fn spy(cx: &UiCx<'_>, q: i32) -> bool {
+fn spy(cx: &UiCx<'_>, other: i32) -> bool {
 	let me = screen_player(cx);
-	player(cx.gs, me as u32).spy[q as usize] != 0
+	player(cx.gs, me as u32).spy[other as usize] != 0
 }
 
-fn race(cx: &UiCx<'_>, q: i32) -> i32 {
-	player(cx.gs, q as u32).race
+fn race(cx: &UiCx<'_>, other: i32) -> i32 {
+	player(cx.gs, other as u32).race
 }
 
 fn debug_called(cx: &mut UiCx<'_>) -> bool {
@@ -48,15 +49,18 @@ fn debug_called(cx: &mut UiCx<'_>) -> bool {
 }
 
 /// The inline test of the other's military map or the debug bit.
-fn sees_inline(cx: &mut UiCx<'_>, q: i32) -> bool {
-	debug_bit(cx, 8) || contact(cx, q)
+fn sees_inline(cx: &mut UiCx<'_>, player: i32) -> bool {
+	debug_bit(cx, 8) || contact(cx, player)
 }
 
 /// The shown player's units and cities that the player may see by its
 /// military map, a spy or the debug bit, as the lists' lookups test them.
 fn sees_shown(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-	let q = shown(cx, id);
-	q == screen_player(cx) || debug_called(cx) || contact(cx, q) || spy(cx, shown(cx, id))
+	let shown_player = shown(cx, id);
+	shown_player == screen_player(cx)
+		|| debug_called(cx)
+		|| contact(cx, shown_player)
+		|| spy(cx, shown(cx, id))
 }
 
 /// A rectangle's left, top, right and bottom hold the point.
@@ -64,13 +68,13 @@ fn inside(rect: &UiRect, x: i32, y: i32) -> bool {
 	rect.left <= x && x <= rect.right && y <= rect.bottom && rect.top <= y
 }
 
-/// The `n`th city of player p, or none.
-fn nth_city(cx: &UiCx<'_>, p: i32, n: i32) -> Option<CityRef> {
+/// The `n`th city of `player`, or none.
+fn nth_city(cx: &UiCx<'_>, player: i32, n: i32) -> Option<CityRef> {
 	let mut k = 0;
 	let last = cx.gs.city_list.last;
 	for city_id in 0..=last {
 		if let Some(at) = cx.gs.city_list.object(city_id)
-			&& u32::from(cx.gs.cities[at].owner) == p as u32
+			&& u32::from(cx.gs.cities[at].owner) == player as u32
 		{
 			if k == n {
 				return Some(at);
@@ -82,10 +86,10 @@ fn nth_city(cx: &UiCx<'_>, p: i32, n: i32) -> Option<CityRef> {
 }
 
 impl MilitaryAdvisor {
-	/// Whether the player may see p's units: its own, by the debug bit or
+	/// Whether the player may see `player`'s units: its own, by the debug bit or
 	/// by the other's military map.
-	pub fn sees(cx: &mut UiCx<'_>, p: i32) -> bool {
-		p == screen_player(cx) || sees_inline(cx, p)
+	pub fn sees(cx: &mut UiCx<'_>, player: i32) -> bool {
+		player == screen_player(cx) || sees_inline(cx, player)
 	}
 
 	/// The unit in a taken panel's column (0x00575ae0): the player's units
@@ -95,7 +99,7 @@ impl MilitaryAdvisor {
 		id: WindowId,
 		out: &mut Option<UnitRef>,
 		column: i32,
-		p: i32,
+		player: i32,
 	) {
 		let mut n = 0;
 		let mut unit_id = 0;
@@ -112,23 +116,27 @@ impl MilitaryAdvisor {
 			}
 			let me = screen_player(cx);
 			if owner != me {
-				let q = shown(cx, id);
-				if owner != q {
+				let shown_player = shown(cx, id);
+				if owner != shown_player {
 					continue;
 				}
-				if q != me && !debug_called(cx) && !contact(cx, q) && !spy(cx, shown(cx, id)) {
+				if shown_player != me
+					&& !debug_called(cx)
+					&& !contact(cx, shown_player)
+					&& !spy(cx, shown(cx, id))
+				{
 					continue;
 				}
 			}
-			if owner == me && p == me {
+			if owner == me && player == me {
 				if n == screen(cx, id).panel_columns[0] + column {
 					*out = Some(at);
 					return;
 				}
 				n += 1;
 			}
-			let q = shown(cx, id);
-			if owner == q && p == q {
+			let shown_player = shown(cx, id);
+			if owner == shown_player && player == shown_player {
 				if n == screen(cx, id).panel_columns[2] + column {
 					*out = Some(at);
 					return;
@@ -145,7 +153,7 @@ impl MilitaryAdvisor {
 		id: WindowId,
 		out: &mut Option<UnitRef>,
 		column: i32,
-		p: i32,
+		player: i32,
 	) {
 		let mut n = 0;
 		let mut unit_id = 0;
@@ -160,8 +168,8 @@ impl MilitaryAdvisor {
 				if owner != shown(cx, id) {
 					continue;
 				}
-				let q = shown(cx, id);
-				if !MilitaryAdvisor::sees(cx, q) && !spy(cx, q) {
+				let shown_player = shown(cx, id);
+				if !MilitaryAdvisor::sees(cx, shown_player) && !spy(cx, shown_player) {
 					continue;
 				}
 			}
@@ -171,15 +179,15 @@ impl MilitaryAdvisor {
 				continue;
 			}
 			let me = screen_player(cx);
-			if Some(unit_race) == race_of(cx, me) && p == me {
+			if Some(unit_race) == race_of(cx, me) && player == me {
 				if n == screen(cx, id).panel_columns[1] + column {
 					*out = Some(at);
 					return;
 				}
 				n += 1;
 			}
-			let q = shown(cx, id);
-			if Some(unit_race) == race_of(cx, q) && p == q {
+			let shown_player = shown(cx, id);
+			if Some(unit_race) == race_of(cx, shown_player) && player == shown_player {
 				if n == screen(cx, id).panel_columns[3] + column {
 					*out = Some(at);
 					return;
@@ -242,13 +250,13 @@ impl MilitaryAdvisor {
 	}
 
 	/// A list by city's row's unit or city (0x00576610): the (page + row)th
-	/// of p's cities, the units on its tile in their order, then the unit it
+	/// of `player`'s cities, the units on its tile in their order, then the unit it
 	/// builds.
 	#[allow(clippy::too_many_arguments)]
 	pub fn find_unit_in_row_by_city(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		p: i32,
+		player: i32,
 		page: i32,
 		row: i32,
 		column: i32,
@@ -258,8 +266,8 @@ impl MilitaryAdvisor {
 		let mut row_slot = row;
 		*out_unit = None;
 		*out_city = None;
-		// The row's city: the (page + row)th of p's. The row can be one past
-		// p's last city: the hit test (0x005701c0) bounds the row on the page
+		// The row's city: the (page + row)th of `player`'s. The row can be one past
+		// `player`'s last city: the hit test (0x005701c0) bounds the row on the page
 		// by the list's count (0x0057055f, 0x005705fb), which
 		// MilitaryAdvisor::draw_units_by_city (0x00572190) writes as all the cities
 		// it counted from the list's first, or the player's city count once
@@ -282,7 +290,7 @@ impl MilitaryAdvisor {
 			let Some(city) = at else {
 				continue;
 			};
-			if u32::from(cx.gs.cities[city].owner) != p as u32 {
+			if u32::from(cx.gs.cities[city].owner) != player as u32 {
 				continue;
 			}
 			if n == target {
@@ -319,15 +327,16 @@ impl MilitaryAdvisor {
 			let first = cx.gs.tiles[tile].stack_index();
 			let mut unit_id = cx.gs.tile_units.get(first, next);
 			while unit_id != -1 {
-				if let Some(u) = cx.gs.unit_list.object(unit_id) {
-					let leader = Unit::is_leader(cx.gs, u);
-					let q = shown(cx, id);
+				if let Some(unit) = cx.gs.unit_list.object(unit_id) {
+					let leader = Unit::is_leader(cx.gs, unit);
+					let shown_player = shown(cx, id);
 					let me = screen_player(cx);
-					if (!leader || p == q)
-						&& (p == me || (cx.gs.units[u].owner == q && sees_shown(cx, id)))
+					if (!leader || player == shown_player)
+						&& (player == me
+							|| (cx.gs.units[unit].owner == shown_player && sees_shown(cx, id)))
 					{
 						if k == column {
-							*out_unit = Some(u);
+							*out_unit = Some(unit);
 							*out_city = None;
 							return;
 						}
@@ -359,14 +368,14 @@ impl MilitaryAdvisor {
 	pub fn find_unit_in_row_by_unit_type(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
-		p: i32,
+		player_slot: i32,
 		page: i32,
 		row: i32,
 		column: i32,
 		out_unit: &mut Option<UnitRef>,
 		out_city: &mut Option<CityRef>,
 	) {
-		let mine_list = p == screen_player(cx);
+		let mine_list = player_slot == screen_player(cx);
 		let i = (page + row) as u32;
 		fn list<'a>(cx: &'a mut UiCx<'_>, id: WindowId, mine: bool) -> &'a mut UnitRows {
 			let screen = screen_mut(cx, id);
@@ -392,7 +401,7 @@ impl MilitaryAdvisor {
 			let r = list(cx, id, mine_list);
 			(r.player, r.listed, r.row_count)
 		};
-		if player == Some(p) && listed {
+		if player == Some(player_slot) && listed {
 			if row_count <= i as i32 {
 				*out_unit = None;
 				*out_city = None;
@@ -417,8 +426,8 @@ impl MilitaryAdvisor {
 		// Else the units of the row's type or its kin, then the cities
 		// building one.
 		let r#type = unit_rows_at(list(cx, id, mine_list), i).r#type;
-		let kin = |cx: &UiCx<'_>, t: i32| {
-			t == r#type || scenario::unit_type(cx.gs, t).base_type == r#type
+		let kin = |cx: &UiCx<'_>, unit_type: i32| {
+			unit_type == r#type || scenario::unit_type(cx.gs, unit_type).base_type == r#type
 		};
 		let mut k = 0;
 		let mut unit_id = 0;
@@ -438,10 +447,10 @@ impl MilitaryAdvisor {
 			} else {
 				owner
 			};
-			if seen != p || !kin(cx, cx.gs.units[at].r#type) {
+			if seen != player_slot || !kin(cx, cx.gs.units[at].r#type) {
 				continue;
 			}
-			if p != screen_player(cx) && (owner != shown(cx, id) || !sees_shown(cx, id)) {
+			if player_slot != screen_player(cx) && (owner != shown(cx, id) || !sees_shown(cx, id)) {
 				continue;
 			}
 			if k == column {
@@ -460,7 +469,7 @@ impl MilitaryAdvisor {
 				continue;
 			};
 			let owner = u32::from(cx.gs.cities[at].owner);
-			if owner != p as u32 {
+			if owner != player_slot as u32 {
 				continue;
 			}
 			if owner != screen_player(cx) as u32 && !sees_inline(cx, owner as i32) {
@@ -505,7 +514,7 @@ impl MilitaryAdvisor {
 			(screen(cx, id).row_columns[list][row as usize] + k) as u32 as i32
 		};
 		let me = screen_player(cx);
-		let q = shown(cx, id);
+		let shown_player = shown(cx, id);
 		let (first_city, first_type) = {
 			let screen = screen(cx, id);
 			(screen.first_city_row, screen.first_type_row)
@@ -529,7 +538,7 @@ impl MilitaryAdvisor {
 				MilitaryAdvisor::find_unit_in_row_by_city(
 					cx,
 					id,
-					q,
+					shown_player,
 					first_city[1],
 					row,
 					c,
@@ -555,7 +564,7 @@ impl MilitaryAdvisor {
 				MilitaryAdvisor::find_unit_in_row_by_unit_type(
 					cx,
 					id,
-					q,
+					shown_player,
 					first_type[1],
 					row,
 					c,
@@ -630,8 +639,8 @@ impl MilitaryAdvisor {
 			if !shown_by_city {
 				return;
 			}
-			let q = shown(cx, id);
-			if q != screen_player(cx) && !sees_inline(cx, q) {
+			let shown_player = shown(cx, id);
+			if shown_player != screen_player(cx) && !sees_inline(cx, shown_player) {
 				return;
 			}
 			for r in 0..6 {

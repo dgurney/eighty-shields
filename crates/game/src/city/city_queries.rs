@@ -45,30 +45,32 @@ fn owner_of(gs: &GameState, city: CityRef) -> i32 {
 	i32::from(gs.cities[city].owner)
 }
 
-fn granted_by_wonder(gs: &GameState, city: CityRef, b: i32) -> bool {
+fn granted_by_wonder(gs: &GameState, city: CityRef, building_id: i32) -> bool {
 	let hash = &player(gs, u32::from(gs.cities[city].owner)).hash;
-	hash.count != 0 && (hash.look_up(b, None) || hash.look_up(landmass_key(gs, city, b), None))
+	hash.count != 0
+		&& (hash.look_up(building_id, None)
+			|| hash.look_up(landmass_key(gs, city, building_id), None))
 }
 
 /// The key of a building on the landmass of the city's tile.
-fn landmass_key(gs: &GameState, city: CityRef, b: i32) -> i32 {
-	let c = &gs.cities[city];
-	let tile = crate::state::map::tile_at(gs, i32::from(c.x), i32::from(c.y));
+fn landmass_key(gs: &GameState, city: CityRef, building_id: i32) -> i32 {
+	let city_data = &gs.cities[city];
+	let tile = crate::state::map::tile_at(gs, i32::from(city_data.x), i32::from(city_data.y));
 	let landmass = i32::from(gs.tiles[tile].landmass_of());
 	((landmass as u32 + 1)
 		.wrapping_mul(gs.scenario.building_count as u32)
-		.wrapping_add(b as u32)) as i32
+		.wrapping_add(building_id as u32)) as i32
 }
 
 /// Whether the owner knows the tech that makes a building obsolete, which
 /// none below 0 does.
-fn obsolete(gs: &GameState, city: CityRef, b: i32) -> bool {
-	let tech = scenario::building(gs, b).obsolete_by;
+fn obsolete(gs: &GameState, city: CityRef, building_id: i32) -> bool {
+	let tech = scenario::building(gs, building_id).obsolete_by;
 	tech >= 0 && Leader::has_tech(gs, owner_of(gs, city), tech)
 }
 
-fn working_improvement(gs: &GameState, city: CityRef, b: i32) -> bool {
-	City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b)
+fn working_improvement(gs: &GameState, city: CityRef, building_id: i32) -> bool {
+	City::has_improvement(gs, city, building_id, true) && !obsolete(gs, city, building_id)
 }
 
 /// Few buildings have a given flag. Only those need a check for ownership,
@@ -81,9 +83,9 @@ fn improvements_with_flag(gs: &GameState, city: CityRef, flag: u32) -> impl Iter
 
 /// The first building with a flag, or -1.
 fn first_with(gs: &GameState, flag: u32) -> i32 {
-	for b in 0..gs.scenario.building_count {
-		if scenario::building(gs, b).flags & flag != 0 {
-			return b;
+	for building_id in 0..gs.scenario.building_count {
+		if scenario::building(gs, building_id).flags & flag != 0 {
+			return building_id;
 		}
 	}
 	-1
@@ -115,15 +117,15 @@ fn larger_than_town(gs: &GameState, city: CityRef) -> bool {
 }
 
 /// What an improvement costs the city's owner.
-fn improvement_cost(gs: &mut GameState, city: CityRef, b: i32) -> i32 {
+fn improvement_cost(gs: &mut GameState, city: CityRef, building_id: i32) -> i32 {
 	let owner = owner_of(gs, city);
-	Leader::improvement_cost(gs, owner, b, false)
+	Leader::improvement_cost(gs, owner, building_id, false)
 }
 
 /// Whether a bombardment can destroy a building: no wonder, small wonder,
 /// palace, aqueduct or hospital.
-fn destructible(gs: &GameState, b: i32) -> bool {
-	let bldg = scenario::building(gs, b);
+fn destructible(gs: &GameState, building_id: i32) -> bool {
+	let bldg = scenario::building(gs, building_id);
 	if !bldg.is_regular_improvement() {
 		return false;
 	}
@@ -139,14 +141,14 @@ fn destructible(gs: &GameState, b: i32) -> bool {
 fn around(gs: &GameState, n: i32, city: CityRef) -> (i32, i32) {
 	let (dx, dy) = neighbor_offset(n);
 	let map = &gs.scenario.map;
-	let c = &gs.cities[city];
+	let city_data = &gs.cities[city];
 	let x = wrap_coord(
-		i32::from(c.x) + dx,
+		i32::from(city_data.x) + dx,
 		map.width,
 		map.wrap_flags & Civ3World::WRAPS_X != 0,
 	);
 	let y = wrap_coord(
-		i32::from(c.y) + dy,
+		i32::from(city_data.y) + dy,
 		map.height,
 		map.wrap_flags & Civ3World::WRAPS_Y != 0,
 	);
@@ -205,20 +207,26 @@ impl Bitmap {
 
 impl City {
 	/// Whether it has an improvement: -1, none, it has.
-	pub fn has_improvement(gs: &GameState, city: CityRef, b: i32, include_auto: bool) -> bool {
-		if b == -1 {
+	pub fn has_improvement(
+		gs: &GameState,
+		city: CityRef,
+		building_id: i32,
+		include_auto: bool,
+	) -> bool {
+		if building_id == -1 {
 			return true;
 		}
-		let required = scenario::building(gs, b).required_government;
+		let required = scenario::building(gs, building_id).required_government;
 		if required != -1 && required != player(gs, u32::from(gs.cities[city].owner)).government {
 			return false;
 		}
-		gs.cities[city].improvements.contains(b) || (include_auto && granted_by_wonder(gs, city, b))
+		gs.cities[city].improvements.contains(building_id)
+			|| (include_auto && granted_by_wonder(gs, city, building_id))
 	}
 
 	/// Whether the improvement is obsolete for its owner.
-	pub fn improvement_obsolete(gs: &mut GameState, city: CityRef, b: i32) -> bool {
-		obsolete(gs, city, b)
+	pub fn improvement_obsolete(gs: &mut GameState, city: CityRef, building_id: i32) -> bool {
+		obsolete(gs, city, building_id)
 	}
 
 	/// Whether an improvement beats the best so far: more production (none
@@ -226,24 +234,24 @@ impl City {
 	pub fn improvement_beats(
 		gs: &mut GameState,
 		city: CityRef,
-		b: i32,
+		building_id: i32,
 		production: i32,
 		maintenance: i32,
 		pollution: i32,
 	) -> bool {
-		let own = if City::improvement_obsolete(gs, city, b) {
+		let own = if City::improvement_obsolete(gs, city, building_id) {
 			0
 		} else {
-			scenario::building(gs, b).production
+			scenario::building(gs, building_id).production
 		};
 		if own != production {
 			return own > production;
 		}
-		let r = scenario::building(gs, b);
-		if r.maintenance != maintenance {
-			return r.maintenance < maintenance;
+		let building = scenario::building(gs, building_id);
+		if building.maintenance != maintenance {
+			return building.maintenance < maintenance;
 		}
-		r.pollution < pollution
+		building.pollution < pollution
 	}
 
 	/// Whether it has a resource (a GOOD record's index): the city's own where
@@ -316,17 +324,17 @@ impl City {
 	/// What an improvement costs it a turn: nothing for one its owner's
 	/// cities have without building it, or for a commercial one where the
 	/// owner has a wonder that pays for them, else its maintenance.
-	pub fn improvement_maintenance(gs: &mut GameState, city: CityRef, b: i32) -> i32 {
+	pub fn improvement_maintenance(gs: &mut GameState, city: CityRef, building_id: i32) -> i32 {
 		let owner = owner_of(gs, city);
-		if granted_by_wonder(gs, city, b) {
+		if granted_by_wonder(gs, city, building_id) {
 			return 0;
 		}
 		if Leader::count_wonders_with_flag(gs, owner, PAYS_TRADE_MAINTENANCE, None) > 0
-			&& scenario::building(gs, b).characteristics & Building::COMMERCIAL != 0
+			&& scenario::building(gs, building_id).characteristics & Building::COMMERCIAL != 0
 		{
 			return 0;
 		}
-		scenario::building(gs, b).maintenance
+		scenario::building(gs, building_id).maintenance
 	}
 
 	/// City::getCommerceBenefit sums both yields before applying the science
@@ -371,17 +379,17 @@ impl City {
 		}
 		let (dx, dy) = neighbor_offset(n);
 		let map = &gs.scenario.map;
-		let c = &gs.cities[city];
-		let x = map.wrap_x(i32::from(c.x) + dx);
+		let city_data = &gs.cities[city];
+		let x = map.wrap_x(i32::from(city_data.x) + dx);
 		let y = wrap_coord(
-			i32::from(c.y) + dy,
+			i32::from(city_data.y) + dy,
 			map.height,
 			map.wrap_flags & Civ3World::WRAPS_Y != 0,
 		);
 		if x < 0 || x >= map.width || y < 0 || y >= map.height {
 			return false;
 		}
-		let owner = c.owner;
+		let owner = city_data.owner;
 		let tile = crate::state::map::tile_at(gs, x, y);
 		if gs.tiles[tile].territory() != owner {
 			return false;
@@ -391,10 +399,10 @@ impl City {
 		}
 		let mut slot = units::Stack { next: &mut n_slot }.first(gs, tile);
 		while slot != -1 {
-			if let Some(u) = find_unit(gs, slot)
-				&& (Unit::attack_strength(gs, u) > 0 || Unit::defence_strength(gs, u) > 0)
-				&& Leader::at_war_with_unit(gs, i32::from(owner), u) != 0
-				&& Unit::is_visible_to(gs, u, -1, 1)
+			if let Some(unit) = find_unit(gs, slot)
+				&& (Unit::attack_strength(gs, unit) > 0 || Unit::defence_strength(gs, unit) > 0)
+				&& Leader::at_war_with_unit(gs, i32::from(owner), unit) != 0
+				&& Unit::is_visible_to(gs, unit, -1, 1)
 			{
 				return false;
 			}
@@ -463,8 +471,8 @@ impl City {
 			}
 		}
 		for i in 0..3 {
-			let r = scenario::unit_type(gs, r#type).required_resources[i];
-			if r != -1 && !City::has_resource(gs, city, r) {
+			let prototype = scenario::unit_type(gs, r#type).required_resources[i];
+			if prototype != -1 && !City::has_resource(gs, city, prototype) {
 				return false;
 			}
 		}
@@ -482,35 +490,41 @@ impl City {
 	/// flags say so on its own tiles) and the place, size and buildings it
 	/// needs. Strict checks keep shields from outside the city's normal
 	/// production from being transferred to a wonder.
-	pub fn can_build_improvement(gs: &mut GameState, city: CityRef, b: i32, strict: bool) -> bool {
+	pub fn can_build_improvement(
+		gs: &mut GameState,
+		city: CityRef,
+		building_id: i32,
+		strict: bool,
+	) -> bool {
 		let owner = owner_of(gs, city);
-		if !Leader::can_build_improvement(gs, owner, b, strict) {
+		if !Leader::can_build_improvement(gs, owner, building_id, strict) {
 			return false;
 		}
-		if City::has_improvement(gs, city, b, true) || obsolete(gs, city, b) {
+		if City::has_improvement(gs, city, building_id, true) || obsolete(gs, city, building_id) {
 			return false;
 		}
 		for i in 0..2 {
-			let r = scenario::building(gs, b).required_resources[i];
-			if r != -1 && !City::has_resource(gs, city, r) {
+			let building = scenario::building(gs, building_id).required_resources[i];
+			if building != -1 && !City::has_resource(gs, city, building) {
 				return false;
 			}
 		}
-		if scenario::building(gs, b).characteristics & Building::COASTAL_INSTALLATION != 0 {
+		if scenario::building(gs, building_id).characteristics & Building::COASTAL_INSTALLATION != 0
+		{
 			let sea = City::largest_adjacent_sea(gs, city);
 			if !on_large_sea(gs, sea) {
 				return false;
 			}
 		}
-		let bldg = scenario::building(gs, b);
+		let bldg = scenario::building(gs, building_id);
 		let (required, required_count) = (bldg.required_building, bldg.required_building_count);
 		if required > -1 && required_count == 1 && !City::has_improvement(gs, city, required, true)
 		{
 			return false;
 		}
-		let c = &gs.cities[city];
-		let (x, y) = (i32::from(c.x), i32::from(c.y));
-		let bldg = scenario::building(gs, b);
+		let city_data = &gs.cities[city];
+		let (x, y) = (i32::from(city_data.x), i32::from(city_data.y));
+		let bldg = scenario::building(gs, building_id);
 		let (flags, small_wonder_flags, bombard_defence) =
 			(bldg.flags, bldg.small_wonder_flags, bldg.bombard_defence);
 		if flags & Building::ALLOWS_CITY_LEVEL_2 != 0 && Civ3World::on_lake_or_river(gs, x, y) {
@@ -533,11 +547,11 @@ impl City {
 		if bombard_defence > 0 && larger_than_town(gs, city) {
 			return false;
 		}
-		let c = &gs.cities[city];
+		let city_data = &gs.cities[city];
 		if strict
-			&& c.status & City::OUTSIDE_SHIELDS != 0
-			&& c.shields > 1
-			&& !Leader::can_add_shields(gs, b)
+			&& city_data.status & City::OUTSIDE_SHIELDS != 0
+			&& city_data.shields > 1
+			&& !Leader::can_add_shields(gs, building_id)
 			&& flags & Building::CAPITALIZATION == 0
 		{
 			return false;
@@ -550,8 +564,8 @@ impl City {
 		if flags & Building::REQUIRED_RESOURCES_IN_RADIUS != 0 {
 			// The radius's offsets are locals of the frame.
 			for i in 0..2 {
-				let r = scenario::building(gs, b).required_resources[i];
-				if r == -1 {
+				let building = scenario::building(gs, building_id).required_resources[i];
+				if building == -1 {
 					continue;
 				}
 				let mut n = 0;
@@ -565,12 +579,12 @@ impl City {
 					if x < 0 || x >= map.width || y < 0 || y >= map.height {
 						continue;
 					}
-					let t = crate::state::map::tile_at(gs, x, y);
-					if i32::from(gs.tiles[t].territory()) != owner {
+					let tile = crate::state::map::tile_at(gs, x, y);
+					if i32::from(gs.tiles[tile].territory()) != owner {
 						continue;
 					}
-					let seen = gs.tiles[t].resource_visible_to(gs, owner) as u32;
-					if seen as i32 == r {
+					let seen = gs.tiles[tile].resource_visible_to(gs, owner) as u32;
+					if seen as i32 == building {
 						break;
 					}
 				}
@@ -578,7 +592,7 @@ impl City {
 		}
 		!gs.players[owner as usize]
 			.hash
-			.look_up(landmass_key(gs, city, b), None)
+			.look_up(landmass_key(gs, city, building_id), None)
 	}
 
 	/// The defence bonus of its improvements: the largest of those that are
@@ -587,12 +601,12 @@ impl City {
 	pub fn building_defence_bonus(gs: &GameState, city: CityRef) -> i32 {
 		let mut best = 0;
 		let owner = owner_of(gs, city);
-		for b in 0..gs.scenario.building_count {
-			let building = scenario::building(gs, b);
+		for building_id in 0..gs.scenario.building_count {
+			let building = scenario::building(gs, building_id);
 			let bombard = building.bombard_defence;
 			if building.defence_bonus == 0
 				|| (bombard != 0 && larger_than_town(gs, city))
-				|| !working_improvement(gs, city, b)
+				|| !working_improvement(gs, city, building_id)
 			{
 				continue;
 			}
@@ -639,19 +653,20 @@ impl City {
 	/// (Building::unit_telepad), once a turn (City::teleports). The type's
 	/// teleport action is in the special actions' word, as the telepad
 	/// check's (unit_can_carry_by_telepad).
-	pub fn can_teleport(gs: &GameState, city: CityRef, u: UnitRef) -> bool {
-		let t = scenario::unit_type(gs, gs.units[u].r#type);
+	pub fn can_teleport(gs: &GameState, city: CityRef, unit: UnitRef) -> bool {
+		let prototype = scenario::unit_type(gs, gs.units[unit].r#type);
 		let mut found = false;
 		each_working(gs, city, true, |k, b| {
 			if b.flags & Building::UNIT_TELEPAD == 0 {
 				return false;
 			}
-			if t.actions[UnitPrototype::SPECIAL_ACTIONS as usize] & UnitPrototype::TELEPORT_ACTION
+			if prototype.actions[UnitPrototype::SPECIAL_ACTIONS as usize]
+				& UnitPrototype::TELEPORT_ACTION
 				== 0
 			{
 				return false;
 			}
-			if !t.building_telepads.contains(k) {
+			if !prototype.building_telepads.contains(k) {
 				return false;
 			}
 			found = gs.cities[city].teleports < 1;
@@ -800,11 +815,11 @@ impl City {
 	/// building's tech.
 	pub fn has_barracks(gs: &GameState, city: CityRef) -> bool {
 		let mut n = 0;
-		for b in 0..gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) {
-				let obsolete = scenario::building(gs, b).obsolete_by;
+		for building_id in 0..gs.scenario.building_count {
+			if City::has_improvement(gs, city, building_id, true) {
+				let obsolete = scenario::building(gs, building_id).obsolete_by;
 				if !(obsolete >= 0 && Leader::has_tech(gs, owner_of(gs, city), obsolete))
-					&& scenario::building(gs, b).flags & Building::VETERAN_LAND_UNITS != 0
+					&& scenario::building(gs, building_id).flags & Building::VETERAN_LAND_UNITS != 0
 				{
 					n += 1;
 				}
@@ -822,7 +837,7 @@ impl City {
 		let gs = &*cx.gs;
 		let owner = owner_of(gs, city);
 		let screen = cx.ui.screen_player();
-		let p = player(gs, owner as u32);
+		let leader = player(gs, owner as u32);
 		let id = gs.cities[city].id;
 		if owner == screen {
 			if Leader::count_wonders_with_small_flag(
@@ -835,9 +850,9 @@ impl City {
 			{
 				return true;
 			}
-			return id == p.capital && Espionage::is_available(gs, owner, 0) != 0;
+			return id == leader.capital && Espionage::is_available(gs, owner, 0) != 0;
 		}
-		if id != p.capital {
+		if id != leader.capital {
 			return false;
 		}
 		let watcher = player(gs, screen as u32);
@@ -856,21 +871,22 @@ impl City {
 	/// Whether it has an improvement that a bombardment can destroy (no
 	/// wonder, palace, aqueduct or hospital), any or that one.
 	pub fn has_improvements(gs: &GameState, city: CityRef) -> bool {
-		for b in 0..gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, false) && destructible(gs, b) {
+		for building_id in 0..gs.scenario.building_count {
+			if City::has_improvement(gs, city, building_id, false) && destructible(gs, building_id)
+			{
 				return true;
 			}
 		}
 		false
 	}
 
-	pub fn has_unprotected_improvement(gs: &GameState, city: CityRef, b: i32) -> bool {
-		City::has_improvement(gs, city, b, false) && destructible(gs, b)
+	pub fn has_unprotected_improvement(gs: &GameState, city: CityRef, building_id: i32) -> bool {
+		City::has_improvement(gs, city, building_id, false) && destructible(gs, building_id)
 	}
 
 	/// An improvement's cost in gold.
-	pub fn improvement_gold(gs: &mut GameState, city: CityRef, b: i32) -> i32 {
-		let cost = improvement_cost(gs, city, b);
+	pub fn improvement_gold(gs: &mut GameState, city: CityRef, building_id: i32) -> i32 {
+		let cost = improvement_cost(gs, city, building_id);
 		checked_div(
 			cost,
 			gs.scenario.rules.shield_cost_in_gold,
@@ -879,7 +895,7 @@ impl City {
 	}
 
 	/// A sale contributes a quarter of the cost if the tech and current order allow it.
-	pub fn improvement_shields(gs: &mut GameState, city: CityRef, b: i32) -> i32 {
+	pub fn improvement_shields(gs: &mut GameState, city: CityRef, building_id: i32) -> i32 {
 		let owner = owner_of(gs, city);
 		if !Leader::has_tech_flag(gs, owner, SALE_INTO_ORDER) {
 			return 0;
@@ -887,7 +903,7 @@ impl City {
 		if !City::can_add_shields(gs, city) {
 			return 0;
 		}
-		improvement_cost(gs, city, b) / 4
+		improvement_cost(gs, city, building_id) / 4
 	}
 
 	/// Whether shields from outside (a sale, a worker's job) go toward its
@@ -902,11 +918,11 @@ impl City {
 	}
 
 	/// Tourism starts after 1,000 years and rises with the age of the building.
-	pub fn tourism_bonus(gs: &mut GameState, city: CityRef, b: i32) -> i32 {
-		if scenario::building(gs, b).wonder_flags & Building::DRAWS_TOURISTS == 0 {
+	pub fn tourism_bonus(gs: &mut GameState, city: CityRef, building_id: i32) -> i32 {
+		if scenario::building(gs, building_id).wonder_flags & Building::DRAWS_TOURISTS == 0 {
 			return 0;
 		}
-		let age = BuildingInfo::age(gs, city, b as u32);
+		let age = BuildingInfo::age(gs, city, building_id as u32);
 		if age <= 1000 {
 			return 0;
 		}
@@ -963,8 +979,10 @@ impl City {
 		}
 		let owner = owner_of(gs, city);
 		let mut best = 0;
-		for b in 0..gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
+		for building_id in 0..gs.scenario.building_count {
+			if City::has_improvement(gs, city, building_id, true)
+				&& !obsolete(gs, city, building_id)
+			{
 				let doubled = |gs: &GameState| {
 					let wonders = Leader::count_wonders_with_flag(
 						gs,
@@ -973,7 +991,7 @@ impl City {
 						None,
 					);
 					((wonders + 1) as u32)
-						.wrapping_mul(scenario::building(gs, b).bombard_defence as u32)
+						.wrapping_mul(scenario::building(gs, building_id).bombard_defence as u32)
 						as i32
 				};
 				if best <= doubled(gs) {
@@ -992,11 +1010,13 @@ impl City {
 	/// The defences of its improvements against a naval bombardment.
 	pub fn naval_bombard_defence(gs: &mut GameState, city: CityRef) -> i32 {
 		let mut best = 0;
-		for b in 0..gs.scenario.building_count {
-			if City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
-				let d = scenario::building(gs, b).naval_bombard_defence;
-				if best <= d {
-					best = d;
+		for building_id in 0..gs.scenario.building_count {
+			if City::has_improvement(gs, city, building_id, true)
+				&& !obsolete(gs, city, building_id)
+			{
+				let building = scenario::building(gs, building_id).naval_bombard_defence;
+				if best <= building {
+					best = building;
 				}
 			}
 		}
@@ -1006,9 +1026,12 @@ impl City {
 	/// The defences of its improvements against aircraft.
 	pub fn air_defence(gs: &GameState, city: CityRef) -> i32 {
 		let mut sum = 0;
-		for b in 0..gs.scenario.building_count {
-			let power = scenario::building(gs, b).air_power;
-			if power != 0 && City::has_improvement(gs, city, b, true) && !obsolete(gs, city, b) {
+		for building_id in 0..gs.scenario.building_count {
+			let power = scenario::building(gs, building_id).air_power;
+			if power != 0
+				&& City::has_improvement(gs, city, building_id, true)
+				&& !obsolete(gs, city, building_id)
+			{
 				sum += power;
 			}
 		}
@@ -1029,8 +1052,8 @@ impl City {
 
 	/// The largest sea next to it.
 	pub fn largest_adjacent_sea(gs: &mut GameState, city: CityRef) -> i32 {
-		let c = &gs.cities[city];
-		Civ3World::largest_adjacent_sea(gs, i32::from(c.x), i32::from(c.y))
+		let city_data = &gs.cities[city];
+		Civ3World::largest_adjacent_sea(gs, i32::from(city_data.x), i32::from(city_data.y))
 	}
 
 	/// Whether one of the eight tiles round it is of the landmass `sea`.
@@ -1040,11 +1063,11 @@ impl City {
 			if !gs.scenario.map.in_bounds(x, y) {
 				continue;
 			}
-			let t = crate::state::map::tile_at(gs, x, y);
-			if !gs.tiles[t].is_water() {
+			let tile = crate::state::map::tile_at(gs, x, y);
+			if !gs.tiles[tile].is_water() {
 				continue;
 			}
-			if i32::from(gs.tiles[t].continent()) == sea {
+			if i32::from(gs.tiles[tile].continent()) == sea {
 				return true;
 			}
 		}
@@ -1091,10 +1114,10 @@ fn each_working(
 	include_auto: bool,
 	mut f: impl FnMut(i32, &Building) -> bool,
 ) {
-	for b in 0..gs.scenario.building_count {
-		if City::has_improvement(gs, city, b, include_auto)
-			&& !obsolete(gs, city, b)
-			&& f(b, scenario::building(gs, b))
+	for building_id in 0..gs.scenario.building_count {
+		if City::has_improvement(gs, city, building_id, include_auto)
+			&& !obsolete(gs, city, building_id)
+			&& f(building_id, scenario::building(gs, building_id))
 		{
 			return;
 		}
@@ -1124,13 +1147,13 @@ impl BuildingInfo {
 pub(crate) fn building_entry(
 	gs: &GameState,
 	city: CityRef,
-	b: i32,
+	building_id: i32,
 ) -> Option<&crate::city::BuildingEntry> {
 	gs.cities[city]
 		.buildings
 		.entries
 		.as_ref()?
-		.get(b as u32 as usize)
+		.get(building_id as u32 as usize)
 }
 
 impl Culture {
@@ -1141,21 +1164,21 @@ impl Culture {
 	pub fn adjusted_building_culture_value(
 		gs: &mut GameState,
 		player: i32,
-		b: i32,
+		building_id: i32,
 		city: CityRef,
 	) -> i32 {
-		let has = City::has_improvement(gs, city, b, false);
-		if City::improvement_obsolete(gs, city, b)
-			&& scenario::building(gs, b).characteristics & Building::WONDER == 0
+		let has = City::has_improvement(gs, city, building_id, false);
+		if City::improvement_obsolete(gs, city, building_id)
+			&& scenario::building(gs, building_id).characteristics & Building::WONDER == 0
 		{
 			return 0;
 		}
 		let culture_owner = gs.players[player as u32 as usize].culture.owner;
-		if has && building_entry(gs, city, b).map_or(-1, |e| e.civ) != culture_owner {
+		if has && building_entry(gs, city, building_id).map_or(-1, |e| e.civ) != culture_owner {
 			return 0;
 		}
-		let mut points = scenario::building(gs, b).culture;
-		if has && BuildingInfo::age(gs, city, b as u32) >= 1000 {
+		let mut points = scenario::building(gs, building_id).culture;
+		if has && BuildingInfo::age(gs, city, building_id as u32) >= 1000 {
 			points += points;
 		}
 		if gs.players[culture_owner as u32 as usize].mobilized == 1 {
