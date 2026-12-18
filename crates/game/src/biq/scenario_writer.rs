@@ -33,6 +33,7 @@ use crate::biq::game_rules::{Rules, ScenarioGameInfo};
 use crate::biq::government::GovernmentType;
 use crate::biq::leader::LeaderInfo;
 use crate::biq::map_objects::{CityInfo, ColonyInfo, StartLocationInfo, UnitInfo};
+use crate::biq::map_records::MAP_OPTIONS_VERSION;
 use crate::biq::resource::Resource;
 use crate::biq::tech::Tech;
 use crate::biq::terrain::TerrainInfo;
@@ -256,14 +257,16 @@ impl Scenario {
 		put(stream, Scenario::MAGIC_BICQ);
 		put(stream, VERSION_TAG);
 		put(stream, 1);
-		(scenario.version.major, scenario.version.minor) =
-			if wanted(0, 0x800) && gs.expanded_civs.is_some() {
-				expanded::BIQ_VERSION
-			} else if wanted(0, 0x8000) && scenario.size_choices() > WorldSize::LEGACY_COUNT {
-				WorldSize::BIQ_VERSION
-			} else {
-				(12, 8)
-			};
+		(scenario.version.major, scenario.version.minor) = if wanted(1, 0x10) && gs.map_options != 0
+		{
+			MAP_OPTIONS_VERSION
+		} else if wanted(0, 0x800) && gs.expanded_civs.is_some() {
+			expanded::BIQ_VERSION
+		} else if wanted(0, 0x8000) && scenario.size_choices() > WorldSize::LEGACY_COUNT {
+			WorldSize::BIQ_VERSION
+		} else {
+			(12, 8)
+		};
 		scenario.version.write(stream);
 		// The sections the writer writes itself: the tag, the count and each
 		// record.

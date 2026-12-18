@@ -17,6 +17,7 @@ use civ3_window::input;
 
 use crate::biq::civilization::GameRace;
 use crate::biq::map_objects::StartLocationInfo;
+use crate::biq::map_records::RANDOMIZE_RESOURCES;
 use crate::city::City;
 use crate::map::path_manager::ScenarioTrade;
 use crate::map::{Civ3World, Tile, TileRef};
@@ -178,12 +179,30 @@ impl Leader {
 
 impl Civ3World {
 	/// 0x005d1840
-	pub fn config_loaded_world(cx: &mut Cx<'_>, player_count: i32, player_civs: &mut [i32]) {
-		let cursor = BusyCursor::new(cx, 0xf);
+	pub fn config_loaded_world(
+		cx: &mut Cx<'_>,
+		player_count: i32,
+		player_civs: &mut [i32],
+		multiplayer_seed: Option<u32>,
+	) {
+		let randomize = std::mem::take(&mut cx.gs.map_options) & RANDOMIZE_RESOURCES != 0;
+		let cursor = BusyCursor::new(cx, if randomize { 18 } else { 15 });
 		cx.gs.scenario.map.pick_random_characteristics();
 		Civ3World::on_progress_change(cx);
 		Civ3World::alloc_resource_counts(cx.gs);
 		Civ3World::on_progress_change(cx);
+		if randomize {
+			// Start scoring needs the new resources. Keep the terrain seed and
+			// the gameplay RNG intact, and use the shared seed even when zero.
+			let seed = multiplayer_seed.unwrap_or_else(civ3_core::timer::milliseconds);
+			for i in 0..i32::from(cx.gs.scenario.map.tile_count) {
+				let tile = cx.gs.scenario.map.tile_unchecked(i);
+				if cx.gs.tiles[tile].resource() != -1 {
+					Tile::set_resource(cx.gs, tile, -1);
+				}
+			}
+			Self::place_resources_with_seed(cx, seed, true);
+		}
 		Civ3World::setup_starting_locations(cx, player_count, player_civs);
 		Civ3World::find_choke_points(cx);
 		Civ3World::on_progress_change(cx);

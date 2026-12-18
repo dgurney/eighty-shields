@@ -90,6 +90,86 @@ pub(super) fn tiny(view: &ScenarioView) -> Setup {
 
 #[test]
 #[ignore = "requires Conquests rules"]
+fn random_resources_follow_the_map() {
+	use crate::{
+		forms::{
+			Value,
+			map::{Key, Outcome},
+		},
+		records, roster, scenario,
+		transfer::{Change, Import},
+	};
+	let root = install();
+	let mut view = ScenarioView::fresh(&root, true).unwrap();
+	let mut map = tiny(&view)
+		.create(&root, view.document.data(), None)
+		.unwrap();
+	map.remove_section(b"GAME");
+	let toggle = |data: &Biq, defaults: &Biq, enabled: bool| {
+		let catalog = Catalog { data, defaults };
+		let mut fields = Task::Configure.fields(&catalog);
+		let checkbox = fields
+			.iter_mut()
+			.find(|f| f.parameter() == Some(Key::RandomizeResources))
+			.unwrap();
+		assert_eq!(checkbox.value.int(), i32::from(!enabled));
+		checkbox.value = Value::Int(i32::from(enabled));
+		let Outcome::Document(next) = Task::Configure.apply(&root, &catalog, &fields).unwrap()
+		else {
+			unreachable!()
+		};
+		next
+	};
+	let randomized = toggle(&map, &view.defaults, true);
+	assert!(randomized.extended_format());
+	assert!(!randomized.has(b"GAME"));
+	assert_eq!(randomized.rows(b"TILE"), map.rows(b"TILE"));
+	view.apply(&root, randomized.clone()).unwrap();
+	let dir = tempfile::tempdir().unwrap();
+	let path = dir.path().join("Random.biq");
+	view.save(&root, &path).unwrap();
+	let saved = ScenarioView::load(&root, &path).unwrap();
+	assert_eq!(saved.version, "13.02");
+	assert_eq!(
+		toggle(saved.document.data(), &saved.defaults, false).bytes(),
+		map.bytes()
+	);
+
+	let import = |source, target| {
+		Import {
+			source,
+			selected: &[b"WMAP"],
+			positions: false,
+		}
+		.apply(target, &view.defaults)
+		.unwrap()
+	};
+	let imported = import(&randomized, &map);
+	assert!(scenario::randomize_resources(&imported));
+	assert!(!import(&map, &imported).extended_format());
+	assert!(
+		!Change::RemoveMap
+			.apply(&imported, &view.defaults)
+			.unwrap()
+			.extended_format()
+	);
+
+	let mut combined = Change::ExpandRoster
+		.apply(&randomized, &view.defaults)
+		.unwrap();
+	records::duplicate(&mut combined, b"WSIZ", 4, "Extra", false).unwrap();
+	assert!(scenario::randomize_resources(&combined));
+	roster::validate(&combined).unwrap();
+	view.apply(&root, combined.clone()).unwrap();
+	assert_eq!(view.version, "13.02");
+	scenario::set_randomize_resources(&mut combined, false);
+	assert_eq!(number(combined.row(b"VER#", 0), 12), 0);
+	roster::use_standard_roster(&mut combined).unwrap();
+	assert_eq!(number(combined.row(b"VER#", 0), 12), 1);
+}
+
+#[test]
+#[ignore = "requires Conquests rules"]
 fn generated_map_and_blank_terrain() {
 	let root = install();
 	let mut view = ScenarioView::fresh(&root, false).unwrap();

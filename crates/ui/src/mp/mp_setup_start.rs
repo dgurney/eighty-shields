@@ -155,7 +155,8 @@ fn set_up_new_game(cx: &mut UiCx<'_>) {
 			civ
 		};
 	}
-	Civ3World::config_loaded_world(&mut cx.rules(), count, &mut civs);
+	let seed = cx.ui.net.mp_setup.seed;
+	Civ3World::config_loaded_world(&mut cx.rules(), count, &mut civs, Some(seed));
 	for i in 0..count {
 		let civ = civs[i as usize];
 		let random = cx.gs.scenario.civilization_count;

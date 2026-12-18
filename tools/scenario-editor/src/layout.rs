@@ -74,6 +74,7 @@ pub fn drop_map(data: &mut Biq) {
 	for tag in WORLD.into_iter().chain(OBJECTS) {
 		data.remove_section(tag);
 	}
+	crate::scenario::update_format(data);
 }
 pub fn validate_slot_count(data: &Biq, slots: usize) -> Result<()> {
 	for tag in OBJECTS {

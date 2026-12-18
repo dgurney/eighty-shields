@@ -116,6 +116,10 @@ pub(super) const ARTICLES: &[Article] = &[
 				"Map → Map settings controls polar ice caps and wrapping. Horizontal wrapping joins east and west. Vertical wrapping joins north and south. Changing the preset here keeps the map dimensions.",
 			),
 			(
+				"Randomize resources in each game",
+				"In Map → Map settings, select Randomize resources when starting a new game. Eighty Shields replaces all resources before choosing starting sites. The editor keeps the stored layout, and saved games keep the layout they started with.",
+			),
+			(
 				"Redistribute one feature",
 				"Choose Map → Redistribute, then Starting locations, Resources, Goody huts, or Bonus grassland. Each command replaces its own distribution. Check assigned starts afterward.",
 			),

@@ -144,6 +144,7 @@ impl Scenario {
 		scenario.biq_size = 0;
 		empty_rules_sections(scenario);
 		cx.gs.expanded_civs = None;
+		cx.gs.map_options = 0;
 		Scenario::init_flavors(cx);
 		let scenario = &mut cx.gs.scenario;
 		scenario.dated_tech_count = 0;
@@ -212,6 +213,7 @@ impl Scenario {
 	/// file: the scenario's rules file where it names one, else its rules
 	/// kind's (scenario_rules_file_name, 0x0059b650, with its argument set).
 	pub fn load_default(cx: &mut Cx<'_>, with_third: bool) -> i32 {
+		cx.gs.map_options = 0;
 		let mut mask = [0u32; MASK_WORDS];
 		let scenario = &mut cx.gs.scenario;
 		scenario.set_scenario_folder(ANSI_EMPTY.get());

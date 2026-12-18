@@ -49,6 +49,7 @@ use crate::biq::game_rules::{Rules, ScenarioGameInfo};
 use crate::biq::government::GovernmentType;
 use crate::biq::leader::LeaderInfo;
 use crate::biq::map_objects::{CityInfo, ColonyInfo, StartLocationInfo, UnitInfo};
+use crate::biq::map_records::MAP_OPTIONS_VERSION;
 use crate::biq::reader::{RecordReader, read_dword, read_header};
 use crate::biq::records::read_record;
 use crate::biq::resource::Resource;
@@ -171,7 +172,7 @@ const EXPECTED_COUNT: u32 = 4;
 struct Loader<'m> {
 	mask: &'m [u32; 5],
 	map_geometry_read: u32,
-	expanded: bool,
+	version: (u32, u32),
 	expanded_civs: Option<ExpandedCivs>,
 }
 
@@ -239,10 +240,11 @@ impl Loader<'_> {
 				}
 				Self::done(cx.gs, 4, 1);
 				let version = &cx.gs.scenario.version;
-				self.expanded = (version.major, version.minor) == expanded::BIQ_VERSION;
-				if !self.expanded
-					&& (version.major, version.minor) != WorldSize::BIQ_VERSION
-					&& !(OLDEST_MAJOR..=NEWEST_MAJOR).contains(&version.major)
+				self.version = (version.major, version.minor);
+				if !matches!(
+					self.version,
+					expanded::BIQ_VERSION | WorldSize::BIQ_VERSION | MAP_OPTIONS_VERSION
+				) && !(OLDEST_MAJOR..=NEWEST_MAJOR).contains(&version.major)
 				{
 					return BAD_VERSION;
 				}
@@ -279,7 +281,10 @@ impl Loader<'_> {
 					cx.gs.scenario.read_unit_types(f)
 				});
 			}
-			expanded::TAG if self.expanded && self.wanted(0, 0x800) => {
+			expanded::TAG
+				if matches!(self.version, expanded::BIQ_VERSION | MAP_OPTIONS_VERSION)
+					&& self.wanted(0, 0x800) =>
+			{
 				let Some(extra) = ExpandedCivs::read(file, &cx.gs.scenario) else {
 					return BAD_VERSION;
 				};
@@ -287,13 +292,13 @@ impl Loader<'_> {
 			}
 			GameRace::TAG if self.wanted(0, 0x800) => {
 				let extra = self.expanded_civs.take();
-				if self.expanded && extra.is_none() {
+				if self.version == expanded::BIQ_VERSION && extra.is_none() {
 					return BAD_VERSION;
 				}
 				if !cx
 					.gs
 					.scenario
-					.read_civilizations(cx.es, file, self.expanded)
+					.read_civilizations(cx.es, file, extra.is_some())
 				{
 					return TOO_LARGE;
 				}
@@ -310,7 +315,7 @@ impl Loader<'_> {
 				if !self.wanted(1, WORLD_MAP_BIT) {
 					return LOADED;
 				}
-				Scenario::read_world_map(cx.gs, file);
+				Scenario::read_world_map(cx.gs, file, self.version == MAP_OPTIONS_VERSION);
 				self.map_geometry_read |= WORLD_MAP_BIT;
 				Self::done(cx.gs, 1, WORLD_MAP_BIT);
 			}
@@ -661,10 +666,13 @@ impl Scenario {
 			let map = &cx.gs.scenario.map;
 			let (previous_width, previous_height) = (map.width, map.height);
 			let previous_count = map.tile_count;
+			if mask[1] & WORLD_MAP_BIT != 0 {
+				cx.gs.map_options = 0;
+			}
 			let mut loader = Loader {
 				mask,
 				map_geometry_read: 0,
-				expanded: false,
+				version: (0, 0),
 				expanded_civs: None,
 			};
 			while result == LOADED {

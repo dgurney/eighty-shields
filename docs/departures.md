@@ -23,6 +23,12 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 - **Browser build.** Multiplayer shows an in-game notice because browsers
   lack UDP sockets. The game's file picker uses the browser's own saved
   games. The first input enables sound if autoplay is blocked.
+- **Random resources on premade maps.** [BIQ 13.02](../scenarios/README.md#random-resources)
+  lets a map opt into fresh resources at the start of each game. The
+  generator skips existing goody huts and runs before starting sites are
+  chosen. Single-player uses the game clock and multiplayer uses the shared
+  setup seed. Saves store the resulting tiles in the usual format. BIQ
+  13.02 also supports extra world sizes and expanded civilization rosters.
 - **Extra world sizes.** [BIQ 13.01](../scenarios/README.md#extra-world-sizes)
   and expanded-roster BIQ 13.00 allow more than five `WSIZ` records. Setup
   lists them before Random. With extra sizes, multiplayer Random uses the

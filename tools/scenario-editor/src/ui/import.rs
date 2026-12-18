@@ -369,7 +369,7 @@ impl Editor {
 			return dialog_panel(530.)
 				.child(dialog_title(title))
 				.when(review.expands, |b| {
-					b.child("Importing these civilizations converts this scenario to BIQ 13.00. The original game and editor cannot read it. Save will suggest a separate file.")
+					b.child("Importing these civilizations requires an expanded roster. Only Eighty Shields can open the resulting scenario.")
 				})
 				.when(n > 0, |b| {
 					b.child(if n == 1 { "One entry has different artwork paths in these files.".to_string() } else { format!("{n} entries have different artwork paths in these files.") })
@@ -457,7 +457,7 @@ impl Editor {
 		}
 		if expands {
 			info = info.child(
-				"These civilizations require BIQ 13.00. The original game and editor cannot read that format.",
+				"These civilizations require the Eighty Shields format. The original game and editor cannot read that format.",
 			);
 		}
 		dialog_panel(750.)

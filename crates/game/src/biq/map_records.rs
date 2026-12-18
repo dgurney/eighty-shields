@@ -16,6 +16,10 @@ use crate::biq::writer::RecordWriter;
 use crate::map::{Civ3World, Continent, Tile, TileRef, WorldCharacteristics};
 use crate::state::{Cx, GameState};
 
+/// BIQ 13.02 appends an options word to WMAP, after the wrap flags.
+pub const MAP_OPTIONS_VERSION: (u32, u32) = (13, 2);
+pub const RANDOMIZE_RESOURCES: u32 = 1;
+
 impl WorldCharacteristics {
 	/// The world's settings and size (map+4).
 	pub fn write_biq(&self, file: &mut CrtFile) {
@@ -182,6 +186,9 @@ impl Civ3World {
 		writer.one_field(&map.start_locations);
 		writer.one_field(&map.seed);
 		writer.one_field(&map.wrap_flags);
+		if gs.map_options != 0 {
+			writer.one_field(&gs.map_options);
+		}
 		writer.finish();
 	}
 
@@ -204,7 +211,7 @@ impl Civ3World {
 	/// which the original's push of ecx sets to the map's address
 	/// (0x005f41b0): where the file ends inside the count, its bytes the file
 	/// lacks are the address's. The calls are below five saved dwords.
-	pub fn read_biq(&mut self, file: &mut CrtFile) {
+	pub fn read_biq(&mut self, file: &mut CrtFile, has_options: bool) -> u32 {
 		let mut count: u32 = globals::MAP;
 		let mut reader = RecordReader::new(file, 0);
 		reader.read_length();
@@ -231,6 +238,11 @@ impl Civ3World {
 			&& reader.field_of(&mut self.width);
 		reader.field_of(&mut self.start_locations);
 		let _ = reader.field_of(&mut self.seed) && reader.field_of(&mut self.wrap_flags);
+		let mut options = 0;
+		if has_options {
+			reader.field_of(&mut options);
+		}
 		reader.finish();
+		options
 	}
 }

@@ -1964,7 +1964,7 @@ impl Editor {
 					.child(col().gap(px(6.)).child(muted("New name")).child(self.input_field(Field::Search, cx)))
 					.when(!info.is_empty(), |b| b.child(muted(info)))
 					.when(book.needs_expansion(), |b| {
-						b.child("Adding a 32nd playable civilization converts this scenario to BIQ 13.00. The original game and editor cannot open it. Save will suggest a separate file.")
+						b.child("Adding a 32nd playable civilization requires an expanded roster. Only Eighty Shields can open the resulting scenario.")
 					})
 					.when(!book.message.is_empty(), |b| b.child(book.message.clone()))
 					.child(row().gap(px(8.)).justify_end()

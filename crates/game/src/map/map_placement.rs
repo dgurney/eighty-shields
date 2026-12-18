@@ -170,6 +170,7 @@ const COASTAL_SEA: i32 = 20;
 /// The resources' step's state: the generator, the order of the tiles, and
 /// the resources placed, of every kind.
 struct Resources {
+	avoid_huts: bool,
 	rng: Civ3Random,
 	dx: i32,
 	dy: i32,
@@ -229,7 +230,10 @@ impl Resources {
 			.tile_coords(self.order[i as usize] as i32, "map_place_resources")
 	}
 
-	fn accepts(gs: &mut GameState, x: i32, y: i32, good: i32, early: bool) -> bool {
+	fn accepts(&self, gs: &mut GameState, x: i32, y: i32, good: i32, early: bool) -> bool {
+		if self.avoid_huts && gs.tiles[tile_at_xy(gs, x, y)].has_goody_hut(0) {
+			return false;
+		}
 		Civ3World::can_place_resource_at(
 			gs,
 			(x as u32 & 0xffff) as i32,
@@ -285,7 +289,7 @@ impl Resources {
 			let want = landmasses[good as usize];
 			if let Some(p) = self.scan(gs, &mut i, |gs, q, i| {
 				(want == -1 || want == landmass_of(gs, tile_at_xy(gs, q.x, q.y)))
-					&& Resources::accepts(gs, q.x, q.y, good, i < early_end)
+					&& self.accepts(gs, q.x, q.y, good, i < early_end)
 			}) {
 				landmasses[good as usize] = landmass_of(gs, tile_at_xy(gs, p.x, p.y));
 				self.put(gs, p.x, p.y, good);
@@ -310,15 +314,7 @@ impl Resources {
 								same += 1;
 							}
 						}
-						if same >= 3
-							|| Civ3World::can_place_resource_at(
-								gs,
-								q.x,
-								q.y,
-								good,
-								u8::from(i < early_end),
-							) == 0
-						{
+						if same >= 3 || !self.accepts(gs, q.x, q.y, good, i < early_end) {
 							continue;
 						}
 						self.put(gs, q.x, q.y, good);
@@ -340,7 +336,7 @@ impl Resources {
 		let mut next = 0;
 		for _ in 0..count {
 			let Some(p) = self.scan(gs, &mut next, |gs, q, _| {
-				Resources::accepts(gs, q.x, q.y, good, true)
+				self.accepts(gs, q.x, q.y, good, true)
 			}) else {
 				break;
 			};
@@ -370,9 +366,7 @@ impl Resources {
 			return;
 		}
 		// Even an exhausted search still takes its draw each round.
-		if let Some(p) = self.scan(gs, next, |gs, q, _| {
-			Resources::accepts(gs, q.x, q.y, good, true)
-		}) {
+		if let Some(p) = self.scan(gs, next, |gs, q, _| self.accepts(gs, q.x, q.y, good, true)) {
 			self.put(gs, p.x, p.y, good);
 		}
 	}
@@ -641,6 +635,10 @@ impl Civ3World {
 	/// 0x005f22a0. The GOOD records' landmasses (the luxuries') are kept
 	/// only where there are GOOD records.
 	pub fn place_resources(cx: &mut Cx<'_>) {
+		Self::place_resources_with_seed(cx, cx.gs.scenario.map.seed as u32, false);
+	}
+
+	pub(super) fn place_resources_with_seed(cx: &mut Cx<'_>, seed: u32, avoid_huts: bool) {
 		let goods = record_count(cx.gs, GOOD_TAG);
 		let mut landmasses: Vec<i32> = if goods > 0 {
 			vec![-1; goods as usize]
@@ -649,8 +647,9 @@ impl Civ3World {
 		};
 		let map = &cx.gs.scenario.map;
 		let mut resources = Resources {
+			avoid_huts,
 			rng: Civ3Random {
-				state: map.seed.wrapping_add(0x180e3) as u32,
+				state: seed.wrapping_add(0x180e3),
 			},
 			dx: 0,
 			dy: 0,

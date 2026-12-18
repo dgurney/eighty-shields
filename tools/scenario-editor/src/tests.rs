@@ -338,6 +338,11 @@ fn installed_scenarios() {
 					unchanged_fields(&book, &view.defaults, topic, id);
 				}
 			}
+			// Map-only scenarios inherit GAME when the setup dialog opens.
+			let mut setup = doc.data().clone();
+			if !setup.has(b"GAME") {
+				setup.copy_section(&view.defaults, b"GAME");
+			}
 			for &(topic, _) in crate::forms::SETUP {
 				let count = if topic == Topic::Players {
 					doc.data().rows(b"LEAD").len().max(1)
@@ -345,7 +350,7 @@ fn installed_scenarios() {
 					1
 				};
 				for id in 0..count {
-					unchanged_fields(doc.data(), &view.defaults, topic, id);
+					unchanged_fields(&setup, &view.defaults, topic, id);
 				}
 			}
 			for (id, unit) in doc.data().rows(b"UNIT").iter().enumerate() {

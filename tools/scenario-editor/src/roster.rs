@@ -20,7 +20,7 @@ pub fn set_availability(data: &mut Biq, unit: usize, mask: u64) {
 
 use crate::{
 	catalog::{after, array, race_head, set_array},
-	scenario::{playables, set_playables, update_format, upgrade_timers},
+	scenario::{playables, set_playables, update_format},
 };
 use anyhow::{Result, ensure};
 
@@ -40,7 +40,6 @@ pub fn expand(data: &mut Biq) -> Result<()> {
 		data.has(b"PRTO") && data.has(b"RACE"),
 		"The scenario needs unit and civilization rules."
 	);
-	upgrade_timers(data);
 	let rows = data.rows(b"PRTO").len();
 	let mut extension = vec![0; 12 + rows * 4];
 	put(&mut extension, 0, 1);
@@ -79,9 +78,10 @@ pub fn use_standard_roster(data: &mut Biq) -> Result<()> {
 
 pub fn validate(data: &Biq) -> Result<()> {
 	let row = data.row(b"VER#", 0);
-	let expanded = (number(row, 8), number(row, 12)) == (13, 0);
+	let expanded = data.has(b"XCIV");
+	let requires_expansion = (number(row, 8), number(row, 12)) == (13, 0);
 	ensure!(
-		expanded == data.has(b"XCIV"),
+		crate::scenario::map_options(data).is_some() || expanded == requires_expansion,
 		"Expanded artwork and rosters require the Eighty Shields format."
 	);
 	let n = data.rows(b"RACE").len();

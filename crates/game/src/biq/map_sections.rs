@@ -50,11 +50,11 @@ impl Scenario {
 	/// WMAP: the map's size, wrapping and the rest of the record reset, then
 	/// read. As WCHR's, the tag to the argument's slot, the count to the
 	/// frame.
-	pub fn read_world_map(gs: &mut GameState, file: &mut CrtFile) {
+	pub fn read_world_map(gs: &mut GameState, file: &mut CrtFile, has_options: bool) {
 		read_header(file);
 		let map = &mut gs.scenario.map;
 		map.reset_biq();
-		map.read_biq(file);
+		gs.map_options = map.read_biq(file, has_options);
 	}
 
 	/// TILE: the map's tiles allocated for the count, then each of the map's

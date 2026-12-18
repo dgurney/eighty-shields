@@ -13,6 +13,7 @@ use civ3_base::layout::SaveBytes;
 use civ3_base::{Fields, FixedString, Vtable, fourcc, vtable};
 use civ3_engine::state::EngineState;
 
+use crate::biq::map_records::MAP_OPTIONS_VERSION;
 use crate::biq::reader::{RecordReader, read_header};
 use crate::biq::records::{new_block, record_at, resize_array};
 use crate::biq::writer::RecordWriter;
@@ -517,14 +518,17 @@ impl Scenario {
 		// original's frame has unset, reach the records.
 		let mut temp = GameRace::new_base();
 		let count = read_header(file) as i32;
-		if expanded && count > GameRace::EXPANDED_LIMIT {
+		let limit = if expanded {
+			GameRace::EXPANDED_LIMIT
+		} else {
+			GameRace::LEGACY_LIMIT
+		};
+		// In 13.02 the roster is expanded only when XCIV supplies the high bits.
+		let version = (self.version.major, self.version.minor);
+		if count > limit && (expanded || version == MAP_OPTIONS_VERSION) {
 			return false;
 		}
-		self.resize_civilizations(if expanded {
-			count
-		} else {
-			count.min(GameRace::LEGACY_LIMIT)
-		});
+		self.resize_civilizations(count.min(limit));
 		for k in 0..count {
 			temp.read(file);
 			if k >= self.civilization_count {

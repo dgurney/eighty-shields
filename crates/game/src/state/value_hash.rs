@@ -210,6 +210,9 @@ pub fn walk(h: &mut Hasher<'_>, gs: &GameState, es: &EngineState) {
 
 	h.field("game", &gs.game);
 	h.group("scenario", |h| scenario.visit_in(h, &gs.tiles));
+	if gs.map_options != 0 {
+		h.field("map_options", &gs.map_options);
+	}
 	if let Some(extra) = &gs.expanded_civs {
 		h.field("races_high", &extra.in_play);
 		h.array(

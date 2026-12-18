@@ -63,6 +63,7 @@ pub enum Key {
 	WrapX,
 	WrapY,
 	Ice,
+	RandomizeResources,
 	Base,
 	Scatter,
 	Land,
@@ -480,6 +481,12 @@ impl Task {
 				));
 			} else {
 				fields.hint("Changing the seed here keeps the existing terrain.");
+				fields.toggle(
+					RandomizeResources,
+					"Randomize resources when starting a new game",
+					crate::scenario::randomize_resources(catalog.data),
+				);
+				fields.hint("Each game replaces all resources. The editor keeps the stored layout. Requires Eighty Shields (BIQ 13.02).");
 			}
 		}
 		fields.fields
@@ -564,7 +571,11 @@ impl Task {
 				crate::scenario::validate_capacity(data, s.players as usize)?;
 				s.grid.wrap = (s.grid.wrap & !7) | int(WrapX) | int(WrapY) << 1 | int(Ice) << 2;
 				if self == Self::Configure {
-					let result = generation::configure(root, data, s)?;
+					let mut result = generation::configure(root, data, s)?;
+					crate::scenario::set_randomize_resources(
+						&mut result,
+						answers.on(RandomizeResources),
+					);
 					let resolved = crate::transfer::resolved(&result, catalog.defaults);
 					layout::validate_objects(&resolved)?;
 					return Ok(result);

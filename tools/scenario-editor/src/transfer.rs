@@ -283,6 +283,13 @@ impl Import<'_> {
 				draft.copy_section(&source, tag);
 			}
 		}
+		if chosen(b"WMAP") {
+			// The map comes from the source, but VER# still belongs to the target.
+			crate::scenario::set_format(
+				&mut draft,
+				crate::scenario::map_options(&source).is_some(),
+			);
+		}
 		if self.expands(target) {
 			roster::expand(&mut draft)?;
 		}
@@ -420,10 +427,10 @@ impl Change {
 	pub fn prompt(self) -> &'static str {
 		match self {
 			Self::ExpandRoster => {
-				"Enable up to 63 playable civilizations and embedded artwork. This saves the full rules in BIQ 13.00 format. The original game and editor cannot read that format. Save will suggest a separate file."
+				"Enable up to 63 playable civilizations and embedded artwork. This saves the full rules in Eighty Shields format. The original game and editor cannot read that format."
 			}
 			Self::StandardRoster => {
-				"Use at most 31 playable civilizations and no embedded artwork. Extra world sizes still require Eighty Shields."
+				"Use at most 31 playable civilizations and no embedded artwork. Extra world sizes and random resources at game start still require Eighty Shields."
 			}
 			Self::CustomizeRules => {
 				"Copy the installed game rules into this scenario so you can edit them independently."

@@ -399,7 +399,7 @@ pub fn config_game(cx: &mut Cx<'_>, mode: i32) -> i32 {
 				v
 			};
 		}
-		Civ3World::config_loaded_world(cx, count, &mut scenario_civs);
+		Civ3World::config_loaded_world(cx, count, &mut scenario_civs, None);
 		screen_civ = scenario_civs[0];
 		for k in 1..count {
 			let v = scenario_civs[k as usize];

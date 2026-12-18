@@ -149,6 +149,8 @@ impl Civ3World {
 
 	/// The map made ready for a new generation; whether its tiles were made.
 	pub fn init_world(cx: &mut Cx<'_>) -> bool {
+		// Generated maps and WRLD loads replace any scenario preview.
+		cx.gs.map_options = 0;
 		let ok = Civ3World::base_init_world(cx);
 		PathManager::init(cx.gs);
 		ok

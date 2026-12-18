@@ -158,7 +158,8 @@ fn set_up_scenario_map(cx: &mut UiCx<'_>, players: i32) {
 		let civ = record.civ;
 		civs[(k - 1) as usize] = if civ >= count { -2 } else { civ };
 	}
-	Civ3World::config_loaded_world(&mut cx.rules(), players, &mut civs);
+	let seed = cx.ui.net.mp_setup.seed;
+	Civ3World::config_loaded_world(&mut cx.rules(), players, &mut civs, Some(seed));
 	let random = cx.gs.scenario.civilization_count;
 	for k in 0..players {
 		let civ = civs[k as usize];

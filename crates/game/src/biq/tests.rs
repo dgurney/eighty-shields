@@ -293,6 +293,102 @@ fn scenario_load_and_write_match_expected() {
 }
 
 #[test]
+fn earth_randomizes_resources_only_at_game_start() {
+	use crate::biq::map_records::RANDOMIZE_RESOURCES;
+	use crate::interface::Interface;
+	use crate::map::Civ3World;
+	use crate::testing::load::Session;
+	use crate::testing::rules::TempOverlay;
+
+	let Some(install) = std::env::var_os("CIV3_DIR") else {
+		return;
+	};
+	let scratch = TempOverlay::new("earth-resources");
+	let overlay = scratch.path();
+	let _files = files(&std::fs::canonicalize(install).unwrap(), Some(overlay));
+	let path = overlay.join("Conquests/World.biq");
+	let earth = include_bytes!("../../../../scenarios/Earth - Random Resources.biq");
+	let layout = |gs: &GameState| {
+		gs.scenario
+			.map
+			.tiles
+			.as_ref()
+			.unwrap()
+			.iter()
+			.map(|&tile| gs.tiles[tile].resource())
+			.collect::<Vec<_>>()
+	};
+	let start = |players: usize, seed: u32, iron_and_horses: i32| {
+		let mut session = Session::start();
+		std::fs::write(&path, earth).unwrap();
+		assert_eq!(Scenario::load_default(&mut session.cx(), true), 0);
+		assert_eq!(
+			Scenario::load_custom(&mut session.cx(), Some(b"World.biq"), None, &[!0; 5], 0),
+			0
+		);
+		assert_eq!(session.gs.map_options, RANDOMIZE_RESOURCES);
+		let stored = layout(&session.gs);
+		let world_seed = session.gs.scenario.map.seed;
+		session.ui.set_screen_player(1);
+		let mut cx = session.cx();
+		cx.gs.scenario.game_setup.is_scenario = 1;
+		cx.gs.game.difficulty = 2;
+		cx.gs.game.random.state = 9876;
+		let mut expected = cx.gs.game.random;
+		expected.draw(0xffff); // The starting site search draws once.
+		cx.gs.scenario.map.civ_count = players as i32;
+		let mut civs: [i32; 32] = std::array::from_fn(|i| i as i32 + 1);
+		Civ3World::config_loaded_world(&mut cx, players as i32, &mut civs, Some(seed));
+		assert_eq!(cx.gs.map_options, 0);
+		assert_eq!(cx.gs.game.random, expected);
+		let map = &cx.gs.scenario.map;
+		assert_eq!(map.seed, world_seed);
+		assert!(map.start_locations[1..=players].iter().all(|&s| s >= 0));
+		let placed = layout(cx.gs);
+		assert!(stored != placed);
+		let mut counts = vec![0; cx.gs.scenario.resource_count as usize];
+		for (&tile, &resource) in map.tiles.as_ref().unwrap().iter().zip(&placed) {
+			if resource >= 0 {
+				assert!(!cx.gs.tiles[tile].has_goody_hut(0));
+				counts[resource as usize] += 1;
+			}
+		}
+		assert_eq!(map.resource_counts.as_ref().unwrap(), &counts);
+		assert_eq!(&counts[..2], &[iron_and_horses; 2]);
+		(session, placed, civs)
+	};
+	let first = start(8, 0, 9).1;
+	assert!(first == start(8, 0, 9).1);
+	assert!(first != start(8, 1, 9).1);
+	let (mut session, placed, civs) = start(31, 12345, 36);
+	let mut opponents = [-1; 32];
+	opponents[..30].copy_from_slice(&civs[1..31]);
+	crate::game_start::setup_game(
+		&mut session.cx(),
+		31,
+		&mut opponents,
+		civs[0],
+		Default::default(),
+		false,
+	);
+	Civ3World::place_map_objects(&mut session.cx());
+	let starts = session.gs.scenario.map.start_locations;
+	let counts = session.gs.scenario.map.resource_counts.clone();
+	assert!(session.save(b"World.SAV") > 0);
+	assert_eq!(
+		&std::fs::read(overlay.join("Conquests/World.SAV")).unwrap()[..6],
+		b"CIV3\0\x1a"
+	);
+	std::fs::remove_file(path).unwrap();
+	assert_eq!(Scenario::load_default(&mut session.cx(), true), 0);
+	assert_eq!(session.load(b"World.SAV"), crate::save::load::LOADED);
+	assert!(layout(&session.gs) == placed);
+	assert_eq!(session.gs.scenario.map.start_locations, starts);
+	assert_eq!(session.gs.scenario.map.resource_counts, counts);
+	assert!(session.ui.errors.is_empty());
+}
+
+#[test]
 fn giant_world_saves_use_conquests_sizes() {
 	use crate::interface::Interface;
 	use crate::testing::load::Session;
@@ -548,7 +644,14 @@ fn expanded_civ_limit_requires_opt_in() {
 	bytes[marker..marker + 4].copy_from_slice(b"SKIP");
 	std::fs::write(&path, &bytes).unwrap();
 	assert_eq!(Scenario::load(&mut cx, &name, &mask), 7);
+	// A 13.02 map can use either roster, but 64 records still need XCIV.
+	bytes[28..32].copy_from_slice(&2u32.to_le_bytes());
+	std::fs::write(&path, &bytes).unwrap();
+	assert_ne!(Scenario::load(&mut cx, &name, &mask), 0);
 	bytes[marker..marker + 4].copy_from_slice(b"XCIV");
+	std::fs::write(&path, &bytes).unwrap();
+	assert_eq!(Scenario::load(&mut cx, &name, &mask), 0);
+	assert!(cx.gs.unit_available_to(hussar, 63));
 	bytes[24..28].copy_from_slice(&12u32.to_le_bytes());
 	bytes[28..32].copy_from_slice(&8u32.to_le_bytes());
 	std::fs::write(&path, bytes).unwrap();

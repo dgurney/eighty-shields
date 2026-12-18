@@ -5,26 +5,71 @@ use crate::{
 	},
 };
 use anyhow::{Result, ensure};
-use civ3_game::biq::world_size::WorldSize;
+use civ3_game::biq::{
+	map_records::{MAP_OPTIONS_VERSION, RANDOMIZE_RESOURCES},
+	world_size::WorldSize,
+};
 use std::rc::Rc;
 
 pub fn extra_sizes(data: &Biq) -> bool {
 	data.rows(b"WSIZ").len() > WorldSize::LEGACY_COUNT as usize
 }
 
-// BIQ 13.00 requires XCIV. Extra sizes alone must never turn on
-// expanded civilization IDs or their save format.
+pub fn map_options(data: &Biq) -> Option<u32> {
+	let map = data.rows(b"WMAP").first()?;
+	let version = data.rows(b"VER#").first()?;
+	if version.len() < 16
+		|| (number(version, 8) as u32, number(version, 12) as u32) != MAP_OPTIONS_VERSION
+	{
+		return None;
+	}
+	let at = after(map, 0, 4) + 164;
+	Some(number(map, at) as u32)
+}
+
+pub fn randomize_resources(data: &Biq) -> bool {
+	map_options(data).unwrap_or_default() & RANDOMIZE_RESOURCES != 0
+}
+
+pub fn set_randomize_resources(data: &mut Biq, enabled: bool) {
+	let stored = map_options(data);
+	let options = stored.unwrap_or_default();
+	if (options & RANDOMIZE_RESOURCES != 0) == enabled {
+		return;
+	}
+	let new = options ^ RANDOMIZE_RESOURCES;
+	let map = data.edit(b"WMAP", 0);
+	let at = after(map, 0, 4) + 164;
+	if new == 0 {
+		map.drain(at..at + 4);
+	} else if stored.is_some() {
+		put(map, at, new as i32);
+	} else {
+		map.splice(at..at, new.to_le_bytes());
+	}
+	set_format(data, new != 0);
+}
+
 pub fn update_format(data: &mut Biq) {
-	let (major, minor) = if data.has(b"XCIV") {
+	set_format(data, map_options(data).is_some());
+}
+
+// BIQ 13.00 requires XCIV. BIQ 13.02 can carry a map with either roster.
+pub fn set_format(data: &mut Biq, map_options: bool) {
+	let (major, minor) = if map_options {
+		MAP_OPTIONS_VERSION
+	} else if data.has(b"XCIV") {
 		(13, 0)
 	} else if extra_sizes(data) {
-		upgrade_timers(data);
 		WorldSize::BIQ_VERSION
 	} else if number(data.row(b"VER#", 0), 8) == 13 {
 		(12, 8)
 	} else {
 		return;
 	};
+	if major == 13 && data.has(b"GAME") {
+		upgrade_timers(data);
+	}
 	let version = data.edit(b"VER#", 0);
 	put(version, 8, major as i32);
 	put(version, 12, minor as i32);

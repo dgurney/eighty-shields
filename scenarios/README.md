@@ -1,10 +1,65 @@
-# Bundled scenarios
+# Scenarios
 
-Open **Civ-Content** in the Linux installation, the macOS and iOS app
-bundles, or the web build. For other builds, copy the files for the scenario
-you want into `Conquests/Scenarios/`. For `./run.sh`, use
-`game_gog/Conquests/Scenarios/`. Tests and benchmarks hide these scenarios
-from their scenario lists.
+Open **Civ-Content** to play. The Linux installation, macOS and iOS app
+bundles, and web build include Critical Mass, Giant World, and Austria.
+For Earth or a manual installation, copy the scenario files into
+`Conquests/Scenarios/`. For `./run.sh`, use `game_gog/Conquests/Scenarios/`.
+Tests and benchmarks hide these scenarios from their scenario lists.
+
+## Earth
+
+Choose either version or install both. Copy the files into
+`Conquests/Scenarios/`, then select the map in **Civ-Content**.
+
+- [Earth](Earth.biq) keeps the same resources every game.
+- [Earth - Random Resources](Earth%20-%20Random%20Resources.biq) places
+  fresh resources at the start of each game. Requires Eighty Shields.
+
+Choose any civilization and up to 30 opponents. Click **All Random** under
+**Your Rivals** to fill all 30 slots. The map uses the standard Conquests
+rules and Huge's research rate. The game picks starting sites each time
+you play. No civilizations, cities, units, or starts are preset.
+
+The 362 × 362 map has 65,522 tiles and wraps east to west. It compresses the
+poles and parts of the open ocean to give coastlines more room. Some small
+islands and narrow straits take up a full tile. Ships can pass through
+Gibraltar, the Bosporus, and the Strait of Malacca. Panama and Suez are
+land bridges at the start of the game.
+
+The fixed layout has 2,180 resources across all 26 types, excluding the
+interiors of the polar ice sheets. It puts horses and iron on every
+inhabited continent and keeps luxuries clustered for trade. The random
+version can place resources on polar terrain and leave some continents
+without horses or iron. With fewer players, the game generally places
+fewer strategic resources on the same large map.
+
+### Random resources
+
+For any premade map, open **Map → Map settings** in the scenario editor
+and check **Randomize resources when starting a new game**. The editor
+keeps the stored resources. Each new game replaces them all using the
+scenario rules and the number of players, then chooses any missing
+starting sites. Saved games keep their resources.
+
+This option uses BIQ **13.02**. Bit 0 of a little-endian 32-bit word
+after the wrap flags in `WMAP` enables it. The format also supports
+[extra world sizes](#extra-world-sizes) and an optional
+[`XCIV` section](#expanded-rosters). Clearing the checkbox restores
+the format required by the remaining options.
+
+### Map sources
+
+The map adapts the following data to the game's tile grid, with hand edits
+to shorelines, river courses, passes, and terrain.
+
+- [Natural Earth, 1:10 million](https://www.naturalearthdata.com/downloads/10m-physical-vectors/)
+  for land, lakes, and rivers.
+- [NOAA NCEI, ETOPO 2022](https://doi.org/10.25921/fd45-gt74) for elevation
+  and ocean depth.
+- [RESOLVE, Ecoregions 2017](https://ecoregions.appspot.com/) by Dinerstein
+  et al. and the [1991–2020 Köppen–Geiger climate map](https://www.gloh2o.org/koppen/)
+  by [Beck et al. (2023)](https://doi.org/10.1038/s41597-023-02549-6) for
+  vegetation and climate. Both datasets use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Critical Mass
 
@@ -73,8 +128,9 @@ The **80-shield cost is a guess** based on ordinary Cavalry.
 
 ### Expanded rosters
 
-An expanded scenario sets `VER#` to **13.00** and includes one `XCIV` section
-between `PRTO` and `RACE`. The remaster requires both to read up to 64 records
+An expanded scenario sets `VER#` to **13.00** (or **13.02** with random
+resources) and includes one `XCIV` section between `PRTO` and `RACE`.
+The remaster requires both to read up to 64 records
 and rejects larger rosters. Older BIQ versions ignore `XCIV` and keep at most
 32 records, including barbarians at index 0. The original editor cannot
 preserve the extension.

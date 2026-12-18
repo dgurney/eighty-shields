@@ -228,6 +228,8 @@ pub struct GameState {
 	pub save_minor: i32,
 	pub save_guid: [u8; 16],
 	pub scenario: Box<Scenario>,
+	/// New-game options belong to the BIQ map, outside the saved WRLD layout.
+	pub(crate) map_options: u32,
 	pub(crate) expanded_civs: Option<crate::biq::expanded::ExpandedCivs>,
 	pub history: Histograph,
 	pub tile_record_version: i32,
@@ -414,6 +416,7 @@ impl GameState {
 			city_list: CityIdList::default(),
 			zoom_to_city: 0,
 			game: Game::default(),
+			map_options: 0,
 			expanded_civs: None,
 			new_game: NewGame::default(),
 			campaign_record: CampaignRecord::default(),
