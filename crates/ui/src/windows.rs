@@ -361,11 +361,5 @@ pub fn not_derived(class: ClassId, base: &str) -> ! {
 	panic!("a {class:?} is not a {base}")
 }
 
-impl Default for Class {
-	fn default() -> Self {
-		Class::Window
-	}
-}
-
 #[cfg(test)]
 mod tests;

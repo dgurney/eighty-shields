@@ -93,7 +93,7 @@ pub fn reload_menu_music(cx: &mut UiCx<'_>) {
 		|| (cx.ui.main_menu_shown != 0 && cx.gs.game.preferences & Game::MUSIC_ON != 0);
 	SoundProxy::stop(cx.es, menu_music);
 	Sound::destruct(cx.es, menu_music);
-	cx.es.sounds[menu_music] = Sound::Proxy(Wave::new());
+	cx.es.sounds[menu_music] = Sound::Proxy(Wave::new_proxy());
 	SoundProxy::wave_open(cx.es, menu_music, Some(path), 0x506);
 	SoundDevice::mixer_add(cx.es, SoundDevicePlace::Wave, 0, Some(menu_music));
 	if should_play {

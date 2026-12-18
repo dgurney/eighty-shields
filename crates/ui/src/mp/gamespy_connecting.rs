@@ -241,8 +241,6 @@ pub fn game_spy_window_answer(cx: &mut UiCx<'_>, success: i32) {
 	if success == 0 {
 		civ3_core::process::debug_output(STR_GAMESPY_CONNECT_FAILED);
 	}
-	let connecting_peer = cx.ui.gamespy_peer;
-	if connecting_peer != 0 {}
 	let c = connecting(cx, id);
 	c.answered = 1;
 	c.connected = u8::from(c.success == 1);

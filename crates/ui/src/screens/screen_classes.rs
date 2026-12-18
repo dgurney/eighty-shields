@@ -133,7 +133,7 @@ impl DomesticAdvisor {
 	}
 	/// `int32_t advisor_type()`.
 	pub fn advisor_type() -> i32 {
-		0 as i32
+		0_i32
 	}
 }
 
@@ -325,7 +325,7 @@ impl TradeAdvisor {
 	}
 	/// `int32_t advisor_type()`.
 	pub fn advisor_type() -> i32 {
-		1 as i32
+		1_i32
 	}
 	/// `uint8_t on_advisor_hide()`.
 	pub fn on_advisor_hide() -> u8 {

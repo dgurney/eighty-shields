@@ -149,7 +149,7 @@ impl PediaMenu {
 	/// section's (civilopedia_section_keys), and nothing chosen in its list.
 	/// Its list is a window of its own, made and constructed first, as the
 	/// original's member is.
-	pub fn new(cx: &mut UiCx<'_>, number: i32, kinds: u32, name: &[u8], kind: i32) -> Entry {
+	pub fn new_entry(cx: &mut UiCx<'_>, number: i32, kinds: u32, name: &[u8], kind: i32) -> Entry {
 		let list = cx.ui.windows.make::<ClickOnlyListBox>(cx.es);
 		ClickOnlyListBox::construct(cx, list.id);
 		let mut section = PediaMenu {

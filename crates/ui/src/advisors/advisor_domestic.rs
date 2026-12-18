@@ -637,7 +637,6 @@ impl DomesticAdvisor {
 			if advisor(cx, id).hovered_panel == which {
 				return;
 			}
-			if which != 0 {}
 			let advisor = advisor_mut(cx, id);
 			advisor.panel_highlighted = [u8::from(first), u8::from(second)];
 			refresh(cx, id);

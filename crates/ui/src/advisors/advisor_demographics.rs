@@ -409,7 +409,8 @@ impl Demographics {
 	/// Its thirteen statistics reckoned, each with its rank.
 	pub fn reckon(cx: &mut UiCx<'_>, id: WindowId) {
 		let mine = screen_player(cx);
-		let statistics: [fn(&mut GameState, i32) -> (f64, i32); 13] = [
+		type Statistic = fn(&mut GameState, i32) -> (f64, i32);
+		let statistics: [Statistic; 13] = [
 			D::approval,
 			D::population,
 			D::gnp,
@@ -704,7 +705,6 @@ impl Demographics {
 	}
 
 	/// A key (slot 0x8c): Return and Escape leave with the sound; F1 to F10
-
 	/// leave and leave the key to be sent on; others are kept.
 	pub fn on_key(cx: &mut UiCx<'_>, id: WindowId, key: i32) {
 		let leave = key == 0xd || key == 0x1b;

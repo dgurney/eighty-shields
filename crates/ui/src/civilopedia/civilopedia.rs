@@ -654,7 +654,7 @@ impl Civilopedia {
 		];
 		for (name, number, kinds, kind) in SECTIONS {
 			let name = label(cx, name).unwrap_or_default();
-			let e = PediaMenu::new(cx, number, kinds, &name, kind);
+			let e = PediaMenu::new_entry(cx, number, kinds, &name, kind);
 			add(cx, &mut entries, e);
 		}
 		// The entries the original makes inline: the invalid one of a key.

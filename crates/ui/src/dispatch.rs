@@ -8211,6 +8211,7 @@ pub fn handle_game_specific_control_lines(cx: &mut UiCx<'_>, id: WindowId, line:
 }
 
 /// `int32_t start_popup(const char*, const char*, int32_t, const char*, uint32_t, Window*)` of a window derived from `BasePopup`.
+#[expect(clippy::too_many_arguments)]
 pub fn start_popup(
 	cx: &mut UiCx<'_>,
 	id: WindowId,

@@ -49,6 +49,7 @@ pub fn queue_build_city(cx: &mut UiCx<'_>) {
 
 /// (0x0046b9f0, mp_add_animation) The unit's animation queued with every
 /// field of the entry; none for no unit.
+#[expect(clippy::too_many_arguments)]
 pub fn add_animation(
 	cx: &mut UiCx<'_>,
 	unit: Option<UnitRef>,

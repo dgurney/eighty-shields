@@ -56,7 +56,7 @@ impl SaveHeader {
 /// of zeros), which compress and decompress write through: its name,
 /// "save<N>.tmp", once one of them has made it, and empty before. Dropping
 /// it deletes the file. Nothing reads past the name's NUL.
-#[derive(Fields)]
+#[derive(Default, Fields)]
 #[save(none)]
 pub struct TempFile {
 	/// 0x000

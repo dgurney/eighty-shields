@@ -250,14 +250,14 @@ impl EraSplash {
 		} else {
 			read_name(&mut name, &mut reader);
 			first_path.assign_capped(name.data(), 0x104);
-			splash_mut(cx, id).picture = picture(cx, &mut surface, &name.view().to_vec());
+			splash_mut(cx, id).picture = picture(cx, &mut surface, name.view());
 			let mut next = false;
 			if era < cx.gs.scenario.era_count {
 				key_of(cx, &mut name, era);
 				let icons_path = icons(cx);
 				if !reader.open(cx.es, Some(&icons_path), Some(name.view())) {
 					read_name(&mut name, &mut reader);
-					let at = picture(cx, &mut surface, &name.view().to_vec());
+					let at = picture(cx, &mut surface, name.view());
 					next = at.is_some();
 					if at.is_some() {
 						splash_mut(cx, id).next_picture = at;
@@ -269,7 +269,7 @@ impl EraSplash {
 				// unavailable.
 				name.data_mut()[0] = 0;
 				name.assign_capped(first_path.data(), 0x104);
-				if let Some(at) = picture(cx, &mut surface, &name.view().to_vec()) {
+				if let Some(at) = picture(cx, &mut surface, name.view()) {
 					splash_mut(cx, id).next_picture = Some(at);
 				}
 			}
@@ -385,12 +385,10 @@ impl EraSplash {
 			// The next picture's share, 1 less the era's, held to its
 			// bounds.
 			let mut share = 1.0 - f64::from(splash(cx, id).alpha.get());
-			if !(SHARE_MOST < share) {
-				if share <= FADE_END || share.is_nan() {
-					share = FADE_END;
-				}
-			} else {
+			if share > SHARE_MOST {
 				share = SHARE_MOST;
+			} else if share <= FADE_END || share.is_nan() {
+				share = FADE_END;
 			}
 			let tint = (share as f32).to_bits();
 			let mut sprite = std::mem::take(&mut cx.es.sprites[next_picture]);

@@ -503,6 +503,7 @@ pub fn send_create_unit(
 }
 
 /// (0x00473f80, mp_send_animation) A unit's action shown to the others.
+#[expect(clippy::too_many_arguments)]
 pub fn send_animation(
 	cx: &mut UiCx<'_>,
 	unit: i32,
@@ -809,6 +810,7 @@ fn make_own<M: Message>(cx: &mut UiCx<'_>, m: &mut M) {
 
 impl BombardTileMessage {
 	/// (0x0047a990, mp_make_bombard_tile)
+	#[expect(clippy::too_many_arguments)]
 	pub fn make(
 		&mut self,
 		cx: &mut UiCx<'_>,
@@ -842,6 +844,7 @@ impl NewGovernmentMessage {
 
 impl AnimationMessage {
 	/// (0x0047aa00, mp_make_unit_action)
+	#[expect(clippy::too_many_arguments)]
 	pub fn make(
 		&mut self,
 		cx: &mut UiCx<'_>,
@@ -871,6 +874,7 @@ impl AnimationMessage {
 
 impl KillUnitMessage {
 	/// (0x0047aa60, mp_make_despawn)
+	#[expect(clippy::too_many_arguments)]
 	pub fn make(
 		&mut self,
 		cx: &mut UiCx<'_>,
@@ -1174,7 +1178,7 @@ pub fn send_call_diplo_vote(cx: &mut UiCx<'_>) {
 	let quarter = |total: u32| total as i32 / 4;
 	let mut candidates = [0u8; Leader::COUNT as usize];
 	let mut count = 0;
-	for p in 1..Leader::COUNT as usize {
+	for (p, candidate) in candidates.iter_mut().enumerate().skip(1) {
 		if !in_game(cx, p) {
 			continue;
 		}
@@ -1183,7 +1187,7 @@ pub fn send_call_diplo_vote(cx: &mut UiCx<'_>) {
 			|| people(p) > quarter(total_people)
 		{
 			count += 1;
-			candidates[p] = 1;
+			*candidate = 1;
 		}
 	}
 	// The popup the original makes and destroys around the message, which
@@ -1192,8 +1196,8 @@ pub fn send_call_diplo_vote(cx: &mut UiCx<'_>) {
 		if count == 1 {
 			// The most populous other player in the game, where there is one.
 			let (mut most, mut other) = (0, -1);
-			for p in 1..Leader::COUNT as usize {
-				if !in_game(cx, p) || candidates[p] != 0 || people(p) <= most {
+			for (p, &candidate) in candidates.iter().enumerate().skip(1) {
+				if !in_game(cx, p) || candidate != 0 || people(p) <= most {
 					continue;
 				}
 				most = people(p);

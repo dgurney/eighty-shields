@@ -1251,8 +1251,8 @@ impl Console {
 							continue;
 						}
 						if count != 0 {
-							for j in 0..count {
-								if landmass(cx, nx, ny) == landmasses[j] {
+							for &land in &landmasses[..count] {
+								if landmass(cx, nx, ny) == land {
 									add(cx, &mut list);
 									open = false;
 								}

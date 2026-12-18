@@ -98,9 +98,7 @@ impl EditGroupState {
 	/// The limit of every field of the group.
 	pub fn set_text_limits(cx: &mut UiCx<'_>, id: WindowId, limit: u32) -> u32 {
 		let state = EditGroupState::of_mut(&mut cx.ui.windows, id);
-		for k in 0..EditGroupState::COUNT as usize {
-			state.limits[k] = limit;
-		}
+		state.limits.fill(limit);
 		limit
 	}
 
@@ -198,6 +196,7 @@ impl EditBox {
 	/// less. It starts with a limit of 10, its surface's markup off, its
 	/// text style the defaults', the I-beam, its caret at its text's end and
 	/// its blink's timer.
+	#[expect(clippy::too_many_arguments)]
 	pub fn init(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
@@ -314,7 +313,7 @@ impl EditBox {
 		if cx.ui.windows.part::<EditBox>(id).flags & EditBox::TAB_OUT != 0 {
 			let controls = &mut cx.ui.windows.window_mut(parent).controls;
 			if controls.index == controls.count - 1 {
-				if controls.count - 1 >= 0 {
+				if controls.count > 0 {
 					controls.index = 0;
 					controls.cursor = controls.first;
 				}

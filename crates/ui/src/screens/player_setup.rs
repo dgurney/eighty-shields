@@ -323,9 +323,7 @@ impl PlayerSetup {
 		game.victory_conditions[2] = or_else(victory[3], 100000);
 		game.victory_conditions[3] = or_else(victory[4], 0x42);
 		game.victory_conditions[4] = or_else(victory[5], 0x42);
-		for k in 5..11 {
-			game.victory_conditions[k] = victory[1 + k];
-		}
+		game.victory_conditions[5..11].copy_from_slice(&victory[6..12]);
 		game.gold_for_capture = victory[12];
 		game.flags = 0;
 		game.flags = rules;

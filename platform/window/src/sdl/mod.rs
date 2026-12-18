@@ -128,7 +128,11 @@ impl Event {
 	}
 
 	pub fn finger(&self) -> Option<SDL_TouchFingerEvent> {
-		is_touch(self.kind().0).then(|| unsafe { self.0.tfinger })
+		if !is_touch(self.kind().0) {
+			return None;
+		}
+		// SAFETY: Only touch events carry the finger member of the union.
+		Some(unsafe { self.0.tfinger })
 	}
 
 	pub fn resized(&self) -> (i32, i32) {

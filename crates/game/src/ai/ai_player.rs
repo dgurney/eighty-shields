@@ -800,11 +800,7 @@ impl Leader {
 						}
 					}
 					let guards = count_units_in_stack(gs, Some(unit), 3, 1, -1, -1);
-					if guards <= 1 {
-						keep_value /= 256;
-					} else if guards == 2 {
-						keep_value /= 64;
-					} else if {
+					let enemy_nearby = |gs: &mut GameState| {
 						let mut found = 0;
 						let (cx_, cy_) =
 							(i32::from(gs.cities[city].x), i32::from(gs.cities[city].y));
@@ -813,7 +809,10 @@ impl Leader {
 							0x31, &mut found,
 						) as u8
 							!= 0
-					} {
+					};
+					if guards <= 1 {
+						keep_value /= 256;
+					} else if guards == 2 || enemy_nearby(gs) {
 						keep_value /= 64;
 					} else if guards == 3 {
 						keep_value /= 16;

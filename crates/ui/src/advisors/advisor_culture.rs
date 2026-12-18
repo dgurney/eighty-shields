@@ -973,11 +973,9 @@ impl CultureAdvisor {
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c.
 	pub fn on_mouse_move(cx: &mut UiCx<'_>, id: WindowId, x: u32, y: u32) {
 		let (x, y) = (x as i32, y as i32);
-		let before = advisor(cx, id).advisor.mouse_away;
 		AdvisorChild::word_box_move(cx, x, y);
 		let hovered = if over_culture_help(x, y) {
 			set_city_cursor(cx, id);
-			if before != 8 {}
 			8
 		} else {
 			let region = region_id_at(cx, id, x, y);
@@ -1385,7 +1383,7 @@ fn met_in_game(cx: &UiCx<'_>, player_slot: u32) -> bool {
 }
 
 /// The buildings a city of the screen player's can build (its query with
-/// 1) that `want` takes, by building and then city slot; `on` is called
+/// argument 1) that `want` takes, by building and then city slot; `on` is called
 /// with each's index. Whether `on` stopped.
 fn each_buildable(
 	cx: &mut UiCx<'_>,

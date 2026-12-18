@@ -340,6 +340,8 @@ impl RuleEdits {
 	}
 }
 
+type UndoEdit = Box<dyn FnOnce(&mut GameState)>;
+
 /// The harness a test is given: the game's three states as the start-up
 /// left them and as the tests before it in the shard left them.
 pub struct Harness<F: Front> {
@@ -352,7 +354,7 @@ pub struct Harness<F: Front> {
 	seen: BTreeSet<CaseKey>,
 	checked: usize,
 	failures: usize,
-	edits: Vec<Box<dyn FnOnce(&mut GameState)>>,
+	edits: Vec<UndoEdit>,
 }
 
 impl<F: Front> Harness<F> {

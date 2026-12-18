@@ -21,8 +21,6 @@ use crate::unit::{Unit, UnitRef, find_unit};
 
 /// The game's debug bit by which every player sees everything.
 const SEES_ALL: u32 = 8;
-/// Hit points are clamped to this.
-const MOST_HP: i32 = 9999;
 
 fn places(f: &TargetFinder) -> i32 {
 	let side = f.range + f.range + 1;
@@ -113,7 +111,7 @@ impl Unit {
 		}
 		let too_weak = |gs: &GameState| {
 			let hp = Unit::max_hit_points(gs, unit) - gs.units[unit].damage;
-			hp < 0 || (hp <= MOST_HP && hp <= 1)
+			hp <= 1
 		};
 		let r#type = gs.units[unit].r#type;
 		let kind = scenario::unit_type(gs, r#type).unit_class;

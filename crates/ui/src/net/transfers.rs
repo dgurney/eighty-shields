@@ -166,11 +166,13 @@ pub fn send_rules_file(cx: &mut UiCx<'_>, to: i32) {
 	let size = file_length(&stream);
 	// Header padding and the trailing extra byte cleared, so that no unset
 	// byte goes out.
-	let mut message = RulesFileMessage::default();
-	message.defaults = i32::from(!Game::is_mod(cx.gs, 2));
+	let mut message = RulesFileMessage {
+		defaults: i32::from(!Game::is_mod(cx.gs, 2)),
+		size,
+		..RulesFileMessage::default()
+	};
 	message.head.size = size.wrapping_add(RulesFileMessage::EXTRA);
 	message.head.kind = MessageKind::RulesFile as u32;
-	message.size = size;
 	let mut body = Vec::with_capacity(size as usize + 9);
 	body.extend_from_slice(&message.defaults.to_le_bytes());
 	body.extend_from_slice(&message.size.to_le_bytes());
@@ -254,7 +256,7 @@ impl NetSetupWindow {
 		line.assign_truncated(&label(cx, labels::SCENARIO));
 		line.append_truncated(STR_COLON_SPACE);
 		line.append_truncated(cx.gs.scenario.file.view());
-		NetSetupWindow::add_chat(cx, id, &line.view().to_vec(), 0);
+		NetSetupWindow::add_chat(cx, id, line.view(), 0);
 		let session = session_mut(cx, id);
 		session.sends_scenario = 1;
 		session.from_save = 0;

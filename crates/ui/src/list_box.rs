@@ -260,6 +260,7 @@ pub enum ListRowDraw {
 civ3_base::pointer_layout!(ListRowDraw);
 
 impl ListRowDraw {
+	#[expect(clippy::too_many_arguments)]
 	pub fn call(
 		self,
 		cx: &mut UiCx<'_>,

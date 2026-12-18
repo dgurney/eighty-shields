@@ -25,6 +25,10 @@ struct Search {
 	next: u64,
 	sent: BTreeMap<u32, u64>,
 }
+#[allow(
+	clippy::large_enum_variant,
+	reason = "Keep arrivals inline to avoid a heap allocation per message. Join results are rare."
+)]
 enum Item {
 	Arrival(Arrival),
 	JoinResult(Status),

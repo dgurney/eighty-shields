@@ -460,11 +460,11 @@ impl AdvisorWindow {
 			Some(cx.ui.tech_chooser.id),
 		];
 		let form_data = form_mut(cx, id);
-		for k in 0..10 {
-			form_data.loaded_backgrounds[k].data_mut()[0] = 0;
+		for background in &mut form_data.loaded_backgrounds {
+			background.data_mut()[0] = 0;
 		}
-		for k in 0..6 {
-			form_data.loaded_pictures[k].data_mut()[0] = 0;
+		for picture in &mut form_data.loaded_pictures {
+			picture.data_mut()[0] = 0;
 		}
 		form_data.loaded_tabs.data_mut()[0] = 0;
 		form_data.loaded_close.data_mut()[0] = 0;
@@ -477,11 +477,11 @@ impl AdvisorWindow {
 		form_data.screens[4] = screens[4];
 		form_data.screens[5] = screens[5];
 		form_data.screens[7] = None;
-		for k in 0..7 {
-			form_data.tab_names[k].data_mut()[0] = 0;
+		for name in &mut form_data.tab_names {
+			name.data_mut()[0] = 0;
 		}
-		for k in 0..4 {
-			form_data.mood_names[k].data_mut()[0] = 0;
+		for name in &mut form_data.mood_names {
+			name.data_mut()[0] = 0;
 		}
 		form_data.current = 0;
 		form_data.area_top = 0;

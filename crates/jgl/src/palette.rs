@@ -299,10 +299,9 @@ impl JglPalette {
 	/// Slot 0x10: `count` entries from `first` copied out as RGB triples, as
 	/// many as `out` holds (those past the 256 black).
 	pub fn do_get_entries(&self, out: &mut [u8], first: u32, count: i32) {
-		let triples = out.chunks_exact_mut(3).take(count.max(0) as usize);
-		for (k, triple) in (0u32..).zip(triples) {
+		for (k, triple) in (0..count.max(0) as u32).zip(out.as_chunks_mut::<3>().0) {
 			let e = entry(&self.entries, first + k);
-			triple.copy_from_slice(&[e.red, e.green, e.blue]);
+			*triple = [e.red, e.green, e.blue];
 		}
 	}
 
@@ -342,12 +341,9 @@ impl JglPalette {
 	/// Slot 0x14: `count` entries from `first` set from RGB triples, as many
 	/// as `input` holds (none past the 256), and a new serial number.
 	pub fn do_set_entries(&mut self, input: &[u8], first: u32, count: i32) {
-		let triples = input.chunks_exact(3).take(count.max(0) as usize);
-		for (k, triple) in (0u32..).zip(triples) {
+		for (k, triple) in (0..count.max(0) as u32).zip(input.as_chunks::<3>().0) {
 			if let Some(e) = self.entries.get_mut((first + k) as i32 as usize) {
-				e.red = triple[0];
-				e.green = triple[1];
-				e.blue = triple[2];
+				[e.red, e.green, e.blue] = *triple;
 			}
 		}
 		self.reseed();

@@ -995,7 +995,7 @@ impl WaveDevice {
 	/// Its device, then its 16 channels. The channels are the device's
 	/// members in this layout, as all three managers' storage is a
 	/// device's; only the wave manager's are made and ended as channels.
-	pub fn new() -> SoundDevice {
+	pub fn new_device() -> SoundDevice {
 		let mut device = SoundDevice::new();
 		device.vtable = WAVE_DEVICE_CLASS;
 		for channel in &mut device.channels {
@@ -1018,7 +1018,7 @@ impl WaveDevice {
 }
 
 impl MidiDevice {
-	pub fn new() -> SoundDevice {
+	pub fn new_device() -> SoundDevice {
 		SoundDevice {
 			vtable: MIDI_DEVICE_CLASS,
 			..SoundDevice::new()
@@ -1027,7 +1027,7 @@ impl MidiDevice {
 }
 
 impl WaveInDevice {
-	pub fn new() -> SoundDevice {
+	pub fn new_device() -> SoundDevice {
 		SoundDevice {
 			vtable: WAVE_IN_DEVICE_CLASS,
 			..SoundDevice::new()
@@ -1334,7 +1334,7 @@ impl SoundProxy {
 impl Wave {
 	/// Its constructor (0x005fa5c0): no flags of its own, a wave's type, no
 	/// pitch, a frequency of 1, no channel, length or play.
-	pub fn new() -> SoundProxy {
+	pub fn new_proxy() -> SoundProxy {
 		let proxy = SoundProxy::new();
 		SoundProxy {
 			vtable: WAVE_CLASS,
@@ -1436,7 +1436,7 @@ impl Wave {
 
 impl Midi {
 	/// MIDI playback streams without pitch changes.
-	pub fn new() -> SoundProxy {
+	pub fn new_proxy() -> SoundProxy {
 		let mut stream = SoundProxy::new();
 		stream.vtable = MIDI_CLASS;
 		stream.set_wave_flags_byte(1);
@@ -1487,12 +1487,12 @@ impl Midi {
 
 impl Ambience {
 	/// The AMB set: streamed, no pitch, its flags and type.
-	pub fn new() -> SoundProxy {
+	pub fn new_proxy() -> SoundProxy {
 		SoundProxy {
 			vtable: AMBIENCE_CLASS,
 			flags: 0x28,
 			r#type: 5,
-			..Midi::new()
+			..Midi::new_proxy()
 		}
 	}
 
@@ -1862,8 +1862,8 @@ mod tests {
 		let mut es = EngineState::new();
 		sound_wave_static_initialize(&mut es);
 		let wave = SoundDevicePlace::Wave;
-		let a = es.sounds.insert(Sound::Proxy(Wave::new()));
-		let b = es.sounds.insert(Sound::Proxy(Wave::new()));
+		let a = es.sounds.insert(Sound::Proxy(Wave::new_proxy()));
+		let b = es.sounds.insert(Sound::Proxy(Wave::new_proxy()));
 		for sound in [a, b, a] {
 			SoundDevice::mixer_add(&mut es, wave, 1, Some(sound));
 		}
@@ -1988,7 +1988,7 @@ mod tests {
 			es.wave_device.device.0 as i32, es.midi_device.device.0 as i32
 		)
 		.unwrap();
-		let wave = es.sounds.insert(Sound::Proxy(Wave::new()));
+		let wave = es.sounds.insert(Sound::Proxy(Wave::new_proxy()));
 		show(&mut output, "wave new", &es, wave);
 		writeln!(
 			output,
@@ -2090,7 +2090,7 @@ mod tests {
 		.unwrap();
 		Sound::delete(&mut es, wave);
 		show_channel(&mut output, "deleted", &es, 1);
-		let stream = es.sounds.insert(Sound::Proxy(Midi::new()));
+		let stream = es.sounds.insert(Sound::Proxy(Midi::new_proxy()));
 		show(&mut output, "stream new", &es, stream);
 		writeln!(
 			output,

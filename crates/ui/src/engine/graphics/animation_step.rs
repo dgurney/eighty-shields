@@ -240,14 +240,10 @@ fn animate_move(cx: &mut UiCx<'_>, animation: &mut Animation) {
 	// fcom sets C0|C3 for <= or unordered (NaN, as a Fast Speed of 0
 	// gives), skipping the move.
 	if duration > 0.0 {
-		let mut partial = false;
-		// test ah, 0x41; jp: true for > or unordered (NaN).
-		if dx != 0 {
-			partial = !(duration <= f64::from(animation.elapsed_x.get()));
-		}
-		if !partial && dy2 != 0 {
-			partial = !(duration <= f64::from(animation.elapsed_y.get()));
-		}
+		// An unordered comparison leaves that axis in motion.
+		let complete = |elapsed: F32| duration <= f64::from(elapsed.get());
+		let partial = (dx != 0 && !complete(animation.elapsed_x))
+			|| (dy2 != 0 && !complete(animation.elapsed_y));
 		if partial {
 			let inv = f64::from(civ3_base::literals::source::FLOAT_1) / duration;
 			let ix = ftol((inv * f64::from(animation.elapsed_x.get())) * f64::from(dx));
@@ -327,7 +323,7 @@ fn animate_requested(cx: &mut UiCx<'_>, animation: &mut Animation) {
 	let total = f64::from(animation.pending.get()) + f64::from(animation.frame_time.get());
 	animation.frame_length = F32::new(fl);
 	// fcom sets C0|C3 for <= or unordered (NaN).
-	if !(total > f64::from(fl)) {
+	if total.partial_cmp(&f64::from(fl)) != Some(std::cmp::Ordering::Greater) {
 		animation.frame_time = F32::new(total as f32);
 		animation.pending = F32::new(0.0);
 	} else {
@@ -384,7 +380,7 @@ fn turn(cx: &mut UiCx<'_>, animation: &mut Animation) {
 	animation.frame_length = F32::new(fl);
 	let total = f64::from(animation.pending.get()) + f64::from(animation.frame_time.get());
 	// fcom sets C0|C3 for <= or unordered (NaN).
-	if !(total > f64::from(fl)) {
+	if total.partial_cmp(&f64::from(fl)) != Some(std::cmp::Ordering::Greater) {
 		animation.pending = F32::new(0.0);
 		animation.frame_time = F32::new(total as f32);
 		animation.status.current_direction = animation.status.required_direction;

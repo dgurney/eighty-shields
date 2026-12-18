@@ -276,7 +276,7 @@ pub fn test_chokepoint_score(harness: &mut Harness) {
 			let tile = tile_at(&harness.gs, x, y);
 			let clear = harness.gs.tiles[tile].is_water()
 				&& harness.gs.tiles[tile].resource() == -1
-				&& count_units_at(&mut harness.gs, x, y, 0, -1, -1, -1) == 0;
+				&& count_units_at(&harness.gs, x, y, 0, -1, -1, -1) == 0;
 			harness.require(clear, "The saved water around the custom island is clear");
 		}
 	}
@@ -525,8 +525,8 @@ pub fn test_settler_claims(harness: &mut Harness) {
 	harness.require(second.is_some(), "Another settler shares its tile");
 	let second = second.unwrap();
 	harness.set_game_rng(SEED);
-	let own_claim = Unit::site_unclaimed(&mut harness.gs, settler, x, y);
-	let other_claim = Unit::site_unclaimed(&mut harness.gs, second, x, y);
+	let own_claim = Unit::site_unclaimed(&harness.gs, settler, x, y);
+	let other_claim = Unit::site_unclaimed(&harness.gs, second, x, y);
 	Unit::ai_exit_transport(&mut harness.gs, second, x, y);
 	let s2 = &harness.gs.units[second];
 	let record = Record::new()
@@ -643,14 +643,14 @@ pub fn test_wrapped_site_claim(harness: &mut Harness) {
 		let (claimant, other) = (claimant.unwrap(), other.unwrap());
 		harness.set_game_rng(0x7fed_cba9);
 		harness.set_crt_rng(0x7fed_cba9);
-		let before = Unit::site_unclaimed(&mut harness.gs, other, east, y);
+		let before = Unit::site_unclaimed(&harness.gs, other, east, y);
 		Unit::ai_exit_transport(&mut harness.gs, claimant, west, y);
 		let c = &harness.gs.units[claimant];
 		harness.require(
 			c.ai_target_x == west && c.ai_target_y == y,
 			"The west settler claimed the site",
 		);
-		let east_free = Unit::site_unclaimed(&mut harness.gs, other, east, y);
+		let east_free = Unit::site_unclaimed(&harness.gs, other, east, y);
 		let record = Record::new()
 			.add("west", west)
 			.add("east", east)
@@ -826,18 +826,18 @@ pub fn test_vertical_site_claim(harness: &mut Harness) {
 		let (north, other) = (north.unwrap(), other.unwrap());
 		harness.set_game_rng(SEED);
 		harness.set_crt_rng(SEED);
-		let before = Unit::site_unclaimed(&mut harness.gs, other, south_x, south);
+		let before = Unit::site_unclaimed(&harness.gs, other, south_x, south);
 		Unit::ai_exit_transport(&mut harness.gs, north, center, 0);
 		let n = &harness.gs.units[north];
 		harness.require(
 			n.ai_target_x == center && n.ai_target_y == 0,
 			"The northern settler claims its site",
 		);
-		let after = Unit::site_unclaimed(&mut harness.gs, other, south_x, south);
+		let after = Unit::site_unclaimed(&harness.gs, other, south_x, south);
 		// The original's diagonal distance at 0x0044d450 puts these
 		// two nearby sites on opposite sides of the five-tile cutoff.
-		let four = Unit::site_unclaimed(&mut harness.gs, other, center + 6, 0);
-		let five = Unit::site_unclaimed(&mut harness.gs, other, center + 7, 1);
+		let four = Unit::site_unclaimed(&harness.gs, other, center + 6, 0);
+		let five = Unit::site_unclaimed(&harness.gs, other, center + 7, 1);
 		let record = Record::new()
 			.add("north_x", center)
 			.add("south_x", south_x)

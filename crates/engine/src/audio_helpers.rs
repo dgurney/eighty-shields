@@ -59,7 +59,7 @@ impl MpegStream {
 		Self {
 			wave: SoundProxy {
 				vtable: MPEG_STREAM_CLASS,
-				..Wave::new()
+				..Wave::new_proxy()
 			},
 			..Self::default()
 		}

@@ -792,8 +792,8 @@ impl Civ3World {
 		let mut next = 1;
 		let civ_count = cx.gs.scenario.map.civ_count;
 		if reset {
-			for s in 0..32 {
-				cx.gs.scenario.map.start_locations[s] = -1;
+			for location in &mut cx.gs.scenario.map.start_locations {
+				*location = -1;
 				rng.step();
 			}
 		} else {

@@ -93,8 +93,7 @@ fn aligned(
 	cx: &mut UiCx<'_>,
 	surface: SurfaceAt,
 	text: &[u8],
-	mut x: u32,
-	y: u32,
+	(mut x, y): (u32, u32),
 	width: u32,
 	requested: i32,
 	alignment: Align,
@@ -263,6 +262,7 @@ pub trait SurfaceTextAlignment {
 		rect: &mut UiRect,
 		length: i32,
 	) -> u32;
+	#[expect(clippy::too_many_arguments)]
 	fn draw_text_centered_in(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
@@ -302,6 +302,7 @@ pub trait SurfaceTextAlignment {
 		y: u32,
 		length: i32,
 	) -> u32;
+	#[expect(clippy::too_many_arguments)]
 	fn draw_text_right_width_with_font(
 		cx: &mut UiCx<'_>,
 		surface: SurfaceAt,
@@ -371,7 +372,7 @@ impl SurfaceTextAlignment for Buffer {
 		y: u32,
 		length: i32,
 	) -> u32 {
-		aligned(cx, surface, text, x, y, 0, length, Align::Left)
+		aligned(cx, surface, text, (x, y), 0, length, Align::Left)
 	}
 	fn draw_text_centered(
 		cx: &mut UiCx<'_>,
@@ -386,8 +387,7 @@ impl SurfaceTextAlignment for Buffer {
 			cx,
 			surface,
 			text,
-			x,
-			y,
+			(x, y),
 			width,
 			length,
 			Align::CenteredInWidth,
@@ -401,7 +401,7 @@ impl SurfaceTextAlignment for Buffer {
 		y: u32,
 		length: i32,
 	) -> u32 {
-		aligned(cx, surface, text, x, y, 0, length, Align::Centered)
+		aligned(cx, surface, text, (x, y), 0, length, Align::Centered)
 	}
 	fn draw_text_right_in_width(
 		cx: &mut UiCx<'_>,
@@ -412,7 +412,15 @@ impl SurfaceTextAlignment for Buffer {
 		width: u32,
 		length: i32,
 	) -> u32 {
-		aligned(cx, surface, text, x, y, width, length, Align::RightInWidth)
+		aligned(
+			cx,
+			surface,
+			text,
+			(x, y),
+			width,
+			length,
+			Align::RightInWidth,
+		)
 	}
 	fn draw_text_right(
 		cx: &mut UiCx<'_>,
@@ -422,7 +430,7 @@ impl SurfaceTextAlignment for Buffer {
 		y: u32,
 		length: i32,
 	) -> u32 {
-		aligned(cx, surface, text, x, y, 0, length, Align::Right)
+		aligned(cx, surface, text, (x, y), 0, length, Align::Right)
 	}
 	fn draw_text_left_in_rect(
 		cx: &mut UiCx<'_>,

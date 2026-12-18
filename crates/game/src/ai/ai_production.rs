@@ -933,7 +933,7 @@ impl Choice {
 			let settlers = self.on_land[13];
 			#[allow(clippy::never_loop)]
 			loop {
-				if settlers >= self.mine(gs) + 1 {
+				if settlers > self.mine(gs) {
 					break;
 				}
 				if self.on_land[1] + self.on_land[0]
@@ -1027,9 +1027,9 @@ impl Choice {
 		};
 		if most > 1 {
 			// Of all but strategies 10, 12 and 13.
-			for k in 2..STRATEGIES {
-				if k != 10 && k != 12 && k != 13 && self.wanted[k] >= most {
-					self.wanted[k] = most;
+			for (k, wanted) in self.wanted.iter_mut().enumerate().skip(2) {
+				if k != 10 && k != 12 && k != 13 && *wanted >= most {
+					*wanted = most;
 				}
 			}
 		} else if most < 1 {
@@ -2338,9 +2338,9 @@ impl City {
 		City::set_production(cx, city, 0, -1, 0);
 		let city_data = &mut cx.gs.cities[city];
 		city_data.queue_count = clamp_int(0, 0, 9);
-		for i in 0..9 {
-			city_data.queue[i].r#type = 0;
-			city_data.queue[i].id = -1;
+		for order in &mut city_data.queue {
+			order.r#type = 0;
+			order.id = -1;
 		}
 		let (x, y) = city_xy(cx.gs, city);
 		let defenders = count_units_at(cx.gs, x, y, 6, -1, 0, -1);

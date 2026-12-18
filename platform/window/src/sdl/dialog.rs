@@ -50,7 +50,6 @@ pub fn choose_file(
 		.map(|(name, pattern)| SDL_DialogFileFilter {
 			name: name.as_ptr(),
 			pattern: pattern.as_ptr(),
-			..SDL_DialogFileFilter::default()
 		})
 		.collect();
 	let location = location.map(|path| c_string(&path.to_string_lossy()));

@@ -46,14 +46,14 @@ pub(crate) fn consider_trade(cx: &mut UiCx<'_>, id: WindowId) -> TradeAnswer {
 	let form = form_mut(cx, id);
 	let other = form.other;
 	let at = other as usize;
-	let mut ours = std::mem::take(&mut form.our_offers[at]);
-	let mut theirs = std::mem::take(&mut form.their_offers[at]);
+	let ours = std::mem::take(&mut form.our_offers[at]);
+	let theirs = std::mem::take(&mut form.their_offers[at]);
 	let (mut shortfall, mut lasting_shortfall, mut third) = (0, 0, 0);
 	let answer = Leader::ai_consider_offer(
 		&mut cx.rules(),
 		other,
-		&mut ours,
-		&mut theirs,
+		&ours,
+		&theirs,
 		me,
 		0,
 		1,

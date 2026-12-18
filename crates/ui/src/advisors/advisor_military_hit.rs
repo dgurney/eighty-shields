@@ -617,8 +617,8 @@ impl MilitaryAdvisor {
 		if x < our_names[0].right {
 			// The player's cities by city.
 			if mine_by_city {
-				for r in 0..6 {
-					if !inside(&our_names[r], x, y) {
+				for (r, name) in our_names.iter().enumerate() {
+					if !inside(name, x, y) {
 						continue;
 					}
 					let me = screen_player(cx);
@@ -643,8 +643,8 @@ impl MilitaryAdvisor {
 			if shown_player != screen_player(cx) && !sees_inline(cx, shown_player) {
 				return;
 			}
-			for r in 0..6 {
-				if !inside(&shown_names[r], x, y) {
+			for (r, name) in shown_names.iter().enumerate() {
+				if !inside(name, x, y) {
 					continue;
 				}
 				let p = shown(cx, id);

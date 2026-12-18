@@ -115,6 +115,7 @@ pub fn spot_increase_spots(es: &mut EngineState, map: &mut Spot) {
 
 /// An entry of `id` and `detail` at (x, y), `width` by `height`, with a
 /// copy of `tooltip`: its index.
+#[expect(clippy::too_many_arguments)]
 pub fn spot_add(
 	es: &mut EngineState,
 	map: &mut Spot,
@@ -154,6 +155,7 @@ pub fn spot_add(
 /// of the context `cx`, and the timer's reset is `reset_timer`'s, since
 /// its stop's flush handles the posted ticks through the context before
 /// the timer starts.
+#[expect(clippy::too_many_arguments)]
 pub fn spot_on_move<C>(
 	cx: &mut C,
 	map: impl Fn(&mut C) -> &mut Spot,

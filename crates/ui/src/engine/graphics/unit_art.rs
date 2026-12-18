@@ -47,10 +47,10 @@ impl UnitArtSteps for UnitArt {
 		// fcom sets C0|C3 for <= or unordered (NaN), keeping the incoming
 		// bits.
 		let art = &mut cx.es.unit_art;
-		let bits = if !(seconds > half) {
-			seconds_bits
-		} else {
+		let bits = if seconds > half {
 			art.default_step_bits()
+		} else {
+			seconds_bits
 		};
 		art.set_step_bits(bits);
 		let step = cx.es.unit_art.step_bits();

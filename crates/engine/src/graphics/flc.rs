@@ -312,7 +312,7 @@ impl FlicAnim {
 		let f = &mut es.flcs[flc];
 		// Deleted through slot 3 of their vtables, where there were any:
 		// nothing makes one.
-		for object in [f.owned_6c, f.owned_70].into_iter().flatten() {
+		if let Some(object) = f.owned_6c.or(f.owned_70) {
 			match object {}
 		}
 		if let Some(p) = es.flcs[flc].owned_64 {
@@ -325,7 +325,7 @@ impl FlicAnim {
 		}
 		let f = &mut es.flcs[flc];
 		// Through slot 0 of theirs.
-		for object in [f.owned_5c, f.owned_60].into_iter().flatten() {
+		if let Some(object) = f.owned_5c.or(f.owned_60) {
 			match object {}
 		}
 		if let Some(p) = es.flcs[flc].own_palette {

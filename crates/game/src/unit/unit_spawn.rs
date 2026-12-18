@@ -222,13 +222,9 @@ impl Leader {
 			let bombard =
 				|| scenario::unit_type(gs, gs.units[unit_ref].r#type).bombard_strength > 0;
 			let cruise = || Unit::has_ability(gs, unit_ref, UnitPrototype::CRUISE_MISSILE as i32);
-			military = if bombard() && !cruise() {
-				true
-			} else if Unit::has_ability(gs, unit_ref, UnitPrototype::NUCLEAR as i32) {
-				true
-			} else {
-				bombard() && cruise()
-			};
+			military = (bombard() && !cruise())
+				|| Unit::has_ability(gs, unit_ref, UnitPrototype::NUCLEAR as i32)
+				|| (bombard() && cruise());
 		}
 		let strategies = scenario::unit_type(gs, r#type).ai_strategies;
 		let army = scenario::unit_type(gs, r#type).has_ability(UnitPrototype::ARMY as i32);

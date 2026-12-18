@@ -298,8 +298,10 @@ fn peers_can_only_speak_for_their_own_player() {
 		super::on_receive(cx, 22, m.to_bytes());
 		assert!(message_next(cx, 0).is_some());
 
-		let mut setup = super::SetupPlayerMessage::default();
-		setup.head = m.head;
+		let mut setup = super::SetupPlayerMessage {
+			head: m.head,
+			..super::SetupPlayerMessage::default()
+		};
 		setup.head.kind = SetupPlayer as u32;
 		setup.head.size = super::SetupPlayerMessage::size();
 		setup.record.kind = civ3_game::net::mp_player::REMOTE;

@@ -72,9 +72,7 @@ impl UnitTypeArt {
 		art.frame_lengths = list(civ3_base::vtable!(UNIT_ART_LENGTHS_VTABLE));
 		art.frame_counts = list(civ3_base::vtable!(UNIT_ART_COUNTS_VTABLE));
 		art.vtable = civ3_base::vtable!(UNIT_TYPE_ART_VTABLE);
-		for k in 0..19 {
-			art.sound_paths[k] = None;
-		}
+		art.sound_paths.fill(None);
 		art.unused_animation_words = [0; 6];
 		art.show_launch = 1;
 		art.show_drop = 1;
@@ -390,7 +388,7 @@ impl UnitTypeArt {
 				a.sounds.push(None);
 				continue;
 			}
-			let sound = es.sounds.insert(Sound::Proxy(Wave::new()));
+			let sound = es.sounds.insert(Sound::Proxy(Wave::new_proxy()));
 			let sound_path = resolve(paths, es, folder.view());
 			if Wave::open_wave_file(es, sound, Some(&sound_path), 0) == 0 {
 				SoundDevice::mixer_add(es, SoundDevicePlace::Wave, 1, Some(sound));

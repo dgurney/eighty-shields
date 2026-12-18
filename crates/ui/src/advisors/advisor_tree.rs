@@ -87,13 +87,13 @@ const TECH_LABELS_FILE: Text = crate::art::interface_art::source_literals::STR_M
 /// The tree's fonts, by their places in `TechChooser::fonts`.
 #[derive(Clone, Copy)]
 enum TreeFont {
-	TitleFont,
-	EraFont,
-	ResearchFont,
-	FlaggedResearchFont,
-	FlaggedFont,
-	TechFont,
-	HeadingFont,
+	Title,
+	Era,
+	Research,
+	FlaggedResearch,
+	Flagged,
+	Tech,
+	Heading,
 }
 
 fn tree<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a TechChooser {
@@ -309,8 +309,8 @@ impl TechChooser {
 		let boxes = tree(cx, id).boxes.map(|sprite| sprite.0);
 		if let Some(path) = changed_path(cx, id, cstr::view(&STR_ART_SCIENCE_NAV), 0) {
 			read(cx, &mut surface, &path);
-			for k in 0..3 {
-				cut(cx, &surface, nav[k], 1, 1 + k as u32 * 0x22, 0x80, 0x21, 1);
+			for (k, &sprite) in nav[..3].iter().enumerate() {
+				cut(cx, &surface, sprite, 1, 1 + k as u32 * 0x22, 0x80, 0x21, 1);
 			}
 			cut(cx, &surface, nav[3], 1, 0x67, 0x2c, 9, 1);
 			cut(cx, &surface, nav[4], 0x2e, 0x67, 0x2c, 9, 1);
@@ -457,10 +457,17 @@ impl TechChooser {
 				Some(id),
 				0,
 			);
-			for i in 0..3 {
-				cx.ui.windows.part_mut::<FlatButton>(button).images[i] = Some(nav[i]);
+			for (dest, sprite) in cx
+				.ui
+				.windows
+				.part_mut::<FlatButton>(button)
+				.images
+				.iter_mut()
+				.zip(nav)
+			{
+				*dest = Some(sprite);
 			}
-			let font = tree(cx, id).fonts[TreeFont::TitleFont as usize];
+			let font = tree(cx, id).fonts[TreeFont::Title as usize];
 			let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(button).surface;
 			s.set_font(cx.es, font, None, None, None);
 			dispatch::redraw(cx, button);
@@ -471,9 +478,7 @@ impl TechChooser {
 		let close = tree(cx, id).close.id;
 		FlatButton::create_button(cx, close, None, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let pictures = cx.ui.advisor_close_sprites;
-		for i in 0..3 {
-			cx.ui.windows.part_mut::<FlatButton>(close).images[i] = Some(pictures[i]);
-		}
+		cx.ui.windows.part_mut::<FlatButton>(close).images = pictures.map(Some);
 		let label = game_label(cx, 0x6f0);
 		cx.es.temp_str.data_mut()[0] = 0;
 		cx.es.temp_str.append(&label);
@@ -608,7 +613,7 @@ impl TechChooser {
 				TechChooser::redraw_tech(cx, id, k);
 			}
 		}
-		set_font(cx, id, TreeFont::HeadingFont);
+		set_font(cx, id, TreeFont::Heading);
 		// The heading, its two names in the language's order, upper case
 		// and spread out. Texts past its buffer are cut to it, where the
 		// original writes on past it.
@@ -685,7 +690,7 @@ impl TechChooser {
 					text.append_truncated(&entry);
 					p += 1;
 				}
-				set_font(cx, id, TreeFont::TitleFont);
+				set_font(cx, id, TreeFont::Title);
 				let shown_text = text.view().to_vec();
 				Buffer::draw_text_in_rect(
 					cx,
@@ -701,7 +706,7 @@ impl TechChooser {
 			}
 		}
 		// The era's name, centred on its background.
-		set_font(cx, id, TreeFont::EraFont);
+		set_font(cx, id, TreeFont::Era);
 		let era = tree(cx, id).era as i32;
 		let era_name = era_name(cx, era);
 		let width = surface_width(cx, surface(id)) as i32;
@@ -1110,13 +1115,13 @@ impl TechChooser {
 		tree.colours[2] = color_from_rgb(0x82, 0x7b, 0);
 		tree.colours[4] = color_from_rgb(0, 0x73, 0xb9);
 		const FONTS: [(TreeFont, i32, i32); 7] = [
-			(TreeFont::TitleFont, 0xc, 0),
-			(TreeFont::EraFont, 0x18, 0),
-			(TreeFont::ResearchFont, 0xa, 1),
-			(TreeFont::FlaggedResearchFont, 0xa, 3),
-			(TreeFont::FlaggedFont, 0xa, 2),
-			(TreeFont::TechFont, 0xa, 0),
-			(TreeFont::HeadingFont, 0x18, 0),
+			(TreeFont::Title, 0xc, 0),
+			(TreeFont::Era, 0x18, 0),
+			(TreeFont::Research, 0xa, 1),
+			(TreeFont::FlaggedResearch, 0xa, 3),
+			(TreeFont::Flagged, 0xa, 2),
+			(TreeFont::Tech, 0xa, 0),
+			(TreeFont::Heading, 0x18, 0),
 		];
 		for (index, size, style) in FONTS {
 			let font = font_get(cx, size, style);
@@ -1513,10 +1518,10 @@ impl TechChooser {
 		let flagged = flags & 0x20000 == 0x20000;
 		let researched = player(cx.gs, me as u32).research == tech;
 		let font = match (flagged, researched) {
-			(true, true) => TreeFont::FlaggedResearchFont,
-			(true, false) => TreeFont::FlaggedFont,
-			(false, true) => TreeFont::ResearchFont,
-			(false, false) => TreeFont::TechFont,
+			(true, true) => TreeFont::FlaggedResearch,
+			(true, false) => TreeFont::Flagged,
+			(false, true) => TreeFont::Research,
+			(false, false) => TreeFont::Tech,
 		};
 		let font = tree(cx, id).fonts[font as usize];
 		let s = &mut cx.ui.windows.part_mut::<GraphicWindow>(id).surface;
@@ -1651,11 +1656,11 @@ impl TechChooser {
 		}
 		let t = tree_mut(cx, id);
 		t.stole = 0;
-		for k in 0..4 {
-			t.labels[k].data_mut()[0] = 0;
+		for label in &mut t.labels {
+			label.data_mut()[0] = 0;
 		}
-		for k in 0..4 {
-			t.art_paths[k].data_mut()[0] = 0;
+		for path in &mut t.art_paths {
+			path.data_mut()[0] = 0;
 		}
 		t.shown_player = !0;
 		t.hover_colour = !0;
@@ -1663,7 +1668,6 @@ impl TechChooser {
 		t.colours = [!0; 5];
 		t.thief = -1;
 		t.player = !0;
-		t.art_paths[4].data_mut()[0] = 0;
 		t.target_city = None;
 		t.queued = 0;
 		t.rows = None;

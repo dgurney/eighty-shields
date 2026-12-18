@@ -267,21 +267,11 @@ impl City {
 		};
 		if !human(cx.gs, owner) && can(CAN_RADAR_TOWER) {
 			let gs = &mut *cx.gs;
-			let mut skip = false;
-			if (0..32).contains(&owner)
-				&& gs.tiles[tile_at(gs, cx0, cy0)].radar_cover & bit(owner) != 0
-			{
-				skip = true;
-			} else if gs.tiles[tile(gs)].has_satellite() {
-				skip = true;
-			} else {
-				let city_owner = i32::from(gs.cities[city].owner);
-				if (0..32).contains(&city_owner)
-					&& gs.tiles[tile(gs)].radar_cover & bit(city_owner) != 0
-				{
-					skip = true;
-				}
-			}
+			let has_radar = |x, y| {
+				(0..32).contains(&owner)
+					&& gs.tiles[tile_at(gs, x, y)].radar_cover & bit(owner) != 0
+			};
+			let skip = has_radar(cx0, cy0) || gs.tiles[tile(gs)].has_satellite() || has_radar(x, y);
 			if !skip && job(cx, JOB_RADAR_TOWER) {
 				return Unit::orders_for_job(JOB_RADAR_TOWER);
 			}
@@ -665,7 +655,7 @@ impl Worker {
 	) -> i32 {
 		PathManager::compute_path(cx, x0, y0, x1, y1, Some(self.u), self.owner, flags, len)
 	}
-	fn from_unit(
+	fn path_from_unit(
 		self,
 		cx: &mut Cx<'_>,
 		x1: i32,
@@ -896,7 +886,7 @@ impl Unit {
 					&& worker.job_resources(gs, JOB_ROAD, best_x, best_y))
 					|| (worker.job_tech(gs, JOB_RAILROAD)
 						&& worker.job_resources(gs, JOB_RAILROAD, best_x, best_y)))
-				&& worker.from_unit(cx, city_x, city_y, PATH_ROUTE, None) > 0
+				&& worker.path_from_unit(cx, city_x, city_y, PATH_ROUTE, None) > 0
 			{
 				let gs = &mut *cx.gs;
 				let route_orders = if worker.job_tech(gs, JOB_RAILROAD)
@@ -911,13 +901,15 @@ impl Unit {
 			}
 			let (ux, uy) = unit_xy(cx.gs, unit);
 			if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
-				&& worker.from_unit(cx, best_x, best_y, PATH_ROUTE, None) > 0
+				&& worker.path_from_unit(cx, best_x, best_y, PATH_ROUTE, None) > 0
 			{
 				let route_orders = worker.rail_or_road(cx.gs, city);
 				worker.route(cx, city_id, route_orders, best_x, best_y);
 				return;
 			}
-			if !is_multiplayer(cx.gs) && worker.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
+			if !is_multiplayer(cx.gs)
+				&& worker.path_from_unit(cx, city_x, city_y, PATH_GO, None) > 0
+			{
 				cx.gs.units[unit].worker_city_id = city_id;
 				worker.go_to(cx, city_x, city_y);
 				return;
@@ -980,7 +972,7 @@ impl Unit {
 						worker.set_orders(cx, job_orders);
 						return;
 					}
-					if worker.from_unit(cx, x, y, PATH_GO, None) > 0 {
+					if worker.path_from_unit(cx, x, y, PATH_GO, None) > 0 {
 						cx.gs.units[unit].worker_city_id = city_id;
 						worker.go_to(cx, x, y);
 						return;
@@ -1026,7 +1018,7 @@ impl Unit {
 		if in_map(&cx.gs.scenario.map, best_x, best_y) && worker.may_road(cx.gs, city, true) {
 			let (ux, uy) = unit_xy(cx.gs, unit);
 			if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
-				&& worker.from_unit(cx, best_x, best_y, PATH_ROUTE, None) > 0
+				&& worker.path_from_unit(cx, best_x, best_y, PATH_ROUTE, None) > 0
 			{
 				let gs = &mut *cx.gs;
 				let route_orders = if worker.job_tech(gs, JOB_RAILROAD)
@@ -1039,7 +1031,7 @@ impl Unit {
 				worker.route(cx, -1, route_orders, best_x, best_y);
 				return;
 			}
-			if worker.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
+			if worker.path_from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
 				cx.gs.units[unit].worker_city_id = city_id;
 				worker.go_to(cx, city_x, city_y);
 				return;
@@ -1141,7 +1133,7 @@ impl Unit {
 			let (tx, ty) = city_xy(cx.gs, target);
 			let (ux, uy) = unit_xy(cx.gs, unit);
 			if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
-				&& worker.from_unit(cx, tx, ty, PATH_ROUTE, None) > 0
+				&& worker.path_from_unit(cx, tx, ty, PATH_ROUTE, None) > 0
 			{
 				let gs = &mut *cx.gs;
 				let route_orders = if worker.job_tech(gs, JOB_RAILROAD)
@@ -1154,7 +1146,7 @@ impl Unit {
 				worker.route(cx, -1, route_orders, tx, ty);
 				return;
 			}
-			if worker.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
+			if worker.path_from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
 				cx.gs.units[unit].worker_city_id = city_id;
 				worker.go_to(cx, city_x, city_y);
 				return;
@@ -1208,7 +1200,7 @@ impl Unit {
 					}
 				}
 			}
-			if worker.from_unit(cx, x, y, PATH_ROAD, Some(&mut length)) <= 0 {
+			if worker.path_from_unit(cx, x, y, PATH_ROAD, Some(&mut length)) <= 0 {
 				continue;
 			}
 			let len = (City::ai_num_workers(cx.gs, other) + 1) * length;
@@ -1275,12 +1267,12 @@ impl Unit {
 			{
 				let (ux, uy) = unit_xy(cx.gs, unit);
 				if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
-					&& worker.from_unit(cx, best_x, best_y, PATH_ROUTE, None) > 0
+					&& worker.path_from_unit(cx, best_x, best_y, PATH_ROUTE, None) > 0
 				{
 					worker.route(cx, city_id, Unit::COLONY, best_x, best_y);
 					return;
 				}
-				if worker.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
+				if worker.path_from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
 					cx.gs.units[unit].worker_city_id = city_id;
 					worker.go_to(cx, city_x, city_y);
 					return;
@@ -1308,7 +1300,7 @@ impl Unit {
 					worker.set_orders(cx, job_orders);
 					return;
 				}
-				if worker.from_unit(cx, x, y, PATH_GO, None) > 0 {
+				if worker.path_from_unit(cx, x, y, PATH_GO, None) > 0 {
 					cx.gs.units[unit].worker_city_id = city_id;
 					worker.go_to(cx, x, y);
 					return;
@@ -1380,7 +1372,7 @@ impl Unit {
 					best_y = ty;
 					return true;
 				}
-				if worker.from_unit(cx, tx, ty, PATH_GO, Some(&mut length)) > 0
+				if worker.path_from_unit(cx, tx, ty, PATH_GO, Some(&mut length)) > 0
 					&& (value < defence_score || length < best)
 				{
 					best = length;
@@ -1440,12 +1432,12 @@ impl Unit {
 			if in_map(&cx.gs.scenario.map, best_x, best_y) && worker.may_road(cx.gs, city, true) {
 				let (ux, uy) = unit_xy(cx.gs, unit);
 				if PathManager::is_city_connected_to(cx.gs, city, ux, uy)
-					&& worker.from_unit(cx, best_x, best_y, PATH_ROUTE, None) > 0
+					&& worker.path_from_unit(cx, best_x, best_y, PATH_ROUTE, None) > 0
 				{
 					worker.route(cx, city_id, Unit::COLONY, best_x, best_y);
 					return;
 				}
-				if worker.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
+				if worker.path_from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
 					cx.gs.units[unit].worker_city_id = city_id;
 					worker.go_to(cx, city_x, city_y);
 					return;
@@ -1494,7 +1486,7 @@ impl Unit {
 				best_y = ty;
 				return true;
 			}
-			if worker.from_unit(cx, tx, ty, PATH_GO, Some(&mut length)) > 0 {
+			if worker.path_from_unit(cx, tx, ty, PATH_GO, Some(&mut length)) > 0 {
 				let len = (count_units_at(cx.gs, tx, ty, 2, 0xc, -1, -1) + 1) * (length + 1);
 				length = len;
 				if len < best {
@@ -1551,7 +1543,7 @@ impl Unit {
 				best_y = ty;
 				return true;
 			}
-			if worker.from_unit(cx, tx, ty, PATH_GO, Some(&mut length)) > 0 {
+			if worker.path_from_unit(cx, tx, ty, PATH_GO, Some(&mut length)) > 0 {
 				let len = (count_units_at(cx.gs, tx, ty, 2, 0xc, -1, -1) + 1) * (length + 1);
 				length = len;
 				if len < best {
@@ -1595,7 +1587,7 @@ impl Unit {
 			}
 			cx.gs.units[unit].worker_city_id = -1;
 		} else {
-			if worker.from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
+			if worker.path_from_unit(cx, city_x, city_y, PATH_GO, None) > 0 {
 				cx.gs.units[unit].worker_city_id = city_id;
 				worker.go_to(cx, city_x, city_y);
 				return;

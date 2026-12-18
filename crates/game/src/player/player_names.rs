@@ -44,7 +44,7 @@ fn scheme_pixel(es: &mut EngineState, scheme: i32, entry: u32) -> u32 {
 		.and_then(|p| es.palettes.get(p))
 		.and_then(drawing_palette);
 	let rgb = match palette {
-		Some(palette) => JglPalette::entry_colour(&mut es.jgl_state, palette, entry),
+		Some(palette) => JglPalette::entry_colour(&es.jgl_state, palette, entry),
 		None => [0; 3],
 	};
 	let (r, g, b) = (u32::from(rgb[0]), u32::from(rgb[1]), u32::from(rgb[2]));

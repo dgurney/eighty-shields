@@ -282,7 +282,7 @@ impl HistographView {
 		let mut done = 0f32;
 		let mut from = 0i32;
 		for p in 0..32 {
-			if !(columns[p] > 0.0) {
+			if columns[p] <= 0.0 || columns[p].is_nan() {
 				continue;
 			}
 			let sum = f64::from(done) + f64::from(columns[p]);
@@ -390,8 +390,8 @@ impl HistographView {
 		let mut row_turn = turn_node;
 		let origin = from as f32;
 		let row_x = left + x;
-		let mut row_y = top + y;
 		for k in 0..rows {
+			let row_y = top + y + k;
 			row_turn = turn_node;
 			let at = (f64::from(k) * f64::from(step) + f64::from(origin)) as f32;
 			let next_at = (f64::from(k + 1) * f64::from(step) + f64::from(origin)) as f32;
@@ -513,7 +513,6 @@ impl HistographView {
 				surface,
 				plain,
 			);
-			row_y += 1;
 		}
 		let mut last_date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		let last_turn = cx.gs.history.turns[row_turn].turn;

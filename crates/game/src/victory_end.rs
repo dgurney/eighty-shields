@@ -198,11 +198,10 @@ pub fn retire(cx: &mut Cx<'_>) {
 			continue;
 		}
 		let s = f64::from(cx.gs.players[at as usize].score.get());
-		if !(best < s) {
-			continue;
+		if best < s {
+			best = s;
+			winner = at;
 		}
-		best = s;
-		winner = at;
 	}
 	cx.ui.stop_turn_timer(cx.gs, cx.es);
 	stop_map_music(cx);

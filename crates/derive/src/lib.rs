@@ -6,22 +6,22 @@
 //! writes:
 //!
 //! - `civ3_base::layout::OriginalLayout`: the original's layout, each field
-//! after the one before it at MSVC x86's alignment (a pointer or handle 4
-//! bytes). `#[layout(pack = 1)]` on the struct is `#pragma pack(1)`,
-//! `#[layout(size = 0x404)]` gives a size past the last field, and
-//! `#[layout(offset = 0x1c)]` on a field places it.
+//!   after the one before it at MSVC x86's alignment (a pointer or handle 4
+//!   bytes). `#[layout(pack = 1)]` on the struct is `#pragma pack(1)`,
+//!   `#[layout(size = 0x404)]` gives a size past the last field, and
+//!   `#[layout(offset = 0x1c)]` on a field places it.
 //! - `civ3_base::hash::Fields`: the fields' walk for the value hash. A
-//! field is hashed by value unless it says `#[hash(skip)]`,
-//! `#[hash(presence)]`, `#[hash(reference)]` or `#[hash(custom)]` (which
-//! the class's own walk hashes in its place).
+//!   field is hashed by value unless it says `#[hash(skip)]`,
+//!   `#[hash(presence)]`, `#[hash(reference)]` or `#[hash(custom)]` (which
+//!   the class's own walk hashes in its place).
 //! - `civ3_base::hash::Visit`, the declared walk, unless the struct says
-//! `#[hash(custom)]` or a field does.
+//!   `#[hash(custom)]` or a field does.
 //! - `civ3_base::layout::SavedFields` and `SaveBytes`: the fields'
-//! transfers to and from a record's block, in the order and at the file
-//! offsets of the fields that say `#[save(at = 0x1c)]` (with `width = 4`
-//! where it is not the field's size), or of every field at its original
-//! offset where none does. `#[save(none)]` on the struct leaves them out,
-//! for a class no record holds.
+//!   transfers to and from a record's block, in the order and at the file
+//!   offsets of the fields that say `#[save(at = 0x1c)]` (with `width = 4`
+//!   where it is not the field's size), or of every field at its original
+//!   offset where none does. `#[save(none)]` on the struct leaves them out,
+//!   for a class no record holds.
 #![forbid(unsafe_code)]
 
 use proc_macro::TokenStream;

@@ -682,7 +682,16 @@ mod tests {
 		// place), unit, month, week and year; then the text appended and the
 		// date's text's bytes as far as the recorded ones differ from that
 		// fill.
-		let cases: [(&[u8], i32, i32, i32, i32, &[u8], &str); 6] = [
+		type DateCase = (
+			&'static [u8],
+			i32,
+			i32,
+			i32,
+			i32,
+			&'static [u8],
+			&'static str,
+		);
+		let cases: [DateCase; 6] = [
 			(b"4000 BC", 0, 0, 0, 10, b"10 AD", "3130204144004300"),
 			(b"1 AD", 0, 0, 0, -4000, b"4000 BC", "3430303020424300"),
 			(b"", 0, 0, 0, 0, b"1 AD", "3120414400"),

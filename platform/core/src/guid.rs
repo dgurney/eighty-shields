@@ -18,8 +18,8 @@ fn generate(deterministic: &LazyLock<Mutex<Mt>>) -> [u8; 16] {
 
 fn next(rng: &mut Mt) -> [u8; 16] {
 	let mut guid = [0; 16];
-	for word in guid.chunks_exact_mut(4) {
-		word.copy_from_slice(&rng.next_u32().to_le_bytes());
+	for word in guid.as_chunks_mut::<4>().0 {
+		*word = rng.next_u32().to_le_bytes();
 	}
 	guid
 }

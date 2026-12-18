@@ -236,6 +236,7 @@ impl Sprite {
 	/// after trimming, else what the sprite's load gives. The sprite keeps
 	/// the rectangle's size, and the trimmed one and where it starts in it
 	/// as its cut size and origin.
+	#[expect(clippy::too_many_arguments)]
 	pub fn extract_8(
 		&mut self,
 		es: &mut EngineState,
@@ -264,6 +265,7 @@ impl Sprite {
 	}
 
 	/// The ranged capture replaces pixels from `low` to `high` with `index`.
+	#[expect(clippy::too_many_arguments)]
 	pub fn extract_8_range(
 		&mut self,
 		es: &mut EngineState,

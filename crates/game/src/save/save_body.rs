@@ -626,11 +626,11 @@ impl Civ3Tutorial {
 			reader.destruct();
 			return true;
 		}
-		for k in 0..4 {
+		for text in &mut cx.gs.tutorial.texts {
 			// A line past the file's end (read_line's null) is an empty
 			// text, where the original's strlen reads through null.
 			let line = cstr::view(reader.read_line().unwrap_or_default()).to_vec();
-			cx.gs.tutorial.texts[k] = Some(line);
+			*text = Some(line);
 		}
 		reader.close();
 		cx.gs.tutorial.active = 1;

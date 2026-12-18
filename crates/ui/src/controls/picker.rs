@@ -1048,13 +1048,13 @@ mod tests {
 				..Sprite::new()
 			}))
 		});
-		let button = Some(cx.es.sprites.insert(Sprite::new()));
+		let button = cx.es.sprites.insert(Sprite::new());
 		combo_set_default_top_bar_sprites(&mut cx, &sprites);
-		combo_set_default_button_sprites(&mut cx, &[button, None, None]);
+		combo_set_default_button_sprites(&mut cx, &[Some(button), None, None]);
 		assert_eq!(combo_top_bar_height(&cx), 20);
 		combo_delete_default_button_sprites(&mut cx);
 		assert_eq!(cx.ui.combo_default_button_sprites, [None; 3]);
-		assert!(!cx.es.sprites.contains(button.unwrap()));
+		assert!(!cx.es.sprites.contains(button));
 		assert!(cx.es.sprites.contains(sprites[0].unwrap()));
 		combo_delete_default_top_bar_sprites(&mut cx);
 		assert!(!cx.es.sprites.contains(sprites[2].unwrap()));

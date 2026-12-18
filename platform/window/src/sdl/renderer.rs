@@ -165,7 +165,6 @@ impl Renderer {
 			y: rect.top as f32,
 			w: rect.width() as f32,
 			h: rect.height() as f32,
-			..SDL_FRect::default()
 		};
 		unsafe {
 			SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);

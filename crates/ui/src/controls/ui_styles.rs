@@ -54,9 +54,7 @@ pub fn font_get(cx: &UiCx<'_>, size: i32, style: i32) -> Option<FontRef> {
 pub fn ui_styles_init(cx: &mut UiCx<'_>) {
 	cx.ui.popup_player_list = 0;
 	cx.ui.popup_window_style = 0;
-	for k in 0..4 {
-		cx.ui.popup_edge_padding[k] = 3;
-	}
+	cx.ui.popup_edge_padding.fill(3);
 
 	// The windows' frame and title.
 	let frame = &mut cx.ui.window_frame_settings;

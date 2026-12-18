@@ -438,12 +438,7 @@ impl Leader {
 			if strategies & (STRATEGY_OFFENCE | STRATEGY_DEFENCE) != 0 {
 				value += 4;
 				no_era = false;
-				let mut free = true;
-				for r in 0..3 {
-					if r#type.required_resources[r] != -1 {
-						free = false;
-					}
-				}
+				let free = r#type.required_resources == [-1; 3];
 				let mut military = if has_civ_bonus(gs, player, GameRace::MILITARISTIC) {
 					0x80
 				} else {
@@ -541,14 +536,7 @@ impl Leader {
 						researchers += 1;
 					}
 				}
-				result = value
-					/ if researchers < 1 {
-						1
-					} else if researchers > MOST_RESEARCHERS {
-						MOST_RESEARCHERS
-					} else {
-						researchers
-					};
+				result = value / researchers.clamp(1, MOST_RESEARCHERS);
 			}
 		} else {
 			let mut knowers = 0;

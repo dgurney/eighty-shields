@@ -34,8 +34,8 @@ fn test_trade_routes(harness: &mut Harness) {
 		}
 		let name = format!("player_{other}");
 		harness.set_game_rng(SEED);
-		let peace_route = Leader::can_trade_with(&mut harness.gs, 1, other, true);
-		let route = Leader::can_trade_with(&mut harness.gs, 1, other, false);
+		let peace_route = Leader::can_trade_with(&harness.gs, 1, other, true);
+		let route = Leader::can_trade_with(&harness.gs, 1, other, false);
 		let rec = Record::new()
 			.add("peace_route", peace_route)
 			.add("route", route)
@@ -70,7 +70,7 @@ fn test_trade_routes(harness: &mut Harness) {
 fn test_diplomatic_attitude(harness: &mut Harness) {
 	harness.load_save("saves/iroquois_democracy_war_weary.SAV");
 	harness.set_game_rng(SEED);
-	let weariness = Leader::average_at_war_counter(&mut harness.gs, 1);
+	let weariness = Leader::average_at_war_counter(&harness.gs, 1);
 	let rec = Record::new()
 		.add("weariness", weariness)
 		.hex("rng", harness.game_rng());
@@ -85,8 +85,8 @@ fn test_diplomatic_attitude(harness: &mut Harness) {
 			continue;
 		}
 		harness.set_game_rng(SEED);
-		let attitude = Leader::ai_anger_at(&mut harness.gs, 1, other, false);
-		let alone = Leader::ai_anger_at(&mut harness.gs, 1, other, true);
+		let attitude = Leader::ai_anger_at(&harness.gs, 1, other, false);
+		let alone = Leader::ai_anger_at(&harness.gs, 1, other, true);
 		let rec = Record::new()
 			.add("attitude", attitude)
 			.add("relative_attitude", alone)
@@ -104,8 +104,8 @@ fn test_research_costs(harness: &mut Harness) {
 	for tech in 0..harness.gs.scenario.tech_count {
 		harness.set_game_rng(SEED);
 		let allowed = Leader::tech_available(&harness.gs, 1, tech);
-		let cost = Leader::tech_cost(&mut harness.gs, 1, tech, false);
-		let full = Leader::tech_cost(&mut harness.gs, 1, tech, true);
+		let cost = Leader::tech_cost(&harness.gs, 1, tech, false);
+		let full = Leader::tech_cost(&harness.gs, 1, tech, true);
 		let rec = Record::new()
 			.add("allowed", allowed)
 			.add("cost", cost)
@@ -145,7 +145,7 @@ fn test_gold_deals(harness: &mut Harness) {
 	harness.require(giver >= 0, "A known, solvent rival is at peace");
 	let mine = harness.gs.players[1].treasury();
 	let theirs = harness.gs.players[giver as usize].treasury();
-	let tribute = Leader::payment_to_other_civs(&mut harness.gs, giver);
+	let tribute = Leader::payment_to_other_civs(&harness.gs, giver);
 	harness.set_game_rng(SEED);
 	// Trade's item_gold value is 7, with 1 for a lump sum and 0 for gold
 	// per turn (`civ3_game::diplomacy::diplomacy_deals`,
@@ -161,14 +161,14 @@ fn test_gold_deals(harness: &mut Harness) {
 	harness.check("lump_sum", rec);
 	harness.set_game_rng(SEED);
 	Leader::start_deal(&mut harness.cx(), 1, giver, 7, 0, 2);
-	let scheduled = Leader::payment_to_other_civs(&mut harness.gs, giver) - tribute;
+	let scheduled = Leader::payment_to_other_civs(&harness.gs, giver) - tribute;
 	let rec = Record::new()
 		.add("treasury", harness.gs.players[1].treasury() - mine)
 		.add("scheduled", scheduled)
 		.hex("rng", harness.game_rng());
 	harness.check("gold_per_turn", rec);
 	Leader::stop_deal(&mut harness.cx(), 1, giver, 7, 0, 2);
-	let scheduled = Leader::payment_to_other_civs(&mut harness.gs, giver) - tribute;
+	let scheduled = Leader::payment_to_other_civs(&harness.gs, giver) - tribute;
 	let rec = Record::new()
 		.add("treasury", harness.gs.players[1].treasury() - mine)
 		.add("scheduled", scheduled)
@@ -201,8 +201,8 @@ fn test_trade_embargo(harness: &mut Harness) {
 			&& Leader::can_sign_trade_embargo(gs, FIRST, PARTNER, ENEMY, false),
 		"The original permits the two partners to agree an embargo",
 	);
-	let out = Leader::can_trade_with(&mut harness.gs, FIRST, ENEMY, true);
-	let back = Leader::can_trade_with(&mut harness.gs, ENEMY, FIRST, true);
+	let out = Leader::can_trade_with(&harness.gs, FIRST, ENEMY, true);
+	let back = Leader::can_trade_with(&harness.gs, ENEMY, FIRST, true);
 	harness.require(out && back, "The saved route is open in both directions");
 	// The original applies one Trade Embargo item for each partner
 	// (0x00502d90) and clears it at expiry (0x005035b0).
@@ -213,8 +213,8 @@ fn test_trade_embargo(harness: &mut Harness) {
 			gs.players[FIRST as usize].embargoes[ENEMY as usize] & (1 << PARTNER) != 0;
 		let partner_signed =
 			gs.players[PARTNER as usize].embargoes[ENEMY as usize] & (1 << FIRST) != 0;
-		let route_out = Leader::can_trade_with(&mut h.gs, FIRST, ENEMY, true);
-		let route_in = Leader::can_trade_with(&mut h.gs, ENEMY, FIRST, true);
+		let route_out = Leader::can_trade_with(&h.gs, FIRST, ENEMY, true);
+		let route_in = Leader::can_trade_with(&h.gs, ENEMY, FIRST, true);
 		let rec = Record::new()
 			.add("importer", FIRST)
 			.add("partner", PARTNER)
@@ -638,7 +638,7 @@ fn test_sabotage_production(harness: &mut Harness) {
 			"The planted spy can sabotage production",
 		);
 		// The normal AI mission selects the city itself (0x0044a800).
-		let target = Leader::ai_pick_city_to_sabotage_production(&mut harness.gs, victim);
+		let target = Leader::ai_pick_city_to_sabotage_production(&harness.gs, victim);
 		let city = find_city(&harness.gs, target);
 		harness.require(
 			city.is_some_and(|c| harness.gs.cities[c].shields > 1),

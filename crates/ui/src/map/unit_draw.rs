@@ -133,7 +133,7 @@ fn draw_frame(
 		civ3_core::log::fatal(format_args!("a drawn unit's player has no FLC"));
 	}
 	let mut sprite = std::mem::take(&mut animation.player.sprite);
-	draw_blended(cx, &mut sprite, screen, surface, x, y, zoomed, palette);
+	draw_blended(cx, &mut sprite, screen, surface, (x, y), zoomed, palette);
 	cx.gs.units[unit].animation.player.sprite = sprite;
 }
 
@@ -145,8 +145,7 @@ pub(crate) fn draw_blended(
 	sprite: &mut Sprite,
 	under: SurfaceAt,
 	onto: SurfaceAt,
-	x: i32,
-	y: i32,
+	(x, y): (i32, i32),
 	zoomed: bool,
 	palette: Civ3PaletteRef,
 ) {

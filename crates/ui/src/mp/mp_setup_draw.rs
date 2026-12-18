@@ -1016,14 +1016,10 @@ impl NetSetupWindow {
 			}
 			in_box(cx, id, 0x17e, y, 0x125, 0xc);
 			let local = local_slot(cx);
-			if (found_local_slot(cx) && k + 1 != local) || cx.ui.net.record(local as u32).ready != 0
+			if (found_local_slot(cx) && k + 1 != local)
+				|| cx.ui.net.record(local as u32).ready != 0
+				|| (human_leader(cx) && leader(cx, cx.ui.net.record(slot).player - 1).civ != -3)
 			{
-				close(cx, civ_slot);
-				civ_text(cx);
-			} else if human_leader(cx) && {
-				let player = cx.ui.net.record(slot).player;
-				leader(cx, player - 1).civ != -3
-			} {
 				close(cx, civ_slot);
 				civ_text(cx);
 			} else {

@@ -197,8 +197,8 @@ mod tests {
 		let filters = ui.filters_window.id;
 		ui.windows.window_mut(filters).style |= Window::OPEN_STYLE;
 		let f = ui.windows.part_mut::<FiltersWindow>(filters);
-		for k in 0..15 {
-			f.checked[k] = u8::from(k % 3 == 0);
+		for (k, checked) in f.checked.iter_mut().enumerate() {
+			*checked = u8::from(k % 3 == 0);
 		}
 		f.ping = 2;
 		let mut dump = Vec::new();

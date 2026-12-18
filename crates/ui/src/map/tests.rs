@@ -532,13 +532,17 @@ fn unit_at_prefers_fighting_unit_over_selected_and_group_move_hiding() {
 	let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
 	make_world(cx);
 
-	let mut ut = UnitPrototype::default();
-	ut.unit_class = UnitPrototype::LAND;
-	ut.attack = 4;
-	ut.defence = 3;
+	let ut = UnitPrototype {
+		unit_class: UnitPrototype::LAND,
+		attack: 4,
+		defence: 3,
+		..UnitPrototype::default()
+	};
 	cx.gs.scenario.unit_types = Some(vec![ut]);
-	let mut exp = ExperienceLevel::default();
-	exp.base_hit_points = 4;
+	let exp = ExperienceLevel {
+		base_hit_points: 4,
+		..ExperienceLevel::default()
+	};
 	cx.gs.scenario.experience = Some(vec![exp]);
 
 	let list = &mut cx.gs.tile_units;

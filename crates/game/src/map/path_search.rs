@@ -859,7 +859,7 @@ impl SearchContext {
 			from.provides |= ROAD;
 		}
 		if !foreign && !water {
-			from.connections = u8::from(road) * BY_ROAD | u8::from(rail) * BY_RAIL;
+			from.connections = (u8::from(road) * BY_ROAD) | (u8::from(rail) * BY_RAIL);
 		}
 		if self.rules {
 			if flags & PathFlag::OWN_GROUND != 0 && foreign {
@@ -2379,8 +2379,10 @@ mod tests {
 
 	#[test]
 	fn back_direction_of_a_reached_step() {
-		let mut net = PathManager::default();
-		net.map_width = 10;
+		let mut net = PathManager {
+			map_width: 10,
+			..PathManager::default()
+		};
 		let mut steps = vec![PathStep::default(); 50];
 		steps[5 * 3 + 2].flags = PathStep::REACHED | 6 << PathStep::BACK_SHIFT;
 		steps[5 * 3 + 3].flags = 6 << PathStep::BACK_SHIFT;

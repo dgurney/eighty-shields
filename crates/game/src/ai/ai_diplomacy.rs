@@ -1421,10 +1421,7 @@ impl Leader {
 			if theirs.is_none() {
 				continue;
 			}
-			loop {
-				let Some(mine_header) = item_of(cx.gs, mine_owner, mine_other, mine) else {
-					break;
-				};
+			while let Some(mine_header) = item_of(cx.gs, mine_owner, mine_other, mine) {
 				let Some(their_header) = item_of(cx.gs, their_owner, their_other, theirs) else {
 					break;
 				};
@@ -1526,8 +1523,8 @@ impl Leader {
 						refused = Leader::ai_consider_offer(
 							cx,
 							player,
-							&mut offer_a,
-							&mut offer_b,
+							&offer_a,
+							&offer_b,
 							partner,
 							0,
 							1,

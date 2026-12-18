@@ -67,6 +67,7 @@ fn past_prefix(magic: &[u8], data: &[u8]) -> usize {
 /// them), are not counted: they are added back to the pixels left. A
 /// corrupt file's runs stop at its end, where the original reads on past
 /// it. Returns where the next pixel goes.
+#[expect(clippy::too_many_arguments)]
 pub fn decode_runs(
 	src: &[u8],
 	pixels: &mut [u8],
@@ -326,7 +327,7 @@ impl Buffer {
 		y: u32,
 		colour: u32,
 	) {
-		dotted_line(self, es, y, left, right, colour, Axis::Horizontal, true);
+		dotted_line(self, es, y, (left, right), colour, Axis::Horizontal, true);
 	}
 
 	pub fn dotted_vline_16(
@@ -337,7 +338,7 @@ impl Buffer {
 		bottom: u32,
 		colour: u32,
 	) {
-		dotted_line(self, es, x, top, bottom, colour, Axis::Vertical, true);
+		dotted_line(self, es, x, (top, bottom), colour, Axis::Vertical, true);
 	}
 
 	pub fn dotted_hline_8(
@@ -348,7 +349,7 @@ impl Buffer {
 		y: u32,
 		colour: u32,
 	) {
-		dotted_line(self, es, y, left, right, colour, Axis::Horizontal, false);
+		dotted_line(self, es, y, (left, right), colour, Axis::Horizontal, false);
 	}
 
 	pub fn dotted_vline_8(
@@ -359,7 +360,7 @@ impl Buffer {
 		bottom: u32,
 		colour: u32,
 	) {
-		dotted_line(self, es, x, top, bottom, colour, Axis::Vertical, false);
+		dotted_line(self, es, x, (top, bottom), colour, Axis::Vertical, false);
 	}
 }
 
@@ -429,8 +430,7 @@ fn dotted_line(
 	surface: &mut Buffer,
 	es: &mut EngineState,
 	across: u32,
-	mut a: u32,
-	mut b: u32,
+	(mut a, mut b): (u32, u32),
 	mut colour: u32,
 	axis: Axis,
 	words: bool,

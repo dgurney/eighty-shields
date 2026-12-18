@@ -540,7 +540,7 @@ pub fn button_hover_sound_play(cx: &mut Cx<'_>) -> u32 {
 // iterators do.
 
 fn make_wave(es: &mut EngineState, storage: SoundRef) {
-	es.sounds[storage] = Sound::Proxy(Wave::new());
+	es.sounds[storage] = Sound::Proxy(Wave::new_proxy());
 }
 
 fn end_waves(es: &mut EngineState, sounds: &[SoundRef]) {

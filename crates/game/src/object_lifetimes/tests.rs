@@ -381,7 +381,8 @@ fn object_lifetimes_match_expected() {
 	let gs = &mut *cx.gs;
 
 	// The map's buildings.
-	let makers: [(&str, fn(&mut GameState, crate::tile::MapBuildingRef)); 5] = [
+	type MakeBuilding = fn(&mut GameState, crate::tile::MapBuildingRef);
+	let makers: [(&str, MakeBuilding); 5] = [
 		("colony", crate::map::map_life::colony_construct),
 		("airfield", crate::map::map_life::airfield_construct),
 		("outpost", crate::map::map_life::outpost_construct),

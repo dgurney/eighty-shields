@@ -70,8 +70,8 @@ fn world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 			}
 		}
 		r.actions[1] = a;
-		for k in 0..14 {
-			r.ignore_movement_cost[k] = rng.next(2) as u8;
+		for cost in &mut r.ignore_movement_cost {
+			*cost = rng.next(2) as u8;
 		}
 		r.base_type = -1;
 	}
@@ -396,8 +396,8 @@ fn army_world(es: &mut EngineState) -> (Box<GameState>, Vec<UnitRef>) {
 		r.hit_point_bonus = rng.next(4);
 		r.shield_cost = 10 * rng.next(40);
 		r.ai_strategies = rng.bits();
-		for k in 0..14 {
-			r.ignore_movement_cost[k] = rng.next(2) as u8;
+		for cost in &mut r.ignore_movement_cost {
+			*cost = rng.next(2) as u8;
 		}
 		r.base_type = -1;
 	}

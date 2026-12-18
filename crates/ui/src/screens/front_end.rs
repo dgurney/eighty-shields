@@ -209,11 +209,11 @@ fn selected_size(cx: &mut UiCx<'_>, choice: i32) -> i32 {
 }
 
 impl WorldSetup {
-	fn world_setup<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a WorldSetup {
+	fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a WorldSetup {
 		cx.ui.windows.part::<WorldSetup>(id)
 	}
 
-	fn world_setup_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut WorldSetup {
+	fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut WorldSetup {
 		cx.ui.windows.part_mut::<WorldSetup>(id)
 	}
 
@@ -262,7 +262,7 @@ impl WorldSetup {
 			surface.copy_area(cx.es, Some(surface), 108, 87, 108, 87 - lift, 174, 66);
 			surface.copy_area(cx.es, Some(surface), 108, 228, 108, 240, 174, 32);
 		}
-		let background = WorldSetup::world_setup(cx, id).background;
+		let background = WorldSetup::form(cx, id).background;
 		cut(cx, surface, background, 0, 0, w, h);
 		let (bw, bh) = sprite_size(cx, background.0);
 		let left = (screen_w - bw) / 2;
@@ -279,7 +279,7 @@ impl WorldSetup {
 		// The landmass and water's nine large pictures (three by three),
 		// and their small buttons' plain, lit and pressed nine.
 		read(cx, surface, STR_WORLD_SETUP_LANDMASS_LARGE);
-		let pictures = WorldSetup::world_setup(cx, id).landmass_pictures;
+		let pictures = WorldSetup::form(cx, id).landmass_pictures;
 		for k in 0..9 {
 			cut(
 				cx,
@@ -291,7 +291,7 @@ impl WorldSetup {
 				0xc8,
 			);
 		}
-		let buttons = WorldSetup::world_setup(cx, id).landmass_buttons;
+		let buttons = WorldSetup::form(cx, id).landmass_buttons;
 		for (name, at) in [
 			(STR_WORLD_SETUP_LANDMASS_SMALL, 0),
 			(STR_WORLD_SETUP_LANDMASS_LIT, 18),
@@ -312,7 +312,7 @@ impl WorldSetup {
 		}
 		// The climate's, temperature's and age's three large pictures each,
 		// and their small buttons, plain, lit and pressed.
-		let w = WorldSetup::world_setup(cx, id);
+		let w = WorldSetup::form(cx, id);
 		let landscapes = [
 			(
 				STR_WORLD_SETUP_CLIMATE,
@@ -371,14 +371,14 @@ impl WorldSetup {
 		let title = font_get(cx, 0x18, 0);
 		let heading = font_get(cx, 0xe, 0);
 		let choice = font_get(cx, 0xe, 0);
-		let w = WorldSetup::world_setup_mut(cx, id);
+		let w = WorldSetup::form_mut(cx, id);
 		w.title_font = title;
 		w.heading_font = heading;
 		w.choice_font = choice;
 		// Its own surface of the screen's size, filled with colour 0xff.
 		let hit_map = w.hit_map.0;
 		make_hit_map(cx, hit_map);
-		WorldSetup::world_setup_mut(cx, id).hovered = -1;
+		WorldSetup::form_mut(cx, id).hovered = -1;
 		// The choices: a new game's from the settings it last ended with
 		// (conquests.ini's ActualWorld*), a scenario's from those chosen.
 		let settings = &cx.gs.new_game;
@@ -404,7 +404,7 @@ impl WorldSetup {
 			]
 		};
 		let count = cx.gs.scenario.size_choices();
-		let w = WorldSetup::world_setup_mut(cx, id);
+		let w = WorldSetup::form_mut(cx, id);
 		w.ocean_coverage = chosen[0];
 		w.landmass = chosen[1];
 		w.aridity = chosen[2];
@@ -422,7 +422,7 @@ impl WorldSetup {
 		// the screen first.
 		let (ok, back) = (w.ok_button.id, w.back_button.id);
 		let tip = label(cx, civ3_game::labels::CONTINUE_LABEL);
-		let w = WorldSetup::world_setup_mut(cx, id);
+		let w = WorldSetup::form_mut(cx, id);
 		w.ok_tip.data_mut()[0] = 0;
 		w.ok_tip.assign(cstr::view(&tip));
 		let tip = w.ok_tip.view().to_vec();
@@ -430,7 +430,7 @@ impl WorldSetup {
 		setup_button(cx, id, ok, 0, 0x3c0, sprites, &tip);
 		dispatch::hide(cx, ok);
 		let tip = label(cx, civ3_game::labels::BACK);
-		let w = WorldSetup::world_setup_mut(cx, id);
+		let w = WorldSetup::form_mut(cx, id);
 		w.back_tip.data_mut()[0] = 0;
 		w.back_tip.assign(cstr::view(&tip));
 		let tip = w.back_tip.view().to_vec();
@@ -440,8 +440,8 @@ impl WorldSetup {
 		// The seed's field: as wide as 11 W's, after "Enter Seed: ", with
 		// the new game's seed (its name, or its number where the name is
 		// "0"), or "0" for a scenario's.
-		let seed = WorldSetup::world_setup(cx, id).seed_field.id;
-		let font = WorldSetup::world_setup(cx, id)
+		let seed = WorldSetup::form(cx, id).seed_field.id;
+		let font = WorldSetup::form(cx, id)
 			.heading_font
 			.expect("the font table has the headings' font");
 		let w = Font::width(cx.es, font, STR_WIDEST_LETTER) as i32;
@@ -483,7 +483,7 @@ impl WorldSetup {
 		field.selected_background = 0x80005b36_u32 as i32;
 		dispatch::on_dialog_focus(cx, seed, 1);
 		cx.ui.windows.part_mut::<EditBox>(seed).padding = 4;
-		let heading = WorldSetup::world_setup(cx, id).heading_font;
+		let heading = WorldSetup::form(cx, id).heading_font;
 		let es: &civ3_engine::state::EngineState = cx.es;
 		cx.ui
 			.windows
@@ -505,13 +505,13 @@ impl WorldSetup {
 	pub fn show(cx: &mut UiCx<'_>, id: WindowId, new_game: u8) -> i32 {
 		WorldSetup::init(cx, id, new_game);
 		window_show(cx, id, 0);
-		let w = WorldSetup::world_setup(cx, id);
+		let w = WorldSetup::form(cx, id);
 		let (ok, back) = (w.ok_button.id, w.back_button.id);
 		dispatch::show(cx, ok, 0);
 		dispatch::show(cx, back, 0);
 		close_popups(cx, false);
 		dispatch::set_modal(cx, id, 0, None, None);
-		let w = WorldSetup::world_setup(cx, id).clone();
+		let w = WorldSetup::form(cx, id).clone();
 		let settings = &mut cx.gs.new_game;
 		settings.aridity = w.aridity;
 		settings.barbarian_activity = w.barbarian_activity - 1;
@@ -540,7 +540,7 @@ impl WorldSetup {
 		cx.gs.new_game.seed = seed;
 		let size = selected_size(cx, w.world_size);
 		if w.world_size == WorldSize::RANDOM {
-			WorldSetup::world_setup_mut(cx, id).world_size = WorldSize::choice(size);
+			WorldSetup::form_mut(cx, id).world_size = WorldSize::choice(size);
 		}
 		let world = &mut cx.gs.scenario.map.world;
 		world.world_size = size;
@@ -551,12 +551,12 @@ impl WorldSetup {
 		world.temperature = w.temperature.clamp(0, 3);
 		world.chosen_barbarian_activity = (w.barbarian_activity - 1).clamp(-1, 4);
 		WorldSetup::release_art(cx, id);
-		WorldSetup::world_setup(cx, id).result
+		WorldSetup::form(cx, id).result
 	}
 
 	/// The hit map's spot at (x, y).
 	fn spot_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
-		let hit_map = WorldSetup::world_setup(cx, id).hit_map.0;
+		let hit_map = WorldSetup::form(cx, id).hit_map.0;
 		let mut lent = std::mem::take(&mut cx.es.surfaces[hit_map]);
 		let spot = lent.get_pixel(cx.es, x as u32, y as u32);
 		cx.es.surfaces[hit_map] = lent;
@@ -564,14 +564,14 @@ impl WorldSetup {
 	}
 
 	fn finish(cx: &mut UiCx<'_>, id: WindowId, result: i32, sound: u32) {
-		WorldSetup::world_setup_mut(cx, id).result = result;
+		WorldSetup::form_mut(cx, id).result = result;
 		play_civ_sound(&mut cx.rules(), sound);
 		dispatch::hide(cx, id);
 	}
 
 	fn scroll_sizes(cx: &mut UiCx<'_>, id: WindowId, delta: i32) {
 		let last = (cx.gs.scenario.size_choices() - Self::VISIBLE_SIZES).max(0);
-		let w = Self::world_setup_mut(cx, id);
+		let w = Self::form_mut(cx, id);
 		let first = (w.first_size + delta).clamp(0, last);
 		if first != w.first_size {
 			w.first_size = first;
@@ -591,9 +591,9 @@ impl WorldSetup {
 	/// The mouse (its vtable's 0x6c): the spot under it kept, with the
 	/// sound of a new one, and the screen refreshed where that changed.
 	pub fn r#move(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let before = WorldSetup::world_setup(cx, id).hovered;
+		let before = WorldSetup::form(cx, id).hovered;
 		let spot = WorldSetup::spot_at(cx, id, x, y);
-		let w = WorldSetup::world_setup_mut(cx, id);
+		let w = WorldSetup::form_mut(cx, id);
 		w.hovered = spot as i32;
 		if spot == 0xff {
 			w.hovered = -1;
@@ -612,7 +612,7 @@ impl WorldSetup {
 	pub fn left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		type S = WorldSetup;
 		let spot = WorldSetup::spot_at(cx, id, x, y) as i32;
-		WorldSetup::world_setup_mut(cx, id).hovered = spot;
+		WorldSetup::form_mut(cx, id).hovered = spot;
 		let sound = |cx: &mut UiCx<'_>, s: u32| {
 			play_civ_sound(&mut cx.rules(), s);
 		};
@@ -622,7 +622,7 @@ impl WorldSetup {
 		}
 		if spot < S::SPOT_BARBARIANS || spot == S::SPOT_SIZE_RANDOM {
 			let count = cx.gs.scenario.size_choices();
-			let w = Self::world_setup_mut(cx, id);
+			let w = Self::form_mut(cx, id);
 			w.world_size = if spot == S::SPOT_SIZE_RANDOM || spot == count {
 				WorldSize::RANDOM
 			} else {
@@ -630,11 +630,11 @@ impl WorldSetup {
 			};
 			sound(cx, SOUND_SIZE);
 		} else if spot < S::SPOT_LANDMASS {
-			WorldSetup::world_setup_mut(cx, id).barbarian_activity = spot - S::SPOT_BARBARIANS;
+			WorldSetup::form_mut(cx, id).barbarian_activity = spot - S::SPOT_BARBARIANS;
 			sound(cx, SOUND_SIZE);
 		} else if spot < S::SPOT_CLIMATE {
 			sound(cx, SOUND_WORLD);
-			let w = WorldSetup::world_setup_mut(cx, id);
+			let w = WorldSetup::form_mut(cx, id);
 			if w.hovered == S::SPOT_LANDMASS_RANDOM {
 				w.landmass = S::RANDOM_CHOICE;
 				w.ocean_coverage = S::RANDOM_CHOICE;
@@ -650,7 +650,7 @@ impl WorldSetup {
 			}
 		} else if spot < S::SPOT_TEMPERATURE {
 			let chosen = spot - S::SPOT_CLIMATE;
-			let w = WorldSetup::world_setup_mut(cx, id);
+			let w = WorldSetup::form_mut(cx, id);
 			if chosen == S::RANDOM_CHOICE {
 				if w.aridity != S::RANDOM_CHOICE {
 					w.temperature = S::RANDOM_CHOICE;
@@ -663,19 +663,19 @@ impl WorldSetup {
 			w.aridity = chosen;
 			sound(cx, SOUND_WORLD);
 		} else if spot < S::SPOT_AGE {
-			let w = WorldSetup::world_setup_mut(cx, id);
+			let w = WorldSetup::form_mut(cx, id);
 			if w.temperature == S::RANDOM_CHOICE {
 				w.aridity = 1;
 				w.age = 1;
 			}
 			w.temperature = spot - S::SPOT_TEMPERATURE;
 			sound(cx, SOUND_WORLD);
-			let w = WorldSetup::world_setup_mut(cx, id);
+			let w = WorldSetup::form_mut(cx, id);
 			if w.temperature != S::RANDOM_CHOICE {
 				w.temperature = 2 - w.temperature;
 			}
 		} else if spot < S::SPOT_END {
-			let w = WorldSetup::world_setup_mut(cx, id);
+			let w = WorldSetup::form_mut(cx, id);
 			if w.age == S::RANDOM_CHOICE {
 				w.aridity = 1;
 				w.temperature = 1;
@@ -683,7 +683,7 @@ impl WorldSetup {
 			w.age = spot - S::SPOT_AGE;
 			sound(cx, SOUND_WORLD);
 		} else {
-			WorldSetup::world_setup_mut(cx, id).hovered = -1;
+			WorldSetup::form_mut(cx, id).hovered = -1;
 		}
 		dispatch::redraw(cx, id);
 	}
@@ -711,11 +711,11 @@ impl WorldSetup {
 }
 
 impl PlayerSetup {
-	fn player_setup<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a PlayerSetup {
+	fn form<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a PlayerSetup {
 		cx.ui.windows.part::<PlayerSetup>(id)
 	}
 
-	fn player_setup_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut PlayerSetup {
+	fn form_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut PlayerSetup {
 		cx.ui.windows.part_mut::<PlayerSetup>(id)
 	}
 
@@ -761,7 +761,7 @@ impl PlayerSetup {
 		// The background, by whose size the window is put in the middle of
 		// the screen (nothing more where that fails).
 		read(cx, surface, STR_PLAYER_SETUP_BACKGROUND);
-		let background = PlayerSetup::player_setup(cx, id).background.0;
+		let background = PlayerSetup::form(cx, id).background.0;
 		whole(cx, surface, background);
 		let (bw, bh) = sprite_size(cx, background);
 		let left = (screen_w - bw) / 2;
@@ -778,10 +778,10 @@ impl PlayerSetup {
 		// The leader's frame, the description box's three parts and the
 		// custom leader's button's three.
 		read(cx, surface, STR_PLAYER_SETUP_LEADER);
-		let frame = PlayerSetup::player_setup(cx, id).leader_frame.0;
+		let frame = PlayerSetup::form(cx, id).leader_frame.0;
 		whole(cx, surface, frame);
 		read(cx, surface, STR_CIVILOPEDIA_DESCRIPTION_BOX);
-		let boxes = PlayerSetup::player_setup(cx, id).description_box;
+		let boxes = PlayerSetup::form(cx, id).description_box;
 		for k in 0..3 {
 			cut(
 				cx,
@@ -794,7 +794,7 @@ impl PlayerSetup {
 			);
 		}
 		read(cx, surface, STR_PLAYER_SETUP_CUSTOM_LEADER);
-		let buttons = PlayerSetup::player_setup(cx, id).custom_leader_buttons;
+		let buttons = PlayerSetup::form(cx, id).custom_leader_buttons;
 		for k in 0..3 {
 			cut(
 				cx,
@@ -812,7 +812,7 @@ impl PlayerSetup {
 			font_get(cx, 0x10, 0),
 			font_get(cx, 0xe, 0),
 		];
-		let player_setup = PlayerSetup::player_setup_mut(cx, id);
+		let player_setup = PlayerSetup::form_mut(cx, id);
 		player_setup.title_font = fonts[0];
 		player_setup.heading_font = fonts[1];
 		player_setup.text_font = fonts[2];
@@ -856,7 +856,7 @@ impl PlayerSetup {
 			settings.gold_for_capture,
 		];
 		let (rules, turn_limit) = (settings.rules, settings.turn_limit);
-		let player_setup = PlayerSetup::player_setup_mut(cx, id);
+		let player_setup = PlayerSetup::form_mut(cx, id);
 		player_setup.difficulty = difficulty;
 		player_setup.civilization = civilization;
 		player_setup.aggression = aggression;
@@ -864,7 +864,7 @@ impl PlayerSetup {
 		player_setup.turn_limit = turn_limit;
 		player_setup.victory = victory;
 		cx.gs.game.flags |= 0x3ffff;
-		let leader_surface = PlayerSetup::player_setup(cx, id).leader_surface.0;
+		let leader_surface = PlayerSetup::form(cx, id).leader_surface.0;
 		cx.with_surface(SurfaceAt::Engine(leader_surface), |calls, s| {
 			s.init(calls, 0xc8, 0xf0, 0, 1, 0)
 		});
@@ -878,7 +878,7 @@ impl PlayerSetup {
 		              ok: bool,
 		              tip: u32| {
 			cx.es.temp_str.data_mut()[0] = 0;
-			let player_setup = PlayerSetup::player_setup_mut(cx, id);
+			let player_setup = PlayerSetup::form_mut(cx, id);
 			let tooltip = if ok {
 				&mut player_setup.ok_tip
 			} else {
@@ -888,7 +888,7 @@ impl PlayerSetup {
 			let text = label(cx, tip);
 			cx.es.temp_str.assign(cstr::view(&text));
 			let temp = cx.es.temp_str.view().to_vec();
-			let player_setup = PlayerSetup::player_setup_mut(cx, id);
+			let player_setup = PlayerSetup::form_mut(cx, id);
 			let tooltip = if ok {
 				&mut player_setup.ok_tip
 			} else {
@@ -903,7 +903,7 @@ impl PlayerSetup {
 				.tooltip_delay_ms = 0;
 			dispatch::hide(cx, control);
 		};
-		let p = PlayerSetup::player_setup(cx, id);
+		let p = PlayerSetup::form(cx, id);
 		let (ok, back, description, limits) = (
 			p.ok_button.id,
 			p.back_button.id,
@@ -926,7 +926,7 @@ impl PlayerSetup {
 		// 0x202: Description and Game Limits (label 0x8c).
 		let text_button =
 			|cx: &mut UiCx<'_>, control: WindowId, button_id: i32, y: i32, text: u32| {
-				let boxes = PlayerSetup::player_setup(cx, id)
+				let boxes = PlayerSetup::form(cx, id)
 					.description_box
 					.map(|sprite| sprite.0);
 				let (w, h) = sprite_size(cx, boxes[0]);
@@ -960,7 +960,7 @@ impl PlayerSetup {
 		text_button(cx, description, 1, 0x181, civ3_game::labels::DESCRIPTION);
 		text_button(cx, limits, 2, 0x1a9, 0x8c);
 		// The scenario's civilizations made anew.
-		let player_setup = PlayerSetup::player_setup_mut(cx, id);
+		let player_setup = PlayerSetup::form_mut(cx, id);
 		player_setup.free_civs = None;
 		player_setup.fixed_players = 0;
 		// A scenario's human leader [guess], where it has leaders: its name
@@ -970,35 +970,35 @@ impl PlayerSetup {
 			PlayerSetup::make_civ_list(cx, id);
 			let lead = records::record(cx.gs.scenario.leaders.as_deref(), leader).clone();
 			if lead.custom_civ_data != 0 {
-				let custom = &mut PlayerSetup::player_setup_mut(cx, id).custom_leader;
+				let custom = &mut PlayerSetup::form_mut(cx, id).custom_leader;
 				custom.leader_name.assign_truncated(lead.name.view());
 				custom.gender = lead.gender;
 			}
 			PlayerSetup::count_civs(cx, id);
 			if lead.difficulty != -2 {
-				PlayerSetup::player_setup_mut(cx, id).difficulty = lead.difficulty;
+				PlayerSetup::form_mut(cx, id).difficulty = lead.difficulty;
 			}
 		}
 		let setup = &cx.gs.scenario.game_setup;
 		if setup.use_time_limit as u32 != 0 {
 			let limit = setup.turn_limit;
-			PlayerSetup::player_setup_mut(cx, id).turn_limit = limit;
+			PlayerSetup::form_mut(cx, id).turn_limit = limit;
 		}
 		PlayerSetup::setup_scenario_game_rules(cx, id);
 		// The chosen civilization's leader, animated, but for random (the
 		// count).
-		let civilization = PlayerSetup::player_setup(cx, id).civilization;
+		let civilization = PlayerSetup::form(cx, id).civilization;
 		if civilization < cx.gs.scenario.civilization_count {
-			PlayerSetup::player_setup_mut(cx, id).leader_time = civ3_core::timer::milliseconds();
+			PlayerSetup::form_mut(cx, id).leader_time = civ3_core::timer::milliseconds();
 			let (era, mood) = (
 				cx.ui.player_setup_leader_era,
 				cx.ui.player_setup_leader_mood,
 			);
-			let mut art = PlayerSetup::player_setup(cx, id).leader.clone();
+			let mut art = PlayerSetup::form(cx, id).leader.clone();
 			art.init(cx, civilization, true, era);
 			art.reset();
 			art.set_happy_percent(mood);
-			PlayerSetup::player_setup_mut(cx, id).leader = art;
+			PlayerSetup::form_mut(cx, id).leader = art;
 		}
 		PlayerSetup::init_opponent_combo_boxes(cx, id);
 	}
@@ -1153,8 +1153,8 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Buffer) {
 	if let Some(path) = changed(cx, STR_CHECK_BOXES, Loaded::CheckBoxes) {
 		read(cx, surface, &path);
 		let boxes = cx.ui.check_box_sprites;
-		for k in 0..3 {
-			cut(cx, surface, boxes[k], 1 + 0x10 * k as i32, 1, 0x10, 0x10, 1);
+		for (k, sprite) in boxes.into_iter().enumerate() {
+			cut(cx, surface, sprite, 1 + 0x10 * k as i32, 1, 0x10, 0x10, 1);
 		}
 		for k in 0..3 {
 			cx.ui.check_box_images[k] = Some(boxes[k]);
@@ -1178,9 +1178,9 @@ fn title_load_art_on(cx: &mut UiCx<'_>, surface: &mut Buffer) {
 		}
 		let (_, h) = image_size(cx, surface);
 		let mut parts = [None; 3];
-		for k in 0..3 {
+		for (k, part) in parts.iter_mut().enumerate() {
 			let sprite = cx.es.sprites.insert(Sprite::new());
-			parts[k] = Some(sprite);
+			*part = Some(sprite);
 			let [x, y, w, sh] = at(k as i32, h);
 			cut(cx, surface, sprite, x, y, w, sh, 1);
 		}

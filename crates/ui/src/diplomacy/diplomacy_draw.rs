@@ -389,7 +389,7 @@ pub fn diplomacy_window_text_color(cx: &mut UiCx<'_>, player: i32) -> u32 {
 	let scheme = cx.es.unit_art.palettes[colour as u32 as usize];
 	let palette = scheme.and_then(|scheme| cx.es.palettes[scheme].jgl_palette);
 	let [r, g, b] = match palette {
-		Some(palette) => JglPalette::entry_colour(&mut cx.es.jgl_state, palette, 0x44),
+		Some(palette) => JglPalette::entry_colour(&cx.es.jgl_state, palette, 0x44),
 		None => [0; 3],
 	};
 	pixel(u32::from(r) >> 1, u32::from(g) >> 1, u32::from(b) >> 1)

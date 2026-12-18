@@ -36,10 +36,14 @@ fn generated_victory_outcomes() {
 		let gs = &mut *cx.gs;
 		let game = &mut gs.game;
 		game.active_players = (rng.next() << 8 ^ rng.next()) | 1;
-		if rng.next() % 3 == 0 {
+		if rng.next().is_multiple_of(3) {
 			game.active_players &= 0x0000_0105;
 		}
-		game.flags = if rng.next() % 2 != 0 { 0x26000 } else { 0 };
+		game.flags = if !rng.next().is_multiple_of(2) {
+			0x26000
+		} else {
+			0
+		};
 		game.victory_point_limit = (rng.next() % 500) as i32;
 		game.victory_conditions[3] = (rng.next() % 100) as i32;
 		game.victory_conditions[4] = (rng.next() % 100) as i32;
@@ -60,7 +64,7 @@ fn generated_victory_outcomes() {
 			*part = (rng.next() % 4) as i32;
 		}
 		for built in gs.game.wonders_built.as_mut().unwrap() {
-			*built = u8::from(rng.next() % 4 != 0);
+			*built = u8::from(!rng.next().is_multiple_of(4));
 		}
 		let mut counts = Counts {
 			counts: [0; 0x40 + 0x100],

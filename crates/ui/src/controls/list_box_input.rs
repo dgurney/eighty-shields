@@ -314,7 +314,7 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 						list.top = top + 1;
 					}
 				} else {
-					if old + 1 > last_shown && cr + top <= count - 1 {
+					if old + 1 > last_shown && cr + top < count {
 						list.top = top + shown;
 					}
 					if list.part.selected == count - 1 && list.top < cr * (columns - 1) {
@@ -345,7 +345,7 @@ pub fn list_box_key_down(cx: &mut UiCx<'_>, form: WindowId, key: u32) -> u32 {
 			}
 			if shown < count {
 				if old >= (list.part.columns - 1) * cr + top {
-					if top + cr <= count - 1 {
+					if top + cr < count {
 						list.top = top + cr;
 					}
 				} else {

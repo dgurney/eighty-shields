@@ -185,6 +185,7 @@ impl Sprite {
 	/// The rectangle of an 8-bit `source` at (x, y), `w` by `h` (an odd
 	/// width but 1 one less), captured into it: 0x10 without a source, 7
 	/// without its jgl surface, 0 for another bits, or the capture's result.
+	#[expect(clippy::too_many_arguments)]
 	pub fn extract(
 		&mut self,
 		es: &mut EngineState,
@@ -211,6 +212,7 @@ impl Sprite {
 
 	/// As `extract`, the pixels of `low` to `high` made `index` and the
 	/// capture's transparent ones.
+	#[expect(clippy::too_many_arguments)]
 	pub fn extract_range(
 		&mut self,
 		es: &mut EngineState,
@@ -239,6 +241,7 @@ impl Sprite {
 	}
 
 	/// `extract`, then the source's own palette made the sprite's.
+	#[expect(clippy::too_many_arguments)]
 	pub fn extract_private_palette(
 		&mut self,
 		es: &mut EngineState,
@@ -256,6 +259,7 @@ impl Sprite {
 		source.own_palette = None;
 	}
 
+	#[expect(clippy::too_many_arguments)]
 	pub fn extract_range_private_palette(
 		&mut self,
 		es: &mut EngineState,
@@ -410,6 +414,7 @@ impl Sprite {
 		)
 	}
 
+	#[expect(clippy::too_many_arguments)]
 	pub fn draw_mono_scaled(
 		&mut self,
 		owner: &mut dyn BufferOwner,
@@ -427,6 +432,7 @@ impl Sprite {
 		})
 	}
 
+	#[expect(clippy::too_many_arguments)]
 	pub fn draw_multi_table_dest_scaled(
 		&mut self,
 		es: &mut EngineState,
@@ -444,6 +450,7 @@ impl Sprite {
 		})
 	}
 
+	#[expect(clippy::too_many_arguments)]
 	pub fn draw_16_shadows_scaled(
 		&mut self,
 		es: &mut EngineState,
@@ -463,6 +470,7 @@ impl Sprite {
 
 	/// The sprite onto `onto` through the 8-bit `alpha` sprite, lightened by
 	/// `under`'s pixels (jgl's draw_antialiased, slot 0x50).
+	#[expect(clippy::too_many_arguments)]
 	pub fn draw_antialiased(
 		&mut self,
 		es: &mut EngineState,
@@ -532,6 +540,7 @@ impl Sprite {
 
 	/// The mode is a table of 16-bit shades, which the original takes as
 	/// bytes.
+	#[expect(clippy::too_many_arguments)]
 	pub fn draw_civ3_units(
 		&mut self,
 		es: &mut EngineState,
@@ -567,6 +576,7 @@ impl Sprite {
 		)
 	}
 
+	#[expect(clippy::too_many_arguments)]
 	pub fn draw_translucent(
 		&mut self,
 		es: &mut EngineState,
@@ -691,6 +701,7 @@ impl Sprite {
 
 	/// As `draw`, at the scale `sx` and `sy` over `den`: 0 once drawn, which
 	/// asks for the destination before the deferred file.
+	#[expect(clippy::too_many_arguments)]
 	pub fn draw_scaled(
 		&mut self,
 		owner: &mut dyn BufferOwner,
@@ -730,6 +741,7 @@ impl Sprite {
 		0
 	}
 
+	#[expect(clippy::too_many_arguments)]
 	pub fn draw_civ3_units_scaled(
 		&mut self,
 		es: &mut EngineState,

@@ -430,8 +430,8 @@ fn giant_world_saves_use_conquests_sizes() {
 		session.gs.scenario.map.world.world_size = index;
 		session.gs.new_game.seed = 1205;
 		session.gs.new_game.factions = [0; 31];
-		for i in 0..16 {
-			session.gs.new_game.factions[i] = (i + 1) as i32;
+		for (i, faction) in session.gs.new_game.factions[..16].iter_mut().enumerate() {
+			*faction = (i + 1) as i32;
 		}
 		assert_eq!(crate::new_game::config_game(&mut session.cx(), 2), 0);
 		let check = |session: &Session| {

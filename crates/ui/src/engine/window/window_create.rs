@@ -89,6 +89,7 @@ impl Window {
 	/// (flags 4 and 8), its own (slot 0x18) for flag 0x40; its caption
 	/// buttons released; it becomes the dispatch's window, a control of its
 	/// parent for flag 0x100000, and made.
+	#[expect(clippy::too_many_arguments)]
 	pub fn create_base(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
@@ -292,6 +293,7 @@ impl GraphicWindow {
 	/// its scroll bars' room, or its outer size less its frame for flag
 	/// 0x800), of 16 bits for flag 0x80000000, in the windows' palette
 	/// (`GraphicWindow::make_surface`).
+	#[expect(clippy::too_many_arguments)]
 	pub fn init(
 		cx: &mut UiCx<'_>,
 		id: WindowId,

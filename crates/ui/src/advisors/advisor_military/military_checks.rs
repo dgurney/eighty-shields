@@ -212,7 +212,7 @@ fn military(cx: &mut UiCx<'_>, save: &str, out: &mut Vec<String>) {
 	let back = SurfaceAt::Form(cx.ui.advisors.id);
 	make_surface(cx, back, 0x400, 0x300);
 	for y in 0..0x300 {
-		fill(cx, back, 0, y, 0x400, 1, 0x8000_0000 | (y * 37 & 0x7fff));
+		fill(cx, back, 0, y, 0x400, 1, 0x8000_0000 | ((y * 37) & 0x7fff));
 	}
 	for k in 0..38 {
 		screen(cx, id).section_labels[k].assign(format!("L{k}").as_bytes());

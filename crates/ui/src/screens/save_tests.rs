@@ -3,37 +3,37 @@
 //! `save_tests/expected.txt` (with game and CRT RNGs seeded to 1):
 //!
 //! - `palace`: the screen player's palace given two levels to build and its
-//! view loaded in the player's culture group's style (its result, its
-//! counts of parts), its parts to choose drawn (PalaceView::command of the
-//! style) and painted, the instructions' popup taken as shown; the first
-//! part to choose from the top left hovered, painted, clicked (the palace's
-//! levels, built mask and parts) and painted again; each style's parts to
-//! choose; and Escape's unload.
+//!   view loaded in the player's culture group's style (its result, its
+//!   counts of parts), its parts to choose drawn (PalaceView::command of the
+//!   style) and painted, the instructions' popup taken as shown; the first
+//!   part to choose from the top left hovered, painted, clicked (the palace's
+//!   levels, built mask and parts) and painted again; each style's parts to
+//!   choose; and Escape's unload.
 //! - `rank`: the Historical Ranking set up, then with the screen player's
-//! score and five others, each phase's draw at several times on its surface
-//! cleared (its pixels, and the bulb sounded, the phase's end and the
-//! sounds' flags); its whole paint past the last phase, the close box plain
-//! and lit; and its mouse and keys.
+//!   score and five others, each phase's draw at several times on its surface
+//!   cleared (its pixels, and the bulb sounded, the phase's end and the
+//!   sounds' flags); its whole paint past the last phase, the close box plain
+//!   and lit; and its mouse and keys.
 //! - `replay`: the replay screen's map view laid out at 426 by 202, then
-//! each turn of the log drawn on it (play_turn_forward, the screen not
-//! shown, so that no entry is listed): the territory's and the drawn
-//! surfaces' pixels after each, folded, the last ones and the founded
-//! cities' tiles kept; then the last three turns undone quietly; then the
-//! screen set up (ReplayScreen::init) and from the first turn on each
-//! turn's date (say_date) and each of its entries' rows (decipher_string): the
-//! text buffer after each, folded, the rows listed and the screen's place;
-//! then, back on the last turn, its paint as listed, with play under the
-//! mouse and playing, and with the culture's histograph chosen. Each save
-//! runs in its own child process because the screen's rows persist across
-//! listings.
+//!   each turn of the log drawn on it (play_turn_forward, the screen not
+//!   shown, so that no entry is listed): the territory's and the drawn
+//!   surfaces' pixels after each, folded, the last ones and the founded
+//!   cities' tiles kept; then the last three turns undone quietly; then the
+//!   screen set up (ReplayScreen::init) and from the first turn on each
+//!   turn's date (say_date) and each of its entries' rows (decipher_string): the
+//!   text buffer after each, folded, the rows listed and the screen's place;
+//!   then, back on the last turn, its paint as listed, with play under the
+//!   mouse and playing, and with the culture's histograph chosen. Each save
+//!   runs in its own child process because the screen's rows persist across
+//!   listings.
 //! - `setup`: a player setup screen (made as the game's setup makes it)
-//! given what its art's load gives it but the art: its fonts, a surface of
-//! the screen's size, its hit map, its choices from the new game's
-//! settings, its lists (PlayerSetup::init_opponents, and with a human leader
-//! make_civ_list and count_civs) and rules (read_rules); its paint (its
-//! surface's and hit map's pixels); a move and a left click on the first
-//! place of each spot of its hit map but the custom leader's (its choices
-//! after each); its paint again; and its players placed.
+//!   given what its art's load gives it but the art: its fonts, a surface of
+//!   the screen's size, its hit map, its choices from the new game's
+//!   settings, its lists (PlayerSetup::init_opponents, and with a human leader
+//!   make_civ_list and count_civs) and rules (read_rules); its paint (its
+//!   surface's and hit map's pixels); a move and a left click on the first
+//!   place of each spot of its hit map but the custom leader's (its choices
+//!   after each); its paint again; and its players placed.
 //!
 //! Each part and save runs in a child process (`saved_games`). The
 //! interface's start-up (`interface_start_up`, which the game's start-up's

@@ -99,6 +99,7 @@ impl Buffer {
 	}
 
 	/// Its area at (x, y), `w` by `h`, onto `onto` at (to_x, to_y).
+	#[expect(clippy::too_many_arguments)]
 	pub fn copy_area(
 		&self,
 		es: &mut EngineState,
@@ -136,6 +137,7 @@ impl Buffer {
 	}
 
 	/// Its rectangle at (x, y) stretched onto `onto`'s at (to_x, to_y).
+	#[expect(clippy::too_many_arguments)]
 	pub fn copy_scaled(
 		&self,
 		es: &mut EngineState,
@@ -187,6 +189,7 @@ impl Buffer {
 
 	/// The pixels of its area that are `from` made `to` (jgl's slot 0x58,
 	/// the replace).
+	#[expect(clippy::too_many_arguments)]
 	pub fn change_color_area(
 		&mut self,
 		es: &mut EngineState,
@@ -224,6 +227,7 @@ impl Buffer {
 		self.dropdown_count = 0;
 	}
 
+	#[expect(clippy::too_many_arguments)]
 	pub fn draw_box(
 		&mut self,
 		es: &mut EngineState,

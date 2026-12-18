@@ -57,8 +57,6 @@ const FREE_TECH_COUNT: i32 = 4;
 // more turns than the present, then one item of kind 0 [guess: peace].
 const DEAL_HEADER_KIND: i32 = -1;
 const DEAL_HEADER_TURNS: i32 = 0;
-// The kept queue's orders, whose types the start clears.
-const KEPT_ORDERS: usize = 9;
 
 /// Whether the scenario has LEAD records that set up the players, as the
 /// original tests it before each use of them.
@@ -171,9 +169,7 @@ fn reset_relations(gs: &mut GameState, player: i32, k: i32) {
 	let turn = gs.game.turn;
 	let leader = &mut gs.players[player as usize];
 	let q = k as u32 as usize;
-	for r in 0..19 {
-		leader.relations[q][r] = 0;
-	}
+	leader.relations[q].fill(0);
 	leader.contact_cooldown[q] = 0;
 	leader.war_peace_cooldown[q] = 0;
 	leader.demand_budget[q] = 0;
@@ -231,12 +227,8 @@ impl Leader {
 		player_data.race = race;
 		player_data.power_rank = 0;
 		player_data.power = 0;
-		for k in 0..4 {
-			player_data.victory_points[k] = 0;
-		}
-		for k in 0..4 {
-			player_data.victory_points_by_source[k] = 0;
-		}
+		player_data.victory_points.fill(0);
+		player_data.victory_points_by_source.fill(0);
 		player_data.capital_loss_turns = 0;
 		player_data.capital_taker = -1;
 		// Only the low word, as the original writes it.
@@ -332,8 +324,8 @@ impl Leader {
 			reset_relations(cx.gs, player, k);
 		}
 		let player_data = &mut cx.gs.players[player_index];
-		for k in 0..KEPT_ORDERS {
-			player_data.kept_queue[k].r#type = 0;
+		for order in &mut player_data.kept_queue {
+			order.r#type = 0;
 		}
 		player_data.colour = 0;
 		if race == -1 {

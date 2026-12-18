@@ -75,9 +75,7 @@ struct AllianceSums {
 
 impl AllianceSums {
 	fn add(&mut self, screen: i32, a: usize, player: i32) {
-		if player == screen {
-			self.winner[a] = player;
-		} else if self.winner[a] == 0 {
+		if player == screen || self.winner[a] == 0 {
 			self.winner[a] = player;
 		}
 	}
@@ -362,20 +360,15 @@ impl Check {
 			if allied(cx.gs, self.alliances, player) || !in_game(cx.gs, player) {
 				continue;
 			}
-			if points(cx.gs) {
-				let vp = cx.gs.players[player as usize].victory_points[0];
-				if !(f64::from(vp) > f64::from(best)) {
-					continue;
-				}
-				best = f64::from(vp) as f32;
+			let score = if points(cx.gs) {
+				f64::from(cx.gs.players[player as usize].victory_points[0])
 			} else {
-				let sc = cx.gs.players[player as usize].score.get();
-				if !(f64::from(sc) > f64::from(best)) {
-					continue;
-				}
-				best = sc;
+				f64::from(cx.gs.players[player as usize].score.get())
+			};
+			if score > f64::from(best) {
+				best = score as f32;
+				winner = player;
 			}
-			winner = player;
 		}
 		Check::end(cx.gs, Game::END_WONDERS, winner);
 	}
@@ -470,12 +463,12 @@ impl Check {
 				if mine < to_win(cx.gs) {
 					continue;
 				}
-				let mut twice = true;
-				for b in 1..ALLIANCE_COUNT {
-					if b != a && s.sum[b] > mine / 2 {
-						twice = false;
-					}
-				}
+				let twice = s
+					.sum
+					.iter()
+					.enumerate()
+					.skip(1)
+					.all(|(b, &other)| b == a || other <= mine / 2);
 				if twice {
 					Check::end(cx.gs, Game::END_CULTURE, s.winner[a]);
 					break;
@@ -758,11 +751,10 @@ impl Check {
 					continue;
 				}
 				let s = f64::from(gs.players[player as usize].score.get());
-				if !(best_tied < s) {
-					continue;
+				if best_tied < s {
+					best_tied = s;
+					winner = player;
 				}
-				best_tied = s;
-				winner = player;
 			}
 			gs.game.winner = winner;
 		}

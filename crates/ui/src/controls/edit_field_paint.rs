@@ -82,10 +82,8 @@ fn wrap_into(
 fn replace_colour(
 	cx: &mut UiCx<'_>,
 	id: WindowId,
-	x: i32,
-	y: i32,
-	w: i32,
-	h: i32,
+	(x, y): (i32, i32),
+	(w, h): (i32, i32),
 	from: i32,
 	to: i32,
 ) {
@@ -252,7 +250,7 @@ impl EditBox {
 			let first = first_line(cx, id);
 			if (first + 1) * rows < line_count && line(first + rows - 1) < caret_at {
 				loop {
-					if first_line(cx, id) + rows - 1 >= line_count {
+					if first_line(cx, id) + rows > line_count {
 						break;
 					}
 					let first = first_line(cx, id);
@@ -381,12 +379,12 @@ impl EditBox {
 					background
 				};
 				let h = height(cx);
-				replace_colour(cx, id, x, y, w, h, background, marked + 1);
+				replace_colour(cx, id, (x, y), (w, h), background, marked + 1);
 				let h = height(cx);
 				let text_colour = cx.ui.windows.part::<GraphicWindow>(id).surface.text_colors[0];
-				replace_colour(cx, id, x, y, w, h, text_colour, marked_text);
+				replace_colour(cx, id, (x, y), (w, h), text_colour, marked_text);
 				let h = height(cx);
-				replace_colour(cx, id, x, y, w, h, marked + 1, marked);
+				replace_colour(cx, id, (x, y), (w, h), marked + 1, marked);
 			};
 		if rows <= 1 {
 			let from_shown = |start: i32| -> Vec<u8> {

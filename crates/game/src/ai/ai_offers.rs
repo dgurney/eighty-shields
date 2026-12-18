@@ -223,7 +223,7 @@ impl Leader {
 			flag,
 			one,
 			|gs, e| Leader::can_sign_military_alliance(gs, player, other, e, false),
-			|gs, a, b, e| Leader::ai_military_alliance_against_value(gs, a, b, e),
+			Leader::ai_military_alliance_against_value,
 		);
 		if target == -1 {
 			return false;
@@ -256,7 +256,7 @@ impl Leader {
 			flag,
 			one,
 			|gs, e| Leader::can_sign_trade_embargo(gs, player, other, e, false),
-			|gs, a, b, e| Leader::ai_trade_embargo_against_value(gs, a, b, e),
+			Leader::ai_trade_embargo_against_value,
 		);
 		if target == -1 {
 			return false;

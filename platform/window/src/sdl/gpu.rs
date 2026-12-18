@@ -441,7 +441,6 @@ impl Gpu {
 				g: 0.0,
 				b: 0.0,
 				a: 1.0,
-				..Default::default()
 			},
 			load_op: SDL_GPU_LOADOP_CLEAR,
 			store_op: SDL_GPU_STOREOP_STORE,
@@ -460,7 +459,6 @@ impl Gpu {
 					h: dst.h as f32,
 					min_depth: 0.0,
 					max_depth: 1.0,
-					..Default::default()
 				};
 				SDL_SetGPUViewport(pass, &viewport);
 				SDL_SetGPUScissor(pass, &dst);
@@ -468,7 +466,6 @@ impl Gpu {
 				let binding = SDL_GPUTextureSamplerBinding {
 					texture: self.screen,
 					sampler: self.sampler,
-					..Default::default()
 				};
 				SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
 				let size = frame.layout.screen;

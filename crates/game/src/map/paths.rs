@@ -365,7 +365,8 @@ mod tests {
 	#[test]
 	fn set_folder_cuts_the_name_at_its_last_dot() {
 		let mut scenario: Box<Scenario> = Box::default();
-		let cases: [(&[u8], &[u8], &[u8], u8); 8] = [
+		type FolderCase = (&'static [u8], &'static [u8], &'static [u8], u8);
+		let cases: [FolderCase; 8] = [
 			(b"", b"", b"", 0),
 			(
 				b"Scenarios\\Rome.biq",

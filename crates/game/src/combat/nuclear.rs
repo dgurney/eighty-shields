@@ -201,12 +201,8 @@ impl Unit {
 		}
 		if ours_to_send(cx, unit) {
 			// The 32 victims' bytes as the 8 dwords the message copies.
-			let victims: Vec<i32> = cx
-				.gs
-				.nuke_victims
-				.chunks_exact(4)
-				.map(|word| i32::from_le_bytes([word[0], word[1], word[2], word[3]]))
-				.collect();
+			let (words, _) = cx.gs.nuke_victims.as_chunks::<4>();
+			let victims: Vec<_> = words.iter().copied().map(i32::from_le_bytes).collect();
 			let id = cx.gs.units[unit].id;
 			cx.ui
 				.send_nuke_detonate(cx.gs, cx.es, id, x, y, sdi, &victims, roll);

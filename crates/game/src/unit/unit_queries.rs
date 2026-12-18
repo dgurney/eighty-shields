@@ -408,12 +408,10 @@ impl Unit {
 			while slot != -1 {
 				if let Some(other) = find_unit(gs, slot)
 					&& gs.units[other].owner == player
+					&& Unit::has_ability(gs, other, UnitPrototype::DETECTS_INVISIBLE as i32)
+					&& Unit::can_see_tile(gs, other, ux, uy)
 				{
-					if Unit::has_ability(gs, other, UnitPrototype::DETECTS_INVISIBLE as i32)
-						&& Unit::can_see_tile(gs, other, ux, uy)
-					{
-						return true;
-					}
+					return true;
 				}
 				slot = s.after(gs);
 			}

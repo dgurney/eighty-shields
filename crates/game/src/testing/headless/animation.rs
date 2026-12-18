@@ -186,9 +186,10 @@ impl Step<'_> {
 		let rate = f64::from(fast_speed as f32) * f64::from(a.speed.get());
 		let duration = distance / rate;
 		if duration > 0.0 {
-			// A negated `<=`, as the original compares: a NaN makes it partial.
-			let partial = (dx != 0 && !(duration <= f64::from(a.elapsed_x.get())))
-				|| (dy2 != 0 && !(duration <= f64::from(a.elapsed_y.get())));
+			// An unordered comparison leaves that axis in motion.
+			let complete = |elapsed: F32| duration <= f64::from(elapsed.get());
+			let partial =
+				(dx != 0 && !complete(a.elapsed_x)) || (dy2 != 0 && !complete(a.elapsed_y));
 			if partial {
 				let inv = 1.0f64 / duration;
 				let ix = ftol((inv * f64::from(a.elapsed_x.get())) * f64::from(dx));
@@ -245,7 +246,7 @@ impl Step<'_> {
 		let animation = &mut self.gs.units[self.u].animation;
 		let total = f64::from(animation.pending.get()) + f64::from(animation.frame_time.get());
 		animation.frame_length = F32::new(fl);
-		if !(total > f64::from(fl)) {
+		if total.partial_cmp(&f64::from(fl)) != Some(std::cmp::Ordering::Greater) {
 			animation.frame_time = F32::new(total as f32);
 			animation.pending = F32::new(0.0);
 		} else {
@@ -315,7 +316,7 @@ impl Step<'_> {
 		let a = self.a();
 		a.frame_length = F32::new(fl);
 		let total = f64::from(a.pending.get()) + f64::from(a.frame_time.get());
-		if !(total > f64::from(fl)) {
+		if total.partial_cmp(&f64::from(fl)) != Some(std::cmp::Ordering::Greater) {
 			a.pending = F32::new(0.0);
 			a.frame_time = F32::new(total as f32);
 			a.status.current_direction = a.status.required_direction;

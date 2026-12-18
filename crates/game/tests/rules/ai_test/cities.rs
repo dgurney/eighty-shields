@@ -207,7 +207,7 @@ pub fn test_worker_pollution(harness: &mut Harness) {
 		"The debug creator can place a worker in Washington",
 	);
 	let worker = worker.unwrap();
-	let none_there = Leader::ai_num_workers_at_or_going_to(&mut harness.gs, ruler, X, Y) == 0;
+	let none_there = Leader::ai_num_workers_at_or_going_to(&harness.gs, ruler, X, Y) == 0;
 	harness.require(none_there, "No worker starts on the affected tile");
 	let pollution_slot = harness.gs.scenario.map.neighbor_index(cx, cy, X, Y, 21);
 	let order = City::ai_terraform_mission(&mut harness.cx(), city, X, Y, 1, Some(worker));
@@ -216,7 +216,7 @@ pub fn test_worker_pollution(harness: &mut Harness) {
 		"The tile's original worker order is Clean Up Pollution",
 	);
 	let check = |harness: &mut Harness, name: &str, candidate, expected_here: i32| {
-		let present = Leader::ai_num_workers_at_or_going_to(&mut harness.gs, ruler, X, Y);
+		let present = Leader::ai_num_workers_at_or_going_to(&harness.gs, ruler, X, Y);
 		harness.require(
 			present == expected_here,
 			"The original worker count includes those on the tile",

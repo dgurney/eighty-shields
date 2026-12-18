@@ -21,19 +21,19 @@ pub enum MemoMode {
 /// it reads, so a search may answer a scan it has made before from memory
 /// and look at each tile only once:
 /// - The scan reads the tiles' explored, visible, recon, landmass, unit,
-/// city, building and overlay (camp) fields, the tile units' list, the unit
-/// list and the units' type, owner, container, position and charmed
-/// (through attack_strength, defence_strength, has_ability, is_visible_to
-/// and count_units_at), the scenario's unit types, the game setup's
-/// alliances, the player's id, at_war and contact, the game's
-/// human_players, and the map's size and wrap flags.
+///   city, building and overlay (camp) fields, the tile units' list, the unit
+///   list and the units' type, owner, container, position and charmed
+///   (through attack_strength, defence_strength, has_ability, is_visible_to
+///   and count_units_at), the scenario's unit types, the game setup's
+///   alliances, the player's id, at_war and contact, the game's
+///   human_players, and the map's size and wrap flags.
 /// - Between the guard's start and end, compute_path (0x00580540) writes
-/// only its steps and frontier (the trade net's arrays, which the scan
-/// never reads), the trade net's count, and with roads_only the tiles'
-/// connected_city (where no scan runs: movement_cost returns before it);
-/// the unit's path, which it writes after its loop, is outside the guard.
-/// movement_cost (0x0057f360) and all it calls only read, and draw no
-/// random numbers; the scans themselves write only their `found`.
+///   only its steps and frontier (the trade net's arrays, which the scan
+///   never reads), the trade net's count, and with roads_only the tiles'
+///   connected_city (where no scan runs: movement_cost returns before it);
+///   the unit's path, which it writes after its loop, is outside the guard.
+///   movement_cost (0x0057f360) and all it calls only read, and draw no
+///   random numbers; the scans themselves write only their `found`.
 /// - The game runs on one thread, so one memo is installed at a time.
 ///
 /// In deterministic mode the memo is checked, not trusted: every scan is

@@ -227,9 +227,9 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 	mp_lines(&mut lines, "mp_reset", cx);
 
 	let mut m = UpdateFlagsMessage::default();
-	for p in 0..32 {
-		for k in 0..32 {
-			m.contact[p][k] = (p * 100 + k) as u32;
+	for (p, row) in m.contact.iter_mut().enumerate() {
+		for (k, contact) in row.iter_mut().enumerate() {
+			*contact = (p * 100 + k) as u32;
 		}
 	}
 	received_players::receive_update_flags(cx, &m);
@@ -250,8 +250,8 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		built: 0x77,
 		..Default::default()
 	};
-	for k in 0..32 {
-		m.parts[k] = (k * 2) as i32;
+	for (k, part) in m.parts.iter_mut().enumerate() {
+		*part = (k * 2) as i32;
 	}
 	received_players::receive_palace_upgrade(cx, &m);
 	let palace = &cx.gs.palaces[screen as usize];
@@ -399,8 +399,7 @@ fn run(cx: &mut UiCx<'_>) -> Vec<String> {
 		s.joined_at = [0; 9];
 	}
 	let mut m = SetupRecordsMessage::default();
-	for k in 0..mp_player::RECORDS as usize {
-		let r = &mut m.records[k];
+	for (k, r) in m.records.iter_mut().enumerate() {
 		*r = PlayerData::new();
 		r.id = (k * 3) as u32;
 		r.slot = k as i32;

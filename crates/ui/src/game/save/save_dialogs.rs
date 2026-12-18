@@ -293,7 +293,7 @@ pub fn load_game_dialog(cx: &mut UiCx<'_>, mut path: Option<&mut [u8]>) -> i32 {
 	}
 	if is_multiplayer(cx.gs) && is_multiplayer_host(cx.gs) {
 		let text = chosen.view().to_vec();
-		if let Some(path) = path.as_deref_mut() {
+		if let Some(path) = path {
 			cstr::copy(path, &text);
 		}
 		cx.ui.net.mp_setup.load_path.assign(&text);

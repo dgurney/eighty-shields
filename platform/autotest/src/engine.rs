@@ -317,6 +317,7 @@ fn wait_for_controllers() {
 	#[cfg(unix)]
 	if let Some(socket) = &CONTROL.lock().unwrap().socket {
 		socket.wait_readable();
+		#[cfg(feature = "mcp")]
 		return;
 	}
 	#[cfg(feature = "mcp")]

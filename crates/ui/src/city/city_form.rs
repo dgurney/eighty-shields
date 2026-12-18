@@ -1113,7 +1113,7 @@ impl CityManagementWindow {
 						.to_vec()
 				};
 				Window::show_tip(cx, id, Some(&name), Some(&tip));
-				if controls(cx) {}
+				controls(cx);
 				form_mut(cx, id).hover_region = -1;
 			}
 			form_mut(cx, id).hover_unit_row = row;

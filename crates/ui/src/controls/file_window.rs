@@ -190,10 +190,8 @@ impl AlphaSave {
 			dispatch::redraw(cx, list);
 			dispatch::redraw(cx, field);
 			let window = cx.ui.windows.window(list);
-			for bar in [window.scroll_v, window.scroll_h] {
-				if let Some(bar) = bar {
-					dispatch::redraw(cx, bar);
-				}
+			for bar in [window.scroll_v, window.scroll_h].into_iter().flatten() {
+				dispatch::redraw(cx, bar);
 			}
 			cx.ui.file_window_open = Some(id);
 		}

@@ -204,6 +204,7 @@ pub trait Civ3PainterSlots {
 		py: i32,
 	);
 	/// `void draw_base_terrain_sprite(...)`, slot 0x60.
+	#[expect(clippy::too_many_arguments)]
 	fn draw_base_terrain_sprite(
 		cx: &mut UiCx<'_>,
 		file: i32,

@@ -1456,6 +1456,7 @@ impl BasePopup {
 		0
 	}
 	/// `int32_t start_popup(const char*, const char*, int32_t, const char*, uint32_t, Window*)`.
+	#[expect(clippy::too_many_arguments)]
 	pub fn start_popup(
 		cx: &mut UiCx<'_>,
 		id: WindowId,
@@ -1568,6 +1569,7 @@ impl GamePopup {
 		crate::popup::GamePopup::game_directive(cx, id, line)
 	}
 	/// `int32_t start_popup(const char*, const char*, int32_t, const char*, uint32_t, Window*)`.
+	#[expect(clippy::too_many_arguments)]
 	pub fn start_popup(
 		cx: &mut UiCx<'_>,
 		id: WindowId,

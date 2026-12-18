@@ -144,7 +144,7 @@ impl Fixture {
 			let mut bounds: Option<(u32, u32, u32, u32)> = None;
 			for y in 0..height {
 				let row = &p[at + y * pitch * 2..at + y * pitch * 2 + width * 2];
-				for (x, px) in row.chunks_exact(2).enumerate() {
+				for (x, px) in row.as_chunks::<2>().0.iter().enumerate() {
 					if px[0] != 0 || px[1] != 0 {
 						count += 1;
 						let (x, y) = (x as u32, y as u32);

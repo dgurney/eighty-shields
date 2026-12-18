@@ -682,10 +682,7 @@ impl RankView {
 	/// warrior's fall, scratch or cheer by the rank, its sound once.
 	pub fn draw_result(cx: &mut UiCx<'_>, id: WindowId, elapsed: i32) {
 		set_font(cx, id, HEADING_FONT);
-		// The bulbs, from none to most_lit: none where fewer than most_lit
-		// are none or fewer.
-		let f = score_bulbs(cx).floor();
-		let none = f < MOST_LIT && !(f > 0.0);
+		let none = score_bulbs(cx).floor() <= 0.0;
 		let lit = ftol(if none { 0.0 } else { bulbs_held(cx) });
 		let r = lay_out(cx, id);
 		set_font(cx, id, RANK_FONT);

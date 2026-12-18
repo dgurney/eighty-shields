@@ -108,7 +108,6 @@ fn write_file(gs: &mut GameState) {
 // each: the screen's texts, then from the tenth the campaigns' names, which
 // a scenario's file name starts with.
 const LABEL_SIZE: u32 = 0x104;
-const LABEL_COUNT: u32 = 19;
 const FIRST_CAMPAIGN: u32 = 10;
 const CAMPAIGNS: u32 = 9;
 
@@ -222,13 +221,13 @@ impl CampaignRecord {
 				// file's end (read_line's null) leaves the label as it was,
 				// as lstrcpynA's exception handler leaves it ("Campaign
 				// labels past the labels' end").
-				for i in 0..LABEL_COUNT as usize {
+				for label in &mut cx.gs.campaign_labels {
 					let Some(line) = reader.read_line() else {
 						continue;
 					};
 					let line = cstr::view(line).to_vec();
 					let n = line.len().min(LABEL_SIZE as usize - 1);
-					cx.gs.campaign_labels[i].assign(&line[..n]);
+					label.assign(&line[..n]);
 				}
 			}
 			reader.close();

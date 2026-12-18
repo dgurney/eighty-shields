@@ -420,9 +420,9 @@ fn draws(cx: &mut UiCx<'_>, out: &mut String, conquests: &std::path::Path) {
 			bottom,
 		};
 	}
-	for k in 0..8 {
+	for (k, spot) in s.number_spots.iter_mut().enumerate() {
 		let top = 0x78 + NetSetupWindow::ROW_HEIGHT * k as i32;
-		s.number_spots[k] = UiRect {
+		*spot = UiRect {
 			left: 0x172,
 			top,
 			right: 0x188,

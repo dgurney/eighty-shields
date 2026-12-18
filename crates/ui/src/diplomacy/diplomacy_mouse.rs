@@ -185,10 +185,9 @@ fn hover_offers(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> bool {
 		let Some(&[kind, _, _]) = items_of(list).get(row as usize) else {
 			return false;
 		};
-		let binds_both = kind == DiplomacyWindow::TREATIES
+		kind == DiplomacyWindow::TREATIES
 			|| kind == DiplomacyWindow::ALLIANCES
-			|| kind == DiplomacyWindow::EMBARGOES;
-		binds_both
+			|| kind == DiplomacyWindow::EMBARGOES
 	};
 	let their_row = row_at(cx, 0x13c, 0x205);
 	let (was_theirs, was_ours) = {

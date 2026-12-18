@@ -24,7 +24,7 @@ pub fn test_air_risk(harness: &mut Harness) {
 	harness.load_save("saves/rome_sam_interception.SAV");
 	let washington = city_at(&harness.gs, 48, 56);
 	let sam = washington.is_some_and(|c| named(&harness.gs, c, "Washington"))
-		&& City::air_defence(&mut harness.gs, washington.unwrap()) > 0;
+		&& City::air_defence(&harness.gs, washington.unwrap()) > 0;
 	harness.require(sam, "Washington has a SAM battery");
 	let washington = washington.unwrap();
 	let first_aircraft = |gs: &GameState, owner_id: i32, name: &str| {
@@ -53,7 +53,7 @@ pub fn test_air_risk(harness: &mut Harness) {
 		h.set_game_rng(SEED);
 		// AI bombardment (0x00456840) weighs the SAM and active
 		// interceptors at targets within the bomber's range.
-		let value = Unit::ai_enemy_interception_threat(&mut h.gs, bomber, x, y);
+		let value = Unit::ai_enemy_interception_threat(&h.gs, bomber, x, y);
 		let r = Record::new().add("danger", value).hex("rng", h.game_rng());
 		h.check(name, r);
 	};
@@ -151,8 +151,8 @@ pub fn test_city_targets(harness: &mut Harness) {
 		// Both selectors consider rivals at war or under a war plan.
 		// 0x004487f0 ranks by defence, 0x00443f80 also weighs the attack.
 		harness.set_game_rng(SEED);
-		let weakest = Leader::ai_least_defended_city(&mut harness.gs, rival, landmass);
-		let best = Leader::ai_calculate_offensive_target(&mut harness.gs, rival, landmass);
+		let weakest = Leader::ai_least_defended_city(&harness.gs, rival, landmass);
+		let best = Leader::ai_calculate_offensive_target(&harness.gs, rival, landmass);
 		let record = Record::new()
 			.add("rival", harness.gs.players[rival as usize].id)
 			.add("landmass", landmass)
@@ -271,7 +271,7 @@ pub fn test_revolution_choices(harness: &mut Harness) {
 		let before = harness.gs.players[r as usize].government;
 		let timer = harness.gs.players[r as usize].government_timer;
 		let best = Leader::ai_best_government(&mut harness.gs, r);
-		let wars = Leader::num_civs_at_war_with(&mut harness.gs, r, true);
+		let wars = Leader::num_civs_at_war_with(&harness.gs, r, true);
 		harness.set_game_rng(game_seed);
 		harness.set_crt_rng(SEED);
 		Leader::ai_revolution_upkeep(&mut harness.cx(), r);
@@ -416,7 +416,7 @@ pub fn test_espionage_targets(harness: &mut Harness) {
 		// The AI mission picks the city without asking for a choice
 		// (espionage_start_sabotage, 0x00525ea0). Store the choice with
 		// the current order, which controls the value of saved shields.
-		let sabotage = Leader::ai_pick_city_to_sabotage_production(&mut harness.gs, target);
+		let sabotage = Leader::ai_pick_city_to_sabotage_production(&harness.gs, target);
 		let factory = find_city(&harness.gs, sabotage);
 		harness.require(
 			factory.is_some_and(|f| owner(&harness.gs, f) == target),
@@ -1178,8 +1178,8 @@ pub fn test_settler_transport(harness: &mut Harness) {
 			harness.require(next.is_some(), "The next settler can start at the port");
 			// 0x0044d450 counts founding passengers when another
 			// unit checks the claimed coast.
-			let own = Unit::site_unclaimed(&mut harness.gs, after, x, y);
-			let other = Unit::site_unclaimed(&mut harness.gs, next.unwrap(), x, y);
+			let own = Unit::site_unclaimed(&harness.gs, after, x, y);
+			let other = Unit::site_unclaimed(&harness.gs, next.unwrap(), x, y);
 			let record = Record::new()
 				.add("x", x)
 				.add("y", y)

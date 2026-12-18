@@ -401,8 +401,7 @@ impl PreferencesWindow {
 		let accepted = prefs(cx, id).accepted;
 		play_civ_sound(&mut cx.rules(), u32::from(accepted == 0));
 		if accepted != 0 {
-			for i in 0..33 {
-				let flag = PREFERENCE_FLAGS[i];
+			for (i, flag) in PREFERENCE_FLAGS.into_iter().enumerate() {
 				if (flag as i32) > 0 && flag & flag.wrapping_sub(1) == 0 {
 					let on = checked(cx, id, i);
 					if on {

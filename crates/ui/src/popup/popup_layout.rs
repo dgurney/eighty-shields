@@ -340,7 +340,7 @@ impl BasePopup {
 		// that wrap or are blank, in the width the margins and the picture
 		// leave.
 		let mut lines = std::mem::take(&mut popup(cx, id).texts);
-		if lines.list.count - 1 >= 0 {
+		if lines.list.count > 0 {
 			lines.list.index = 0;
 			lines.list.cursor = lines.list.first;
 		}

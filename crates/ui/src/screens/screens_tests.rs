@@ -2,21 +2,21 @@
 //! screens_start_up}` on committed saves against `screens_tests/expected.txt`:
 //!
 //! - `fit`: the city screen's boxes, its buttons' boxes and its window's,
-//! its units' scroll bar's and its queue window's places, the 1024 by 768
-//! block's corner and its background's, as the start-up leaves them and
-//! after the screen's fit to each of five sizes and back (`fit_city_form`);
-//! then the citizens' box of each of the save's first cities
-//! (`CityManagementWindow::place_boxes`).
+//!   its units' scroll bar's and its queue window's places, the 1024 by 768
+//!   block's corner and its background's, as the start-up leaves them and
+//!   after the screen's fit to each of five sizes and back (`fit_city_form`);
+//!   then the citizens' box of each of the save's first cities
+//!   (`CityManagementWindow::place_boxes`).
 //! - The scenario screen's labels, selection, and pixels for a map in
-//! Civ-Content and a campaign without a map.
+//!   Civ-Content and a campaign without a map.
 //! - `status`: the victory status's first page painted on each save, with
-//! and without the game's end, and whether its ranking scrolls.
+//!   and without the game's end, and whether its ranking scrolls.
 //! - `victory`: the victory screen of five ends on one save and a
-//! diplomatic one on another (a child of its own here): its leaders, and
-//! its paint with a new remark, the remark shown, fading and gone, from
-//! rand seeded with 1: the pixels, the speaker, the bubble and the remark.
+//!   diplomatic one on another (a child of its own here): its leaders, and
+//!   its paint with a new remark, the remark shown, fading and gone, from
+//!   rand seeded with 1: the pixels, the speaker, the bubble and the remark.
 //! - `world`: the world setup screen painted with four sets of choices,
-//! without its art: its pixels and its hit map's.
+//!   without its art: its pixels and its hit map's.
 //!
 //! Every pixel digest is of each pixel as pixel reads it, four bytes
 //! little-endian, row by row. Each case runs in a child process of its

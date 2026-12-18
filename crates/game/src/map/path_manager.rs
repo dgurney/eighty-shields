@@ -1216,8 +1216,8 @@ mod tests {
 	fn ring_joined_as_the_original_branches() {
 		for m in 0..256u32 {
 			let mut n = [false; 9];
-			for d in 1..9 {
-				n[d] = m >> (d - 1) & 1 != 0;
+			for (bit, connected) in n[1..].iter_mut().enumerate() {
+				*connected = m >> bit & 1 != 0;
 			}
 			assert_eq!(
 				ring_joined(&n),

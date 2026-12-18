@@ -38,12 +38,9 @@ fn tile(
 	dest: &mut Buffer,
 	mut reach: Reach<'_>,
 	mut pattern: Pattern<'_>,
-	ox: i32,
-	oy: i32,
-	x: i32,
-	y: i32,
-	width: i32,
-	height: i32,
+	(ox, oy): (i32, i32),
+	(x, y): (i32, i32),
+	(width, height): (i32, i32),
 ) -> u32 {
 	let Some(graphics) = dest.jgl_buffer else {
 		return 7;
@@ -161,6 +158,7 @@ fn tile(
 impl Buffer {
 	/// Its area at (x, y), `width` by `height`, tiled with `source` from
 	/// (origin_x, origin_y), but where `source` has `key`.
+	#[expect(clippy::too_many_arguments)]
 	pub fn tile_mask(
 		&mut self,
 		es: &mut EngineState,
@@ -177,15 +175,13 @@ impl Buffer {
 			self,
 			Reach::State(es),
 			Pattern::Masked(source, key),
-			origin_x as i32,
-			origin_y as i32,
-			x as i32,
-			y as i32,
-			width as i32,
-			height as i32,
+			(origin_x as i32, origin_y as i32),
+			(x as i32, y as i32),
+			(width as i32, height as i32),
 		)
 	}
 
+	#[expect(clippy::too_many_arguments)]
 	pub fn tile(
 		&mut self,
 		es: &mut EngineState,
@@ -201,17 +197,15 @@ impl Buffer {
 			self,
 			Reach::State(es),
 			Pattern::Copied(source),
-			origin_x as i32,
-			origin_y as i32,
-			x as i32,
-			y as i32,
-			width as i32,
-			height as i32,
+			(origin_x as i32, origin_y as i32),
+			(x as i32, y as i32),
+			(width as i32, height as i32),
 		)
 	}
 
 	/// As `tile`, of a sprite, at the sprites' scale of 1, whose deferred
 	/// file the draws may read through `owner`.
+	#[expect(clippy::too_many_arguments)]
 	pub fn tile_sprite(
 		&mut self,
 		owner: &mut dyn BufferOwner,
@@ -227,12 +221,9 @@ impl Buffer {
 			self,
 			Reach::Owner(owner),
 			Pattern::Sprite(source),
-			origin_x as i32,
-			origin_y as i32,
-			x as i32,
-			y as i32,
-			width as i32,
-			height as i32,
+			(origin_x as i32, origin_y as i32),
+			(x as i32, y as i32),
+			(width as i32, height as i32),
 		)
 	}
 }

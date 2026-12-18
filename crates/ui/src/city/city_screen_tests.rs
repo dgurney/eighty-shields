@@ -3,20 +3,20 @@
 //! seeded to 1):
 //!
 //! - `orders`: `CityManagementWindow::production_string` of each unit type the city can build
-//! (City::can_build_unit, leaving out the upgradable) and each improvement
-//! it can build, with its stored and its own figures, the screen's "turn"
-//! and "turns" labels being those words.
+//!   (City::can_build_unit, leaving out the upgradable) and each improvement
+//!   it can build, with its stored and its own figures, the screen's "turn"
+//!   and "turns" labels being those words.
 //! - `places`: `CityManagementWindow::citizen_place` of each of its citizens.
 //! - `centers`: the citizens' box after `CityManagementWindow::center`, the background
-//! 1024 by 768.
+//!   1024 by 768.
 //! - `rows`: `CityManagementWindow::unit_row_at` across and around a units' box of six
-//! rows.
+//!   rows.
 //! - `reads`: the governor's settings after `Governor::read_city`, with its
-//! hover and its buttons' sprites.
+//!   hover and its buttons' sprites.
 //! - `applied`: every city's governor bits, builds, yields and citizens
-//! after `Governor::apply` of two sets of settings to the first and the
-//! last city of the screen's player, then an apply for another player,
-//! which changes nothing.
+//!   after `Governor::apply` of two sets of settings to the first and the
+//!   last city of the screen's player, then an apply for another player,
+//!   which changes nothing.
 //!
 //! Each save loads in a child process (`saved_games`), the city screen,
 //! the luxuries' list and the governor made by their static constructors

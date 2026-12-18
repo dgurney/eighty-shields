@@ -351,7 +351,7 @@ impl GameInterface {
 				// the other view on the button.
 				let mut rect = as_rect(&gui(cx, id).navigator_rect);
 				MiniMap::switch_mode(cx, id);
-				MiniMap::redraw(cx, id, SurfaceAt::Form(id), &mut rect, 1);
+				MiniMap::redraw(cx, id, SurfaceAt::Form(id), &rect, 1);
 				GraphicWindow::redraw_rect(cx, id, Some(&mut rect));
 				let g = gui(cx, id);
 				let first = g.navigator.shown == Some(g.navigator.territory.0);
@@ -870,15 +870,7 @@ impl GameInterface {
 				shown - 1,
 				"GameInterface::clicked_on_unit_info",
 			);
-			step = if width < 1 {
-				1
-			} else if fit < 1 {
-				1
-			} else if fit > width {
-				width
-			} else {
-				fit
-			};
+			step = fit.min(width).max(1);
 		}
 		let mut k =
 			civ3_base::x86::checked_div(x - left, step, "GameInterface::clicked_on_unit_info");
@@ -907,10 +899,7 @@ impl GameInterface {
 				k -= 1;
 				if was == 0 {
 					let left_moves = Unit::max_move_points(cx.gs, v) - cx.gs.units[v].moves_used;
-					if left_moves >= 0
-						&& left_moves != 0
-						&& Unit::containing_army(cx.gs, v).is_none()
-					{
+					if left_moves > 0 && Unit::containing_army(cx.gs, v).is_none() {
 						Unit::wake(&mut cx.rules(), v);
 						Console::set_active_unit(cx, screen, Some(v), 0);
 					}
@@ -1337,9 +1326,7 @@ impl GameInterface {
 							} else {
 								plain(cx, &mut name_end)
 							}
-						} else if !waiting {
-							plain(cx, &mut name_end);
-						} else if human(cx, k) {
+						} else if !waiting || human(cx, k) {
 							plain(cx, &mut name_end);
 						} else {
 							ready(cx, &mut name_end);
@@ -1347,9 +1334,7 @@ impl GameInterface {
 					}
 					0 => {
 						let done = cx.gs.mp_peer.turn_done[k as usize] != 0;
-						if !done && human(cx, k) && !waiting {
-							ready(cx, &mut name_end);
-						} else if waiting && !human(cx, k) {
+						if (!done && human(cx, k) && !waiting) || (waiting && !human(cx, k)) {
 							ready(cx, &mut name_end);
 						} else {
 							plain(cx, &mut name_end);
@@ -1921,7 +1906,7 @@ impl GameInterface {
 				if building.spaceship_part == -1 {
 					continue;
 				}
-				let tech = i32::from(building.required_tech);
+				let tech = building.required_tech;
 				if Leader::has_tech(cx.gs, me, tech) {
 					dispatch::show(cx, spaceship, 0);
 					break;
@@ -3092,7 +3077,7 @@ impl GameInterface {
 			line(cx, left + dx - 1, top, left + dx - 1, bottom);
 			line(cx, right - dx, top, right - dx, bottom);
 		}
-		let asks = MiniMap::redraw(cx, id, surface, &mut frame, mode);
+		let asks = MiniMap::redraw(cx, id, surface, &frame, mode);
 		let (border, alpha) = (gui(cx, id).image(56), gui(cx, id).image(57));
 		let under = screen_surface(cx);
 		draw_for_hud(cx, border, alpha, under, own, x, y);

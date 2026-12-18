@@ -5,23 +5,23 @@
 //! them apart:
 //!
 //! - Hosting creates the local player, and its PlayerCreated reaches the
-//! listener before host() returns.
+//!   listener before host() returns.
 //! - Every message is delivered once, whole, and in the order its sender
-//! sent it, whatever its size. A message to everyone reaches the local
-//! player too, unless the sender asks for no loopback.
+//!   sent it, whatever its size. A message to everyone reaches the local
+//!   player too, unless the sender asks for no loopback.
 //! - A machine that joins hears of every player before its JoinResult, its
-//! own player last; the others hear of it before any message it sends.
+//!   own player last; the others hear of it before any message it sends.
 //! - Leaving destroys every player, each with its PlayerDestroyed before
-//! leave() returns, and so does the end of the session on the machines left
-//! in it.
+//!   leave() returns, and so does the end of the session on the machines left
+//!   in it.
 //! - Where the host's description has migrate_host, the host's departure
-//! makes the player that joined first of those left the host
-//! (HostMigrated); otherwise it ends the session.
+//!   makes the player that joined first of those left the host
+//!   (HostMigrated); otherwise it ends the session.
 //! - Every other event waits in a queue until dispatch(), which the
-//! platform's message pump calls on the game's thread. In deterministic
-//! mode, what other machines send reaches the queue only between the steps
-//! of the session's script (take() and flush()), so that a scripted session
-//! replays the same.
+//!   platform's message pump calls on the game's thread. In deterministic
+//!   mode, what other machines send reaches the queue only between the steps
+//!   of the session's script (take() and flush()), so that a scripted session
+//!   replays the same.
 
 use std::cell::Cell;
 use std::sync::LazyLock;

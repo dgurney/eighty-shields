@@ -486,7 +486,7 @@ pub fn remark_parse_command_line(gs: &mut GameState, line: &[u8]) {
 					break;
 				}
 				let other = name_at(t);
-				if ch.to_ascii_uppercase() != other.to_ascii_uppercase() {
+				if !ch.eq_ignore_ascii_case(&other) {
 					break;
 				}
 				s += 1;

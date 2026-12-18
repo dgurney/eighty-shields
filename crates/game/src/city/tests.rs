@@ -30,7 +30,7 @@ fn records(gs: &mut GameState, rng: &mut Lcg) {
 		rec.flags = rng.next();
 		rec.wonder_flags = rng.next();
 		rec.small_wonder_flags = rng.next() & 0x1ff;
-		rec.spaceship_part = if rng.next() % 4 == 0 {
+		rec.spaceship_part = if rng.next().is_multiple_of(4) {
 			(rng.next() % 5) as i32
 		} else {
 			-1
@@ -44,13 +44,13 @@ fn records(gs: &mut GameState, rng: &mut Lcg) {
 		rec.production = rng.below(3) - 1;
 		rec.happy = rng.below(3) - 1;
 		rec.happy_all_cities = rng.below(3) - 1;
-		rec.doubles_happiness_of = if rng.next() % 4 == 0 {
+		rec.doubles_happiness_of = if rng.next().is_multiple_of(4) {
 			(rng.next() % B as u32) as i32
 		} else {
 			-1
 		};
 		let mut later = || {
-			if rng.next() % 6 == 0 && b + 1 < B {
+			if rng.next().is_multiple_of(6) && b + 1 < B {
 				b + 1 + (rng.next() % (B - b - 1) as u32) as i32
 			} else {
 				-1
@@ -277,10 +277,10 @@ fn citizen_moods(actual: &mut String, generated: bool) {
 		let cid = gs.cities[city].id;
 		let race = if k % 3 == 0 { 5 } else { 3 };
 		Citizen::init(&mut gs, z, id, cid, race);
-		if rng.next() % 4 == 0 {
+		if rng.next().is_multiple_of(4) {
 			gs.citizens[z].status = 1;
 		}
-		if rng.next() % 4 == 0 {
+		if rng.next().is_multiple_of(4) {
 			gs.citizens[z].worker_type = (1 + rng.next() % 4) as i32;
 		}
 		gs.citizens[z].tile = (rng.next() % 5) as u8;
@@ -392,7 +392,7 @@ fn generated_queue_operations() {
 		let index = (rng.next() % 11) as i32 - 1;
 		write!(actual, "step={step} kind={kind} id={id} ").unwrap();
 		if op == 0 {
-			let insert = rng.next() % 2 == 0;
+			let insert = rng.next().is_multiple_of(2);
 			let added = city.queue_add(kind, id, index, insert);
 			write!(actual, "add index={index} insert={insert} added={added}").unwrap();
 		} else if op == 1 && (0..City::QUEUE_CAPACITY).contains(&index) {
@@ -418,7 +418,7 @@ fn generated_improvement_updates() {
 	let mut expected = [false; 256];
 	for step in 0..300 {
 		let index = (rng.next() % 256) as usize;
-		let on = rng.next() % 3 != 0;
+		let on = !rng.next().is_multiple_of(3);
 		bitmap.set(index as i32, on);
 		expected[index] = on;
 		let probe = (rng.next() % 256) as usize;
@@ -431,7 +431,7 @@ fn generated_improvement_updates() {
 	assert_eq!(rng.draws, 900, "bitmap draws");
 	bitmap.init(77, false);
 	assert_eq!((bitmap.bit_count, bitmap.byte_count), (77, 10));
-	for (byte, bits) in expected.chunks_exact(8).enumerate() {
+	for (byte, bits) in expected.as_chunks::<8>().0.iter().enumerate() {
 		let value = bits
 			.iter()
 			.enumerate()

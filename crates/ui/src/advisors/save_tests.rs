@@ -2,17 +2,17 @@
 //! query results have labeled text expectations under `save_tests/`:
 //!
 //! - the tech tree's rows for the screen's player, each era's counted and
-//! charted (TechChooser::count_rows, init_techs);
+//!   charted (TechChooser::count_rows, init_techs);
 //! - the goals queued of the last two techs of the player's era that it
-//! does not know (tech_display_select), and the first taken out
-//! (tech_queue_remove_cell);
+//!   does not know (tech_display_select), and the first taken out
+//!   (tech_queue_remove_cell);
 //! - the tech under every fifth pixel of each era's chart, by its boxes'
-//! art (TechChooser::hit), with consecutive equal hits compacted into runs;
+//!   art (TechChooser::hit), with consecutive equal hits compacted into runs;
 //! - the trade advisor's route counts, spare goods for each of the first
-//! eight players' pairs (total_goods), and advice answers, text and
-//! final random state for three seeds;
+//!   eight players' pairs (total_goods), and advice answers, text and
+//!   final random state for three seeds;
 //! - the advisors' tabs' and moods' names, and seven script lines'
-//! conditions read (AdvisorWindow::evaluate).
+//!   conditions read (AdvisorWindow::evaluate).
 //!
 //! Rendering keeps FNV-1a 64 pixel digests: the main interface's map view
 //! laid out at 160 by 120 and drawn anew (MiniMap::map_update), the minimap drawn

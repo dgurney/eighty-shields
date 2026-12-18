@@ -612,7 +612,7 @@ fn test_culture_opinion(harness: &mut Harness) {
 	] {
 		harness.set_game_rng(SEED);
 		let _receiver = civ3_base::symbols::globals::CULTURE_OPINION_RECEIVER;
-		let result = opinion(&mut harness.gs, mine, theirs);
+		let result = opinion(&harness.gs, mine, theirs);
 		let r = Record::new()
 			.add("opinion", result)
 			.hex("rng", harness.game_rng());
@@ -669,8 +669,8 @@ fn test_city_costs(harness: &mut Harness) {
 		};
 		let name = format!("city_{i}");
 		harness.set_game_rng(SEED);
-		let population = City::population_pollution_probability(&mut harness.gs, city);
-		let buildings = City::building_pollution_probability(&mut harness.gs, city);
+		let population = City::population_pollution_probability(&harness.gs, city);
+		let buildings = City::building_pollution_probability(&harness.gs, city);
 		let r = Record::new()
 			.add("size", harness.gs.cities[city].population.size)
 			.add("population_pollution", population)
@@ -874,7 +874,7 @@ fn test_citizen_nationality(harness: &mut Harness) {
 		// The original uses the actual citizen list and compares its
 		// citizens' races to the current owner's race
 		// (`civ3_game::city::citizens`).
-		let share = City::nationals_share(&mut harness.gs, city);
+		let share = City::nationals_share(&harness.gs, city);
 		let record = Record::new()
 			.add("population", population)
 			.add("share_bits", share.to_bits())
@@ -892,7 +892,7 @@ fn test_citizen_nationality(harness: &mut Harness) {
 			// current owner (`civ3_game::city::city_growth`, city_grow).
 			City::add_population(&mut harness.gs, city, 1, -1);
 			harness.set_game_rng(SEED);
-			let mixed = City::nationals_share(&mut harness.gs, city);
+			let mixed = City::nationals_share(&harness.gs, city);
 			let r = Record::new()
 				.add("population", harness.gs.cities[city].population.size)
 				.add("share_bits", mixed.to_bits())
@@ -1059,10 +1059,10 @@ fn test_hurry_price(harness: &mut Harness) {
 		// City pay-hurry computes four gold per remaining shield. The AI
 		// discounts that cost by the rush reason (0x004b50a0, 0x004b5ca0).
 		harness.set_game_rng(SEED);
-		let early = City::ai_hurry_cost(&mut harness.gs, city, 24, 0, 1);
-		let cheap = City::ai_hurry_cost(&mut harness.gs, city, 24, 0, 2);
-		let high = City::ai_hurry_cost(&mut harness.gs, city, 24, 0, 5);
-		let one = City::ai_hurry_cost(&mut harness.gs, city, 1, 1, 2);
+		let early = City::ai_hurry_cost(&harness.gs, city, 24, 0, 1);
+		let cheap = City::ai_hurry_cost(&harness.gs, city, 24, 0, 2);
+		let high = City::ai_hurry_cost(&harness.gs, city, 24, 0, 5);
+		let one = City::ai_hurry_cost(&harness.gs, city, 1, 1, 2);
 		let record = Record::new()
 			.add("reason_1_gold", early)
 			.add("reason_2_gold", cheap)
@@ -1137,7 +1137,7 @@ fn test_hurry_payments(harness: &mut Harness) {
 			if !City::can_build_unit(&mut harness.gs, city, id, true, false) {
 				continue;
 			}
-			if Leader::unit_cost(&mut harness.gs, owner_id, id, false) < 2 {
+			if Leader::unit_cost(&harness.gs, owner_id, id, false) < 2 {
 				continue;
 			}
 			order = id;
@@ -1266,7 +1266,7 @@ fn test_production_completion(harness: &mut Harness) {
 				if !City::can_build_unit(&mut harness.gs, city, id, true, false) {
 					continue;
 				}
-				if Leader::unit_cost(&mut harness.gs, owner_id, id, false) <= rate {
+				if Leader::unit_cost(&harness.gs, owner_id, id, false) <= rate {
 					continue;
 				}
 				order = id;

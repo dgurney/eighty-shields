@@ -1740,8 +1740,8 @@ impl ForeignAdvisor {
 
 		let local_player = screen_player(cx);
 		let screen = screen_mut(cx, id);
-		for k in 0..0x2c {
-			screen.labels[k].data_mut()[0] = 0;
+		for label in &mut screen.labels[..0x2c] {
+			label.data_mut()[0] = 0;
 		}
 		screen.relation_colors = [0xffffffff; 6];
 		// The screen player, then for each of the players 1 to 7 the last
@@ -1768,12 +1768,8 @@ impl ForeignAdvisor {
 			screen.leader_ys[k] = LEADER_3634[k];
 		}
 		screen.record.compared_flags[0] = 1;
-		for k in 0..6 {
-			screen.record.mode_0_boxes[k] = u8::from(k < 2);
-		}
-		for k in 0..3 {
-			screen.record.mode_1_boxes[k] = u8::from(k < 2);
-		}
+		screen.record.mode_0_boxes = [1, 1, 0, 0, 0, 0];
+		screen.record.mode_1_boxes = [1, 1, 0];
 		screen.record.mode = 0;
 		screen.record.io.fourcc = civ3_base::record_code(STR_FAXX, true);
 		screen.record.io.set_block_of(

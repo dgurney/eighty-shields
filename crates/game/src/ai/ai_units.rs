@@ -1285,7 +1285,7 @@ impl Unit {
 				*any = 1;
 				let used = gs.units[e].moves_used;
 				let left = Unit::max_move_points(gs, e) - used;
-				if !(left < 0 || (left <= 9999 && left <= 0)) {
+				if left > 0 {
 					let (ex, ey) = xy(gs, e);
 					if gs.units[e].damage == 0 || !Unit::can_heal_at(gs, e, ex, ey) {
 						*moving = 1;
@@ -2109,8 +2109,8 @@ impl Unit {
 	}
 
 	/// A fortress (state 4) or barricade (0xe) on a chokepoint of its
-	/// owner's territory on its landmass that its defenders (filter 3's kind
-	/// 1) hold and no other worker is at: its own tile, else the cheapest by
+	/// owner's territory on its landmass that its defenders (filter 3,
+	/// kind 1) hold and no other worker is at: its own tile, else the cheapest by
 	/// the path's length and the defenders there of filter 2's kind 0xc,
 	/// which it heads for (state 0x10) without taking it on now (false).
 	pub fn ai_attempt_fort_build(
@@ -3258,10 +3258,9 @@ impl Unit {
 			};
 			let airbase_open = |gs: &mut GameState, x: i32, y: i32| defenders_at(gs, x, y) < 2;
 			let radar_open = |gs: &mut GameState, x: i32, y: i32| defenders_at(gs, x, y) == 0;
-			let lists: [(
-				fn(&GameState) -> &TrashArray<MapBuildingRef>,
-				&dyn Fn(&mut GameState, i32, i32) -> bool,
-			); 3] = [
+			type BuildingList = fn(&GameState) -> &TrashArray<MapBuildingRef>;
+			type OpenSite<'a> = &'a dyn Fn(&mut GameState, i32, i32) -> bool;
+			let lists: [(BuildingList, OpenSite<'_>); 3] = [
 				(|gs| &gs.colony_list, &colony_open),
 				(|gs| &gs.airbase_list, &airbase_open),
 				(|gs| &gs.radar_tower_list, &radar_open),
@@ -3491,14 +3490,13 @@ impl Unit {
 			if Unit::can_teleport_at_all(cx.gs, unit)
 				&& Unit::can_find_telepad(cx, unit, &mut tx, &mut ty)
 				&& inside(cx.gs, tx, ty)
+				&& let Some(telepad) = Unit::telepad_available(cx, unit, tx, ty, false)
 			{
-				if let Some(telepad) = Unit::telepad_available(cx, unit, tx, ty, false) {
-					Unit::teleport_to_telepad(cx, unit, telepad, tx, ty);
-					let used = cx.gs.units[unit].moves_used;
-					let left = clamp_int(Unit::max_move_points(cx.gs, unit) - used, 0, 9999);
-					if left <= 0 {
-						return HAD_TURN;
-					}
+				Unit::teleport_to_telepad(cx, unit, telepad, tx, ty);
+				let used = cx.gs.units[unit].moves_used;
+				let left = clamp_int(Unit::max_move_points(cx.gs, unit) - used, 0, 9999);
+				if left <= 0 {
+					return HAD_TURN;
 				}
 			}
 			if cx.gs.tiles[here(cx.gs)].has_city() {

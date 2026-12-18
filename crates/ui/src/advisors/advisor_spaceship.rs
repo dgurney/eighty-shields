@@ -709,10 +709,8 @@ impl SpaceShipView {
 				return;
 			}
 		} else if now != -1 && now < INFO_SPOT {
-			if now != old {}
 			Window::set_cursor(cx, id, Window::HAND_CURSOR);
 		} else {
-			if now != -1 && now != old {}
 			Window::set_cursor(cx, id, Window::ARROW_CURSOR);
 		}
 		if now == old {

@@ -56,6 +56,7 @@ impl FlatButton {
 	/// The button made in `parent` with its text (copied), its id and its
 	/// place, a toggle for `toggle`, in the buttons' text styles and fonts,
 	/// and opened: Button's error, or the window's making's.
+	#[expect(clippy::too_many_arguments)]
 	pub fn create_button(
 		cx: &mut UiCx<'_>,
 		id: WindowId,

@@ -520,8 +520,8 @@ impl NoiseMap {
 		seed
 	}
 
-	/// The bands fade a cell i columns from the seam to i / 16 of it (plus 16
-	/// - i, out of 16, in the second band), so that the seam's cells are 0.
+	/// The bands fade a cell i columns from the seam to i / 16 of it (plus
+	/// (16 - i) / 16 in the second band), so that the seam's cells are 0.
 	/// Each seam's column is read again for each cell of its band.
 	pub fn carve(&mut self, by: &NoiseMap) {
 		let two_seams = self.flags & NoiseMap::TWO_SEAMS != 0;
@@ -569,7 +569,7 @@ impl NoiseMap {
 		sum += term(cell(ix + 1, iy + 1), ry, rx);
 		let mut v = ftol(sum).clamp(0, 0xff);
 		if self.flags & NoiseMap::PERCENT != 0 {
-			v = (v & 0xff) * 100 >> 8;
+			v = ((v & 0xff) * 100) >> 8;
 		}
 		v
 	}
@@ -592,7 +592,7 @@ impl NoiseMap {
 				.flat_map(|column| &column[..NoiseMap::ROWS as usize])
 				.filter(|&&cell| cell < guess)
 				.count() as u32;
-			if (below * 100 >> 13) > want {
+			if ((below * 100) >> 13) > want {
 				high = guess;
 				result = (i32::from(guess) + i32::from(low)) / 2;
 			} else {

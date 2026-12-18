@@ -253,6 +253,7 @@ impl EngineTimer {
 
 	/// Reset, then `method` of the two arguments every `interval`
 	/// milliseconds.
+	#[expect(clippy::too_many_arguments)]
 	pub fn configure_method(
 		&mut self,
 		graphics: Option<JglSystemRef>,
@@ -293,6 +294,7 @@ impl EngineTimer {
 	/// Configured with `callback`, and started periodic. `tick_object` is
 	/// the identity the platform's ticks carry back (the timer's address in
 	/// the original), by which the event sink finds the timer.
+	#[expect(clippy::too_many_arguments)]
 	pub fn set(
 		&mut self,
 		graphics: Option<JglSystemRef>,
@@ -315,6 +317,7 @@ impl EngineTimer {
 	}
 
 	/// Configured with `method`, and started periodic.
+	#[expect(clippy::too_many_arguments)]
 	pub fn set_method(
 		&mut self,
 		graphics: Option<JglSystemRef>,
@@ -339,6 +342,7 @@ impl EngineTimer {
 	}
 
 	/// Configured with `method`, and started on the window's messages.
+	#[expect(clippy::too_many_arguments)]
 	pub fn set_window(
 		&mut self,
 		graphics: Option<JglSystemRef>,

@@ -54,8 +54,8 @@ fn build(cx: &mut Cx<'_>, rng: &mut Lcg) {
 		x.era = rng.below(5) - 1;
 		x.cost = 10 + rng.below(90);
 		x.flags = rng.next() & 0x62_7fff;
-		for k in 0..4 {
-			x.prerequisites[k] = if t > 0 && rng.below(3) == 0 {
+		for prerequisite in &mut x.prerequisites {
+			*prerequisite = if t > 0 && rng.below(3) == 0 {
 				rng.below(t)
 			} else {
 				-1
@@ -78,10 +78,10 @@ fn build(cx: &mut Cx<'_>, rng: &mut Lcg) {
 		x.required_tech = rng.below(T + 1) - 1;
 		x.corruption = rng.below(5);
 		x.ruler_title_pairs = rng.below(5);
-		for a in 0..4 {
-			for b in 0..2 {
+		for (a, titles) in x.ruler_titles.iter_mut().enumerate() {
+			for (b, title) in titles.iter_mut().enumerate() {
 				if rng.below(3) != 0 {
-					text(&mut x.ruler_titles[a][b], &format!("Ruler{g}{a}{b}"));
+					text(title, &format!("Ruler{g}{a}{b}"));
 				}
 			}
 		}
@@ -152,8 +152,8 @@ fn build(cx: &mut Cx<'_>, rng: &mut Lcg) {
 		x.traits = rng.next();
 		x.leader_gender = rng.below(2);
 		x.aggression = rng.below(5) - 2;
-		for k in 0..4 {
-			x.free_techs[k] = if rng.below(2) != 0 { rng.below(T) } else { -1 };
+		for tech in &mut x.free_techs {
+			*tech = if rng.below(2) != 0 { rng.below(T) } else { -1 };
 		}
 		text(&mut x.noun, &format!("Noun{c}"));
 		text(&mut x.adjective, &format!("Adj{c}"));
@@ -195,8 +195,8 @@ fn build(cx: &mut Cx<'_>, rng: &mut Lcg) {
 	game.turn = 40 + rng.below(40);
 	game.last_player = NP - 1;
 	game.active_races = rng.next();
-	for k in 0..11 {
-		game.victory_conditions[k] = rng.below(300000);
+	for condition in &mut game.victory_conditions {
+		*condition = rng.below(300000);
 	}
 	cx.gs.scenario.game_setup.is_scenario = 0;
 
@@ -214,8 +214,8 @@ fn build(cx: &mut Cx<'_>, rng: &mut Lcg) {
 		let tile = &mut cx.gs.tiles[t];
 		tile.continent = rng.below(L) as i16;
 		tile.territory = rng.below(NP + 1) as u8;
-		for k in 0..3 {
-			tile.visible[k] = rng.next();
+		for visible in &mut tile.visible {
+			*visible = rng.next();
 		}
 		tile.visible_by_recon = rng.next();
 		tile.flags[Tile::TERRAIN] = (rng.below(14) as u32) << 12;
@@ -262,8 +262,8 @@ fn build(cx: &mut Cx<'_>, rng: &mut Lcg) {
 		leader.difficulty = rng.below(D);
 		leader.flags = rng.next();
 		leader.army_count = rng.below(3) as i16;
-		for k in 0..32 {
-			leader.units_by_strategy[k] = rng.below(10) as i16;
+		for count in &mut leader.units_by_strategy {
+			*count = rng.below(10) as i16;
 		}
 		leader.culture.total = rng.below(20000);
 		leader.tiles_discovered = rng.below(60);
@@ -331,8 +331,8 @@ fn build(cx: &mut Cx<'_>, rng: &mut Lcg) {
 		city_data.culture_level = rng.below(6);
 		city_data.status = rng.next() & 3;
 		city_data.resources = rng.next();
-		for k in 0..12 {
-			city_data.yields[k] = rng.below(20);
+		for amount in &mut city_data.yields {
+			*amount = rng.below(20);
 		}
 		city_data.upkeep = rng.below(10);
 		city_data.order.r#type = 1 + rng.below(2);
@@ -347,8 +347,8 @@ fn build(cx: &mut Cx<'_>, rng: &mut Lcg) {
 			city_data.queue[k].id = rng.below(B);
 		}
 		city_data.shields = rng.below(200);
-		for k in 0..32 {
-			city_data.culture[k] = rng.below(5000);
+		for culture in &mut city_data.culture {
+			*culture = rng.below(5000);
 		}
 		for b in 0..B {
 			if rng.below(3) == 0 {
@@ -540,21 +540,27 @@ fn queries(gs: &mut GameState) -> String {
 	}
 	for player in 0..NP {
 		Leader::unit_type_lost(gs, player, player % U, 3);
-		for o in 0..NP as usize {
+		for (o, relation) in gs.players[player as usize].relations[..NP as usize]
+			.iter()
+			.enumerate()
+		{
 			writeln!(
 				out,
 				"relations_after_aggression player={player} other={o} aggression={} aggression_now={}",
-				gs.players[player as usize].relations[o][13],
-				gs.players[player as usize].relations[o][14]
+				relation[13], relation[14]
 			)
 			.unwrap();
 		}
-		for k in 0..32 {
+		for (k, count) in gs.players[player as usize]
+			.units_by_strategy
+			.iter()
+			.enumerate()
+		{
 			writeln!(
 				out,
 				"strategy_after_unit_loss player={player} unit_type={} strategy={k} count={}",
 				player % U,
-				gs.players[player as usize].units_by_strategy[k]
+				count
 			)
 			.unwrap();
 		}
@@ -875,11 +881,11 @@ fn tables_and_texts(cx: &mut Cx<'_>) -> String {
 		)
 		.unwrap();
 		if let Some(buckets) = &ph.buckets {
-			for i in 0..ph.bucket_count as usize {
+			for (i, bucket) in buckets[..ph.bucket_count as usize].iter().enumerate() {
 				writeln!(
 					out,
 					"auto_improvement_bucket player={player} bucket={i} key={} value={}",
-					buckets[i].key, buckets[i].value
+					bucket.key, bucket.value
 				)
 				.unwrap();
 			}
@@ -913,11 +919,11 @@ fn tables_and_texts(cx: &mut Cx<'_>) -> String {
 			.unwrap();
 		}
 		if let Some(buckets) = &ph.buckets {
-			for i in 0..ph.bucket_count as usize {
+			for (i, bucket) in buckets[..ph.bucket_count as usize].iter().enumerate() {
 				writeln!(
 					out,
 					"resized_hash_bucket player={grown} bucket={i} key={} value={}",
-					buckets[i].key, buckets[i].value
+					bucket.key, bucket.value
 				)
 				.unwrap();
 			}
@@ -925,8 +931,7 @@ fn tables_and_texts(cx: &mut Cx<'_>) -> String {
 	} else {
 		writeln!(out, "hash_resize player=none").unwrap();
 	}
-	for k in 0..8 {
-		let pal = &mut cx.gs.palaces[k];
+	for (k, pal) in cx.gs.palaces[..8].iter_mut().enumerate() {
 		pal.reset();
 		let mut bit = 1u32;
 		while bit != 0 {
@@ -1223,7 +1228,7 @@ fn a_tech_and_arrays_past_their_records_are_none() {
 	}
 	gs.game.active_players = 0b111;
 	gs.players[1].free_landmass_arrays();
-	assert_eq!(Leader::rivals_on_landmass(&mut gs, 2, 1), 0);
+	assert_eq!(Leader::rivals_on_landmass(&gs, 2, 1), 0);
 }
 
 /// A ruler's title is read among the eight as the original reads it, and

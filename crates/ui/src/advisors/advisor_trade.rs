@@ -520,9 +520,7 @@ impl TradeAdvisor {
 		}
 		FlatButton::create_button(cx, close, None, 10, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let pictures = cx.ui.advisor_close_sprites;
-		for k in 0..3 {
-			cx.ui.windows.part_mut::<FlatButton>(close).images[k] = Some(pictures[k]);
-		}
+		cx.ui.windows.part_mut::<FlatButton>(close).images = pictures.map(Some);
 		dispatch::hide(cx, close);
 	}
 

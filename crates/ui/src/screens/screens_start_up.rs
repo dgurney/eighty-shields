@@ -9,7 +9,6 @@ use civ3_engine::pcx::{Buffer, BufferOwner};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::ui::map::regions::{spot_add, spot_init};
 use civ3_game::map::TheMap;
-use civ3_game::palace::Palace;
 use civ3_game::scenario::Scenario;
 
 use crate::advisor_demographics::Demographics;
@@ -239,8 +238,7 @@ impl PalaceView {
 			view.part_counts[k] = 0;
 		}
 		view.places = None;
-		for p in 0..Palace::COUNT as usize {
-			let palace = &mut cx.gs.palaces[p];
+		for palace in &mut cx.gs.palaces {
 			palace.achievements = 0;
 			palace.parts = [-1; 32];
 			palace.levels_built = 0;
@@ -280,12 +278,7 @@ impl CityView {
 	pub fn init(cx: &mut UiCx<'_>, id: WindowId) {
 		let v = cx.ui.windows.part_mut::<CityView>(id);
 		v.close_box = [0x3cc, 0xf, 0x3f0, 0x35];
-		for k in 0..0xf {
-			v.road_sprites[k] = None;
-		}
-		for k in 0xf..0x12 {
-			v.road_sprites[k] = None;
-		}
+		v.road_sprites.fill(None);
 		for k in 0..6 {
 			v.low_tower_sprites[k] = None;
 			v.low_tower_shadows[k] = None;

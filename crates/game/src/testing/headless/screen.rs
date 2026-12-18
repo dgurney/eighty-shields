@@ -607,10 +607,10 @@ impl Headless {
 	/// army's defender forgotten where the list has none holding its art).
 	fn step_animations(&self, gs: &mut GameState, es: &mut EngineState, seconds: f32) {
 		let half = civ3_base::literals::source::FLOAT_HALF;
-		let step = if !(f64::from(seconds) > f64::from(half)) {
-			F32::new(seconds)
-		} else {
+		let step = if f64::from(seconds) > f64::from(half) {
 			es.unit_art.default_step
+		} else {
+			F32::new(seconds)
 		};
 		let current_unit = self.current_unit;
 		let update = |gs: &mut GameState, es: &mut EngineState, unit: UnitRef| {

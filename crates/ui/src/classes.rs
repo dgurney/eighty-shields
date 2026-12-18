@@ -155,8 +155,9 @@ pub enum ClassId {
 
 /// A window's class and the class's data past the `Window` base: one variant
 /// per class, whose struct holds its bases' parts and its own fields.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub enum Class {
+	#[default]
 	Window,
 	GraphicWindow(Box<GraphicWindow>),
 	AdvisorChild(Box<AdvisorChild>),

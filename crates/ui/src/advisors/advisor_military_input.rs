@@ -312,7 +312,6 @@ impl MilitaryAdvisor {
 					}
 					screen_mut(cx, id).chooser_highlighted = 1;
 					refresh(cx);
-					if screen(cx, id).chooser_pointed_at != 0 {}
 					return;
 				}
 				6 => {
@@ -1003,9 +1002,7 @@ impl MilitaryAdvisor {
 			0,
 		);
 		let images = cx.ui.advisor_close_sprites;
-		for k in 0..3 {
-			cx.ui.windows.part_mut::<FlatButton>(button).images[k] = Some(images[k]);
-		}
+		cx.ui.windows.part_mut::<FlatButton>(button).images = images.map(Some);
 		temp_clear(cx);
 		// "Exit" (Labels 0x6f0), empty where the labels have none, as the
 		// unit menu's activation is.

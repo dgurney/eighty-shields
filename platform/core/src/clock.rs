@@ -152,7 +152,7 @@ pub fn on_query() {
 struct Trace {
 	out: BufWriter<File>,
 	next: u64,
-	stacks: RangeInclusive<u64>,
+	stacks: Option<RangeInclusive<u64>>,
 }
 
 static TRACE: OnceLock<Option<Mutex<Trace>>> = OnceLock::new();
@@ -171,13 +171,10 @@ fn trace_state() -> Option<&'static Mutex<Trace>> {
 					return None;
 				}
 			};
-			let stacks = env::var("CIV3R_CLOCK_TRACE_STACKS")
-				.ok()
-				.and_then(|range| {
-					let (first, last) = range.split_once('-').unwrap_or((&range, &range));
-					Some(first.parse().ok()?..=last.parse().ok()?)
-				})
-				.unwrap_or(1..=0);
+			let stacks = env::var("CIV3R_CLOCK_TRACE_STACKS").ok().and_then(|range| {
+				let (first, last) = range.split_once('-').unwrap_or((&range, &range));
+				Some(first.parse().ok()?..=last.parse().ok()?)
+			});
 			crate::process::at_exit(trace_flush);
 			Some(Mutex::new(Trace {
 				out,
@@ -200,7 +197,11 @@ pub fn trace(event: fmt::Arguments<'_>) {
 	let number = trace.next;
 	trace.next += 1;
 	let _ = writeln!(trace.out, "{number} {} {event}", VIRTUAL.now_us());
-	if trace.stacks.contains(&number) {
+	if trace
+		.stacks
+		.as_ref()
+		.is_some_and(|range| range.contains(&number))
+	{
 		let _ = writeln!(trace.out, "{}", Backtrace::force_capture());
 	}
 }

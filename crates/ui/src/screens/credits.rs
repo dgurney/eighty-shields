@@ -352,14 +352,9 @@ impl Credits {
 		let xcredit_path = Art::resolve(cx, STR_CREDITS_FILE);
 		if !text_open(cx.es, Some(&xcredit_path), Some(STR_CREDITS_XCREDIT)) {
 			let mut tail: Option<EntryAt> = None;
-			loop {
-				// A section that runs to the file's end ends there, where
-				// the original's next read gives none, which it reads
-				// through.
-				let Some(line) = text_read_line(cx.es).map(<[u8]>::to_vec) else {
-					break;
-				};
-				let line = cstr::view(&line).to_vec();
+			// A section without a terminator ends at EOF.
+			while let Some(line) = text_read_line(cx.es) {
+				let line = cstr::view(line).to_vec();
 				if line.first().copied().unwrap_or(0) == 0 {
 					break;
 				}
@@ -410,12 +405,7 @@ impl Credits {
 		let credits_path = Art::resolve(cx, STR_CREDITS_FILE);
 		if !text_open(cx.es, Some(&credits_path), Some(STR_CREDITS_SECTION)) {
 			credits_mut(cx, id).max_line_width = 0;
-			loop {
-				// The section's end without its '#' ends it at the file's
-				// end, as for XCREDIT.
-				let Some(line) = text_read_line(cx.es) else {
-					break;
-				};
+			while let Some(line) = text_read_line(cx.es) {
 				if line.first().copied() == Some(b'#') {
 					break;
 				}

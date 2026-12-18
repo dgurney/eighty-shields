@@ -666,9 +666,7 @@ impl WonderWindow {
 		let button = screen(cx, id).close_button.id;
 		FlatButton::create_button(cx, button, None, 4, 0x3b8, 0x2ce, 0x48, 0x30, Some(id), 0);
 		let pictures = cx.ui.advisor_close_sprites;
-		for k in 0..3 {
-			cx.ui.windows.part_mut::<FlatButton>(button).images[k] = Some(pictures[k]);
-		}
+		cx.ui.windows.part_mut::<FlatButton>(button).images = pictures.map(Some);
 		temp_clear(cx);
 		let exit = game_label(cx, 0x6f0);
 		cx.es.temp_str.assign(&exit);

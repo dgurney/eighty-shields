@@ -878,9 +878,7 @@ impl Civ3World {
 			};
 
 			let tile = at_index(cx.gs, index);
-			if chill > cold {
-				set_feature(cx, tile, PINE);
-			} else if chill > middle && draw(&mut rng, 100) < 0x32 {
+			if chill > cold || (chill > middle && draw(&mut rng, 100) < 0x32) {
 				set_feature(cx, tile, PINE);
 			}
 			if visited[index as usize] != 0 {

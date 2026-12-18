@@ -81,6 +81,7 @@ impl GraphicWindow {
 
 	/// The form made at `rect` (`GraphicWindow::init`'s other arguments): 0x10
 	/// without one.
+	#[expect(clippy::too_many_arguments)]
 	pub fn set_rect(
 		cx: &mut UiCx<'_>,
 		id: WindowId,

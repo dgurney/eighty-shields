@@ -6,34 +6,34 @@
 //! see, which it stands in for:
 //!
 //! - the main screen's CNSL record and the foreign advisor's FAXX, kept as
-//! the bytes read and written back as kept, the screen player read from
-//! CNSL's first dword, and the fields of both that the interface changes in
-//! a load (`select_unit`'s, the foreign advisor's `reset_for_game`'s);
+//!   the bytes read and written back as kept, the screen player read from
+//!   CNSL's first dword, and the fields of both that the interface changes in
+//!   a load (`select_unit`'s, the foreign advisor's `reset_for_game`'s);
 //! - the main screen's selected unit (`select_unit`, `selected_unit`),
-//! which sets the units' `selected` flags, and its reset at a load;
+//!   which sets the units' `selected` flags, and its reset at a load;
 //! - the flags of a turn's wait, of a load and of the turns' start;
 //! - the vtable that the map renderer's constructor writes, which the value
-//! hash reads;
+//!   hash reads;
 //! - of the scenario's art that a load of a scenario reads anew, the
-//! explosions' shade tables, which the scenario holds and the value hash
-//! sees;
+//!   explosions' shade tables, which the scenario holds and the value hash
+//!   sees;
 //! - the main screen's view (`screen`): its scroll and the tiles it shows
-//! in CNSL's fields, the map renderer's area of the whole 1024x768 screen
-//! that the screens' start-up sets, and the view's moves (`center_on`,
-//! `show_tile`, `scroll_back`, the turns' start), which decide which units
-//! it watches and which moves it animates;
+//!   in CNSL's fields, the map renderer's area of the whole 1024x768 screen
+//!   that the screens' start-up sets, and the view's moves (`center_on`,
+//!   `show_tile`, `scroll_back`, the turns' start), which decide which units
+//!   it watches and which moves it animates;
 //! - the main screen's animator (`screen`, `animation`): the units it
-//! moves, collects and shows in battle, the ends of their moves, and its
-//! frames, which step the units' animations as the engine does and present
-//! the window at 60 Hz, charged to the virtual clock, so that its plays and
-//! waits take the clock's time as the interface's do;
+//!   moves, collects and shows in battle, the ends of their moves, and its
+//!   frames, which step the units' animations as the engine does and present
+//!   the window at 60 Hz, charged to the virtual clock, so that its plays and
+//!   waits take the clock's time as the interface's do;
 //! - the units a human player who sits out the first turns skips, the map
-//! message's sound and a hut's map message for the screen's player, and the
-//! network KillUnit message, which the tests never send;
+//!   message's sound and a hut's map message for the screen's player, and the
+//!   network KillUnit message, which the tests never send;
 //! - the popups' handles, opened and released, and the AI's audience popup
-//! of the diplomacy screen, which the tests' queued input declines;
+//!   of the diplomacy screen, which the tests' queued input declines;
 //! - the history book's start, whose book no rule test reaches, and the
-//! window messages, of which none is pending.
+//!   window messages, of which none is pending.
 //!
 //! The rest of what those calls do (the screens and their art, the
 //! scenario screen, the fonts, the progress bar, the redraws, the

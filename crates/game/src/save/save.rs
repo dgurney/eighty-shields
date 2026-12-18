@@ -181,9 +181,7 @@ fn replace(temp: &TempFile, target: &[u8]) {
 impl TempFile {
 	/// Its 0x400 bytes zeroed (0x005f7800).
 	pub fn new() -> Self {
-		TempFile {
-			name: FixedString::new(),
-		}
+		Self::default()
 	}
 
 	/// The file deleted, if it has a name and is there.

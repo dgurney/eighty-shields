@@ -220,6 +220,5 @@ pub(super) fn rect(area: crate::geometry::Rect) -> sdl3_sys::rect::SDL_Rect {
 		y: area.top,
 		w: area.width(),
 		h: area.height(),
-		..Default::default()
 	}
 }

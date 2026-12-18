@@ -174,16 +174,16 @@ macro_rules! renderer_sprites {
 		/// on into the arrays that follow (large_marsh's into small_marsh,
 		/// for one).
 		#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-		pub(crate) enum Sprites {
+		pub(crate) enum SpriteSet {
 			$($variant,)*
 		}
 
 		const SPRITE_COUNTS: &[usize] = &[$($count,)*];
-		const SPRITE_ARRAYS: &[Sprites] = &[$(Sprites::$variant,)*];
+		const SPRITE_ARRAYS: &[SpriteSet] = &[$(SpriteSet::$variant,)*];
 
-		fn sprite_array(r: &mut Civ3Painter, sprites: Sprites) -> &mut [Sprite] {
+		fn sprite_array(r: &mut Civ3Painter, sprites: SpriteSet) -> &mut [Sprite] {
 			match sprites {
-				$(Sprites::$variant => r.$field.sprites(),)*
+				$(SpriteSet::$variant => r.$field.sprites(),)*
 			}
 		}
 	};
@@ -246,7 +246,7 @@ renderer_sprites! {
 /// after it as a sprite.
 pub(crate) fn sprite_at(
 	painter: &mut Civ3Painter,
-	sprites: Sprites,
+	sprites: SpriteSet,
 	index: i32,
 ) -> Option<&mut Sprite> {
 	let first: usize = SPRITE_COUNTS[..sprites as usize].iter().sum();
@@ -267,7 +267,7 @@ pub(crate) fn sprite_at(
 /// meanwhile; nothing where there is none.
 fn with_sprite(
 	cx: &mut UiCx<'_>,
-	sprites: Sprites,
+	sprites: SpriteSet,
 	index: i32,
 	f: impl FnOnce(&mut UiCx<'_>, &mut Sprite),
 ) {
@@ -457,7 +457,7 @@ fn draw_shaded_scaled(
 
 /// The renderer's picture `index` of `sprites` drawn scaled by the map's
 /// zoom (the original's `draw`).
-fn draw(cx: &mut UiCx<'_>, sprites: Sprites, index: i32, surface: SurfaceAt, px: i32, py: i32) {
+fn draw(cx: &mut UiCx<'_>, sprites: SpriteSet, index: i32, surface: SurfaceAt, px: i32, py: i32) {
 	with_sprite(cx, sprites, index, |cx, sprite| {
 		draw_scaled(cx, sprite, surface, px, py)
 	});
@@ -466,7 +466,7 @@ fn draw(cx: &mut UiCx<'_>, sprites: Sprites, index: i32, surface: SurfaceAt, px:
 /// It drawn shaded (the original's `draw_shaded`).
 fn draw_shaded(
 	cx: &mut UiCx<'_>,
-	sprites: Sprites,
+	sprites: SpriteSet,
 	index: i32,
 	surface: SurfaceAt,
 	px: i32,
@@ -562,6 +562,7 @@ fn seeded(gs: &GameState, x: i32, y: i32, factor: u32, steps: u32) -> Civ3Random
 
 /// A tile's layers drawn by `layers` (0x005f46e0, slot 19): the renderer's
 /// slots of each layer the tile's parity leaves, in their order.
+#[expect(clippy::too_many_arguments)]
 pub fn draw_vert_tile(
 	cx: &mut UiCx<'_>,
 	player: i32,
@@ -635,6 +636,7 @@ pub fn draw_vert_tile(
 /// is drawn at; else those under `rect` on the main screen, clipped to it,
 /// or with none the tiles the screen shows, each with the neighbours
 /// `player` sees (all for none). Wrapped, slot 19 of each.
+#[expect(clippy::too_many_arguments)]
 pub fn delegate_paint(
 	cx: &mut UiCx<'_>,
 	player: i32,
@@ -828,6 +830,7 @@ pub fn draw_forests_and_jungles(
 		_ => py,
 	};
 	let landmark = t.is_landmark() != 0;
+	type Vegetation = fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32);
 	let pine = t.is_evergreen_forest();
 	if terrain == Tile::FOREST {
 		type Forests = fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32, bool);
@@ -841,7 +844,7 @@ pub fn draw_forests_and_jungles(
 		let picture = rng.draw(pictures) & 0xffff;
 		slot(cx, kind, picture, surface, px, py - 12, landmark);
 	} else if terrain == Tile::JUNGLE {
-		let (slot, pictures): (fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32), u32) = if small {
+		let (slot, pictures): (Vegetation, u32) = if small {
 			(draw_jungle_small_sprite, 12)
 		} else {
 			(draw_jungle_large_sprite, 8)
@@ -849,7 +852,7 @@ pub fn draw_forests_and_jungles(
 		let picture = rng.draw(pictures) & 0xffff;
 		slot(cx, kind, picture, surface, px, py - 12);
 	} else if terrain == Tile::MARSH {
-		let (slot, pictures): (fn(&mut UiCx<'_>, i32, i32, SurfaceAt, i32, i32), u32) = if small {
+		let (slot, pictures): (Vegetation, u32) = if small {
 			(draw_marsh_small_sprite, 10)
 		} else {
 			(draw_marsh_large_sprite, 8)
@@ -1165,7 +1168,7 @@ const fn art(file: &'static [u8], loaded: Cached, special: Special, count: usize
 /// down, and the step in the renderer from one to the next across and
 /// down.
 struct Run {
-	sprites: Sprites,
+	sprites: SpriteSet,
 	first: u32,
 	x: i32,
 	y: i32,
@@ -1177,8 +1180,12 @@ struct Run {
 	row_step: u32,
 }
 
+#[expect(
+	clippy::too_many_arguments,
+	reason = "The sprite table lists each field of a Run in order."
+)]
 const fn run(
-	sprites: Sprites,
+	sprites: SpriteSet,
 	first: u32,
 	x: i32,
 	y: i32,
@@ -1423,7 +1430,7 @@ const ARTS: [Art; 57] = [
 
 const VICTORY_ART: Art = art(ART_NAMES.victory, Cached::Art(44), Special::None, 1);
 
-use Sprites as S;
+use SpriteSet as S;
 
 const RUNS: [Run; 83] = [
 	run(S::TerrainSprites, 0, 0, 0, 128, 64, 9, 9, 1, 9),
@@ -1754,6 +1761,7 @@ pub fn should_draw_clean(cx: &mut UiCx<'_>) -> bool {
 /// Slot 20: the tiles' layers in their passes (base_real_paint) for
 /// `player`, for none where the debug bits show everything, then the
 /// surface's clip reset through slot 0xc4.
+#[expect(clippy::too_many_arguments)]
 pub fn real_paint(
 	cx: &mut UiCx<'_>,
 	player: i32,
@@ -1789,6 +1797,7 @@ pub fn draw_barbarian_camp_sprite(cx: &mut UiCx<'_>, surface: SurfaceAt, px: i32
 /// Slot 24: the terrain's art: of the landmark's file or the plain one, of
 /// the file `file` the picture `picture` (81 a file); clipped to the tile
 /// unless `neighbours`' bit 0.
+#[expect(clippy::too_many_arguments)]
 pub fn draw_base_terrain_sprite(
 	cx: &mut UiCx<'_>,
 	file: i32,
@@ -1989,6 +1998,7 @@ pub fn draw_forest_small_sprite(
 /// Slot 33: the resource's icon `icon`, its shadow shaded first, centred on
 /// the tile, where `player` sees the tile's resource or the debug bits
 /// show everything.
+#[expect(clippy::too_many_arguments)]
 pub fn draw_good_sprite(
 	cx: &mut UiCx<'_>,
 	icon: i32,
@@ -2149,8 +2159,8 @@ fn building_owner(cx: &UiCx<'_>, radar: bool, player: i32, x: i32, y: i32) -> i3
 /// A building raised by half a tile, its shadow shaded first.
 fn draw_raised(
 	cx: &mut UiCx<'_>,
-	shadow: Sprites,
-	picture: Sprites,
+	shadow: SpriteSet,
+	picture: SpriteSet,
 	index: i32,
 	surface: SurfaceAt,
 	px: i32,
@@ -2691,6 +2701,7 @@ pub fn base_paint_world(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect
 /// The renderer base's slot 20's body (0x005f4570): where the map has its
 /// tiles, slot 21 for the layers 9, 4, 0x1fef0 and 2 in turn, each less the
 /// renderer's flags where the clean map is shown, then 0x100 for the grid and highlight.
+#[expect(clippy::too_many_arguments)]
 pub fn base_real_paint(
 	cx: &mut UiCx<'_>,
 	player: i32,

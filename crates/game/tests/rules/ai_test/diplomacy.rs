@@ -47,8 +47,8 @@ pub fn test_budget_rates(harness: &mut Harness) {
 			harness.gs.players[ruler as usize].set_treasury(0);
 		}
 		harness.set_game_rng(SEED);
-		let wars = Leader::num_civs_at_war_with(&mut harness.gs, ruler, true);
-		let expenses = Leader::treasury_expenses_per_turn(&mut harness.gs, ruler);
+		let wars = Leader::num_civs_at_war_with(&harness.gs, ruler, true);
+		let expenses = Leader::treasury_expenses_per_turn(&harness.gs, ruler);
 		let rates = |gs: &GameState| {
 			let leader = &gs.players[ruler as usize];
 			format!(
@@ -88,7 +88,7 @@ pub fn test_unit_maintenance(harness: &mut Harness) {
 			harness.load_save(file);
 			let ai = rival as i32;
 			let government = harness.gs.players[ai as usize].government;
-			let owed = Leader::unit_support_cost(&mut harness.gs, ai, government);
+			let owed = Leader::unit_support_cost(&harness.gs, ai, government);
 			let game = &harness.gs.game;
 			harness.require(
 				game.active_players & (1 << rival) != 0
@@ -191,13 +191,13 @@ pub fn test_passage_offer(harness: &mut Harness) {
 		harness.load_save(save);
 		let knows = harness.gs.players[1].contact[rival as usize] & Leader::HAS_CONTACT != 0
 			&& harness.gs.players[rival as usize].at_war[1] == 0
-			&& Leader::ai_is_willing_to_talk(&mut harness.gs, rival, 1)
+			&& Leader::ai_is_willing_to_talk(&harness.gs, rival, 1)
 			&& Leader::can_sign_right_of_passage_treaty(&harness.gs, rival, 1);
 		harness.require(knows, "The known rival can discuss passage");
 		let (mut ours, mut theirs) = (offer(), offer());
 		harness.set_game_rng(SEED);
 		harness.set_crt_rng(SEED);
-		let withholding = Leader::most_passage_violations_known_by(&mut harness.gs, 1, rival);
+		let withholding = Leader::most_passage_violations_known_by(&harness.gs, 1, rival);
 		// The original diplomacy choice asks the rival with these flags at 0x00508357.
 		let offered = Leader::ai_create_right_of_passage_offer(
 			&mut harness.gs,
@@ -274,7 +274,7 @@ pub fn test_tribute_demands(harness: &mut Harness) {
 			&& humans & (1 << ruler) == 0
 			&& r.contact[HUMAN_ID as usize] & Leader::HAS_CONTACT != 0
 			&& r.at_war[HUMAN_ID as usize] == 0
-			&& Leader::ai_is_willing_to_talk(&mut harness.gs, ruler as i32, HUMAN_ID as i32);
+			&& Leader::ai_is_willing_to_talk(&harness.gs, ruler as i32, HUMAN_ID as i32);
 		harness.require(ok, "The saved AI will meet its human partner in peace");
 		let (mut ask, mut give) = (offer(), offer());
 		harness.set_game_rng(SEED);
@@ -375,7 +375,7 @@ pub fn test_loan_offers(harness: &mut Harness) {
 		&& harness.gs.players[lender as usize].city_count == 2
 		&& Leader::net_gold_per_turn(&mut harness.gs, partner) >= 4
 		&& Leader::count_wonders_with_small_flag(&harness.gs, lender, 8, None) == 0
-		&& Leader::most_broken_deals_known_by(&mut harness.gs, partner, lender_id) == -1;
+		&& Leader::most_broken_deals_known_by(&harness.gs, partner, lender_id) == -1;
 	harness.require(
 		ok,
 		"The saved lender can take repayments and has a reserve of 32",

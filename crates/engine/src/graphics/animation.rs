@@ -79,7 +79,7 @@ impl Animation {
 			let Some(path) = es.unit_type_arts[info].sound_paths[kind].clone() else {
 				continue;
 			};
-			let made = es.sounds.insert(Sound::Proxy(Ambience::new()));
+			let made = es.sounds.insert(Sound::Proxy(Ambience::new_proxy()));
 			if Ambience::open_amb_file(es, made, &path, 1) != 0 {
 				SoundProxy::delete(es, made);
 				continue;

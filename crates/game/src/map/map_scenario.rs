@@ -245,9 +245,7 @@ impl Civ3World {
 		let mut civ_used = vec![0u8; civilizations.max(0) as usize];
 		let mut used = vec![0u8; count.max(0) as usize];
 		let mut order = new_order(count);
-		for k in 0..32 {
-			gs.scenario.map.start_locations[k] = -1;
-		}
+		gs.scenario.map.start_locations.fill(-1);
 		Civ3World::on_progress_change(cx);
 		shuffle(cx.gs, &mut order, count);
 		Civ3World::on_progress_change(cx);

@@ -29,7 +29,6 @@ use crate::state::{Cx, GameState, find_unit, player, scenario};
 use crate::trash_array::{Deferred, deferred_delete};
 use crate::unit::animation_queue as mp;
 use crate::unit::{Unit, UnitRef};
-use crate::unit_state::FLAK_SLOTS;
 
 const SACRIFICE_CULTURE_RATE: i32 = 20;
 
@@ -1019,9 +1018,7 @@ pub fn unit_set_moving(cx: &mut Cx<'_>, unit: UnitRef, moving: u8) {
 /// The flak's units of the turn none (units::flak_units_clear):
 /// try_flying_over_tile clears and uses four candidates (0x005c68a0).
 pub fn flak_units_clear(gs: &mut GameState) {
-	for i in 0..FLAK_SLOTS as usize {
-		gs.flak_units[i] = None;
-	}
+	gs.flak_units.fill(None);
 }
 
 /// The flak's units' exit destructor: cleared.
@@ -1042,8 +1039,10 @@ mod tests {
 	/// past `i32::MAX`.
 	#[test]
 	fn culture_adds_match_expected() {
-		let mut c = Culture::default();
-		c.total = 5;
+		let mut c = Culture {
+			total: 5,
+			..Culture::default()
+		};
 		assert_eq!([c.add(0x7fff_ffff), c.add(-30), c.add(10)], [0, 0, 10]);
 	}
 }

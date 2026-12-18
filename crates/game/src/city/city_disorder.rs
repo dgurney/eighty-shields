@@ -86,15 +86,15 @@ impl City {
 	/// citizens are happy than unhappy (the tutorial's lesson the first time,
 	/// where it runs and the game is not a network game's):
 	/// - it goes on: where a draw below 100 is under the rules' riot chance
-	/// and the city is not its owner's capital, a city larger than a town's
-	/// or a city's size, or one that draws under twice the chance, draws up
-	/// to its size and 20 more buildings; the first it has that disorder
-	/// may take is destroyed (CIVIL_DISORDER_INTENSIFIES). Else the
-	/// screen's player hears it go on (CIVIL_DISORDER).
+	///   and the city is not its owner's capital, a city larger than a town's
+	///   or a city's size, or one that draws under twice the chance, draws up
+	///   to its size and 20 more buildings; the first it has that disorder
+	///   may take is destroyed (CIVIL_DISORDER_INTENSIFIES). Else the
+	///   screen's player hears it go on (CIVIL_DISORDER).
 	/// - it ends: its disorder's animation released (CIVIL_DISORDER_OVER).
 	/// - it starts: its animation of disorder set up, with the report or
-	/// the map's message where the screen's player owns it
-	/// (CIVIL_DISORDER).
+	///   the map's message where the screen's player owns it
+	///   (CIVIL_DISORDER).
 	///
 	/// The screen's player's messages come with one of three riot sounds.
 	pub fn handle_civil_disorder(cx: &mut Cx<'_>, city: CityRef) {

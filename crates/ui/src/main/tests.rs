@@ -341,8 +341,8 @@ fn message_logs(cx: &mut UiCx<'_>) -> String {
 	let gui = cx.ui.game_interface();
 	{
 		let interface = cx.ui.windows.part_mut::<GameInterface>(gui);
-		for k in 0..13 {
-			interface.messages[k].data_mut()[0] = 0;
+		for message in &mut interface.messages {
+			message.data_mut()[0] = 0;
 		}
 		interface.message_x = [0; 12];
 		interface.message_y = [0; 12];
