@@ -1528,6 +1528,9 @@ impl CityManagementWindow {
 			cx.gs.cities[city].founded = date;
 		}
 		let founded = cx.es.temp_str.view().to_vec();
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.city.founded = crate::labels::text(&founded);
+		}
 		centred(cx, &founded, y + 0x1b);
 		// Its owner's treasury.
 		cx.es.temp_str.data_mut()[0] = 0;
@@ -1571,6 +1574,9 @@ impl CityManagementWindow {
 			digits.insert(k, b',');
 		}
 		cx.es.temp_append(&digits);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.city.people = crate::labels::text(cx.es.temp_str.view());
+		}
 		upper_temp(cx);
 		temp_text(cx, left, y + 0x3c);
 		// Its owner's government and the date.
@@ -1582,6 +1588,13 @@ impl CityManagementWindow {
 		temp_text(cx, right, y + 0x2b);
 		cx.es.temp_str.data_mut()[0] = 0;
 		append_current_date(&mut cx.rules());
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.city.empire = format!(
+				"{}   ·   {}   ·   {gold} Gold",
+				crate::labels::text(cx.es.temp_str.view()),
+				crate::labels::text(&name)
+			);
+		}
 		upper_temp(cx);
 		temp_text(cx, right, y + 0x3c);
 	}
@@ -1658,6 +1671,9 @@ impl CityManagementWindow {
 		luxury_list_sort(&mut cx.ui.luxury_list);
 		let faces = &civ3_base::literals::source::MARKETPLACE_LUXURY_FACES;
 		let mut luxuries: u32 = 0;
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.city.luxuries.clear();
+		}
 		let owner = cx.gs.cities[city].owner;
 		for good in 0..goods {
 			if !City::has_resource(cx.gs, city, good)
@@ -1700,9 +1716,16 @@ impl CityManagementWindow {
 				text.len() as i32,
 			);
 			let face = form(cx, id).icons[CityManagementWindow::LUXURY_ICON].0;
+			// The marketplace gives the difference between adjacent table entries.
+			let n = if marketplace {
+				faces[luxuries as usize] - faces[luxuries as usize - 1]
+			} else {
+				1
+			};
+			if let Some(phone) = &mut cx.ui.phone {
+				phone.city.luxuries.push((good, n));
+			}
 			if marketplace {
-				// The marketplace's faces of this luxury, the table's step.
-				let n = faces[luxuries as usize] - faces[luxuries as usize - 1];
 				let room = (right - column) / 2;
 				let w = sprite(cx, face).width / 2;
 				let step = if n > 1 && w * n > room {

@@ -52,7 +52,7 @@ fn scenario_terrain(cx: &UiCx<'_>, index: u32) -> TerrainInfo {
 }
 
 /// The terrain an entry's record is.
-fn terrain_of(cx: &UiCx<'_>, place: i32) -> TerrainInfo {
+pub(crate) fn terrain_of(cx: &UiCx<'_>, place: i32) -> TerrainInfo {
 	match the_civilopedia(cx).entry(place).record_at() {
 		RecordAt::Terrain(own) => (**own).clone(),
 		RecordAt::Scenario(i) => scenario::terrain(cx.gs, *i).clone(),

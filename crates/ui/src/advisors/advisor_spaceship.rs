@@ -98,11 +98,11 @@ const SPACESHIP_PART_FILES: [&civ3_base::literals::Text; 17] = [
 ];
 
 // What the hot spots hold besides a part's index.
-const INFO_SPOT: i32 = 0xfc;
+pub(crate) const INFO_SPOT: i32 = 0xfc;
 const CLOSE_SPOT: i32 = 0xfd;
-const LAUNCH_SPOT: i32 = 0xfe;
+pub(crate) const LAUNCH_SPOT: i32 = 0xfe;
 const NO_SPOT: i32 = 0xff;
-const ALL_PARTS: u32 = 0x3ff;
+pub(crate) const ALL_PARTS: u32 = 0x3ff;
 /// A text page of a spaceship's part's (kind 5), and a tech's (6).
 const PART_PAGE: i32 = 5;
 const TECH_PAGE: i32 = 6;
@@ -131,6 +131,10 @@ fn ship<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a SpaceShipView {
 
 fn ship_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut SpaceShipView {
 	cx.ui.windows.part_mut::<SpaceShipView>(id)
+}
+
+fn baseline(cx: &UiCx<'_>, font: Option<civ3_engine::drawing::FontRef>) -> i32 {
+	font.map_or(0, |f| cx.es.fonts[f].baseline_height)
 }
 
 fn screen_player(cx: &UiCx<'_>) -> i32 {
@@ -400,18 +404,10 @@ impl SpaceShipView {
 		}
 	}
 
-	/// `void on_redraw()`, slot 0x58: the background, the launch, close and
-	/// info buttons, the parts built and those fading, the headings, and
-	/// each part's row: the tech it needs, or its name, its bar and its
-	/// city, with the row's hot spot.
-	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
+	fn draw_controls(cx: &mut UiCx<'_>, id: WindowId, left: i32, top: i32) {
 		let surface = SurfaceAt::Form(id);
-		ship_mut(cx, id).animating = 0;
-		let left = (cx.gs.scenario.screen_width - 0x400) / 2;
-		let top = (cx.gs.scenario.screen_height - 0x300) / 2;
 		let built = |cx: &UiCx<'_>| ship(cx, id).built;
 		let spot = |cx: &UiCx<'_>| ship(cx, id).hover;
-		draw_own(cx, id, |s| &mut s.background, left, top);
 		let launch_text = label_or_none(cx, 0x6ec);
 		// The launch button, and its colour, with all parts built; else the
 		// button's art with the close button's.
@@ -441,9 +437,6 @@ impl SpaceShipView {
 			);
 		}
 		let font = ship(cx, id).font;
-		let baseline = |cx: &UiCx<'_>, font: Option<civ3_engine::drawing::FontRef>| {
-			font.map_or(0, |f| cx.es.fonts[f].baseline_height)
-		};
 		if let Some(text) = launch_text {
 			let half = baseline(cx, font) / 2;
 			draw_centered(cx, id, &text, left + 0x35a, top + 0x1f6 - half);
@@ -472,6 +465,22 @@ impl SpaceShipView {
 				left + 0x341,
 				(0x20 - line_height) / 2 + top + 0x171,
 			);
+		}
+	}
+
+	/// `void on_redraw()`, slot 0x58: the background, the launch, close and
+	/// info buttons, the parts built and those fading, the headings, and
+	/// each part's row: the tech it needs, or its name, its bar and its
+	/// city, with the row's hot spot.
+	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
+		let surface = SurfaceAt::Form(id);
+		ship_mut(cx, id).animating = 0;
+		let left = (cx.gs.scenario.screen_width - 0x400) / 2;
+		let top = (cx.gs.scenario.screen_height - 0x300) / 2;
+		let built = |cx: &UiCx<'_>| ship(cx, id).built;
+		draw_own(cx, id, |s| &mut s.background, left, top);
+		if cx.ui.phone.is_none() {
+			Self::draw_controls(cx, id, left, top);
 		}
 		cx.with_surface(surface, |calls, s| s.clear_links(calls));
 		SpaceShipView::animate(cx, id);
@@ -513,6 +522,28 @@ impl SpaceShipView {
 					});
 				}
 			}
+		}
+		if cx.ui.phone.is_some() {
+			// Leave the blueprint free of text for the phone's separate
+			// parts list. Turn counts belong to this redraw, since the
+			// city's production query can update game state.
+			let mut turns = [0; 10];
+			for (k, n) in turns.iter_mut().enumerate() {
+				let s = ship(cx, id);
+				let part = s.building[k];
+				if s.slot[k] == 0
+					&& s.built >> k & 1 == 0
+					&& let Some(city) = city_of(cx.gs, s.city[k])
+					&& let Some(b) = part_building(cx.gs, part)
+					&& (b.required_tech == -1
+						|| Leader::has_tech(cx.gs, screen_player(cx), b.required_tech))
+				{
+					*n = City::turns_to_build(cx.gs, city, 1, part, true);
+				}
+			}
+			cx.ui.phone.as_mut().unwrap().reports.turns = turns;
+			dispatch::update(cx, id);
+			return;
 		}
 		set_style(cx, id, 0x80002239);
 		let (font, underlined) = (ship(cx, id).font, ship(cx, id).underlined_font);
@@ -770,6 +801,10 @@ impl SpaceShipView {
 	/// then what the chosen city does with it.
 	pub fn click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let spot = spot_at(cx, id, x, y);
+		Self::select(cx, id, spot);
+	}
+
+	pub(crate) fn select(cx: &mut UiCx<'_>, id: WindowId, spot: i32) {
 		if spot == NO_SPOT {
 			return;
 		}
@@ -830,7 +865,22 @@ impl SpaceShipView {
 					Arg::Text(turns.as_deref()),
 				],
 			);
-			let text = temp(cx);
+			let text = if cx.ui.phone.is_some() {
+				let mut label = name;
+				let times = if fast == slow {
+					crate::phone::turns(fast as i32)
+				} else {
+					format!(
+						"{} now, {} from scratch",
+						crate::phone::turns(fast as i32),
+						crate::phone::turns(slow as i32)
+					)
+				};
+				label.extend_from_slice(format!("  ({times})").as_bytes());
+				label
+			} else {
+				temp(cx)
+			};
 			let list = BasePopup::choices(cx, popup);
 			Dialogs::add_choice(cx, list, Some(&text), this_id);
 		}

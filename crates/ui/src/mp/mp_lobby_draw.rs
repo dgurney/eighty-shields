@@ -33,7 +33,7 @@ const CHAT_COLOUR: u32 = 0x80007fd9;
 const GAMES_COLOUR: u32 = 0x80007fff;
 
 /// The columns' headings' labels.
-const HEADINGS: [u32; 6] = [0x11c, 0x120, 0x124, 0x128, 0x12c, 0x130];
+pub(crate) const HEADINGS: [u32; 6] = [0x11c, 0x120, 0x124, 0x128, 0x12c, 0x130];
 
 /// temp_str cut to `most` pixels, a character at a time, with "..." after
 /// it where it was wider.

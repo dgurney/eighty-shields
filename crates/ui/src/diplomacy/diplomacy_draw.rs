@@ -201,6 +201,9 @@ impl DiplomacyWindow {
 			temp_append(cx, &digits);
 		}
 		temp_append(cx, literals::STR_CLOSE_PAREN.get());
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.diplomacy.leader = crate::labels::text(cx.es.temp_str.view());
+		}
 		crate::diplomacy_text::draw_text_centered(cx, surface, 0x19d, 0x14d, 200);
 		let (message, arg) = {
 			let form_data = form(cx, id);
@@ -208,6 +211,9 @@ impl DiplomacyWindow {
 		};
 		DiplomacyWindow::comment(cx, id, message, arg);
 		let text = temp(cx);
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.diplomacy.message = crate::labels::text(&text);
+		}
 		Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x130, 0x15e, 0x1a8);
 	}
 
@@ -231,6 +237,9 @@ impl DiplomacyWindow {
 			.wrapping_add(0x15e)
 			.wrapping_add(table_shift(cx, id) as u32);
 		let mut row = (choice_rows(cx, id, NAME) as u32).wrapping_sub(lines) as i32;
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.diplomacy.replies.clear();
+		}
 		let mut marked = false;
 		for choice in &choices {
 			let message = choice[0];
@@ -264,6 +273,12 @@ impl DiplomacyWindow {
 			}
 			DiplomacyWindow::comment(cx, id, message, choice[1]);
 			let text = temp(cx);
+			if let Some(phone) = cx.ui.phone.as_mut() {
+				phone
+					.diplomacy
+					.replies
+					.push((y as i32, message, crate::labels::text(&text)));
+			}
 			y = Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x130, y as i32, 0x1a8);
 			row = (row as u32).wrapping_add(choice[2] as u32) as i32;
 		}

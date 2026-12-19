@@ -1,0 +1,941 @@
+//! The phone keeps layout, gesture state and rasterized art apart from
+//! the original windows. Only a completed gesture issues a game command.
+mod advisors;
+mod banners;
+mod book;
+mod city;
+mod culture;
+mod dialog;
+mod diplomacy;
+mod end;
+mod espionage;
+mod foreign;
+mod keyboard;
+mod map;
+mod military;
+mod multiplayer;
+mod paint;
+mod palace;
+mod pieces;
+mod players;
+mod preferences;
+mod prose;
+mod reports;
+mod scenarios;
+mod science;
+mod setup;
+mod splash;
+mod stack;
+mod title;
+mod trade;
+mod tutorial;
+mod victory;
+
+pub(crate) use banners::Banner;
+pub(crate) use city::population_note;
+pub(crate) use end::seek as seek_replay;
+pub(crate) use map::{centered_on, toggle_zoom};
+pub(crate) use pieces::turns;
+
+use crate::classes::ClassId;
+use crate::engine::form::Window;
+use crate::state::{InterfaceState, UiCx};
+use civ3_engine::regions::WindowId;
+use civ3_window::phone::{self, Device, View};
+use civ3_window::{
+	Contact, Event, EventKind, Rect, display,
+	input::{button, key},
+};
+use map::guide;
+use paint::{Assets, Element, Picture};
+use std::sync::Arc;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum Panel {
+	#[default]
+	Closed,
+	Guide(guide::Chapter),
+	Orders,
+	Stack,
+	Empire,
+	World,
+	Turn,
+	Players,
+	Messages,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Action {
+	None,
+	Panel(Panel),
+	Map(map::Command),
+	Terrain(View),
+	Banner(i32, i32, bool),
+	CityIcon(i32),
+	Navigator(View),
+	Scroll(i32),
+	Track(Rect),
+	Letters(bool),
+	Jump(i32),
+	Dialog(dialog::Choice),
+	City(city::Command),
+	Book(book::Command),
+	Preferences(i32),
+	Advisors(advisors::Command),
+	Espionage(espionage::Command),
+	Report(reports::Command),
+	Victory(u8),
+	Era(i32),
+	ScenarioDetails(bool),
+	End(end::Command),
+	Palace(palace::Command),
+	Culture(culture::Command),
+	Military(military::Command),
+	Multiplayer(multiplayer::Command),
+	Players(players::Command),
+	Foreign(foreign::Command),
+	Diplomacy(diplomacy::Command),
+	Slider(WindowId, Rect),
+	Rate(bool, Rect),
+	Science(science::Command),
+	Setup(setup::Command),
+	CityTiles(View),
+	Edit(WindowId),
+	Type(keyboard::Key),
+	Title(i32),
+	Original,
+	Key(u32),
+	Click(i32, i32),
+	Zoom(i32),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Focus {
+	id: WindowId,
+	class: ClassId,
+	title: bool,
+}
+
+// These have phone-sized replacements over live terrain or artwork.
+// Keep their native surfaces for the pictures and links, but don't
+// stamp them into the underlying image as a second set of controls.
+pub(crate) fn replaced_control(ui: &InterfaceState, id: WindowId) -> bool {
+	use crate::popup::GamePopup;
+	use crate::windows::Part;
+	let window = &ui.windows[id];
+	let class = window.class.id();
+	if class == ClassId::GraphicWindow
+		&& let Some(popup) = ui.windows.get(ui.tutorial_screen.lesson_popup.id)
+		&& let Some(tutorial) = GamePopup::of(&popup.class)
+		&& tutorial.head.id == id
+	{
+		return true;
+	}
+	matches!(class, ClassId::GameInterface | ClassId::TutorialPopup)
+		|| window
+			.window
+			.parent
+			.and_then(|id| ui.windows.get(id))
+			.is_some_and(|p| {
+				matches!(
+					p.class.id(),
+					ClassId::GameInterface
+						| ClassId::PalaceView
+						| ClassId::Credits
+						| ClassId::TutorialPopup
+				)
+			})
+}
+
+fn visible(ui: &InterfaceState) -> impl Iterator<Item = WindowId> + '_ {
+	ui.z_order
+		.iter()
+		.take(ui.num_windows as usize)
+		.flatten()
+		.copied()
+		.filter(|&id| {
+			ui.windows
+				.get(id)
+				.is_some_and(|o| o.window.style & Window::OPEN_STYLE != 0)
+		})
+}
+
+fn focus(ui: &InterfaceState) -> Option<Focus> {
+	for id in visible(ui) {
+		let class = ui.windows.get(id)?.class.id();
+		let replay = ui.replay_screen.id;
+		if matches!(class, ClassId::GamePopup | ClassId::BasePopup)
+			&& ui
+				.windows
+				.part::<crate::replay_screen::ReplayScreen>(replay)
+				.popup_form
+				== Some(id)
+			&& ui.windows.window(replay).style & Window::OPEN_STYLE != 0
+		{
+			return Some(Focus {
+				id: replay,
+				class: ClassId::ReplayScreen,
+				title: false,
+			});
+		}
+		if !class.is_control() {
+			return Some(Focus {
+				id,
+				class,
+				title: ui.main_menu_shown != 0
+					&& matches!(class, ClassId::Console | ClassId::GraphicWindow),
+			});
+		}
+	}
+	None
+}
+
+fn contains(area: Rect, x: i32, y: i32) -> bool {
+	(area.left..area.right).contains(&x) && (area.top..area.bottom).contains(&y)
+}
+
+struct Layout {
+	device: Device,
+	clip: Rect,
+	views: Vec<View>,
+	viewport: Option<Viewport>,
+	elements: Vec<Element>,
+	hits: Vec<(Rect, Action)>,
+	references: Vec<(Rect, book::Command)>,
+	pressed: Action,
+	scroll_area: Rect,
+	row_height: i32,
+	chat: bool,
+	max_offset: i32,
+}
+
+impl Layout {
+	fn new(device: Device, pressed: Action) -> Self {
+		Self {
+			device,
+			clip: device.bounds(),
+			views: Vec::new(),
+			viewport: None,
+			elements: Vec::new(),
+			hits: Vec::new(),
+			references: Vec::new(),
+			pressed,
+			scroll_area: Rect::default(),
+			row_height: 0,
+			chat: false,
+			max_offset: 0,
+		}
+	}
+
+	fn hit(&mut self, area: Rect, action: Action) -> bool {
+		let area = area.intersect(self.clip).intersect(self.device.safe);
+		if !area.empty() {
+			self.hits.push((area, action));
+		}
+		action != Action::None && action == self.pressed
+	}
+
+	// Even a disabled project or a unit that has moved can be
+	// inspected. A reference never enables a tap on its row.
+	fn explain(&mut self, area: Rect, article: Action) {
+		let area = area.intersect(self.clip).intersect(self.device.safe);
+		if let Action::Book(command) = article
+			&& !area.empty()
+		{
+			self.references.push((area, command));
+		}
+	}
+
+	fn clear_hits(&mut self) {
+		self.hits.clear();
+		self.references.clear();
+	}
+
+	fn action(&self, x: i32, y: i32) -> Action {
+		self.hits
+			.iter()
+			.rev()
+			.find(|(area, _)| contains(*area, x, y))
+			.map_or(Action::None, |(_, action)| *action)
+	}
+}
+
+#[derive(Clone, Copy)]
+struct Viewport {
+	bounds: Rect,
+	area: Rect,
+}
+
+impl Layout {
+	fn sheet(&mut self, lens: &Lens, source: Rect, target: Rect) {
+		let viewport = Viewport {
+			bounds: source,
+			area: target,
+		};
+		let view = lens.cover(source, target);
+		self.paint(target, paint::Paint::Cutout);
+		self.views.push(view);
+		self.viewport = Some(viewport);
+		self.hit(target, Action::Original);
+	}
+}
+
+#[derive(Default, Clone, Copy)]
+struct Lens {
+	zoom: i32,
+	x: i32,
+	y: i32,
+}
+
+impl Lens {
+	fn view(&self, bounds: Rect, area: Rect) -> View {
+		let fit = (area.width() as f32 / bounds.width() as f32)
+			.min(area.height() as f32 / bounds.height() as f32);
+		let scale = fit * 1.5_f32.powi(self.zoom);
+		let w = ((area.width() as f32 / scale).round() as i32).min(bounds.width());
+		let h = ((area.height() as f32 / scale).round() as i32).min(bounds.height());
+		let mut source = pieces::centered(bounds, w, h);
+		source.left = (source.left + self.x).clamp(bounds.left, bounds.right - w);
+		source.top = (source.top + self.y).clamp(bounds.top, bounds.bottom - h);
+		source.right = source.left + w;
+		source.bottom = source.top + h;
+		let target = pieces::centered(
+			area,
+			(w as f32 * scale).round() as i32,
+			(h as f32 * scale).round() as i32,
+		);
+		View { source, target }
+	}
+
+	fn cover(&self, bounds: Rect, area: Rect) -> View {
+		let scale = (area.width() as f32 / bounds.width() as f32)
+			.max(area.height() as f32 / bounds.height() as f32)
+			* 1.5_f32.powi(self.zoom);
+		let w = (area.width() as f32 / scale).round() as i32;
+		let h = (area.height() as f32 / scale).round() as i32;
+		let x = ((bounds.width() - w) / 2 + self.x).clamp(0, bounds.width() - w);
+		let y = ((bounds.height() - h) / 2 + self.y).clamp(0, bounds.height() - h);
+		View {
+			source: Rect::sized(bounds.left + x, bounds.top + y, w, h),
+			target: area,
+		}
+	}
+
+	fn pan(&mut self, bounds: Rect, s: Rect, dx: i32, dy: i32) {
+		self.x = (s.left - bounds.left + dx).clamp(0, bounds.width() - s.width())
+			- (bounds.width() - s.width()) / 2;
+		self.y = (s.top - bounds.top + dy).clamp(0, bounds.height() - s.height())
+			- (bounds.height() - s.height()) / 2;
+	}
+}
+
+struct Backdrop {
+	area: Rect,
+	image: Arc<Picture>,
+	highlight: Option<Rect>,
+}
+
+// Looking up a term can hide the calling window and its advisor's
+// portrait. Keep the reader's place until the book is put away.
+struct Reading {
+	owner: Focus,
+	panel: Panel,
+	offset: i32,
+	lens: Lens,
+	backdrop: Option<Backdrop>,
+	portrait: Option<Arc<Picture>>,
+}
+
+#[derive(Default)]
+pub(crate) struct Phone {
+	assets: Assets,
+	pub status: map::Status,
+	pub banners: Vec<Banner>,
+	pub tile: map::Tile,
+	pub diplomacy: diplomacy::Talk,
+	pub spy: espionage::Spy,
+	pub reports: reports::Reports,
+	pub victory: victory::Victory,
+	pub end: end::Ending,
+	pub advisors: advisors::Advisors,
+	pub city: city::CityScreen,
+	pub setup: setup::Setup,
+	pub multiplayer: multiplayer::Multiplayer,
+	pub players: players::Players,
+	pub scenarios: scenarios::Scenarios,
+	map: map::Map,
+	book: book::Book,
+	reading: Option<Reading>,
+	portrait: Option<Arc<Picture>>,
+	panel: Panel,
+	settings_tab: i32,
+	keyboard: Option<keyboard::Keyboard>,
+	backdrop: Option<Backdrop>,
+	chooser: Option<(dialog::Picker, i32)>,
+	letters: bool,
+	offset: i32,
+	focus: Option<Focus>,
+	layout: Option<Layout>,
+	pressed: Option<(Action, i32, i32)>,
+	lens: Lens,
+	next_frame: u64,
+	last_click: Option<(u64, i32, i32)>,
+	last_activation: Option<(u64, i32, i32, Action)>,
+}
+
+pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
+	let now = civ3_core::clock::now_us();
+	let focus = focus(cx.ui);
+	let mut phone = cx.ui.phone.take().unwrap_or_default();
+	if !display::has_phone_layer() || phone.layout.as_ref().is_some_and(|p| p.device != device) {
+		phone.layout = None;
+		phone.pressed = None;
+		phone.last_activation = None;
+		phone.next_frame = 0;
+	}
+	if phone.focus != focus {
+		let offset = phone
+			.advisors
+			.change_focus(phone.focus, focus, phone.offset);
+		let offset = phone
+			.reports
+			.change_focus(phone.focus, focus, phone.offset)
+			.unwrap_or(offset);
+		let offset = phone
+			.city
+			.change_focus(phone.focus, focus, phone.offset)
+			.unwrap_or(offset);
+		let entering_book = focus.is_some_and(|f| f.class == ClassId::Civilopedia);
+		let restore = if entering_book {
+			phone.reading = phone.focus.map(|owner| Reading {
+				owner,
+				panel: phone.panel,
+				offset: phone.offset,
+				lens: phone.lens,
+				backdrop: phone.backdrop.take(),
+				portrait: phone.portrait.take(),
+			});
+			None
+		} else {
+			phone.reading.take().filter(|r| Some(r.owner) == focus)
+		};
+		let behind = phone.focus.is_some_and(|old| {
+			!matches!(
+				old.class,
+				ClassId::GameInterface | ClassId::Console | ClassId::GraphicWindow
+			) && focus.is_some_and(|f| f.id != old.id && dialog::nested(cx.ui, f))
+				&& visible(cx.ui).any(|id| id == old.id)
+		});
+		let highlight = focus
+			.filter(|f| f.class == ClassId::TutorialPopup)
+			.and_then(|f| {
+				tutorial::highlight(
+					phone.layout.as_ref()?,
+					cx.ui.windows.part::<crate::popup::BasePopup>(f.id),
+				)
+			});
+		phone.focus = focus;
+		phone.layout = None;
+		phone.lens = Lens::default();
+		phone.pressed = None;
+		phone.last_click = None;
+		phone.keyboard = None;
+		phone.backdrop = if behind || highlight.is_some() {
+			Picture::backdrop(device).map(|p| Backdrop {
+				area: device.bounds(),
+				image: Arc::new(p),
+				highlight,
+			})
+		} else {
+			None
+		};
+		phone.chooser = None;
+		phone.letters = false;
+		phone.panel = Panel::Closed;
+		phone.book = book::Book::default();
+		phone.end.clear();
+		phone.portrait = None;
+		phone.offset = offset;
+		if let Some(saved) = restore {
+			phone.panel = saved.panel;
+			phone.backdrop = saved.backdrop;
+			phone.portrait = saved.portrait;
+			phone.lens = saved.lens;
+			phone.offset = saved.offset;
+		} else if !entering_book {
+			phone.settings_tab = 0;
+			phone.setup.reset();
+			phone.scenarios.reset();
+			phone.diplomacy.close();
+			phone.spy.reset();
+		}
+		phone.next_frame = 0;
+	}
+	if now >= phone.next_frame || phone.layout.as_ref().is_none_or(|old| old.device != device) {
+		let mut page = Layout::new(device, phone.pressed.map_or(Action::None, |p| p.0));
+		let scroll = phone.offset;
+		if let Some((_, saved)) = phone.chooser {
+			phone.offset = saved;
+		}
+		match focus {
+			Some(f) if f.title => {
+				title::draw(cx, &mut page);
+				if let Panel::Guide(chapter) = phone.panel {
+					guide::draw(cx, &mut phone, &mut page, chapter);
+				}
+			}
+			Some(f) if f.class == ClassId::GameInterface && cx.gs.no_game_running == 0 => {
+				map::draw(cx, &mut phone, &mut page)
+			}
+			Some(f) if f.class == ClassId::TileStatsWindow => {
+				map::info(cx, f.id, &mut phone, &mut page)
+			}
+			Some(f) if f.class == ClassId::DiplomacyWindow => {
+				diplomacy::draw(cx, f.id, &mut phone, &mut page)
+			}
+			Some(f) if f.class == ClassId::Civilopedia => book::draw(cx, &mut phone, &mut page),
+			Some(f) if preferences::draw(cx, f, &mut phone, &mut page) => (),
+			Some(f) if advisors::draw(cx, f, &mut phone, &mut page) => (),
+			Some(f) if reports::draw(cx, f, &mut phone, &mut page) => (),
+			Some(f) if end::draw(cx, f, &mut phone, &mut page) => (),
+			Some(f) if f.class == ClassId::HistographView => {
+				victory::draw(cx, f.id, &mut phone, &mut page)
+			}
+			Some(f) if f.class == ClassId::EspionageWindow => {
+				espionage::draw(cx, f.id, &phone, &mut page)
+			}
+			Some(f) if f.class == ClassId::ScenarioScreen => {
+				scenarios::draw(cx, f.id, &mut phone, &mut page)
+			}
+			Some(f) if splash::draw(cx, f, &mut phone, &mut page) => (),
+			Some(f) if multiplayer::draw(cx, f, &mut phone, &mut page) => (),
+			Some(f) if setup::draw(cx, f, &mut phone, &mut page) => (),
+			Some(f) if city::draw(cx, f, &mut phone, &mut page) => (),
+			Some(f) if dialog::draw(cx, f, &mut phone, &mut page) => (),
+			Some(f) if f.class == ClassId::PalaceView => palace::draw(cx, f.id, &phone, &mut page),
+			Some(f) if f.class == ClassId::CityView => phone.aerial_view(&mut page),
+			Some(f) if f.id == cx.ui.console.id || f.id == cx.ui.turn_window() => {
+				// The turn window also fills gaps between screens and
+				// shows movies. It has no buttons of its own.
+				let view = if cx.gs.no_game_running != 0 {
+					Lens::default().view(phone::GAME.rect(), device.bounds())
+				} else {
+					phone.map.view(device.bounds())
+				};
+				page.views.push(view);
+				page.hit(view.target, Action::Original);
+			}
+			Some(_) => phone.original(&mut page),
+			None => {
+				let view = Lens::default().view(phone::GAME.rect(), device.bounds());
+				page.views.push(view);
+				page.hit(view.target, Action::Original);
+			}
+		}
+		// Nested controls must never inherit the list's clipping rectangle.
+		page.clip = device.bounds();
+		if phone.chooser.is_some() {
+			phone.offset = scroll;
+			dialog::dropdown(cx, &mut page, &phone);
+		}
+		if let Some(kb) = phone.keyboard.as_mut() {
+			page.clip = device.bounds();
+			kb.draw(cx, &mut page, &mut phone.assets);
+		}
+		let damage = match &phone.layout {
+			Some(old) => paint::damage(&old.elements, &page.elements),
+			None => Some(device.bounds()),
+		};
+		if damage.is_some()
+			|| phone
+				.layout
+				.as_ref()
+				.is_some_and(|old| old.views != page.views)
+		{
+			display::paint_phone(&page.views, |pixels| {
+				if let Some(area) = damage {
+					phone.assets.render(device, &page.elements, area, pixels);
+				}
+			});
+		}
+		// Redrawing an original list can pump events while its row count
+		// is still growing. Clamp the visible slice, and change the stored
+		// position only on input, once the full list has been laid out.
+		phone.layout = Some(page);
+		phone.next_frame = now + 16_000;
+	}
+	cx.ui.phone = Some(phone);
+}
+
+impl Phone {
+	fn first_row(&self) -> i32 {
+		let Some(page) = &self.layout else {
+			return 0;
+		};
+		if page.row_height > 0 {
+			self.offset.min(page.max_offset) / page.row_height
+		} else {
+			0
+		}
+	}
+
+	fn is_map(&self) -> bool {
+		self.focus
+			.is_some_and(|f| f.class == ClassId::GameInterface)
+	}
+
+	fn aerial_view(&self, page: &mut Layout) {
+		let area = page.device.bounds();
+		page.sheet(&self.lens, phone::GAME.rect(), area);
+		let safe = page.device.safe;
+		let r = Rect::sized(safe.right - 51, safe.top + 1, 50, 48);
+		let pressed = page.hit(r, Action::Key(key::ESCAPE));
+		page.image(
+			r,
+			paint::Art("Art/city screen/cityMgmtButtons.pcx", ""),
+			154,
+			if pressed { 97 } else { 1 },
+			42,
+			46,
+		);
+	}
+
+	fn original(&self, page: &mut Layout) {
+		let safe = page.device.safe;
+		let view = self.lens.view(phone::GAME.rect(), safe);
+		setup::ground(page, None);
+		page.paint(view.target, paint::Paint::Cutout);
+		page.views.push(view);
+		page.hit(view.target, Action::Original);
+		let r = Rect::sized(safe.right - 48, safe.top, 48, 48);
+		page.confirm(r, false, Action::Key(key::ESCAPE));
+	}
+
+	fn zoom(&mut self, step: i32, x: i32, y: i32) {
+		let Some(page) = &self.layout else {
+			return;
+		};
+		let Some(&view) = page.views.first() else {
+			return;
+		};
+		let at = view.point(x, y);
+		self.lens.zoom = (self.lens.zoom + step).clamp(0, 4);
+		let area = page.device.safe;
+		let next = if let Some(viewport) = page.viewport {
+			self.lens.cover(viewport.bounds, viewport.area)
+		} else {
+			self.lens.view(phone::GAME.rect(), area)
+		};
+		let here = next.point(x, y);
+		self.lens.x += at.0 - here.0;
+		self.lens.y += at.1 - here.1;
+		if self.lens.zoom == 0 {
+			self.lens = Lens::default();
+		}
+	}
+
+	fn gesture(&mut self, e: &Event) -> Action {
+		let Some(page) = &self.layout else {
+			return Action::None;
+		};
+		let (x, y) = (e.x, e.y);
+		self.next_frame = 0;
+		match e.contact {
+			Contact::Start => self.pressed = Some((page.action(x, y), x, y)),
+			Contact::End | Contact::Cancel => {
+				self.pressed = None;
+				self.last_activation = None;
+				if e.contact == Contact::End {
+					self.offset = page.snap(self.offset);
+				}
+			}
+			Contact::Tap | Contact::Hold => {
+				let Some((action, _, _)) = self.pressed else {
+					return Action::None;
+				};
+				if action != page.action(x, y) {
+					self.pressed = None;
+					return Action::None;
+				}
+				if e.contact == Contact::Hold {
+					if let Some(&(_, topic)) = page
+						.references
+						.iter()
+						.rev()
+						.find(|(r, _)| contains(*r, x, y))
+					{
+						self.pressed = None;
+						phone::long_press();
+						return Action::Book(topic);
+					}
+					// Taking time to lift a finger must still operate a button.
+					// Consume the press early only for context actions.
+					if !matches!(
+						action,
+						Action::Terrain(_)
+							| Action::Banner(..)
+							| Action::CityIcon(_)
+							| Action::CityTiles(_)
+							| Action::Culture(culture::Command::Select(_))
+							| Action::Foreign(foreign::Command::Leader(_))
+							| Action::Panel(Panel::World)
+							| Action::Original
+					) {
+						return Action::None;
+					}
+					phone::long_press();
+				}
+				self.pressed = None;
+				// A second tap can land on a different control revealed by
+				// the first, even across a window change. Keep rapid repeats
+				// on the same command and on keys that change case.
+				let now = civ3_core::clock::now_us();
+				if e.contact == Contact::Tap && action != Action::None {
+					if self
+						.last_activation
+						.is_some_and(|(then, px, py, previous)| {
+							now - then < 250_000
+								&& x.abs_diff(px) < 18
+								&& y.abs_diff(py) < 18
+								&& action != previous
+								&& !matches!((previous, action), (Action::Type(_), Action::Type(_)))
+						}) {
+						return Action::None;
+					}
+					self.last_activation = Some((now, x, y, action));
+				}
+				match action {
+					Action::Terrain(view) => {
+						if !contains(view.target, x, y) {
+							return Action::None;
+						}
+						let (x, y) = view.point(x, y);
+						return Action::Map(map::Command::Select(x, y, e.contact == Contact::Hold));
+					}
+					Action::Banner(x, y, own) => {
+						return Action::Map(map::Command::Select(
+							x,
+							y,
+							e.contact == Contact::Hold || !own,
+						));
+					}
+					Action::CityIcon(icon) => {
+						return Action::Map(map::Command::Icon(icon, e.contact == Contact::Hold));
+					}
+					Action::CityTiles(view) => {
+						let (x, y) = view.point(x, y);
+						return Action::City(city::Command::Tile(x, y, e.contact == Contact::Hold));
+					}
+					Action::Navigator(view) => {
+						let (x, y) = view.point(x, y);
+						return Action::Map(map::Command::Locate(x, y));
+					}
+					Action::Culture(culture::Command::Select(k)) if e.contact == Contact::Hold => {
+						return Action::Advisors(advisors::Command::Open(k));
+					}
+					Action::Foreign(foreign::Command::Leader(i)) if e.contact == Contact::Hold => {
+						return Action::Foreign(foreign::Command::Read(i));
+					}
+					Action::Panel(Panel::World) if e.contact == Contact::Hold => {
+						return Action::Map(map::Command::Labels);
+					}
+					Action::Panel(next) => {
+						self.panel = next;
+						self.offset = 0;
+					}
+					Action::Letters(open) => self.letters = open,
+					Action::Jump(offset) => {
+						self.letters = false;
+						self.offset = offset;
+					}
+					Action::Track(track) => {
+						self.offset = page.snap(
+							(y - track.top).clamp(0, track.height()) * page.max_offset
+								/ track.height(),
+						);
+					}
+					Action::Scroll(by) => {
+						self.offset =
+							(self.offset.min(page.max_offset) + by).clamp(0, page.max_offset);
+					}
+					Action::Original => {
+						let (x, y) = page.views[0].point(x, y);
+						if self.focus.is_some_and(|f| f.class == ClassId::PalaceView) {
+							return Action::Palace(palace::Command::Preview(x, y));
+						}
+						let right = e.contact == Contact::Hold;
+						let double = !right
+							&& self.last_click.is_some_and(|(then, px, py)| {
+								now - then < 500_000 && x.abs_diff(px) < 12 && y.abs_diff(py) < 12
+							});
+						self.last_click = (!right && !double).then_some((now, x, y));
+						click(x, y, right, double);
+					}
+					Action::Zoom(step) if self.is_map() => {
+						return Action::Map(map::Command::Zoom(
+							step,
+							page.device.width / 2,
+							page.device.height / 2,
+						));
+					}
+					Action::Zoom(step) => self.zoom(
+						step,
+						page.device.safe.left + page.device.safe.width() / 2,
+						page.device.height / 2,
+					),
+					_ => return action,
+				}
+			}
+			Contact::Drag | Contact::Pan { .. } => {
+				let (px, py) = if let Contact::Pan { from_x, from_y } = e.contact {
+					(from_x, from_y)
+				} else if let Some((action, px, py)) = self.pressed {
+					self.pressed = Some((action, x, y));
+					if let Action::Track(track) = action {
+						self.offset = (y - track.top).clamp(0, track.height()) * page.max_offset
+							/ track.height();
+						return Action::None;
+					}
+					if matches!(
+						action,
+						Action::Slider(..)
+							| Action::Rate(..)
+							| Action::Type(keyboard::Key::Position)
+					) {
+						return action;
+					}
+					if contains(page.scroll_area, px, py) {
+						self.offset =
+							(self.offset.min(page.max_offset) + py - y).clamp(0, page.max_offset);
+						return Action::None;
+					}
+					if !matches!(
+						action,
+						Action::Original
+							| Action::Terrain(_)
+							| Action::Banner(..)
+							| Action::CityIcon(_)
+					) {
+						return Action::None;
+					}
+					(px, py)
+				} else {
+					return Action::None;
+				};
+				if let Some(&view) = page.views.first() {
+					let (ax, ay) = view.point(x, y);
+					let (bx, by) = view.point(px, py);
+					if self.is_map() && self.panel == Panel::Closed {
+						return Action::Map(map::Command::Pan(bx - ax, by - ay));
+					}
+					if page.hits.iter().any(|&(_, a)| a == Action::Original) {
+						self.lens.pan(
+							page.viewport.map_or(phone::GAME.rect(), |v| v.bounds),
+							view.source,
+							bx - ax,
+							by - ay,
+						);
+					}
+				}
+			}
+			Contact::ZoomIn | Contact::ZoomOut => {
+				let step = if e.contact == Contact::ZoomIn { 1 } else { -1 };
+				if page
+					.hits
+					.iter()
+					.any(|(_, a)| matches!(a, Action::CityTiles(_)))
+				{
+					let section = if step > 0 {
+						city::Section::Fields
+					} else {
+						city::Section::City
+					};
+					return Action::City(city::Command::Section(section));
+				}
+				if self.is_map() && self.panel == Panel::Closed {
+					return Action::Map(map::Command::Zoom(step, x, y));
+				}
+				if page.hits.iter().any(|&(_, a)| a == Action::Original) {
+					self.zoom(step, x, y);
+				}
+			}
+		}
+		Action::None
+	}
+}
+
+pub(crate) fn contact(cx: &mut UiCx<'_>, event: &Event) {
+	let Some(device) = display::phone_device() else {
+		return;
+	};
+	refresh(cx, device);
+	let action = cx.ui.phone.as_mut().unwrap().gesture(event);
+	advisors::scroll(cx);
+	reports::scroll(cx);
+	victory::scroll(cx);
+	espionage::scroll(cx);
+	match action {
+		Action::Map(command) => map::handle(cx, command),
+		Action::Advisors(cmd) => advisors::handle(cx, cmd),
+		Action::Rate(science, r) => advisors::rate(cx, science, r, event.x),
+		Action::Diplomacy(cmd) => diplomacy::handle(cx, cmd),
+		Action::Foreign(cmd) => foreign::handle(cx, cmd),
+		Action::Espionage(cmd) => espionage::handle(cx, cmd),
+		Action::Report(cmd) => reports::handle(cx, cmd),
+		Action::Victory(ch) => victory::handle(cx, ch),
+		Action::ScenarioDetails(show) => scenarios::details(cx, show),
+		Action::Era(index) => crate::era_splash::EraSplash::choose(cx, cx.ui.era_splash.id, index),
+		Action::End(cmd) => end::handle(cx, cmd),
+		Action::Palace(cmd) => palace::handle(cx, cmd),
+		Action::Culture(cmd) => culture::handle(cx, cmd),
+		Action::Military(cmd) => military::handle(cx, cmd),
+		Action::Multiplayer(cmd) => multiplayer::handle(cx, cmd),
+		Action::Players(cmd) => players::handle(cx, cmd),
+		Action::Science(cmd) => science::handle(cx, cmd),
+		Action::Preferences(tab) => {
+			let phone = cx.ui.phone.as_mut().unwrap();
+			phone.settings_tab = tab;
+			phone.offset = 0;
+		}
+		Action::Slider(id, r) => preferences::slide(cx, id, r, event.x),
+		Action::City(command) => city::handle(cx, command),
+		Action::Book(command) => book::handle(cx, command),
+		Action::Setup(command) => setup::handle(cx, command),
+		Action::Dialog(choice) => dialog::handle(cx, choice),
+		Action::Edit(id) => keyboard::show(cx, id),
+		Action::Type(key) => keyboard::press(cx, key, event.x),
+		Action::Title(item) => {
+			crate::screens::main_menu::main_menu_pick(cx, item);
+		}
+		Action::Key(key) => {
+			civ3_window::post_key_down(key);
+		}
+		Action::Click(x, y) => {
+			let phone = cx.ui.phone.as_mut().unwrap();
+			if phone
+				.focus
+				.is_none_or(|f| !matches!(f.class, ClassId::GamePopup | ClassId::BasePopup))
+			{
+				phone.offset = 0;
+			}
+			click(x, y, false, false);
+		}
+		_ => (),
+	}
+}
+
+fn click(x: i32, y: i32, right: bool, double: bool) {
+	let button = if right { button::RIGHT } else { button::LEFT };
+	phone::pointer(EventKind::MouseMove, 0, x, y);
+	phone::pointer(
+		if double {
+			EventKind::DoubleClick
+		} else {
+			EventKind::ButtonDown
+		},
+		button,
+		x,
+		y,
+	);
+	phone::pointer(EventKind::ButtonUp, button, x, y);
+}

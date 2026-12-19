@@ -610,8 +610,12 @@ impl WorldSetup {
 	/// temperature or age makes the other two random, and a chosen one
 	/// after a random one makes them the middle.
 	pub fn left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		type S = WorldSetup;
 		let spot = WorldSetup::spot_at(cx, id, x, y) as i32;
+		Self::select_spot(cx, id, spot);
+	}
+
+	pub(crate) fn select_spot(cx: &mut UiCx<'_>, id: WindowId, spot: i32) {
+		type S = WorldSetup;
 		WorldSetup::form_mut(cx, id).hovered = spot;
 		let sound = |cx: &mut UiCx<'_>, s: u32| {
 			play_civ_sound(&mut cx.rules(), s);

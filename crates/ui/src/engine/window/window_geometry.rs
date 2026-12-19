@@ -177,7 +177,7 @@ impl Window {
 		}
 	}
 
-	pub fn to_screen(cx: &mut UiCx<'_>, id: WindowId, x: &mut i32, y: &mut i32) {
+	pub fn to_screen(cx: &UiCx<'_>, id: WindowId, x: &mut i32, y: &mut i32) {
 		point(cx, id, x, y, true);
 	}
 

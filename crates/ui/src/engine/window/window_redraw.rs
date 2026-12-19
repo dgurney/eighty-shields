@@ -116,6 +116,9 @@ pub fn windows_redraw(cx: &mut UiCx<'_>, mut rect: Option<&mut UiRect>) {
 	}
 	for i in (0..count).rev() {
 		let window = cx.ui.z_order[i as usize].expect("a window below the drawing count is set");
+		if civ3_window::display::is_phone() && crate::phone::replaced_control(cx.ui, window) {
+			continue;
+		}
 		if Window::shown(cx, window) == 0 {
 			continue;
 		}

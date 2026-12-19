@@ -153,6 +153,33 @@ pub enum ClassId {
 	WorldSetup,
 }
 
+impl ClassId {
+	pub(crate) fn is_control(self) -> bool {
+		use ClassId::*;
+		matches!(
+			self,
+			FlatButton
+				| CheckBox
+				| SpriteBox
+				| CityWindowListBox
+				| ProductionButton
+				| CommandButton
+				| BaseButton
+				| ComboBoxListBox
+				| ImprovementList
+				| ListBox
+				| ComboBoxTopBar
+				| Dialogs
+				| ProductionList
+				| RadioButton
+				| ScrollBar
+				| ClickOnlyListBox
+				| EditBox
+				| EditGroup
+		)
+	}
+}
+
 /// A window's class and the class's data past the `Window` base: one variant
 /// per class, whose struct holds its bases' parts and its own fields.
 #[derive(Clone, Debug, Default)]

@@ -265,6 +265,21 @@ human turn on the map with no modal/city screen open, and the MP game loop.
 Other screens scale/letterbox until then. In deterministic mode, resolution
 changes only via the `resize <w> <h>` script step.
 
+### iPhone presentation
+
+UIKit's device idiom selects the phone layout. Window size alone never
+selects it. The game keeps its 1024×768 surfaces, input coordinates, and
+blit costs. `civ3_window::phone` maps live rectangles of that framebuffer
+to the display in points. Terrain can extend past the safe area. Buttons
+and text stay within it.
+
+`crates/ui/src/phone` lays out the active window and its touch targets
+together. It takes labels, sprites, and values from that window and routes
+actions back to its handlers. Native menus can run nested event loops,
+so the phone layout releases its borrows before dispatch. `civ3-window`
+composites the controls over the live views for presentation and captures.
+They stay out of the game's surfaces, screen digest, and save data.
+
 ### Path-search memos
 
 `PathManager::compute_path` installs host-side memos (`EnemyScanMemo`,
@@ -354,6 +369,9 @@ Web Lock keeps two tabs from writing the same origin's saves concurrently.
   - `CIV3R_SCRIPT="<steps>"` or `@<file>`: scripted input in 1024×768
     coordinates (`click`, `key`, `type`, `resize`, `wait idle|change|stable`,
     `shot`, `pshot`, `hash`, `state`, `dialog`, `net wait`, `quit`, etc.).
+  - `CIV3R_PHONE=WxH[,left,top,right,bottom]` selects the phone layout in
+    deterministic offscreen tests. `touch` uses display points in these runs.
+    See [Phone controls](testing.md#phone-controls).
   - `CIV3R_CONTROL=<socket>`, `CIV3R_CONTROL_LOG=<file>`: interactive socket
     control via `tools/tests/tool.sh control` and replay recording (of MCP
     sessions too).

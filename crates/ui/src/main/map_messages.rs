@@ -262,6 +262,11 @@ impl ConsoleMessage {
 		cx.with_surface(surface, |calls, s| {
 			s.fill_rect(BufferOwner::es(calls), Some(&rect), fill);
 		});
+		// Phone map messages follow the same timers in display points.
+		// The cleared rectangle still removes the previous animation.
+		if cx.ui.phone.is_some() {
+			return;
+		}
 		let palette: Vec<u16> = cx.gs.scenario.explosion_palette.clone().unwrap_or_default();
 		cx.with_surfaces(surface, screen, |calls, s, pattern| {
 			s.fill_shadow_over_underlay(

@@ -405,6 +405,11 @@ impl WonderWindow {
 			}
 		}
 		let city = at.expect("the fill draws a row only for a city it found");
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			let slot = (count - 2 * cx.ui.windows.part::<WonderWindow>(id).top) as usize;
+			phone.reports.wonders[slot] =
+				(player_id, cx.gs.cities[city].id, building_it, color as u16);
+		}
 		let small = font_get(cx, 0xc, 0);
 		if City::has_improvement(cx.gs, city, building, true) {
 			let owner = label(cx, id, WonderLabel::OwnerLabel);

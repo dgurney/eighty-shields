@@ -79,7 +79,8 @@ to either command. This requires CMake and, on Linux, [SDL's build dependencies]
 ### iOS and iPadOS
 
 On a Mac with Xcode, CMake, and Rust installed via rustup, add the target
-for your device or simulator, then follow the [iPad instructions](#ipad).
+for your device or simulator, then follow the
+[iPhone and iPad instructions](#iphone-and-ipad).
 
 ```sh
 rustup target add aarch64-apple-ios       # device
@@ -161,26 +162,50 @@ Saves, settings, and screenshots go in a separate data folder.
 | Linux | `tools/install-linux.sh` | `~/.local/bin/eighty-shields` and a desktop entry | `~/.local/share/EightyShields` |
 | macOS | `tools/bundle-macos.sh` | `target/release-lto/EightyShields.app` | `~/Library/Application Support/EightyShields` |
 | macOS [scenario editor](tools/scenario-editor/README.md#macos-app) | `tools/bundle-editor-macos.sh` | `target/scenario-editor/release/Scenario Editor.app` | `~/Library/Application Support/eighty-shields` |
-| [iPad](#ipad) | `./deploy-ios.sh` | App on the connected device | The app's Documents folder in Files |
+| [iPhone and iPad](#iphone-and-ipad) | `./deploy-ios.sh` | App on the connected device | The app's Documents folder in Files |
 | [Browser](#web-browser) | `tools/bundle-web.py` | `target/web/` | IndexedDB for the site |
 
 Linux, macOS, and web use `CIV3_DIR` if set, otherwise `game_gog/`. On Linux,
 `tools/install-linux.sh --uninstall` keeps your saves.
 
-### iPad
+<a id="ipad"></a>
+
+### iPhone and iPad
 
 You'll need the [iOS build tools](#ios-and-ipados), `jq` (`brew install jq`
 if needed), and the game files in `game_gog/`. Device builds use your
 Apple Development identity and provisioning profile.
 
-To install and launch in one step, use `./run.sh --ios` on a connected iPad
-or `./run.sh --ios-sim` in the simulator.
+To install and launch in one step, use `./run.sh --ios` on a connected
+device or `./run.sh --ios-sim` in the simulator. Both run in landscape.
 
-Tap to click, hold to right-click, drag with two fingers to pan, and pinch
-to zoom. Hold `Cmd` and press one of the 12 keys starting at `1` on the
-number row for `F1` through `F12`.
+**On iPhone**, choose **Touch controls** on the title screen for an
+illustrated guide. On smaller screens the button says **Controls**.
+During play, tap **?** on the map. In multiplayer, tap the date, then **?**.
 
-The app also targets iPhone, but the interface is impractical on a phone screen.
+- Drag to pan the map. Pinch or spread two fingers to zoom. Hold a tile to
+  inspect it. Hold the minimap to hide or restore city names.
+- Tap a unit to select it. Tap its name to center the map on it, or tap
+  its portrait to choose from the stack. **Orders** lists every available
+  action, including those that don't fit on the map.
+- To move, tap **Go to**, tap a destination, and check the route. Tap
+  **Confirm order** or the circle to move, another tile to change the
+  destination, or **X** to cancel.
+- Tap a city name to open the city. Tap **Work tiles** or spread two
+  fingers to enlarge its working area. Tap the faces to assign specialists.
+  Tap the project to change production or add to the queue. Tap food,
+  commerce, or culture for the city's figures.
+- Hold a project, building, citizen, or unit in a list to read about it
+  in the Civilopedia. Tap a resource or an output figure for its entry.
+  Close the book to return to the same place.
+- Tap a text field for the keyboard. Tap or drag in the text to move the
+  cursor. Use **äé** for accented letters and **123** for numbers.
+- Tap the date for reports and **End Turn**. Use **Aa** for the Civilopedia
+  and the speech bubble for your advisors.
+
+**On iPad**, tap to click, hold to right-click, drag with two fingers to pan,
+and pinch to zoom. With a keyboard, hold `Cmd` and press one of the 12 keys
+starting at `1` on the number row for `F1` through `F12`.
 
 ## Settings
 

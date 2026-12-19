@@ -104,6 +104,9 @@ fn draw_texts(cx: &mut UiCx<'_>, id: WindowId, title: &mut UiRect) {
 	set_temp(cx, labels::REPLAY_DATE);
 	cx.es.temp_str.append(STR_SPACE.get());
 	ReplayScreen::say_date(cx, id);
+	if let Some(p) = &mut cx.ui.phone {
+		p.end.date = crate::labels::text(cx.es.temp_str.view());
+	}
 	draw_temp(cx, id, 0x192, 0x70);
 	set_font(cx, id, 0xe);
 	set_temp(cx, labels::REPLAY_HISTOGRAPH_BY);
@@ -205,6 +208,15 @@ fn draw_progress(cx: &mut UiCx<'_>, id: WindowId, rest: &mut UiRect) {
 	GraphicWindow::fill_area(cx, id, rest, PROGRESS_LEFT);
 }
 
+// A phone tap can interrupt a string of location markers. Finish
+// listing the turn's events before acting on the requested seek.
+fn interrupt_markers(cx: &UiCx<'_>, id: WindowId) -> bool {
+	cx.ui
+		.phone
+		.as_ref()
+		.is_some_and(|p| p.end.replay_request.is_some() || screen(cx, id).closing != 0)
+}
+
 impl ReplayScreen {
 	/// Its drawing (slot 0x58): its texts, its buttons (play's on while it
 	/// plays), its histograph and progress, and its map view. The title's
@@ -276,7 +288,9 @@ impl ReplayScreen {
 		if screen(cx, id).popup_open == 0 {
 			return;
 		}
-		if civ3_core::timer::milliseconds().wrapping_sub(screen(cx, id).popup_at) <= POPUP_MS {
+		if !interrupt_markers(cx, id)
+			&& civ3_core::timer::milliseconds().wrapping_sub(screen(cx, id).popup_at) <= POPUP_MS
+		{
 			return;
 		}
 		tooltip_hide(cx);
@@ -368,7 +382,8 @@ impl ReplayScreen {
 		} else if kind != ReplaySystem::TERRITORY && kind != ReplaySystem::SCENARIO_CITY {
 			ReplayScreen::decipher_string(cx, id, entry, turn, remove);
 			let locate = screen(cx, id).locate.id;
-			if cx.ui.windows.part::<ListBoxBase>(locate).selected != 0 {
+			if cx.ui.windows.part::<ListBoxBase>(locate).selected != 0 && !interrupt_markers(cx, id)
+			{
 				// The REPLAY_WIN popup over a side of the screen, a line from
 				// it to the entry's tile on the view, for a second.
 				let popup = screen(cx, id).popup_form.expect("the replay's popup form");
@@ -403,13 +418,16 @@ impl ReplayScreen {
 				let x = px + dx;
 				let y = py + dy;
 				let (end_x, end_y) = (x + 0x127, y + 0x8f);
-				if x > 0xaf {
-					cx.es.opengl_renderer.draw_line(0x2df, 0x50, end_x, end_y);
-					left += 0x299;
-				} else {
-					cx.es.opengl_renderer.draw_line(0x50, 0x50, end_x, end_y);
-					left += 10;
+				if let Some(p) = &mut cx.ui.phone {
+					p.end.location = (x, y);
 				}
+				// The phone marks the location directly on the map. The
+				// original leader line would end outside the cropped map.
+				if cx.ui.phone.is_none() {
+					let origin = if x > 0xaf { 0x2df } else { 0x50 };
+					cx.es.opengl_renderer.draw_line(origin, 0x50, end_x, end_y);
+				}
+				left += if x > 0xaf { 0x299 } else { 10 };
 				BasePopup::set_position(cx, popup, left, top + 0x1e);
 				BasePopup::exec(cx, popup, 0, None);
 				let s = screen_mut(cx, id);

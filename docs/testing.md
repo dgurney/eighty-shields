@@ -81,7 +81,8 @@ install (`CIV3_DIR`) and the built game (`CIV3_GAME`):
   stamps and, on Unix, their inputs key against `inputs-tree.sh`'s.
 - `civ3-game-runs` runs the built `EightyShields`: headless startup and CLI
   validation (`launch::*`), closing the window (`window_close::*`), dynamic
-  resize equivalence (`window_resize::*`), the Remaster Settings popup
+  resize equivalence (`window_resize::*`), phone controls (`phone::*`),
+  the Remaster Settings popup
   (`remaster_settings::*`), a new game's starting rates (`start_rates::*`),
   and a game played through the MCP server (`mcp::*`). The game runs on its
   virtual clock, so a scripted run, even of several turns, takes well under a
@@ -107,6 +108,42 @@ when `CIV3_DIR` is unset, and `civ3-game-runs` also skips without
 
 The [scenario editor checks](../tools/scenario-editor/verification.md) run
 in a separate Cargo workspace and include tests against installed scenarios.
+
+### Phone controls
+
+Run `civ3-game-runs` with the filter `phone` to play through the interface
+in a separate process. The cases use real saves, touch contacts, and an
+isolated overlay. They check the budget with different safe areas, a
+specialist's output, and a production queue before and after reading the
+Civilopedia. They also found, name, save, and reload a city, move a worker,
+and choose research. Movement tests compare a map corner before and after
+travel and zoom, redirect a stack after picking impassable terrain, land
+an infantry unit, and board a transport with an explorer. Double taps must
+open a menu without choosing an order and still let the player queue two
+copies of the same unit.
+
+To capture a phone title screen with a local release build, run this from
+the repository root. The temporary directory holds the capture and settings.
+
+```sh
+trial=$(mktemp -d)
+(
+  cd "$trial" || exit 1
+  export SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_DETERMINISTIC=1
+  export CIV3R_PHONE=874x402,62,0,62,20
+  CIV3_DIR="$OLDPWD/game_gog" CIV3R_OVERLAY="$PWD" CIV3R_SETTINGS="$PWD/test.ini" \
+    CIV3R_HEADLESS=0 CIV3R_SCRIPT="wait idle;pshot title.png 2622 1206;quit" \
+    "$OLDPWD/target/release/EightyShields"
+)
+```
+
+`CIV3R_PHONE` takes landscape width and height in points, optionally followed
+by left, top, right, and bottom insets. It requires a safe area of at least
+480×280 points. It only overrides the layout in deterministic runs with an
+invisible video driver. Use `touch down 1 201 249` and `touch up 1 201 249`
+for a tap in points. A `click` still addresses the game framebuffer.
+`shot` captures the composition at two pixels per point. With presentation
+enabled, `pshot phone.png 2622 1206` captures the scaled output.
 
 ### Rule tests
 

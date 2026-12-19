@@ -1,0 +1,1845 @@
+//! The map is live, including battles and the route preview. Read the
+//! original HUD's open command slots, art and labels, never a second set
+//! of rules for what the selected unit may do.
+pub(super) mod guide;
+
+use civ3_engine::regions::WindowId;
+use civ3_game::biq::unit_type::UnitPrototype;
+use civ3_game::map::Civ3World;
+use civ3_game::state::scenario;
+use civ3_game::unit::Unit;
+use civ3_window::{
+	Rect,
+	phone::{self, View},
+};
+
+use crate::controls::BaseButton;
+use crate::engine::form::{GraphicWindow, Window};
+use crate::engine::window::event_sink::{can_pan_map, map_pan, map_zoom};
+use crate::labels::text;
+use crate::main_screen::{CommandButton, Console, GameInterface};
+use crate::map::map_renderer::{tile_height, tile_width};
+use crate::state::{InterfaceState, UiCx};
+use crate::windows::Part;
+
+use super::paint::{Align, Art, GOLD, INK, IVORY, Paint, Picture, UMBER, WHITE};
+use super::pieces::{centered, inset};
+use super::{Action, Layout, Panel, Phone};
+
+const MENU: Art = Art(
+	"Art/interface/menuButtons.pcx",
+	"Art/interface/menuButtonsAlpha.pcx",
+);
+pub(super) const ORDER: Art = Art(
+	"Conquests/Art/interface/NormButtons.PCX",
+	"Conquests/Art/interface/ButtonAlpha.pcx",
+);
+const PUSHED: Art = Art(
+	"Conquests/Art/interface/highlightedbuttons.PCX",
+	"Conquests/Art/interface/ButtonAlpha.pcx",
+);
+const SHELL: Art = Art(
+	"Art/interface/nextturn states color.pcx",
+	"Art/interface/nextturn states alpha.pcx",
+);
+
+#[derive(Default)]
+pub(crate) struct Status {
+	pub unit: Vec<String>,
+	pub empire: Vec<String>,
+	pub turns_left: String,
+}
+
+impl Status {
+	pub fn clear(&mut self) {
+		self.unit.clear();
+		self.empire.clear();
+		self.turns_left.clear();
+	}
+}
+
+#[derive(Default)]
+pub(super) struct Map {
+	zoom: i32,
+	offset: (i32, i32),
+	edges: Rect,
+	unit: Option<(i32, i32, i32)>,
+	following: bool,
+	target: Option<(i32, i32)>,
+	route: Route,
+	order: String,
+	hide_labels: bool,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Route {
+	#[default]
+	Direct,
+	Checking,
+	Blocked,
+	Path(i32),
+}
+
+impl Route {
+	fn can_commit(self) -> bool {
+		matches!(self, Self::Direct | Self::Path(_))
+	}
+}
+
+const GROUPS: [&str; 2] = ["Move stack", "Move like units"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Command {
+	Button(i32),
+	Order(i32, u32),
+	Select(i32, i32, bool),
+	Icon(i32, bool),
+	Activate(civ3_game::unit::UnitRef),
+	Labels,
+	Center,
+	FindTarget,
+	Locate(i32, i32),
+	EndTurn,
+	Cancel,
+	Commit,
+	Pan(i32, i32),
+	Zoom(i32, i32, i32),
+}
+
+struct Order {
+	slot: i32,
+	icon: i32,
+	command: u32,
+	name: String,
+}
+
+fn orders(ui: &InterfaceState, g: &GameInterface) -> Vec<Order> {
+	let mut orders = Vec::new();
+	for (i, b) in g.command_buttons.iter().enumerate() {
+		let Some(o) = ui.windows.get(b.id) else {
+			continue;
+		};
+		if o.window.style & Window::OPEN_STYLE == 0 {
+			continue;
+		}
+		let Some(cb) = CommandButton::of(&o.class) else {
+			continue;
+		};
+		let tip = BaseButton::of(&o.class)
+			.and_then(|b| b.tooltip.as_deref())
+			.unwrap_or_else(|| g.command_text(cb.text).view());
+		orders.push(Order {
+			slot: i as i32,
+			icon: cb.text - 6,
+			command: cb.command,
+			name: if cb.command == UnitPrototype::TELEPORT_ACTION
+				&& tip.eq_ignore_ascii_case(b"unused control")
+			{
+				"Teleport".to_owned()
+			} else {
+				caption(&text(tip))
+			},
+		});
+	}
+	orders.sort_by_key(|o| match o.icon {
+		21 => 0,
+		4 => 1,
+		22 => 2,
+		23 => 3,
+		25 => 4,
+		26 => 5,
+		11 | 37 => 6,
+		38 => 7,
+		39 => 8,
+		40 => 9,
+		7 | 8 => 10,
+		12..=16 | 19 => 11,
+		2 => 12,
+		1 => 13,
+		0 => 14,
+		3 => 100,
+		_ => 15 + o.icon,
+	});
+	orders
+}
+
+// Parentheses mark key bindings but also enclose job times and conditions.
+fn caption(label: &str) -> String {
+	let mut label = label.replace('^', " ");
+	for unit in ["turns", "turn"] {
+		if let Some(i) = label.find(unit)
+			&& label[..i].ends_with(|c: char| c.is_ascii_digit())
+		{
+			label.insert(i, ' ');
+		}
+	}
+	let mut start = 0;
+	while let Some(at) = label[start..].find('(') {
+		let i = start + at;
+		let Some(len) = label[i..].find(')') else {
+			break;
+		};
+		let end = i + len + 1;
+		let key = &label[i + 1..end - 1];
+		if key.len() == 1
+			&& (i == 0
+				|| !label[..i].ends_with(' ')
+				|| label[end..].starts_with(char::is_alphabetic))
+		{
+			let key = if label[..i].ends_with(char::is_alphabetic) {
+				key.to_ascii_lowercase()
+			} else {
+				key.to_owned()
+			};
+			label.replace_range(i..end, &key);
+		} else if key.contains("Shift-")
+			|| key.contains("Ctrl-")
+			|| key == "Spacebar"
+			|| key.len() == 1
+		{
+			label.replace_range(i..end, "");
+		} else {
+			start = end;
+		}
+	}
+	label
+		.split_whitespace()
+		.collect::<Vec<_>>()
+		.join(" ")
+		.replace(" :", ":")
+}
+
+impl Order {
+	fn short(&self) -> &str {
+		match self.icon {
+			0 => "Skip",
+			10 => "Pillage",
+			13 => "Army",
+			14 => "Hurry",
+			15 => "Upgrade",
+			16 => "Rescue",
+			19 => "Science",
+			21 => "Settle",
+			22 => "Road",
+			23 => "Rail",
+			24 => "Fort",
+			25 => "Mine",
+			27 | 28 => "Clear",
+			29 => "Plant",
+			30 => "Clean",
+			31 => "Auto",
+			32 => "Join",
+			34 => "Radar",
+			36 => "Barrier",
+			37 => "Bomb",
+			38 => "Recon",
+			39 => "Patrol",
+			40 => "Rebase",
+			41 => "Strike",
+			42 => "Sentry",
+			57 => "To city",
+			58 => "Rename",
+			_ => {
+				let name = self.name.split([':', '(']).next().unwrap().trim();
+				name.strip_prefix("Build ").unwrap_or(name)
+			}
+		}
+	}
+
+	fn draw(&self, page: &mut Layout, area: Rect, full: bool) {
+		let pressed = page.hit(area, Action::Map(Command::Order(self.slot, self.command)));
+		let art = if pressed { PUSHED } else { ORDER };
+		let (x, y) = (self.icon % 8 * 32, self.icon / 8 * 32);
+		if full {
+			if pressed {
+				page.fill(area, 0x88daa34a);
+			}
+			page.image(
+				centered(Rect::sized(area.left, area.top, 48, area.height()), 40, 40),
+				art,
+				x,
+				y,
+				32,
+				32,
+			);
+			let label = Rect::sized(area.left + 51, area.top, area.width() - 56, area.height());
+			let title = self.name.strip_prefix("Hold: ").unwrap_or(&self.name);
+			if let Some((first, second)) = title.split_once(": ").or_else(|| title.split_once(" ("))
+			{
+				let first = if label.width() < 159 {
+					first.strip_suffix(" Mission").unwrap_or(first)
+				} else {
+					first
+				};
+				let second = if label.width() < 170 && second == "No Altering/This City Only" {
+					"No altering, this city"
+				} else {
+					second
+				};
+				page.label(
+					Rect::sized(label.left, label.top + 2, label.width(), label.height() / 2),
+					first,
+					15,
+					true,
+					INK,
+					Align::Left,
+				);
+				page.label(
+					Rect::sized(
+						label.left,
+						label.top + label.height() / 2,
+						label.width(),
+						label.height() / 2 - 2,
+					),
+					second.trim_end_matches(')'),
+					14,
+					false,
+					UMBER,
+					Align::Left,
+				);
+			} else {
+				page.label(label, title, 15, true, INK, Align::Left);
+			}
+		} else {
+			let side = (area.width() - 7).clamp(36, 45);
+			page.image(
+				Rect::sized(
+					(area.left + area.right - side) / 2,
+					area.bottom - side - 18,
+					side,
+					side,
+				),
+				art,
+				x,
+				y,
+				32,
+				32,
+			);
+			page.shadow(
+				Rect::sized(area.left - 2, area.bottom - 19, area.width() + 4, 19),
+				self.short(),
+				14,
+				if pressed { GOLD } else { WHITE },
+				Align::Center,
+			);
+		}
+	}
+}
+
+fn console<'a>(cx: &'a UiCx<'_>) -> &'a Console {
+	cx.ui.windows.part(cx.ui.console.id)
+}
+
+fn hud<'a>(cx: &'a UiCx<'_>) -> &'a GameInterface {
+	cx.ui.windows.part(cx.ui.game_interface())
+}
+
+fn active_unit(cx: &UiCx<'_>) -> Option<(i32, i32, i32)> {
+	let unit = cx
+		.gs
+		.units
+		.get(console(cx).current_unit_holder.current_unit?)?;
+	Some((unit.id, unit.x, unit.y))
+}
+
+pub(super) fn project(cx: &UiCx<'_>, x: i32, y: i32) -> (i32, i32) {
+	let c = console(cx);
+	let m = &cx.gs.scenario.map;
+	let project = |tile: i32, half: i32, scroll: i32, limit: i32, wrap: bool, size: i32| {
+		let p = (tile + 1) * half - scroll;
+		if wrap {
+			let range = limit * half;
+			(p - size / 2 + range / 2).rem_euclid(range) + size / 2 - range / 2
+		} else if p == size && tile == limit - 1 {
+			// A centre exactly on the bottom or right boundary still
+			// belongs to this tile one pixel inside the framebuffer.
+			size - 1
+		} else {
+			p
+		}
+	};
+	(
+		project(
+			x,
+			tile_width(cx.gs) / 2,
+			c.scroll_x,
+			m.width,
+			m.wrap_flags & Civ3World::WRAPS_X != 0,
+			phone::GAME.width as i32,
+		),
+		project(
+			y,
+			tile_height(cx.gs) / 2,
+			c.scroll_y,
+			m.height,
+			m.wrap_flags & Civ3World::WRAPS_Y != 0,
+			phone::GAME.height as i32,
+		),
+	)
+}
+
+// An explicit map destination (for instance locating an army in F3)
+// takes precedence over following the unit that still has the move.
+pub(crate) fn centered_on(cx: &mut UiCx<'_>, x: i32, y: i32) {
+	if cx.ui.phone.is_none() || cx.gs.no_game_running != 0 {
+		return;
+	}
+	let unit = active_unit(cx);
+	let (sx, sy) = project(cx, x, y);
+	let state = &mut cx.ui.phone.as_mut().unwrap().map;
+	state.unit = unit;
+	state.following = unit.is_some_and(|(_, a, b)| a == x && b == y);
+	state.offset = (
+		sx - phone::GAME.width as i32 / 2,
+		sy - phone::GAME.height as i32 / 2,
+	);
+}
+
+impl Map {
+	// Three intermediate levels per doubling. Above the overview
+	// use the game's full-size tiles, below it use its half-size art.
+	fn scale(zoom: i32) -> f32 {
+		1.1 * (zoom as f32 / 3.).exp2()
+	}
+
+	fn coarse(&self) -> bool {
+		self.zoom < -1
+	}
+
+	// At a non-wrapping edge the native camera stops with half of
+	// the last tile visible. Let the player pull it out from under
+	// the controls without scrolling the renderer off its map.
+	fn margins(&mut self, cx: &UiCx<'_>, device: phone::Device) {
+		let map = &cx.gs.scenario.map;
+		let screen = console(cx);
+		let safe = device.safe;
+		let hw = tile_width(cx.gs) / 2;
+		let hh = tile_height(cx.gs) / 2;
+		let bounds = phone::GAME.rect();
+		let mut r = device.bounds();
+		if map.wrap_flags & Civ3World::WRAPS_X == 0 {
+			if screen.scroll_x <= hw {
+				r.left = safe.left + 28;
+			}
+			if screen.scroll_x + bounds.width() >= hw * map.width {
+				r.right = safe.right - 28;
+			}
+		}
+		if map.wrap_flags & Civ3World::WRAPS_Y == 0 {
+			if screen.scroll_y <= hh {
+				r.top = safe.top + 86;
+			}
+			if screen.scroll_y + bounds.height() >= hh * map.height {
+				r.bottom = safe.bottom - 104;
+			}
+		}
+		self.edges = r;
+	}
+
+	fn frame(&self, area: Rect) -> Rect {
+		let scale = Self::scale(self.zoom) * if self.coarse() { 2. } else { 1. };
+		let scale = scale
+			.max(area.width() as f32 / phone::GAME.width as f32)
+			.max(area.height() as f32 / phone::GAME.height as f32);
+		let w = (area.width() as f32 / scale).round() as i32;
+		let h = (area.height() as f32 / scale).round() as i32;
+		let bounds = phone::GAME.rect();
+		let left = (bounds.width() - w) / 2;
+		let top = (bounds.height() - h) / 2;
+		let edges = self.edges.intersect(area);
+		let r = if edges.empty() { area } else { edges };
+		let x = (left + self.offset.0).clamp(
+			-r.left * w / area.width(),
+			bounds.width() - r.right * w / area.width(),
+		);
+		let y = (top + self.offset.1).clamp(
+			-r.top * h / area.height(),
+			bounds.height() - r.bottom * h / area.height(),
+		);
+		Rect::sized(x, y, w, h)
+	}
+
+	pub(super) fn view(&self, area: Rect) -> View {
+		let frame = self.frame(area);
+		let source = frame.intersect(phone::GAME.rect());
+		let x = |p: i32| {
+			area.left + ((p - frame.left) * area.width() + frame.width() / 2) / frame.width()
+		};
+		let y = |p: i32| {
+			area.top + ((p - frame.top) * area.height() + frame.height() / 2) / frame.height()
+		};
+		let target = Rect {
+			left: x(source.left),
+			top: y(source.top),
+			right: x(source.right),
+			bottom: y(source.bottom),
+		};
+		View { source, target }
+	}
+
+	fn follow(&mut self, cx: &UiCx<'_>, area: Rect) {
+		let unit = active_unit(cx);
+		if self.coarse() != (cx.gs.scenario.map_zoomed != 0) {
+			self.zoom = if self.coarse() { 0 } else { -3 };
+		}
+		if self.unit != unit {
+			self.unit = unit;
+			self.target = None;
+			self.following = true;
+		}
+		if !self.following {
+			return;
+		}
+		self.offset = (0, 0);
+		if let Some((_, x, y)) = unit {
+			let (sx, sy) = project(cx, x, y);
+			let r = self.view(area).source;
+			if !super::contains(inset(r, r.width() / 5, r.height() / 4), sx, sy) {
+				let bounds = phone::GAME.rect();
+				self.offset = (sx - bounds.width() / 2, sy - bounds.height() / 2);
+			}
+		}
+	}
+}
+
+fn snapshot(cx: &UiCx<'_>, page: &mut Layout, source: Rect, area: Rect) {
+	let window = cx.ui.windows.part::<GraphicWindow>(cx.ui.game_interface());
+	if let Some(buffer) = window
+		.surface
+		.jgl_buffer
+		.and_then(|b| cx.es.jgl_state.surfaces.get(b))
+		&& let Some(pic) = Picture::capture(buffer, source)
+	{
+		page.paint(area, Paint::Snapshot(pic.into()));
+	}
+}
+
+// Project the live camera onto the navigator after scaling its art.
+// Drawing the neighbouring copies also handles a box crossing either seam.
+fn sight(cx: &UiCx<'_>, page: &mut Layout, source: Rect, target: Rect) {
+	let nav = &hud(cx).navigator;
+	let screen = console(cx);
+	let map = &cx.gs.scenario.map;
+	let world = (
+		map.width * tile_width(cx.gs) / 2,
+		map.height * tile_height(cx.gs) / 2,
+	);
+	if nav.width <= 0 || nav.height <= 0 || world.0 <= 0 || world.1 <= 0 {
+		return;
+	}
+	let map_rect = Rect::sized(
+		target.left + (nav.place[0] - source.left) * target.width() / source.width(),
+		target.top + (nav.place[1] - source.top) * target.height() / source.height(),
+		nav.width * target.width() / source.width(),
+		nav.height * target.height() / source.height(),
+	);
+	let visible = page.views[0].source;
+	let r = Rect::sized(
+		map_rect.left
+			+ (screen.scroll_x + visible.left - tile_width(cx.gs) / 2) * map_rect.width() / world.0,
+		map_rect.top
+			+ (screen.scroll_y + visible.top - tile_height(cx.gs) / 2) * map_rect.height()
+				/ world.1,
+		(visible.width() * map_rect.width() / world.0).max(3),
+		(visible.height() * map_rect.height() / world.1).max(3),
+	);
+	let clip = page.clip;
+	page.clip = clip.intersect(map_rect).intersect(target);
+	let copies = |flag| {
+		if map.wrap_flags & flag != 0 {
+			-1..=1
+		} else {
+			0..=0
+		}
+	};
+	for i in copies(Civ3World::WRAPS_X) {
+		for j in copies(Civ3World::WRAPS_Y) {
+			let box_ = Rect::sized(
+				r.left + i * map_rect.width(),
+				r.top + j * map_rect.height(),
+				r.width(),
+				r.height(),
+			);
+			if box_.intersect(page.clip).empty() {
+				continue;
+			}
+			page.bevel(inset(box_, -1, -1), 0x8c000000, 0x8c000000);
+			page.bevel(box_, WHITE, WHITE);
+		}
+	}
+	page.clip = clip;
+}
+
+fn minimap(cx: &UiCx<'_>, page: &mut Layout, area: Rect, large: bool) {
+	let r = hud(cx).navigator_rect;
+	let source = Rect::sized(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+	if !source.empty() {
+		let target = inset(area, if large { 17 } else { 12 }, 7);
+		let art = Art(
+			"Art/interface/box left color.pcx",
+			"Art/interface/box left alpha.pcx",
+		);
+		page.image(area, art, 0, 0, 280, 130);
+		snapshot(cx, page, source, target);
+		sight(cx, page, source, target);
+		page.hit(
+			if large { target } else { area },
+			if large {
+				Action::Navigator(View { source, target })
+			} else {
+				Action::Panel(Panel::World)
+			},
+		);
+	}
+}
+
+pub(super) fn empire_width(cx: &UiCx<'_>, safe: Rect) -> i32 {
+	let mp = civ3_game::net::multiplayer::is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0;
+	let warming = if (1..=3).contains(&cx.gs.game.warming_level) {
+		34
+	} else {
+		0
+	};
+	((safe.width() * 39 / 100).clamp(258, 286) + warming)
+		.min(safe.width() - if mp { 264 } else { 196 })
+}
+
+fn empire(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
+	let safe = page.device.safe;
+	let g = hud(cx);
+	let width = empire_width(cx, safe);
+	let box_ = Rect::sized(safe.right - width, safe.top + 1, width, 55);
+	page.scroll(box_);
+	if page.hit(box_, Action::Panel(Panel::Empire)) {
+		page.fill(inset(box_, 17, 9), 0x66cc9033);
+	}
+	let mut box_ = box_;
+	let warming = cx.gs.game.warming_level;
+	if (1..=3).contains(&warming) {
+		let sun = g.image(GameInterface::GLOBAL_WARMING_IMAGES + warming as u32 - 1);
+		page.sprite(cx, Rect::sized(box_.left + 17, box_.top + 10, 34, 34), sun);
+		box_.left += 34;
+	}
+	let width = box_.width();
+	let lines = &phone.status.empire;
+	let (amount, tech) = (lines.get(1).or_else(|| lines.first()), lines.get(2));
+	if let Some(amount) = amount {
+		let mut line = amount.replace(" per turn", "");
+		if width < 248 {
+			line = line.replace(" Gold", "g").replace("   ", " ");
+		}
+		page.center(
+			Rect::sized(box_.left + 19, box_.top + 9, width - 38, 19),
+			line,
+			15,
+			INK,
+		);
+	}
+	if let Some(tech) = tech {
+		let full = if tech.is_empty() { &lines[0] } else { tech };
+		let shown = full
+			.replace(" turns)", "t)")
+			.replace(" turn)", "t)")
+			.replace(" -- ", " · ");
+		page.label(
+			Rect::sized(box_.left + 19, box_.top + 27, width - 38, 18),
+			shown,
+			14,
+			false,
+			UMBER,
+			Align::Center,
+		);
+	}
+	for (i, id) in [
+		g.menu_button.id,
+		g.civilopedia_button.id,
+		g.advisors_button.id,
+	]
+	.into_iter()
+	.enumerate()
+	{
+		if cx.ui.windows.window(id).style & Window::OPEN_STYLE == 0 {
+			continue;
+		}
+		let r = Rect::sized(safe.left + i as i32 * 48, safe.top + 3, 48, 48);
+		let pressed = page.hit(r, Action::Map(Command::Button(7 + i as i32)));
+		page.image(
+			centered(r, 43, 41),
+			MENU,
+			i as i32 * 37,
+			if pressed { 120 } else { 0 },
+			33,
+			31,
+		);
+	}
+}
+
+// The animator owns the messages and their lifetimes. Anchor them
+// over the same tiles, clamped to the smaller portion actually shown.
+fn notices(
+	cx: &UiCx<'_>,
+	page: &mut Layout,
+	assets: &mut super::paint::Assets,
+	view: View,
+	strip: Option<(Rect, String)>,
+) {
+	let screen = console(cx);
+	let render = &screen.render;
+	let safe = page.device.safe;
+	let s = view.source;
+	let d = view.target;
+	if render.message_count == 0 {
+		return;
+	}
+	let point = |(x, y): (i32, i32)| {
+		(
+			d.left + (x - s.left) * d.width() / s.width(),
+			d.top + (y - s.top) * d.height() / s.height(),
+		)
+	};
+	let mut occupied = Vec::new();
+	let mut labels = Vec::new();
+	let mut towns = Vec::new();
+	let tile = tile_height(cx.gs) * d.height() / s.height();
+	for &(r, action) in &page.hits {
+		if let Action::Banner(x, y, _) = action {
+			labels.push(r);
+			let (x, y) = point((x, y));
+			towns.push(Rect::sized(x - tile, y - tile * 3 / 4, tile * 2, tile));
+		}
+	}
+	if let Some((area, _)) = &strip {
+		occupied.push(*area);
+	}
+	for k in render.messages[..render.message_count as usize]
+		.iter()
+		.rev()
+		.flatten()
+	{
+		let m = &screen.console_messages[k.0 as usize];
+		if m.shown == 0 || m.on_screen == 0 || m.text.is_empty() {
+			continue;
+		}
+		let (x, y) = point(project(cx, m.x, m.y));
+		let message = text(m.text.view());
+		// In multiplayer the same event can appear both in the
+		// message list and above its tile. Keep the tappable copy.
+		if strip.as_ref().is_some_and(|(_, shown)| *shown == message) {
+			continue;
+		}
+		let width = (assets.measure(&message, 15, true) + 24).min(safe.width());
+		let lines = assets.wrap(&message, width - 22, 15, true);
+		let height = lines.len() as i32 * 18 + 10;
+		let left = (x - width / 2).clamp(safe.left, safe.right - width);
+		let low = safe.top + 56;
+		let high = safe.bottom - 77 - height;
+		let above = y - height - 50;
+		let below = y + 22;
+		let preferred = if y >= low + height + 23 { above } else { below };
+		// Try both sides of the event and the gaps between notices
+		// and city names. Never discard an event just to avoid a label.
+		let gaps = occupied
+			.iter()
+			.chain(&labels)
+			.chain(&towns)
+			.flat_map(|r| [r.top - 3 - height, r.bottom + 3]);
+		let Some(rect) = [preferred, below, above, low, high]
+			.into_iter()
+			.chain(gaps)
+			.filter(|&y| y >= low && y <= high)
+			.map(|y| Rect::sized(left, y, width, height))
+			.filter(|r| occupied.iter().all(|other| r.intersect(*other).empty()))
+			.min_by_key(|r| {
+				let overlap: i32 = labels
+					.iter()
+					.map(|label| {
+						let shared = r.intersect(*label);
+						shared.width() * shared.height()
+					})
+					.sum();
+				(
+					overlap,
+					r.bottom > y - 40 && r.top < y + 16,
+					towns.iter().any(|city| !r.intersect(*city).empty()),
+					r.top.abs_diff(preferred),
+				)
+			})
+		else {
+			continue;
+		};
+		let top = rect.top;
+		occupied.push(rect);
+		page.fill(rect, 0xc41c170f);
+		page.bevel(rect, 0xc4e6d494, 0xcf100900);
+		for (i, line) in lines.iter().enumerate() {
+			page.shadow(
+				Rect::sized(left + 9, top + 5 + i as i32 * 18, width - 18, 18),
+				line,
+				15,
+				0xff000000 | civ3_render2d::rgb555_to_rgb(m.color as u16),
+				Align::Center,
+			);
+		}
+	}
+}
+
+fn unit(
+	cx: &UiCx<'_>,
+	phone: &mut Phone,
+	page: &mut Layout,
+	mut area: Rect,
+	max_width: i32,
+) -> i32 {
+	let g = hud(cx);
+	if active_unit(cx).is_none() {
+		page.scroll(area);
+		let waiting = super::players::can_end(cx, console(cx).turn_waiting != 0);
+		let pressed = waiting && page.hit(area, Action::Map(Command::EndTurn));
+		let state = if pressed {
+			2
+		} else if waiting {
+			1
+		} else {
+			0
+		};
+		page.image(
+			Rect::sized(area.left + 12, area.top + 20, 50, 31),
+			SHELL,
+			47 * state,
+			0,
+			46,
+			28,
+		);
+		page.center(
+			Rect::sized(
+				area.left + 64,
+				area.top + 7,
+				area.width() - 82,
+				area.height() - 14,
+			),
+			if waiting { "End Turn" } else { "Please wait" },
+			17,
+			INK,
+		);
+		return area.width();
+	}
+	let lines = &phone.status.unit;
+	let (name, rank) = match lines.as_slice() {
+		[name, rank, _, _] => (name.as_str(), Some(rank.as_str())),
+		[name, ..] if let Some((kind, origin)) = name.rsplit_once(" (") => {
+			(kind, Some(origin.trim_end_matches(')')))
+		}
+		[name, ..] => (name.as_str(), None),
+		_ => return area.width(),
+	};
+	let [.., strength, terrain] = lines.as_slice() else {
+		return area.width();
+	};
+	let labels = [
+		(name, if rank.is_none() { 16 } else { 15 }, true, INK),
+		(rank.unwrap_or(""), 13, false, UMBER),
+		(strength.as_str(), 14, true, UMBER),
+		(terrain.as_str(), 14, false, INK),
+	];
+	// Names chosen by the player may need two lines. Use the slack
+	// beside the orders first. Never drop a quick order to fit a name.
+	let widths = labels.map(|(s, _, bold, _)| phone.assets.measure(s, 12, bold));
+	let widest = widths.into_iter().max().unwrap();
+	area.left = area.right - (widest + 82).clamp(area.width(), max_width);
+	let width = area.width() - 82;
+	let two_lines = widths.iter().any(|&w| w > width);
+	let heights = std::array::from_fn::<_, 4, _>(|i| {
+		if i == 1 && rank.is_none() {
+			0
+		} else if widths[i] > width {
+			32
+		} else if rank.is_some() || two_lines {
+			15
+		} else {
+			18
+		}
+	});
+	let height: i32 = heights.iter().sum();
+	area.top = area.top.min(area.bottom - height - 12);
+	page.scroll(area);
+	let middle = (g.status_bottom + g.status_top) / 2;
+	let count = super::stack::count(cx);
+	let portrait = Rect::sized(area.left + 12, (area.top + area.bottom) / 2 - 28, 48, 56);
+	let pressed = page.hit(inset(portrait, -3, -5), Action::Panel(Panel::Stack));
+	snapshot(
+		cx,
+		page,
+		Rect::sized(g.status_left + 107, middle + 12, 50, 60),
+		portrait,
+	);
+	if pressed {
+		page.fill(portrait, 0x55cc9734);
+	}
+	if count > 1 {
+		let tag = Rect::sized(portrait.right - 17, portrait.bottom - 15, 21, 17);
+		page.fill(tag, 0xe7392211);
+		page.bevel(tag, 0xffffe095, 0xff6a4422);
+		page.center(tag, count.to_string(), 13, IVORY);
+	}
+	let x = portrait.right + 6;
+	page.hit(
+		Rect::sized(x, area.top, width + 16, area.height()),
+		Action::Map(Command::Center),
+	);
+	let mut y = area.top + (area.height() - height) / 2;
+	for ((label, size, bold, color), h) in labels.into_iter().zip(heights) {
+		if h > 0 {
+			page.label(
+				Rect::sized(x, y, width, h),
+				label,
+				size,
+				bold,
+				color,
+				Align::Left,
+			);
+			y += h;
+		}
+	}
+	area.width()
+}
+// A dark strip of the game's woven cloth distinguishes the end
+// of the map from unexplored territory. The thin brass rule follows
+// only the exposed sides, leaving all the terrain visible.
+pub(super) fn border(page: &mut Layout, map: Rect) {
+	let area = page.device.bounds();
+	if map == area {
+		return;
+	}
+	super::setup::ground(page, Some(map));
+	page.fill(area, 0xd422150d);
+	page.paint(map, Paint::Cutout);
+	for (i, c) in [
+		(1, 0xff180f07),
+		(2, 0xffb98a46),
+		(3, 0xffffeca7),
+		(4, 0xff614118),
+	] {
+		page.bevel(inset(map, -i, -i), c, c);
+	}
+}
+
+pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
+	let d = page.device;
+	let safe = d.safe;
+	let state = &mut phone.map;
+	state.margins(cx, d);
+	state.follow(cx, d.bounds());
+	let view = state.view(d.bounds());
+	border(page, view.target);
+	page.views.push(view);
+	page.hit(d.bounds(), Action::Terrain(view));
+	let g = hud(cx);
+	if g.open == 0 {
+		return;
+	}
+	let orders = orders(cx.ui, g);
+	let mw = (safe.width() / 6).clamp(104, 141);
+	let uw = (safe.width() / 4).clamp(183, 206);
+	let top = safe.bottom - 74;
+	if console(cx).mode == 0 {
+		state.target = None;
+		state.order.clear();
+		let labels = !state.hide_labels;
+		for i in 0..55 {
+			page.fill(
+				Rect::sized(0, top + 19 + i, d.width, 1),
+				((i * 3 + 5) as u32) << 24 | 0x170e04,
+			);
+		}
+		page.fill(
+			Rect::sized(0, safe.bottom, d.width, d.height - safe.bottom),
+			0xaa170e04,
+		);
+		minimap(
+			cx,
+			page,
+			Rect::sized(safe.left, safe.bottom - 69, mw, 68),
+			false,
+		);
+		if !phone.status.turns_left.is_empty() {
+			let line = Rect::sized(safe.left, top - 21, mw, 26);
+			page.fill(inset(line, 3, 1), 0xbc291d0b);
+			page.shadow(
+				inset(line, 5, 0),
+				&phone.status.turns_left,
+				15,
+				GOLD,
+				Align::Center,
+			);
+		}
+		let room = safe.width() - mw - 4;
+		let quick = orders.iter().take_while(|o| o.icon != 3).count() as i32;
+		let count = ((room - uw) / 55 - 1).clamp(1, 6).min(quick);
+		let uw = unit(
+			cx,
+			phone,
+			page,
+			Rect::sized(safe.right - uw, top, uw, 74),
+			room - (count + 1) * 55,
+		);
+		let span = room - uw;
+		if civ3_game::net::multiplayer::is_multiplayer(cx.gs) && cx.gs.mp_peer.paused != 0 {
+			let paused = Rect::sized(safe.left + mw, top + 14, span, 51);
+			page.button(paused, "Game paused", Action::Panel(Panel::Players));
+		} else if !orders.is_empty() && active_unit(cx).is_some() {
+			let width = (span / (count + 1)).min(73);
+			let start = safe.left + mw + (span - width * (count + 1)) / 2;
+			let segment = |slot| Rect::sized(start + slot * width, top + 5, width, 69);
+			for (i, o) in orders.iter().take(count as usize).enumerate() {
+				o.draw(page, segment(i as i32), false);
+			}
+			let more = segment(count);
+			let pressed = page.hit(more, Action::Panel(Panel::Orders));
+			let icon = Rect::sized((more.left + more.right - 43) / 2, more.bottom - 61, 43, 43);
+			page.image(
+				icon,
+				if pressed { PUSHED } else { ORDER },
+				7 * 32,
+				7 * 32,
+				32,
+				32,
+			);
+			page.center(icon, "•••", 16, INK);
+			page.shadow(
+				Rect::sized(more.left, more.bottom - 19, more.width(), 19),
+				"Orders",
+				14,
+				IVORY,
+				Align::Center,
+			);
+		}
+		empire(cx, phone, page);
+		let strip = super::players::status(cx, phone, page, g);
+		if !civ3_game::net::multiplayer::is_multiplayer(cx.gs) && cx.gs.game.is_offline_mp == 0 {
+			guide::button(page, Rect::sized(safe.left + 144, safe.top + 3, 48, 48));
+		}
+		if labels {
+			super::banners::draw(cx, page, &mut phone.assets, &phone.banners, view);
+		}
+		notices(cx, page, &mut phone.assets, view, strip);
+	} else {
+		// During targeting the route, range grid, and destination rings
+		// must stay visible even when the target is just below a city.
+		let target = state.target;
+		let point = target.map(|(x, y)| project(cx, x, y));
+		let visible = point.is_some_and(|(x, y)| super::contains(view.source, x, y));
+		let near_bottom =
+			visible && point.is_some_and(|(_, y)| y >= view.point(safe.left, safe.bottom - 82).1);
+		let w = (safe.width() - 2 * (mw + 4)).clamp(290, 408);
+		let left = (safe.left + (safe.width() - w) / 2).max(safe.left + mw + 2);
+		let area = Rect::sized(
+			left,
+			if near_bottom {
+				safe.top + 1
+			} else {
+				safe.bottom - 57
+			},
+			w,
+			56,
+		);
+		minimap(
+			cx,
+			page,
+			Rect::sized(
+				safe.left,
+				if near_bottom {
+					safe.top + 2
+				} else {
+					safe.bottom - 63
+				},
+				mw,
+				62,
+			),
+			false,
+		);
+		page.scroll(area);
+		let valid = visible
+			&& state.route.can_commit()
+			&& console(cx).goto_shown != 0
+			&& console(cx).invalid_target_cursor == 0;
+		let mut hint = if target.is_none() {
+			"Tap a destination"
+		} else if state.route == Route::Blocked {
+			"No route"
+		} else if state.route == Route::Checking {
+			"Checking route"
+		} else if valid {
+			"Confirm order"
+		} else {
+			"Invalid target"
+		};
+		let mut order = state.order.clone();
+		if let Some(target) = target {
+			let center = project(cx, target.0, target.1);
+			if let Some(city) = phone.banners.iter().find(|c| (c.x, c.y) == center) {
+				if !order.is_empty() {
+					order.push_str(" · ");
+				}
+				order.push_str(city.name.split(" :").next().unwrap());
+			}
+			if let Route::Path(n) = state.route
+				&& n > 1
+			{
+				let plus = if console(cx).mode == 0x12 { "+" } else { "" };
+				let estimate = format!("{order} · {n}{plus} turns");
+				if phone.assets.measure(&estimate, 13, false) <= w - 132 {
+					order = estimate;
+				}
+			}
+			if !valid
+				&& console(cx).mode_range >= 0
+				&& let Some((_, x, y)) = active_unit(cx)
+			{
+				let map = &cx.gs.scenario.map;
+				if (map.distance_x(x, target.0) + map.distance_y(y, target.1)) / 2
+					> console(cx).mode_range
+				{
+					hint = "Out of range";
+				}
+			}
+		}
+		let intro = if order.is_empty() { 0 } else { 18 };
+		// The scroll sits over selectable tiles. Its prompt must never
+		// retarget an order, even while the destination is invalid.
+		page.hit(area, Action::None);
+		let label = inset(area, 66, 0);
+		let action = if target.is_some() && !visible {
+			hint = "Show destination";
+			Action::Map(Command::FindTarget)
+		} else if valid {
+			Action::Map(Command::Commit)
+		} else {
+			Action::None
+		};
+		let info = inset(label, 0, 9);
+		if action != Action::None && page.hit(label, action) {
+			page.fill(info, 0x66daa34a);
+		}
+		if intro > 0 {
+			page.label(
+				Rect::sized(info.left, info.top, info.width(), intro),
+				order,
+				14,
+				false,
+				UMBER,
+				Align::Center,
+			);
+		}
+		page.center(
+			Rect::sized(
+				info.left,
+				info.top + intro,
+				info.width(),
+				info.height() - intro,
+			),
+			hint,
+			17,
+			if action == Action::None {
+				INK
+			} else {
+				0xff184f84
+			},
+		);
+		page.confirm(
+			Rect::sized(area.right - 66, area.top + 3, 50, 50),
+			false,
+			Action::Map(Command::Cancel),
+		);
+		if valid {
+			page.confirm(
+				Rect::sized(area.left + 16, area.top + 3, 50, 50),
+				true,
+				Action::Map(Command::Commit),
+			);
+		}
+	}
+	match phone.panel {
+		Panel::Closed => (),
+		Panel::Guide(chapter) => guide::draw(cx, phone, page, chapter),
+		Panel::Players | Panel::Messages => super::players::draw(cx, phone, page, g),
+		Panel::Orders => order_list(cx, phone, page, &orders),
+		Panel::World => world(cx, phone, page),
+		Panel::Stack => super::stack::draw(cx, phone, page),
+		Panel::Empire => nation(cx, phone, page),
+		Panel::Turn => {
+			let r = page.dialog("End Turn", 420, 166);
+			page.center(
+				Rect::sized(r.left, r.top, r.width(), 50),
+				"End your turn with units still active?",
+				16,
+				INK,
+			);
+			page.button(
+				Rect::sized(r.left, r.bottom - 50, r.width() / 2, 50),
+				"Keep playing",
+				Action::Panel(Panel::Closed),
+			);
+			page.button(
+				Rect::sized(r.left + r.width() / 2, r.bottom - 50, r.width() / 2, 50),
+				"End Turn",
+				Action::Map(Command::EndTurn),
+			);
+		}
+	}
+}
+
+fn order_list(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, orders: &[Order]) {
+	let name = phone.status.unit.first().map_or("Unit", String::as_str);
+	let g = hud(cx);
+	let mut group = vec![(
+		format!("Units ({})", super::stack::count(cx)),
+		Action::Panel(Panel::Stack),
+	)];
+	for (i, name) in GROUPS.into_iter().enumerate() {
+		if cx.ui.windows.window(g.navigator_buttons[6 + i].id).style & Window::OPEN_STYLE != 0 {
+			group.push((name.to_owned(), Action::Map(Command::Button(i as i32 + 16))));
+		}
+	}
+	let cols = if page.device.safe.width() >= 657 {
+		3
+	} else {
+		2
+	};
+	let total = (orders.len() + group.len()) as i32;
+	let rows = (total + cols - 1) / cols;
+	let body = page.dialog(&format!("{name}  ·  Orders"), 740, 60 + rows * 49);
+	let (r, offset, h) = page.rows(body, phone.offset, rows, 48);
+	let clip = page.clip;
+	page.clip = r;
+	for i in 0..total {
+		let x = r.left + i % cols * (r.width() / cols);
+		let y = r.top + (i / cols) * h - offset;
+		let cell = Rect::sized(x, y, r.width() / cols, h);
+		if cell.intersect(r).empty() {
+			continue;
+		}
+		page.fill(Rect::sized(x, y + h - 1, cell.width() - 5, 1), 0x526d4920);
+		if let Some(order) = orders.get(i as usize) {
+			order.draw(page, cell, true);
+		} else {
+			let (name, action) = &group[i as usize - orders.len()];
+			page.button(cell, name, *action);
+		}
+	}
+	page.clip = clip;
+}
+
+fn world(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
+	let mut r = page.dialog("World Map", 686, 374);
+	r.bottom = r.bottom.max(r.top + 5 * 44);
+	let aiming = console(cx).mode != 0;
+	let width = (r.width() - 192).min((r.height() - 48) * 2);
+	let map = Rect::sized(r.left, r.top, width, r.height() - 48);
+	minimap(cx, page, map, true);
+	let x = map.right + 6;
+	let side = r.right - x;
+	let g = hud(cx);
+	let height = r.height() / if aiming { 2 } else { 5 };
+	let territory = g.navigator.shown == Some(g.navigator.territory.0);
+	page.button(
+		Rect::sized(x, r.top, side, height),
+		if territory {
+			"Show terrain"
+		} else {
+			"Show territory"
+		},
+		Action::Map(Command::Button(0)),
+	);
+	if aiming {
+		page.button(
+			Rect::sized(x, r.top + height, side, height),
+			"Return to unit",
+			Action::Map(Command::Center),
+		);
+	} else {
+		for (i, n, filter) in [
+			(
+				1,
+				10,
+				if g.city_mode == 0 {
+					"All cities"
+				} else {
+					"Disorderly cities"
+				},
+			),
+			(
+				3,
+				13,
+				if g.unit_mode == 0 {
+					"All units"
+				} else {
+					"Same type"
+				},
+			),
+		] {
+			let enabled = n == 10 || active_unit(cx).is_some();
+			let action = |id| {
+				if enabled {
+					Action::Map(Command::Button(id))
+				} else {
+					Action::None
+				}
+			};
+			let caption = if n == 10 { "Cities" } else { "Units" };
+			page.button(
+				Rect::sized(x, r.top + i * height, side, height),
+				filter,
+				action(n + 1),
+			);
+			let y = r.top + (i + 1) * height;
+			let dir = if enabled { INK } else { 0xff867b63 };
+			page.center(Rect::sized(x + 48, y, side - 96, height), caption, 15, dir);
+			for (left, command, src) in [(x, n, 1), (x + side - 48, n + 2, 44)] {
+				let area = Rect::sized(left, y, 48, height);
+				let pressed = page.hit(area, action(command));
+				page.city_arrow(area, src == 44, pressed);
+			}
+		}
+	}
+	let labels = if phone.map.hide_labels {
+		"Show labels"
+	} else {
+		"Hide labels"
+	};
+	let caption = if aiming { "Target" } else { labels };
+	let middle = if aiming {
+		Action::Panel(Panel::Closed)
+	} else {
+		Action::Map(Command::Labels)
+	};
+	let third = width / 3;
+	for (i, (caption, action)) in [
+		("Zoom out", Action::Zoom(-1)),
+		(caption, middle),
+		("Zoom in", Action::Zoom(1)),
+	]
+	.into_iter()
+	.enumerate()
+	{
+		page.button(
+			Rect::sized(r.left + i as i32 * third, r.bottom - 48, third, 48),
+			caption,
+			action,
+		);
+	}
+}
+
+fn nation(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
+	let mut items = vec![("Advisors", Action::Map(Command::Button(9)))];
+	for (i, label) in [
+		"Diplomacy",
+		"Espionage",
+		"Palace",
+		"Victory",
+		"Spaceship",
+		"Introduction",
+	]
+	.into_iter()
+	.enumerate()
+	{
+		if cx.ui.windows.window(hud(cx).screen_buttons[i].id).style & Window::OPEN_STYLE != 0 {
+			items.push((label, Action::Map(Command::Button(i as i32 + 1))));
+		} else if matches!(i, 3 | 4) {
+			items.push((label, Action::Key(if i == 3 { 0x77 } else { 0x79 })));
+		}
+	}
+	items.extend([
+		("Wonders", Action::Key(0x76)),
+		("Demographics", Action::Key(0x7a)),
+	]);
+	let cols = 4;
+	let rows = (items.len() as i32 + cols - 1) / cols;
+	let lines = phone.status.empire.len() as i32;
+	let available = page.device.safe.height() - 120;
+	let step = ((available - rows * 44 - 4) / lines.max(1)).clamp(18, 22);
+	let summary = lines * step + 4;
+	let h = ((available - summary) / rows).clamp(44, 49);
+	let r = page.dialog("Empire", 677, summary + rows * h + 114);
+	guide::button(page, Rect::sized(r.left - 8, r.top - 48, 48, 46));
+	let (list, y) = page.list(
+		Rect::sized(r.left, r.top, r.width(), r.height() - 52),
+		phone.offset,
+		summary + rows * h,
+	);
+	page.clip = list;
+	for (i, line) in phone.status.empire.iter().enumerate() {
+		page.center(
+			Rect::sized(
+				list.left,
+				list.top + i as i32 * step - y,
+				list.width(),
+				step,
+			),
+			line,
+			16,
+			INK,
+		);
+	}
+	for (i, (caption, action)) in items.iter().enumerate() {
+		let i = i as i32;
+		let width = list.width() / cols.min(items.len() as i32 - i / cols * cols);
+		page.button(
+			Rect::sized(
+				list.left + i % cols * width,
+				list.top + summary + i / cols * h - y,
+				width,
+				h,
+			),
+			caption,
+			*action,
+		);
+	}
+	page.clip = page.device.bounds();
+	let event = cx
+		.gs
+		.scenario
+		.map
+		.in_bounds(hud(cx).message_x[0], hud(cx).message_y[0]);
+	let width = r.width() / if event { 3 } else { 2 };
+	page.button(
+		Rect::sized(r.left, r.bottom - 48, width, 48),
+		"World map",
+		Action::Panel(Panel::World),
+	);
+	if event {
+		page.button(
+			Rect::sized(r.left + width, r.bottom - 48, width, 48),
+			"Next event",
+			Action::Players(super::players::Command::Event),
+		);
+	}
+	let can_end = super::players::can_end(
+		cx,
+		console(cx).turn_waiting != 0 || active_unit(cx).is_some(),
+	);
+	let end = if !can_end {
+		Action::None
+	} else if active_unit(cx).is_some() {
+		Action::Panel(Panel::Turn)
+	} else {
+		Action::Map(Command::EndTurn)
+	};
+	page.button(
+		Rect::sized(r.right - width, r.bottom - 48, width, 48),
+		"End Turn",
+		end,
+	);
+}
+
+// The map menu switches between the two native tile sizes. An
+// unchanged scroll origin would double the world coordinate beneath
+// the centre of a phone's crop when switching to smaller tiles.
+pub(crate) fn toggle_zoom(cx: &mut UiCx<'_>) {
+	let phone = cx.ui.phone.as_ref().unwrap();
+	let Some(page) = &phone.layout else {
+		return;
+	};
+	let level = if phone.map.coarse() { 0 } else { -3 };
+	zoom(
+		cx,
+		level - phone.map.zoom,
+		page.device.width / 2,
+		page.device.height / 2,
+	);
+}
+
+fn zoom(cx: &mut UiCx<'_>, step: i32, x: i32, y: i32) {
+	let phone = cx.ui.phone.as_ref().unwrap();
+	let area = phone.layout.as_ref().unwrap().device.bounds();
+	let fit = area.width() as f32 / phone::GAME.width as f32;
+	let min = (-6..0)
+		.find(|&n| Map::scale(n) * 2. >= fit * 0.94)
+		.unwrap_or(-1);
+	let next = (phone.map.zoom + step).clamp(min, 3);
+	if phone.map.zoom == next {
+		return;
+	}
+	// Anchor the terrain under the fingers in world pixels. Switching
+	// tile sets can both re-centre the map and wrap across an edge.
+	let before = phone.map.frame(area);
+	let anchor = |map: &Map| {
+		if x == area.width() / 2 && y == area.height() / 2 {
+			// The menu zoom keeps an exposed edge in place. Otherwise
+			// zooming back in can tuck the last tile under the controls.
+			let fixed = |old: i32, span: i32, start: i32, size: i32, limit: i32| {
+				if old < 0 {
+					start - old * size / span
+				} else if old + span > limit {
+					start + (limit - old) * size / span
+				}
+				// An odd-sized crop starts half a pixel early.
+				else {
+					start + size - size / 2
+				}
+			};
+			let r = map.frame(area);
+			(
+				fixed(
+					before.left,
+					before.width(),
+					r.left,
+					r.width(),
+					phone::GAME.width as i32,
+				),
+				fixed(
+					before.top,
+					before.height(),
+					r.top,
+					r.height(),
+					phone::GAME.height as i32,
+				),
+			)
+		} else {
+			map.view(area).point(x, y)
+		}
+	};
+	let at = anchor(&phone.map);
+	let factor = if phone.map.coarse() { 2 } else { 1 };
+	let origin = (
+		(at.0 + console(cx).scroll_x) * factor,
+		(at.1 + console(cx).scroll_y) * factor,
+	);
+	let coarse = next < -1;
+	if phone.map.coarse() != coarse {
+		map_zoom(cx, !coarse);
+		if coarse != (cx.gs.scenario.map_zoomed != 0) {
+			return;
+		}
+	}
+	let state = &mut cx.ui.phone.as_mut().unwrap().map;
+	state.following = false;
+	state.zoom = next;
+	state.offset = (0, 0);
+	let here = anchor(state);
+	let scale = if coarse { 2 } else { 1 };
+	let map = &cx.gs.scenario.map;
+	let adjust = |delta: i32, wrap, len: i32| {
+		if wrap {
+			(delta + len / 2).rem_euclid(len) - len / 2
+		} else {
+			delta
+		}
+	};
+	let dx = adjust(
+		origin.0 / scale - console(cx).scroll_x - here.0,
+		map.wrap_flags & Civ3World::WRAPS_X != 0,
+		map.width * tile_width(cx.gs) / 2,
+	);
+	let dy = adjust(
+		origin.1 / scale - console(cx).scroll_y - here.1,
+		map.wrap_flags & Civ3World::WRAPS_Y != 0,
+		map.height * tile_height(cx.gs) / 2,
+	);
+	pan(cx, dx, dy);
+}
+
+fn pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) {
+	let Some(phone) = cx.ui.phone.as_ref() else {
+		return;
+	};
+	let area = phone.layout.as_ref().unwrap().device.bounds();
+	let r = phone.map.frame(area);
+	let base = centered(phone::GAME.rect(), r.width(), r.height());
+	let (ox, oy) = (r.left - base.left, r.top - base.top);
+	let (x, y) = (console(cx).scroll_x, console(cx).scroll_y);
+	map_pan(cx, ox + dx, oy + dy);
+	let map = &cx.gs.scenario.map;
+	let adjust = |wrap, delta: i32, offset: i32| if wrap { 0 } else { offset - delta };
+	let offset = (
+		adjust(
+			map.wrap_flags & Civ3World::WRAPS_X != 0,
+			console(cx).scroll_x - x,
+			ox + dx,
+		),
+		adjust(
+			map.wrap_flags & Civ3World::WRAPS_Y != 0,
+			console(cx).scroll_y - y,
+			oy + dy,
+		),
+	);
+	cx.ui.phone.as_mut().unwrap().map.offset = offset;
+}
+
+// A step onto a transport or into combat goes through move_unit, even
+// when the pathfinder draws no path. Check just the terrain in that
+// case. One member of a mixed group may be able to cross on its own.
+fn route(cx: &mut UiCx<'_>, x: i32, y: i32) -> Route {
+	let c = console(cx);
+	let mode = c.mode;
+	if !matches!(mode, 1 | 0x12) {
+		return Route::Direct;
+	}
+	let Some(unit) = c.current_unit_holder.current_unit else {
+		return Route::Blocked;
+	};
+	let u = &cx.gs.units[unit];
+	let (ox, oy) = (u.x, u.y);
+	if (ox, oy) == (x, y) {
+		return Route::Blocked;
+	}
+	if cx.gs.scenario.map.neighbor_index(ox, oy, x, y, 9) == -1 {
+		return Route::Checking;
+	}
+	if Unit::cannot_get_to(&mut cx.rules(), unit, ox, oy, x, y, true) == 0 {
+		return Route::Direct;
+	}
+	if mode == 0x12 && console(cx).joining_ctrl == 0 {
+		let kind = cx.gs.units[unit].r#type;
+		let class = scenario::unit_type(cx.gs, kind).unit_class;
+		for k in super::stack::at_unit(cx, unit) {
+			let v = &cx.gs.units[k];
+			if v.r#type != kind
+				&& v.container == -1
+				&& v.orders == 0
+				&& Unit::moves_left(cx.gs, k) > 0
+				&& scenario::unit_type(cx.gs, v.r#type).unit_class == class
+				&& Unit::cannot_get_to(&mut cx.rules(), k, ox, oy, x, y, true) == 0
+			{
+				return Route::Direct;
+			}
+		}
+	}
+	Route::Blocked
+}
+
+impl Phone {
+	// Consume the search that draws the path. A second search here
+	// would disturb the game's cached paths.
+	pub(crate) fn route_drawn(&mut self, x: i32, y: i32, turns: Option<i32>) {
+		if self.map.route == Route::Checking && self.map.target == Some((x, y)) {
+			self.map.route = turns.map_or(Route::Blocked, Route::Path);
+			self.next_frame = 0;
+		}
+	}
+}
+
+// A route stays attached to its tile as the player scrolls or zooms.
+// Keep the game's cursor over that tile for its own target checks.
+fn aim(cx: &mut UiCx<'_>) {
+	let Some((tx, ty)) = cx.ui.phone.as_ref().and_then(|p| p.map.target) else {
+		return;
+	};
+	if console(cx).mode == 0 {
+		return;
+	}
+	let (x, y) = project(cx, tx, ty);
+	let screen = cx.ui.console.id;
+	Console::r#move(cx, screen, x, y);
+	if super::contains(phone::GAME.rect(), x, y) {
+		Console::mode_path(cx, screen);
+	}
+}
+
+pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
+	if !can_pan_map(cx) {
+		return;
+	}
+	let screen = cx.ui.console.id;
+	let gui = cx.ui.game_interface();
+	let phone = cx.ui.phone.as_mut().unwrap();
+	phone.panel = Panel::Closed;
+	phone.offset = 0;
+	match command {
+		Command::Activate(k) => super::stack::activate(cx, k),
+		Command::Labels => phone.map.hide_labels = !phone.map.hide_labels,
+		Command::Order(slot, expected) => {
+			let id = hud(cx).command_buttons[slot as usize].id;
+			if cx.ui.windows.window(id).style & Window::OPEN_STYLE != 0
+				&& cx.ui.windows.part::<CommandButton>(id).command == expected
+				&& active_unit(cx).is_some()
+			{
+				let label = orders(cx.ui, hud(cx))
+					.into_iter()
+					.find(|o| o.slot == slot)
+					.map(|o| o.name.split(':').next().unwrap().to_string())
+					.unwrap_or_default();
+				GameInterface::button_press(cx, gui, slot);
+				if console(cx).mode != 0 {
+					cx.ui.phone.as_mut().unwrap().map.order = label;
+				}
+			}
+		}
+		Command::Button(n) => {
+			if matches!(n, 0 | 11 | 14) {
+				phone.panel = Panel::World;
+			}
+			if matches!(n, 10 | 12 | 13 | 15) {
+				phone.map.following = false;
+				phone.map.offset = (0, 0);
+			}
+			GameInterface::button_press(cx, gui, GameInterface::FIRST_BUTTON + n);
+			if matches!(n, 16 | 17) && console(cx).mode != 0 {
+				cx.ui.phone.as_mut().unwrap().map.order = GROUPS[(n - 16) as usize].to_owned();
+			}
+		}
+		Command::Center => {
+			if let Some((_, x, y)) = active_unit(cx) {
+				Console::center_on(cx, screen, x, y, 0, 0);
+			}
+			aim(cx);
+		}
+		Command::FindTarget => {
+			if let Some((x, y)) = phone.map.target {
+				Console::center_on(cx, screen, x, y, 0, 0);
+			}
+			aim(cx);
+		}
+		Command::EndTurn => {
+			let g = hud(cx);
+			GameInterface::clicked_on_unit_info(
+				cx,
+				gui,
+				g.status_left + 15,
+				(g.status_top + g.status_bottom) / 2 + 12,
+			);
+		}
+		Command::Locate(x, y) => {
+			phone.map.following = false;
+			phone.map.offset = (0, 0);
+			GameInterface::clicked_on_minimap(cx, gui, x, y);
+			GameInterface::on_right_click(cx, gui);
+			aim(cx);
+		}
+		Command::Zoom(step, x, y) => {
+			zoom(cx, step, x, y);
+			aim(cx);
+		}
+		Command::Pan(x, y) => {
+			phone.map.following = false;
+			pan(cx, x, y);
+			aim(cx);
+		}
+		Command::Cancel => {
+			phone.map.target = None;
+			let (x, y) = (console(cx).mouse_x, console(cx).mouse_y);
+			Console::handle_right_click(cx, screen, x, y);
+			if console(cx).mode != 0 {
+				Console::mode_reset(cx, screen);
+			}
+		}
+		Command::Commit => {
+			if phone.map.route.can_commit()
+				&& let Some(target) = phone.map.target.take()
+				&& console(cx).mode != 0
+			{
+				let (x, y) = project(cx, target.0, target.1);
+				let (tx, ty, inside) = Console::pixel_to_tile(cx, screen, x, y);
+				if inside
+					&& (tx, ty) == target
+					&& console(cx).goto_shown != 0
+					&& console(cx).invalid_target_cursor == 0
+				{
+					Console::left_up(cx, screen, x, y);
+				}
+			}
+		}
+		Command::Icon(icon, hold) => {
+			if hold {
+				Console::city_icon_help(cx, icon);
+			} else {
+				let id = cx.ui.espionage_window.id;
+				crate::advisor_espionage::EspionageWindow::open_on(cx, id, -1);
+			}
+		}
+		Command::Select(x, y, hold) => {
+			let c = cx.ui.windows.part_mut::<Console>(screen);
+			c.mouse_x = x;
+			c.mouse_y = y;
+			if hold {
+				Console::handle_right_click(cx, screen, x, y);
+			} else if console(cx).mode != 0 {
+				let (tx, ty, on_map) = Console::pixel_to_tile(cx, screen, x, y);
+				if !on_map {
+					return;
+				}
+				let route = route(cx, tx, ty);
+				let map = &mut cx.ui.phone.as_mut().unwrap().map;
+				map.route = route;
+				map.target = Some((tx, ty));
+				aim(cx);
+			} else {
+				let map = &mut cx.ui.phone.as_mut().unwrap().map;
+				map.following = false;
+				Console::left_down(cx, screen, x, y);
+				Console::left_up(cx, screen, x, y);
+				if console(cx).clicked_city.is_some() {
+					Console::double_click(cx, screen, x, y);
+				}
+			}
+		}
+	}
+}
+#[derive(Default)]
+pub(crate) struct Tile {
+	pub name: String,
+	pub resource: String,
+	pub yields: Option<[i32; 3]>,
+}
+
+pub fn info(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
+	super::dialog::backdrop(cx, phone, page);
+	let close = Action::Dialog(super::dialog::Choice::Control(
+		cx.ui
+			.windows
+			.part::<crate::screen_statics::TileStatsWindow>(id)
+			.close_button
+			.id,
+	));
+	let tile = &phone.tile;
+	let Some(yields) = tile.yields else {
+		let body = page.window("Terrain Info", 408, 127, close);
+		page.center(body, &tile.name, 18, INK);
+		return;
+	};
+	let title = if tile.resource.is_empty() {
+		tile.name.clone()
+	} else {
+		format!("{}  ·  {}", tile.name, tile.resource)
+	};
+	let body = page.window(&title, 483, 202, close);
+	let w = body.width() / 2;
+	let art = centered(
+		Rect::sized(body.left, body.top, w, body.height()),
+		w - 6,
+		(w - 6) * 68 / 130,
+	);
+	if let Some(pic) = Picture::window(cx, id, Some(Rect::sized(63, 20, 130, 68)), false) {
+		page.paint(art, Paint::Snapshot(pic.into()));
+		page.bevel(art, 0xff71522b, 0xfffffaff);
+	}
+	let h = body.height() / 3;
+	for (i, (label, icon)) in [("Food", 6), ("Shields", 4), ("Commerce", 24)]
+		.into_iter()
+		.enumerate()
+	{
+		let row = Rect::sized(body.left + w + 13, body.top + i as i32 * h, w - 17, h);
+		super::city::icon(
+			page,
+			centered(Rect::sized(row.left, row.top, 40, h), 31, 31),
+			icon,
+		);
+		page.label(
+			Rect::sized(row.left + 42, row.top, row.width() - 78, h),
+			label,
+			16,
+			true,
+			UMBER,
+			Align::Left,
+		);
+		page.center(
+			Rect::sized(row.right - 34, row.top, 34, h),
+			yields[i].to_string(),
+			18,
+			INK,
+		);
+		if i < 2 {
+			page.divider(Rect::sized(row.left, row.bottom, row.width(), 2));
+		}
+	}
+	page.hit(body, close);
+}

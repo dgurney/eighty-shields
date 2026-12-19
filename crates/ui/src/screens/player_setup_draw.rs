@@ -35,7 +35,7 @@ use source_literals::*;
 /// A civilization a player may take: the random one or a playable one, and
 /// in a scenario of a human leader, one of the list of those it allows,
 /// where the list is made.
-fn may_take(cx: &UiCx<'_>, id: WindowId, civ: i32) -> bool {
+pub(crate) fn may_take(cx: &UiCx<'_>, id: WindowId, civ: i32) -> bool {
 	if civ != civilization_count(cx) && !playable(cx, civ) {
 		return false;
 	}
@@ -388,6 +388,9 @@ impl PlayerSetup {
 		let heading = setup(cx, id).heading_font;
 		set_font(cx, id, heading);
 		let text = temp(cx);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.setup.leader = crate::labels::text(&text);
+		}
 		let height = Buffer::wrap(cx, SurfaceAt::Form(id), Some(&text), 0xb4, None, None) as i32;
 		Buffer::draw_text_fit(
 			cx,
@@ -594,17 +597,7 @@ impl PlayerSetup {
 				row = k % 9;
 			}
 			let mut y = row * 13 + 0x1fe;
-			// The rules a scenario's own rules (their bits 0x6ffe0) and own
-			// victory conditions (0x1001f) leave to the player; all of them
-			// only with the default rules.
-			let setup_rules = &cx.gs.scenario.game_setup;
-			let enabled = if k == ALL {
-				setup_rules.use_default_rules != 0
-			} else {
-				((setup_rules.default_victory_conditions != 0 && rule(k) & 0x1001f != 0)
-					|| (setup_rules.use_default_rules != 0 && rule(k) & 0x6ffe0 != 0))
-					&& rule(k) != 0x20000
-			};
+			let enabled = rule_enabled(cx, k);
 			if enabled {
 				if k == ALL {
 					y = 0x1d9;
@@ -651,6 +644,21 @@ impl PlayerSetup {
 			);
 		}
 		style(cx, id, PLAIN_COLOUR);
+	}
+}
+
+/// The rules a scenario's own rules (their bits 0x6ffe0) and own
+/// victory conditions (0x1001f) leave to the player; all of them
+/// only with the default rules.
+pub(crate) fn rule_enabled(cx: &UiCx<'_>, k: i32) -> bool {
+	let rule = |i: i32| PLAYER_SETUP_RULE_BITS[i as usize] as u32;
+	let setup_rules = &cx.gs.scenario.game_setup;
+	if k == 0x12 {
+		setup_rules.use_default_rules != 0
+	} else {
+		((setup_rules.default_victory_conditions != 0 && rule(k) & 0x1001f != 0)
+			|| (setup_rules.use_default_rules != 0 && rule(k) & 0x6ffe0 != 0))
+			&& rule(k) != 0x20000
 	}
 }
 

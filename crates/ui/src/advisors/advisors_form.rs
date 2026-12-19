@@ -106,7 +106,7 @@ fn refresh_screen(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// The screen chosen, where it is another and the one shown may close.
-fn choose(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
+pub(crate) fn choose(cx: &mut UiCx<'_>, id: WindowId, which: i32) {
 	if which >= 8 || which == form(cx, id).current || !leave_screen(cx, id) {
 		return;
 	}

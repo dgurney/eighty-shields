@@ -517,6 +517,9 @@ impl Demographics {
 				let text = label(cx, row.unit);
 				cx.es.temp_str.append(&text);
 			}
+			if let Some(phone) = cx.ui.phone.as_mut() {
+				phone.reports.statistics[k as usize] = crate::labels::text(cx.es.temp_str.view());
+			}
 			draw_temp(cx, VALUES_X, y);
 			cx.es.temp_str.data_mut()[0] = 0;
 			cx.es.temp_str.assign(rank.to_string().as_bytes());
@@ -601,6 +604,9 @@ impl Demographics {
 		gl.set_line_width(1);
 		for k in 0..5 {
 			let y = 0xbc + k * 0x7a;
+			if let Some(phone) = cx.ui.phone.as_mut() {
+				phone.reports.monuments[k as usize].clear();
+			}
 			let city_id = screen(cx, id).best_cities[k as usize];
 			if city_id == -1 {
 				continue;
@@ -681,6 +687,9 @@ impl Demographics {
 					y - 0xbc + wonders / 8 * 0x21 + 0x64,
 					id,
 				);
+				if let Some(phone) = cx.ui.phone.as_mut() {
+					phone.reports.monuments[k as usize].push(building_id);
+				}
 				wonders += 1;
 			}
 		}

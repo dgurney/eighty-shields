@@ -205,6 +205,10 @@ impl MainMenu {
 				Console::locate_city(cx, screen);
 				0
 			}
+			5 if cx.ui.phone.is_some() => {
+				crate::phone::toggle_zoom(cx);
+				0
+			}
 			5 => {
 				let zoomed = &mut cx.gs.scenario.map_zoomed;
 				*zoomed = u8::from(*zoomed == 0);

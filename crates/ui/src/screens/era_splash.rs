@@ -425,6 +425,12 @@ impl EraSplash {
 		1
 	}
 
+	pub(crate) fn choose(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
+		let list = splash(cx, id).choices.id;
+		list_part_select_id(cx, list, row);
+		Self::command(cx, id, 0);
+	}
+
 	/// A button (its vtable's slot 0xd4): the close button (1) chooses the
 	/// second choice first; either takes the choice.
 	pub fn command(cx: &mut UiCx<'_>, id: WindowId, button: i32) {

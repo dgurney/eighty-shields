@@ -23,13 +23,36 @@ use crate::state::UiCx;
 /// The units' icon of the type, which stands for a picture it has no file
 /// of; none where the units' icons have none of its index, which the
 /// original reads past.
-fn unit_icon(cx: &UiCx<'_>, place: i32) -> Option<SpriteRef> {
+pub(crate) fn unit_icon(cx: &UiCx<'_>, place: i32) -> Option<SpriteRef> {
 	let icon = scenario::unit_type(cx.gs, entry(cx, place).record).icon;
 	cx.ui
 		.unit_icons
 		.as_ref()
 		.and_then(|icons| icons.get(icon as u32 as usize))
 		.copied()
+}
+
+/// The first upgrade that the screen player's civilization can build,
+/// or the barbarians' civilization for units the player cannot build.
+pub(crate) fn upgrade_to(cx: &UiCx<'_>, record: i32) -> Option<i32> {
+	let player = cx
+		.ui
+		.windows
+		.part::<Console>(cx.ui.console.id)
+		.screen_player;
+	let mut upgrade = scenario::unit_type(cx.gs, record).upgrade_to;
+	while upgrade != -1 {
+		let builder = if Leader::may_build_unit_type(cx.gs, player, record) {
+			player
+		} else {
+			0
+		};
+		if Leader::may_build_unit_type(cx.gs, builder, upgrade) {
+			break;
+		}
+		upgrade = scenario::unit_type(cx.gs, upgrade).upgrade_to;
+	}
+	the_civilopedia(cx).link(PediaItem::UNIT, upgrade)
 }
 
 impl Entry {
@@ -119,30 +142,7 @@ impl Entry {
 		if prototype.capacity != 0 {
 			figure(cx, labels::TRANSPORT_CAPACITY, prototype.capacity);
 		}
-		// What it upgrades to: the first up its chain that the screen's
-		// player's civilization may build, or the barbarians', where it may
-		// not build this one.
-		let may_build = |cx: &mut UiCx<'_>, player: i32, r#type: i32| {
-			Leader::may_build_unit_type(cx.gs, player, r#type)
-		};
-		let screen_player = cx
-			.ui
-			.windows
-			.part::<Console>(cx.ui.console.id)
-			.screen_player;
-		let mut upgrade = prototype.upgrade_to;
-		while upgrade != -1 {
-			let builder = if may_build(cx, screen_player, record) {
-				screen_player
-			} else {
-				0
-			};
-			if may_build(cx, builder, upgrade) {
-				break;
-			}
-			upgrade = scenario::unit_type(cx.gs, upgrade).upgrade_to;
-		}
-		let upgrade_link = link(cx, PediaItem::UNIT, upgrade);
+		let upgrade_link = upgrade_to(cx, record);
 		let upgrade_width = match upgrade_link {
 			Some(at) => {
 				page.format_link(cx, labels::UPGRADES_TO, at);

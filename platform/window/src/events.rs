@@ -15,7 +15,7 @@ use crate::gesture::{self, Recognizer};
 use crate::keys;
 use crate::queue::{Event, Kind};
 use crate::sdl::automation;
-use crate::{display, haptic, overlay, sdl, window};
+use crate::{Contact, display, overlay, sdl, uikit, window};
 use civ3_core::rounds;
 
 const HELD: u8 = 0x80;
@@ -323,6 +323,12 @@ fn on_button(event: SDL_MouseButtonEvent, source: u8) {
 	});
 }
 
+pub(crate) fn point_from_touch(x: i32, y: i32) {
+	let mut input = INPUT.lock().unwrap();
+	input.pointer = (x, y);
+	input.touch_pointer = true;
+}
+
 fn on_motion(event: SDL_MouseMotionEvent, source: u8) {
 	let (x, y) = display::window_to_screen(event.x, event.y);
 	{
@@ -384,9 +390,28 @@ struct TouchActions {
 impl TouchActions {
 	fn feed(self) {
 		for action in self.actions {
+			use gesture::Kind as Gesture;
+			if display::is_phone() {
+				let contact = match action.kind {
+					Gesture::Direct(contact) => Some(contact),
+					Gesture::ZoomIn => Some(Contact::ZoomIn),
+					Gesture::ZoomOut => Some(Contact::ZoomOut),
+					_ => None,
+				};
+				if let Some(contact) = contact {
+					window::enqueue_input(Event {
+						contact,
+						x: action.point.x as i32,
+						y: action.point.y as i32,
+						..Event::new(Kind::Touch)
+					});
+					continue;
+				}
+			}
 			match action.kind {
+				gesture::Kind::Direct(_) => unreachable!(),
 				gesture::Kind::Feedback => {
-					haptic::long_press();
+					uikit::long_press();
 					continue;
 				}
 				gesture::Kind::Pan => {
@@ -464,7 +489,12 @@ fn touch_event(event: &sdl::Event, now: u64) -> TouchActions {
 		};
 		touch.window = sdl::Window::from_id(finger.windowID).or(touch.window);
 		touch.device = device.mouse;
-		let Some((width, height)) = touch.window.and_then(sdl::Window::points) else {
+		let phone = display::phone_device();
+		touch.gesture.direct(phone.is_some());
+		let Some((width, height)) = phone
+			.map(|d| (d.width, d.height))
+			.or_else(|| touch.window.and_then(sdl::Window::points))
+		else {
 			return;
 		};
 		let point = gesture::Point {
@@ -618,6 +648,9 @@ pub fn pump(game: &mut dyn Game) {
 	}
 	civ3_audio::advance_virtual_time();
 	overlay::refresh(game);
+	if let Some(device) = display::phone_device() {
+		game.phone_frame(device);
+	}
 	if let Some(hooks) = automation::hooks() {
 		(hooks.tick)(game);
 	}

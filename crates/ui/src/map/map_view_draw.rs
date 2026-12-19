@@ -643,7 +643,11 @@ impl MiniMap {
 				h as u32,
 			);
 		});
-		if flags & MINIMAP_NO_VIEW_BOX == 0 {
+		// Phone zoom and safe-area cropping can show a smaller portion
+		// than the console's tiles. Mark that portion after scaling.
+		if flags & MINIMAP_NO_VIEW_BOX == 0
+			&& !(cx.ui.phone.is_some() && view == cx.ui.game_interface())
+		{
 			MiniMap::draw_box(cx, view);
 		}
 		MiniMap::of_mut(cx.ui, view).laid_out = 0;

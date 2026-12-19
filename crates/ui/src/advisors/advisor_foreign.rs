@@ -689,6 +689,9 @@ impl ForeignAdvisor {
 	}
 
 	pub fn draw_deals_panel(cx: &mut UiCx<'_>, id: WindowId) {
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.advisors.foreign.deals.clear();
+		}
 		let surface = SurfaceAt::Form(id);
 		let tab = cx.ui.foreign_deals_sprite;
 		tab_sprite(cx, id, tab);
@@ -764,6 +767,13 @@ impl ForeignAdvisor {
 			cx.es.temp_str.assign(&out);
 			let text = temp(cx);
 			let n = text.len() as i32;
+			if let Some(phone) = cx.ui.phone.as_mut() {
+				phone
+					.advisors
+					.foreign
+					.deals
+					.push((right, crate::labels::text(&text)));
+			}
 			if right {
 				Buffer::draw_text_right(cx, surface, &text, 0x3b5, *y as u32, n);
 			} else {
@@ -868,6 +878,14 @@ impl ForeignAdvisor {
 	}
 
 	pub fn draw_names(cx: &mut UiCx<'_>, id: WindowId) {
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone
+				.advisors
+				.foreign
+				.names
+				.iter_mut()
+				.for_each(String::clear);
+		}
 		let surface = SurfaceAt::Form(id);
 		let font = font_get(cx, 0xc, 1);
 		let name_of = |cx: &mut UiCx<'_>, player_slot: i32| {
@@ -890,7 +908,11 @@ impl ForeignAdvisor {
 		};
 		// The name's box, where the original's frame has it; the calls go
 		// below.
-		let show = |cx: &mut UiCx<'_>, l: i32, t: i32, r: i32, b: i32| {
+		let show = |cx: &mut UiCx<'_>, slot: usize, l: i32, t: i32, r: i32, b: i32| {
+			if let Some(phone) = cx.ui.phone.as_mut() {
+				phone.advisors.foreign.names[slot] = crate::labels::text(cx.es.temp_str.view());
+				return;
+			}
 			let mut rect = UiRect {
 				left: l,
 				top: t,
@@ -906,7 +928,7 @@ impl ForeignAdvisor {
 		name_of(cx, m);
 		let sp = screen_player(cx);
 		screen_mut(cx, id).record.compared[0] = sp;
-		show(cx, 0x16b, 0xe4, 0x1dd, 0x134);
+		show(cx, 0, 0x16b, 0xe4, 0x1dd, 0x134);
 		for player_slot in 0..32 {
 			if !in_game(cx, player_slot)
 				|| player(cx, player_slot).id == 0
@@ -927,7 +949,7 @@ impl ForeignAdvisor {
 			let x = leader_x(k);
 			let top = leader_y(k) + if k != 7 { 0xae } else { 0 } - 0x2d;
 			color_of(cx, player_slot);
-			show(cx, x, top, x + 0x72, top + 0x50);
+			show(cx, k as usize, x, top, x + 0x72, top + 0x50);
 		}
 	}
 
@@ -1282,6 +1304,10 @@ impl ForeignAdvisor {
 	/// added or taken away), all or none of the shown tab's boxes checked,
 	/// and the word box's.
 	pub fn on_left(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
+		Self::select(cx, id, x, y, false);
+	}
+
+	pub(crate) fn select(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, compare: bool) {
 		tooltip_hide(cx);
 		let hide = |cx: &mut UiCx<'_>, first: usize, n: usize| {
 			for k in 0..n {
@@ -1345,7 +1371,8 @@ impl ForeignAdvisor {
 			sound(cx, 0x19);
 			screen_mut(cx, id).deals_scroll = 0;
 			let was = screen(cx, id).record.compared_flags[k];
-			let shift = civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT);
+			let shift =
+				compare || civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT);
 			let local_player = screen_player(cx);
 			let screen_data = screen_mut(cx, id);
 			if shift && screen_data.record.mode != 2 {

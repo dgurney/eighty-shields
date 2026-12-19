@@ -17,12 +17,11 @@ mod events;
 mod game;
 mod geometry;
 mod gesture;
-#[cfg(not(test))]
-mod haptic;
 pub mod input;
 mod keys;
 #[cfg(not(test))]
 mod overlay;
+pub mod phone;
 #[cfg(not(test))]
 mod presenter;
 mod queue;
@@ -33,10 +32,13 @@ mod rounds;
 #[allow(unsafe_code)]
 mod sdl;
 #[cfg(not(test))]
+mod uikit;
+#[cfg(not(test))]
 mod window;
 
 pub use game::{Area, Game, OverlayInfo, Query, ValueHash};
 pub use geometry::{Rect, Size};
+pub use gesture::Contact;
 pub use queue::{Callback as TimerCallback, Event, Filter, Kind as EventKind};
 #[cfg(not(test))]
 pub use rounds::{Round, RoundEnd, begin_round_loop, end_round, frame_wait};

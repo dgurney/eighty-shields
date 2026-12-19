@@ -282,6 +282,7 @@ impl BufferOwner for EngineCalls<'_> {
 /// fields; the sprites, surfaces and frames it holds by value are entries
 /// of the engine's arenas, made with it.
 pub struct InterfaceState {
+	pub(crate) phone: Option<Box<crate::phone::Phone>>,
 	pub campaign_record_window: Embedded<CampaignRecordWindow>,
 	pub conquests_scenario_list: NameList,
 	pub control_styles: [SurfaceFrameRef; 3],
@@ -956,6 +957,7 @@ impl InterfaceState {
 			popup_player_list: 0,
 			mp_popup: None,
 			popup_running: None,
+			phone: None,
 			preferences_screen: windows.make::<PreferencesWindow>(es),
 			right_click_menu: windows.make::<Civ3PullDown>(es),
 			scenario_pane_middle: es.surfaces.insert(Buffer::default()),

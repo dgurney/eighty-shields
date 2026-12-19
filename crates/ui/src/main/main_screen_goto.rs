@@ -208,6 +208,9 @@ impl Console {
 		let (hw, hh) = (half_width(cx), half_height(cx));
 		Console::draw_goto_cursor(cx, px + hw, py + hh);
 		if cost < 0 {
+			if let Some(phone) = &mut cx.ui.phone {
+				phone.route_drawn(to_x, to_y, None);
+			}
 			return;
 		}
 		let screen_data = screen(cx, id);
@@ -239,6 +242,9 @@ impl Console {
 		} else {
 			0
 		};
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.route_drawn(to_x, to_y, Some(turns));
+		}
 		let mut digits = FixedString::<12>::new();
 		write_decimal(digits.data_mut(), turns);
 		cx.es.temp_str.append(digits.view());

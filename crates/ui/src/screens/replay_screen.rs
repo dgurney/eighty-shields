@@ -592,6 +592,20 @@ impl ReplayScreen {
 	/// the log's last turn, and a close asked for closes it, play stopped
 	/// and the log's first turn shown again. 1.
 	pub fn tick(cx: &mut UiCx<'_>, id: WindowId) -> u32 {
+		// Event markers pump input while a turn is walking the log. A
+		// rewind must not move its cursor out from under that walk.
+		if let Some(phone) = &mut cx.ui.phone {
+			let f = cx.ui.windows.part::<ReplayScreen>(id);
+			if f.popup_open != 0 {
+				return 1;
+			}
+			if f.closing == 0
+				&& let Some(button) = phone.end.replay_request.take()
+			{
+				crate::phone::seek_replay(cx, id, button);
+				return 1;
+			}
+		}
 		let close = |cx: &mut UiCx<'_>| {
 			screen_mut(cx, id).playing = 0;
 			restart(cx, id);

@@ -402,7 +402,9 @@ fn accept_with(cx: &mut UiCx<'_>, window: WindowId, popup: WindowId) {
 	let b = browser(cx, window);
 	let form = b.window.expect("an accepting browser runs in its window");
 	let (list, field) = (b.list.id, b.field.id);
-	let typed = control_list_current(cx, form) == Some(field);
+	// On a phone tapping a directory navigates directly. The separate
+	// Open and Save buttons always submit the visible file name.
+	let typed = cx.ui.phone.is_some() || control_list_current(cx, form) == Some(field);
 
 	// The name: the text field's (trimmed), or the chosen row's, and what
 	// the row is (its id: 0 for a folder, 1 for a file, 2 for the folder

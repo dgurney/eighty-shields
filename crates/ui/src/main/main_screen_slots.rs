@@ -85,6 +85,11 @@ impl PullDown {
 	/// 0xb98) with the down arrow, which pulldown_special_callback pages by. The
 	/// menu is the right-click menu, whose scroll it keeps.
 	pub fn split(cx: &mut UiCx<'_>, id: WindowId, first: i32, last: i32, count: i32) {
+		// Phone menus scroll the full list and address its original
+		// indices. Splitting would hide the entries past the first page.
+		if cx.ui.phone.is_some() {
+			return;
+		}
 		let scroll = &mut cx.ui.windows.part_mut::<Civ3PullDown>(id).scroll;
 		scroll.last = last;
 		scroll.top = first;

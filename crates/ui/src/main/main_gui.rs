@@ -1064,7 +1064,7 @@ impl GameInterface {
 	/// attack, its type's bombard in brackets where it has one, a dot and
 	/// its defence; and but for an immobile unit a dot, its moves left (0 to
 	/// 9999 points, rounded up to whole moves) and its whole moves.
-	pub fn calculate_combat_info(cx: &mut UiCx<'_>, unit: UnitRef) -> Vec<u8> {
+	pub fn calculate_combat_info(cx: &UiCx<'_>, unit: UnitRef) -> Vec<u8> {
 		let attack = Unit::attack_strength(cx.gs, unit);
 		let bombard = scenario::unit_type(cx.gs, cx.gs.units[unit].r#type).bombard_strength;
 		let defence = Unit::defence_strength(cx.gs, unit);
@@ -1213,6 +1213,11 @@ impl GameInterface {
 			}
 			// A score truncated as _ftol does it.
 			let score = ftol(f64::from(cx.gs.players[player as usize].score.get()));
+			if let Some(phone) = &mut cx.ui.phone {
+				let row = &mut phone.players.rows[player as usize];
+				row.score = score;
+				row.moving = ready;
+			}
 			temp_number(cx, score);
 			let text = temp(cx);
 			Buffer::draw_text_right(
@@ -1235,6 +1240,11 @@ impl GameInterface {
 			temp_append(cx, &leader);
 			temp_append(cx, source_literals::STR_SPACE_OPEN_PAREN);
 			let noun = Leader::civ_noun(&mut cx.rules(), player);
+			if let Some(phone) = &mut cx.ui.phone {
+				let row = &mut phone.players.rows[player as usize];
+				row.name = crate::labels::text(&leader);
+				row.civ = crate::labels::text(&noun);
+			}
 			temp_append(cx, &noun);
 			temp_append(cx, literals::STR_CLOSE_PAREN.get());
 			let room = name_end - x - 0x2e;
@@ -1307,6 +1317,9 @@ impl GameInterface {
 					draw(cx, divider, surface, x + 8, row_y - 5);
 				}
 				let colour = Leader::color(&mut cx.rules(), k);
+				if let Some(phone) = &mut cx.ui.phone {
+					phone.players.rows[k as usize].colour = colour as u16;
+				}
 				let mut row_box = as_rect(&gui(cx, id).player_color_boxes[row]);
 				GraphicWindow::fill_area(cx, id, &mut row_box, colour);
 				let plain = |cx: &mut UiCx<'_>, name_end: &mut i32| {
@@ -1442,6 +1455,9 @@ impl GameInterface {
 		if bar > 0x30 {
 			bar = 0x30;
 		}
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.players.progress = bar.clamp(0, 48);
+		}
 		let divider = gui(cx, id).player_list_divider.0;
 		for i in 0..bar {
 			draw(cx, divider, surface, x + 0x151 + i, bar_y);
@@ -1481,6 +1497,9 @@ impl GameInterface {
 		set_font(cx, surface, font, None, None);
 		let mut rect = as_rect(&gui(cx, id).multiplayer_clock_box);
 		let text = temp(cx);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.players.clock = crate::labels::text(&text);
+		}
 		Buffer::draw_text_in_rect(cx, surface, &text, &mut rect, text.len() as i32);
 	}
 
@@ -1506,6 +1525,11 @@ impl GameInterface {
 	/// pixels with "..."); and with the turns left of the game's limit 1 to
 	/// 20, "Turns Left:" and them on the map's box.
 	pub fn draw_leader_and_unit_info(cx: &mut UiCx<'_>, id: WindowId) {
+		// Reflow the actual status lines on phones, including scenario names,
+		// modifiers, and translated turn counts, without querying the rules twice.
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.status.clear();
+		}
 		let surface = SurfaceAt::Form(id);
 		let part = screen_surface(cx);
 		let fill = |cx: &mut UiCx<'_>, l: i32, t: i32, r: i32, b: i32| {
@@ -1534,6 +1558,12 @@ impl GameInterface {
 		};
 		let right_in = |cx: &mut UiCx<'_>, y: i32| {
 			let text = temp(cx);
+			if let Some(phone) = &mut cx.ui.phone {
+				phone.status.unit.push(crate::labels::text(&text));
+				// The portrait is sampled separately. Long names would otherwise
+				// be baked into the right edge of the unit's animation.
+				return;
+			}
 			let left = gui(cx, id).status_left;
 			Buffer::draw_text_right_in_width(
 				cx,
@@ -1547,6 +1577,9 @@ impl GameInterface {
 		};
 		let centred = |cx: &mut UiCx<'_>, y: i32| {
 			let text = temp(cx);
+			if let Some(phone) = &mut cx.ui.phone {
+				phone.status.empire.push(crate::labels::text(&text));
+			}
 			let left = gui(cx, id).status_left;
 			Buffer::draw_text_centered(
 				cx,
@@ -1805,7 +1838,9 @@ impl GameInterface {
 					temp_append(cx, literals::STR_CLOSE_PAREN.get());
 				}
 				let n = cx.es.temp_str.size();
-				if temp_width(cx, surface) > 0xd2 {
+				// The handset also uses this line in the full-width Empire
+				// panel. Leave its fitting to the actual display width.
+				if cx.ui.phone.is_none() && temp_width(cx, surface) > 0xd2 {
 					let mut at = n;
 					loop {
 						cx.es.temp_str.chars[at] = 0;
@@ -1834,6 +1869,9 @@ impl GameInterface {
 			let status_fonts = gui(cx, id).status_fonts;
 			font(cx, status_fonts[2]);
 			let text = temp(cx);
+			if let Some(phone) = &mut cx.ui.phone {
+				phone.status.turns_left = crate::labels::text(&text);
+			}
 			Buffer::draw_text_in(
 				cx,
 				surface,
@@ -2305,7 +2343,10 @@ impl GameInterface {
 				let width = 0x118 - temp_width(cx, surface);
 				let bottom =
 					Buffer::draw_wrapped_at(cx, surface, Some(message.view()), x, y, width) as i32;
-				if bottom < line(cx) + bounds[3] {
+				// The message shadows live on the turn window, separate
+				// from the HUD. A phone draws its own message strip, so
+				// these would leave empty bars on the terrain.
+				if cx.ui.phone.is_none() && bottom < line(cx) + bounds[3] {
 					if top < bottom - line(cx) {
 						let from_top = top - 2;
 						let height = bottom - top - line(cx) + 2;

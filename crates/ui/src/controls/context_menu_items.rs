@@ -234,7 +234,7 @@ impl PullDown {
 			return PullDown::NO_ITEM;
 		}
 		let menu = cx.ui.windows.part_mut::<PullDown>(id);
-		menu.items[k as usize].flags |= MenuItem::SUBMENU;
+		menu.items[k as usize].flags |= MenuItem::DISABLED;
 		menu.dirty = 1;
 		PullDown::OK
 	}
@@ -368,7 +368,7 @@ impl PullDown {
 	pub fn selected(cx: &UiCx<'_>, id: WindowId) -> i32 {
 		let menu = cx.ui.windows.part::<PullDown>(id);
 		let k = menu.chosen;
-		if k == -1 || menu.items[k as usize].flags & MenuItem::SUBMENU != 0 {
+		if k == -1 || menu.items[k as usize].flags & MenuItem::DISABLED != 0 {
 			return -1;
 		}
 		k

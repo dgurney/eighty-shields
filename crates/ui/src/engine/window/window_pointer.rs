@@ -290,6 +290,9 @@ pub fn window_cursor_update(
 	x: i32,
 	y: i32,
 ) {
+	if civ3_window::display::is_phone() {
+		return;
+	}
 	let (lx, ly) = if x != -1 && y != -1 {
 		(x, y)
 	} else {

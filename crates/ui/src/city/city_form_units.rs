@@ -42,10 +42,10 @@ use crate::source_literals::{
 };
 use crate::state::UiCx;
 
-const STR_GCON_CORRUPTION: &[u8] = b"GCON_Corruption";
-const STR_GCON_HURRY_PRODUCTION: &[u8] = b"GCON_Hurry_Production";
-const STR_GCON_MOODS: &[u8] = b"GCON_Moods";
-const STR_GCON_POLLUTION: &[u8] = b"GCON_Pollution";
+pub(crate) const STR_GCON_CORRUPTION: &[u8] = b"GCON_Corruption";
+pub(crate) const STR_GCON_HURRY_PRODUCTION: &[u8] = b"GCON_Hurry_Production";
+pub(crate) const STR_GCON_MOODS: &[u8] = b"GCON_Moods";
+pub(crate) const STR_GCON_POLLUTION: &[u8] = b"GCON_Pollution";
 const STR_IMPROVEMENT_SCRAP: &[u8] = b"IMPROVEMENT_SCRAP";
 const STR_S_COLON_S: &[u8] = b"%s: %s";
 

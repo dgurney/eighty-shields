@@ -167,6 +167,17 @@ impl Window {
 		notify(cx, id, event::MOUSE_MOVE);
 	}
 
+	pub(crate) fn follow_link(cx: &mut UiCx<'_>, id: WindowId, index: u32) -> u32 {
+		let surface = &cx.ui.windows.part::<GraphicWindow>(id).surface;
+		let target = surface.link_targets[index as usize];
+		if target == -1 {
+			let name = surface.link_names[index as usize].clone();
+			dispatch::on_name_link_clicked(cx, id, index, name.as_deref().unwrap_or_default())
+		} else {
+			dispatch::on_number_link_clicked(cx, id, index, target)
+		}
+	}
+
 	/// The left button pressed on the window (a double click first where
 	/// `twice` and the window takes them). A form (slot 0x120, which the
 	/// plain window's answers 0) gives a press on a hypertext link of the
@@ -190,19 +201,7 @@ impl Window {
 		if dispatch::is_graphic_window(cx, id) {
 			let surface = &cx.ui.windows.part::<GraphicWindow>(id).surface;
 			if let Some(hit) = spot_check(&surface.link_spots, x as i32, y as i32) {
-				let index = hit.id;
-				let target = surface.link_targets[index as usize];
-				let continue_click = if target == -1 {
-					let name = surface.link_names[index as usize].clone();
-					dispatch::on_name_link_clicked(
-						cx,
-						id,
-						index,
-						name.as_deref().unwrap_or_default(),
-					)
-				} else {
-					dispatch::on_number_link_clicked(cx, id, index, target)
-				};
+				let continue_click = Window::follow_link(cx, id, hit.id);
 				if continue_click == 0 {
 					return;
 				}

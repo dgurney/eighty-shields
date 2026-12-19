@@ -4,12 +4,13 @@
 //! (`window_close`), its screens after a change of resolution against runs
 //! started at that size (`window_resize`), the Remaster Settings popup
 //! (`remaster_settings`), a hotseat game's starting rates (`start_rates`),
-//! and the MCP server (`mcp`). The tests skip without CIV3_GAME or
+//! the phone controls (`phone`), and the MCP server (`mcp`). The tests skip without CIV3_GAME or
 //! CIV3_DIR.
 
 mod launch;
 mod map_navigation;
 mod mcp;
+mod phone;
 mod remaster_settings;
 mod start_rates;
 mod window_close;

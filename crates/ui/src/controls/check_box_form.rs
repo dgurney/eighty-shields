@@ -44,6 +44,10 @@ fn set_dispatch(cx: &mut UiCx<'_>, id: WindowId) {
 pub fn check_box_press(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> u32 {
 	set_dispatch(cx, id);
 	let row = row_at(cx.ui.windows.part::<ListBoxBase>(id), x, y);
+	check_box_toggle(cx, id, row)
+}
+
+pub(crate) fn check_box_toggle(cx: &mut UiCx<'_>, id: WindowId, row: i32) -> u32 {
 	let row_id = list_box_id_at(cx, id, row);
 	CheckBoxState::flip_state_id(cx, id, row_id);
 	let cursor = CheckBoxState::of(&cx.ui.windows, id).cursor_row;

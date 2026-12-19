@@ -288,17 +288,72 @@ impl Instance {
 		let mono = mono || !self.antialias;
 		let index = usize::from(ch) + usize::from(mono) * 256;
 		if self.glyphs[index].is_none() {
-			self.glyphs[index] = Some(Box::new(self.rasterize(ch, mono)));
+			self.glyphs[index] = Some(Box::new(self.rasterize(cp1252::to_unicode(ch), mono)));
 		}
 		self.glyphs[index].as_deref().unwrap()
 	}
 
-	fn rasterize(&self, ch: u8, mono: bool) -> Glyph {
+	// Some versions of Lucida Sans predate the final additions to
+	// Windows-1252. Keep the original in-game metrics on all other
+	// handles. Touch labels can use the face's own caron and bars.
+	pub fn complete_cp1252(&mut self) {
+		let mono = !self.antialias;
+		for (ch, base, mark) in [('Ž', 'Z', 'ˇ'), ('ž', 'z', 'ˇ'), ('€', 'C', '=')] {
+			if self.face.font_ref().charmap().map(ch).is_some() {
+				continue;
+			}
+			let mut letter = self.rasterize(base, mono);
+			let accent = self.rasterize(mark, mono);
+			if letter.width == 0 || accent.width == 0 {
+				continue;
+			}
+			let bars = ch == '€';
+			let width = if bars {
+				letter.width * 3 / 4
+			} else {
+				accent.width
+			};
+			let x = if bars {
+				0
+			} else {
+				letter.left + (letter.width - width) / 2
+			};
+			let y = if bars {
+				letter.top + (letter.height - accent.height) / 2
+			} else {
+				letter.top - accent.height - 1
+			};
+			let area = Rect {
+				left: letter.left.min(x),
+				top: letter.top.min(y),
+				right: (letter.left + letter.width).max(x + width),
+				bottom: (letter.top + letter.height).max(y + accent.height),
+			};
+			let mut pixels = vec![0; (area.width() * area.height()) as usize];
+			for (g, x, y, w) in [
+				(&letter, letter.left, letter.top, letter.width),
+				(&accent, x, y, width),
+			] {
+				for (i, row) in g.coverage.chunks_exact(g.width as usize).enumerate() {
+					let at = ((y - area.top + i as i32) * area.width() + x - area.left) as usize;
+					for (dst, &src) in pixels[at..].iter_mut().zip(row).take(w as usize) {
+						*dst = (*dst).max(src);
+					}
+				}
+			}
+			letter.left = area.left;
+			letter.top = area.top;
+			letter.width = area.width();
+			letter.height = area.height();
+			letter.coverage = pixels;
+			let index = usize::from(cp1252::from_unicode(ch).unwrap()) + usize::from(mono) * 256;
+			self.glyphs[index] = Some(Box::new(letter));
+		}
+	}
+
+	fn rasterize(&self, ch: char, mono: bool) -> Glyph {
 		let font = self.face.font_ref();
-		let id = font
-			.charmap()
-			.map(cp1252::to_unicode(ch))
-			.unwrap_or_default();
+		let id = font.charmap().map(ch).unwrap_or_default();
 		let Some(outline) = font.outline_glyphs().get(id) else {
 			return Glyph::default();
 		};
@@ -351,6 +406,17 @@ impl Instance {
 			width: width as i32,
 			height: place.height as i32,
 			coverage,
+		}
+	}
+
+	pub fn coverage(&mut self, text: &[u8], mut draw: impl FnMut(i32, i32, i32, &[u8])) {
+		let mut pen = 0;
+		for &ch in text {
+			let glyph = self.glyph(ch, false);
+			if glyph.width > 0 {
+				draw(pen + glyph.left, glyph.top, glyph.width, &glyph.coverage);
+			}
+			pen += glyph.advance;
 		}
 	}
 

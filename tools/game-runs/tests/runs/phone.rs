@@ -1,0 +1,432 @@
+//! Exercise touch paths through the actual game. Compare game values or
+//! complete frames so a control lighting up alone cannot pass a test.
+use std::fmt::Write as _;
+use std::fs;
+use std::path::Path;
+use std::time::Duration;
+
+use civ3_game_runs::Case;
+
+const LIMIT: Duration = Duration::from_secs(120);
+const NOTCHED: &str = "874x402,62,0,62,20";
+const COMPACT: &str = "480x280";
+const LOAD_COMPACT: &[(i32, i32)] = &[(110, 164), (406, 242), (240, 204)];
+const LOAD: &[(i32, i32)] = &[(201, 249), (665, 344), (437, 255)];
+
+fn replace_save(overlay: &Path, name: &str) {
+	let save = Path::new(env!("CARGO_MANIFEST_DIR"))
+		.join("../../saves")
+		.join(name);
+	fs::copy(save, overlay.join("Conquests/Saves/Bench/bench.SAV")).unwrap();
+}
+
+fn taps(points: &[(i32, i32)]) -> String {
+	let mut script = String::new();
+	for (x, y) in points {
+		write!(script, "touch down 1 {x} {y};touch up 1 {x} {y};wait idle;").unwrap();
+	}
+	script
+}
+
+fn play(case: &Case, overlay: &Path, layout: &str, script: &str, expected: &[&str]) {
+	let mut cmd = case.command();
+	let dump = overlay.join("0_values.txt");
+	cmd.current_dir(overlay)
+		.env("CIV3R_OVERLAY", overlay)
+		.env("CIV3R_PHONE", layout)
+		.env("CIV3R_VALUE_DUMP", overlay)
+		.env("CIV3R_SCRIPT", format!("wait idle;{script}hash;quit"));
+	case.run_ok(layout, cmd);
+	let state = fs::read_to_string(&dump).unwrap();
+	for line in expected {
+		assert!(
+			state.contains(line),
+			"{layout}: expected {line:?} in the game state"
+		);
+	}
+	fs::remove_file(dump).unwrap();
+}
+
+#[test]
+fn budget_with_symmetric_asymmetric_and_no_insets() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	// Load the benchmark, visit the Domestic Advisor, and raise
+	// science and luxuries by one step each before returning to the map.
+	for (name, layout, load, budget) in [
+		(
+			"notch",
+			NOTCHED,
+			LOAD,
+			[(182, 27), (704, 183), (704, 240), (786, 24)],
+		),
+		(
+			"left",
+			"800x360,28,0,0,16",
+			&[(191, 224), (642, 306), (414, 236)],
+			[(148, 27), (692, 173), (692, 219), (774, 24)],
+		),
+		(
+			"right",
+			"820x360,0,0,28,16",
+			&[(182, 224), (624, 306), (396, 236)],
+			[(120, 27), (684, 173), (684, 219), (766, 24)],
+		),
+		(
+			"compact",
+			COMPACT,
+			LOAD_COMPACT,
+			[(120, 27), (372, 159), (372, 203), (454, 24)],
+		),
+	] {
+		play(
+			&case,
+			&case.bench_overlay(name),
+			layout,
+			&(taps(load) + &taps(&budget)),
+			&[
+				"\nplayers[1].luxury_rate = 2\nplayers[1].science_rate = 5\nplayers[1].tax_rate = 3\n",
+			],
+		);
+	}
+}
+
+#[test]
+fn found_name_save_and_reload_from_a_fresh_process() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("persia");
+	let saves = overlay.join("Conquests/Saves");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+
+	// Settle, replace the proposed name with Tést, leave the city
+	// after the founding animation, and save under that same name.
+	let name = taps(&[
+		(766, 69),
+		(401, 129),
+		(255, 309),
+		(761, 129),
+		(255, 309),
+		(221, 189),
+		(401, 129),
+		(723, 309),
+	]);
+	let settle = taps(&[(218, 372), (606, 176)]);
+	let save = taps(&[(788, 27), (86, 27), (455, 299), (376, 344)]);
+	let script = format!(
+		"{}{settle}{name}touch down 1 512 247;touch up 1 512 247;wait 3600;wait idle;{save}{name}{}",
+		taps(LOAD),
+		taps(&[(665, 344)])
+	);
+	let city = [
+		r#"cities[0].name = "T\xe9st""#,
+		"\ncities[0].population.size = 1\n",
+	];
+	play(&case, &overlay, NOTCHED, &script, &city);
+	assert!(saves.join("Tést.SAV").is_file());
+	// In the shortest window, the worker on the capital and the order
+	// strip still leave room to tap its name and queue another worker.
+	let queue = taps(&[
+		(240, 195),
+		(420, 84),
+		(240, 76),
+		(345, 182),
+		(400, 78),
+		(449, 24),
+		(452, 25),
+	]);
+	play(
+		&case,
+		&overlay,
+		COMPACT,
+		&(taps(LOAD_COMPACT) + &queue),
+		&[
+			city[0],
+			"\ncities[0].order.id = 6\ncities[0].order.type = 2\n",
+			"\ncities[0].queue_count = 1\ncities[0].queue[0].id = 1\ncities[0].queue[0].type = 2\n",
+		],
+	);
+	// Tap the prompt over live terrain, preview a northern tile, then
+	// change course and confirm southeast by tapping the words. If
+	// the prompt selects a southern tile, the bar moves to the top
+	// and that northern tap sends the worker the wrong way.
+	let orders = taps(&[
+		(219, 340),
+		(437, 359),
+		(437, 36),
+		(510, 232),
+		(437, 359),
+		(718, 349),
+	]);
+	let research = taps(&[(510, 243)]);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&format!(
+			"{}{orders}wait 1700;wait idle;{research}wait 2200;wait idle;",
+			taps(LOAD)
+		),
+		&[
+			city[0],
+			city[1],
+			"\nunits[1].x = 85\nunits[1].y = 63\nunits[1].previous_x = 84\nunits[1].previous_y = 62\n",
+			"\ngame.turn = 1\n",
+			"\ncities[0].food = 2\n",
+			"\ncities[0].shields = 1\n",
+			"\nplayers[1].research = 5\n",
+		],
+	);
+}
+
+#[test]
+fn checking_a_unit_in_the_civilopedia_keeps_the_queue_and_position() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("production");
+	// Open Texcoco, switch to queueing, scroll, and hold Guerilla.
+	// Only the subsequent tap should add it after the Marketplace.
+	let orders = taps(&[(577, 131), (674, 118), (437, 75), (775, 345)]);
+	let hold = "touch down 1 245 174;wait 650;touch up 1 245 174;wait idle;";
+	let back = taps(&[(786, 25)]);
+	let queue = taps(&[(245, 174), (677, 75), (782, 28), (786, 25)]);
+	let script = format!(
+		"{}{orders}shot orders.png;{hold}shot help.png;{back}shot back.png;{queue}",
+		taps(LOAD)
+	);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[
+			"\ncities[24].order.id = 4\ncities[24].order.type = 1\n",
+			"\ncities[24].queue_count = 1\ncities[24].queue[0].id = 75\ncities[24].queue[0].type = 2\n",
+		],
+	);
+	let image = |name: &str| fs::read(overlay.join(name)).unwrap();
+	let before = image("orders.png");
+	assert!(before != image("help.png"), "no article opened");
+	assert!(
+		before == image("back.png"),
+		"production list changed after reading"
+	);
+}
+
+#[test]
+fn reassign_one_of_two_entertainers_in_a_crowded_city() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	// Texcoco has 17 citizens. Tap the portraits, ask an unhappy
+	// laborer why, and make the first entertainer a tax collector.
+	// The shortest screen groups portraits and has a single-column list.
+	for (name, layout, load, taps_in_city) in [
+		(
+			"faces",
+			NOTCHED,
+			LOAD,
+			&[
+				(577, 131),
+				(348, 308),
+				(288, 350),
+				(437, 227),
+				(741, 346),
+				(591, 258),
+				(748, 28),
+				(788, 27),
+			][..],
+		),
+		(
+			"groups",
+			COMPACT,
+			LOAD_COMPACT,
+			&[
+				(380, 70),
+				(167, 211),
+				(419, 243),
+				(419, 243),
+				(242, 91),
+				(240, 176),
+				(419, 243),
+				(242, 226),
+				(426, 28),
+				(456, 23),
+			][..],
+		),
+	] {
+		play(
+			&case,
+			&case.bench_overlay(name),
+			layout,
+			&(taps(load) + &taps(taps_in_city)),
+			&[
+				"\ncities[24].citizen_objects[0].worker_type = 2\n",
+				"\ncities[24].citizen_objects[11].worker_type = 1\n",
+				"\ncities[24].yields[9] = 1\ncities[24].yields[10] = 0\ncities[24].yields[11] = 2\n",
+			],
+		);
+	}
+}
+
+#[test]
+fn map_corner_survives_travel_and_zoom() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("pacific");
+	replace_save(&overlay, "pacific_kamikaze.SAV");
+
+	// The first press on Load Game drags away. The next is held past
+	// the context-menu threshold and must still work on release.
+	let mut script = String::from(
+		"wait idle;touch down 1 201 249;wait 1300;touch move 1 301 249;touch up 1 301 249;wait idle;touch down 1 201 249;wait 650;touch up 1 201 249;wait idle;",
+	);
+	script.push_str(&taps(&LOAD[1..]));
+
+	// Return by minimap to the same unanimated stretch of the Pacific.
+	// A stale tile from the opposite coast or a shift under the HUD
+	// changes the image. No golden copy of game art is needed.
+	let southeast = taps(&[(124, 347), (556, 310)]);
+	let northeast = taps(&[(124, 347), (556, 63)]);
+	let zoom = taps(&[(86, 27), (455, 79), (455, 321)]);
+	write!(script, "{southeast}shot coast.png;{northeast}shot north.png;{southeast}shot back.png;{zoom}shot wide.png;{zoom}shot close.png;quit").unwrap();
+	let mut cmd = case.command();
+	cmd.current_dir(&overlay)
+		.env("CIV3R_OVERLAY", &overlay)
+		.env("CIV3R_PHONE", NOTCHED)
+		.env("CIV3R_SCRIPT", script);
+	case.run_ok("map corner", cmd);
+
+	let image = |name: &str| fs::read(overlay.join(name)).unwrap();
+	let coast = image("coast.png");
+	// The phone compositor renders at two pixels per point.
+	assert_eq!(&coast[16..20], &1748u32.to_be_bytes());
+	assert_eq!(&coast[20..24], &804u32.to_be_bytes());
+	assert!(
+		coast != image("north.png"),
+		"minimap did not move the camera"
+	);
+	assert!(
+		coast == image("back.png"),
+		"different terrain after travelling back"
+	);
+	assert!(coast != image("wide.png"), "map did not zoom out");
+	assert!(coast == image("close.png"), "edge moved during zoom");
+}
+#[test]
+fn keep_the_stack_order_after_targeting_unreachable_water() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("stack");
+	replace_save(&overlay, "doomstacked_gog.SAV");
+	// Wake both units in Mpondo. Try to confirm water both a step
+	// away and farther out, then march the stack into the forest.
+	let choose = "touch down 1 658 279;wait 650;touch up 1 658 279;wait idle;";
+	let orders = taps(&[
+		(316, 209),
+		(591, 342),
+		(681, 263),
+		(380, 205),
+		(428, 352),
+		(666, 86),
+		(428, 352),
+		(454, 165),
+		(437, 353),
+	]);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&format!("{}{choose}{orders}wait 2700;wait idle;", taps(LOAD)),
+		&[
+			"\nunits[117].x = 32\nunits[117].y = 42\nunits[117].previous_x = 33\nunits[117].previous_y = 43\n",
+			"\nunits[135].x = 32\nunits[135].y = 42\nunits[135].previous_x = 33\nunits[135].previous_y = 43\n",
+		],
+	);
+}
+
+#[test]
+fn go_ashore_and_board_a_transport() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("transport");
+	replace_save(&overlay, "rome_worker_jobs.SAV");
+	// Land one of two Infantry, wait with the ship, then send the
+	// Explorer to the coast and onto the ship from the next tile.
+	let select = "touch down 1 219 153;wait 650;touch up 1 219 153;wait idle;";
+	let land = taps(&[(264, 191), (213, 341), (155, 196), (432, 360)]);
+	let wait = taps(&[(335, 342)]);
+	let coast = taps(&[(217, 343), (302, 267), (424, 362)]);
+	let board = taps(&[(218, 344), (224, 167), (424, 362)]);
+	let settle = "wait 1700;wait idle;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&format!(
+			"{}{select}{land}{settle}{wait}{settle}{coast}{settle}{board}{settle}",
+			taps(LOAD)
+		),
+		&[
+			"\nunits[97].x = 44\nunits[97].y = 36\n",
+			"\nunits[97].container = -1\n",
+			"\nunits[98].container = 111\n",
+			"\nunits[113].container = 111\n",
+		],
+	);
+}
+fn double_tap(x: i32, y: i32) -> String {
+	let (a, b) = (x + 2, y + 3);
+	format!(
+		"touch down 1 {x} {y};wait 45;touch up 1 {x} {y};wait 70;touch down 1 {a} {b};wait 45;touch up 1 {a} {b};wait idle;"
+	)
+}
+
+#[test]
+fn double_tap_does_not_issue_an_order_through_the_new_menu() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("orders");
+	// Automate appears directly beneath the finger that opened Orders.
+	// The worker must still be waiting for our tap on Fortify.
+	let script = taps(LOAD) + &double_tap(587, 344) + &taps(&[(600, 76)]) + "wait 2800;wait idle;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&["\nunits[397].orders = 1\n"],
+	);
+}
+
+#[test]
+fn double_tap_opens_the_city_then_queues_two_identical_units() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("cavalry");
+	// Texcoco opens with the production button under the first pair.
+	// The second pair is deliberate. Each tap orders another Cavalry.
+	let script = taps(LOAD)
+		+ &double_tap(578, 126)
+		+ &taps(&[(683, 104), (440, 78)])
+		+ &double_tap(513, 232);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[
+			"\ncities[24].queue_count = 2\n",
+			"\ncities[24].queue[0].id = 17\ncities[24].queue[0].type = 2\n",
+			"\ncities[24].queue[1].id = 17\ncities[24].queue[1].type = 2\n",
+		],
+	);
+}

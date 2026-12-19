@@ -45,7 +45,7 @@ fn base_mut<'a>(cx: &'a mut UiCx<'_>, picker: ComboBoxRef) -> &'a mut ComboBox {
 
 /// The window whose list part holds the picker's choices: its popup's
 /// choices', or its drop list's.
-fn rows_window(cx: &UiCx<'_>, picker: ComboBoxRef) -> WindowId {
+pub(crate) fn rows_window(cx: &UiCx<'_>, picker: ComboBoxRef) -> WindowId {
 	let p = base(cx, picker);
 	if p.flags & ComboBox::WITH_POPUP != 0 {
 		BasePopup::choices(cx, p.popup.id)

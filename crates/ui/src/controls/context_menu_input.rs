@@ -78,12 +78,12 @@ fn hover(cx: &mut UiCx<'_>, id: WindowId, y: i32) {
 fn set_item_style(cx: &mut UiCx<'_>, id: WindowId, marked: i32, chosen: bool, flags: u32) {
 	let colors = &cx.ui.menu_look;
 	let (color, shadow) = if chosen {
-		if flags & MenuItem::SUBMENU != 0 {
+		if flags & MenuItem::DISABLED != 0 {
 			(colors.background, -1)
 		} else {
 			(colors.chosen_text, colors.chosen_shadow)
 		}
-	} else if flags & MenuItem::SUBMENU != 0 {
+	} else if flags & MenuItem::DISABLED != 0 {
 		(colors.disabled_text, colors.disabled_shadow)
 	} else if marked & 1 != 0 {
 		(cx.ui.menu_item_colors.text, cx.ui.menu_item_colors.shadow)
@@ -316,9 +316,14 @@ impl PullDown {
 		}
 		let y = y - cx.ui.menu_border;
 		let row = y / row_height(cx, id);
+		let menu = cx.ui.windows.part::<PullDown>(id);
+		let item = item_at_row(menu, row);
+		Self::choose_item(cx, id, item)
+	}
+
+	pub(crate) fn choose_item(cx: &mut UiCx<'_>, id: WindowId, k: i32) -> u32 {
 		let menu = cx.ui.windows.part_mut::<PullDown>(id);
-		menu.chosen = item_at_row(menu, row);
-		let k = menu.chosen;
+		menu.chosen = k;
 		if k == -1 {
 			return dispatch::redraw(cx, id);
 		}
@@ -406,7 +411,7 @@ impl PullDown {
 		let menu = cx.ui.windows.part::<PullDown>(id);
 		for k in 0..menu.count {
 			let item = &menu.items[k as usize];
-			if item.flags & MenuItem::USED == 0 || item.flags & MenuItem::SUBMENU != 0 {
+			if item.flags & MenuItem::USED == 0 || item.flags & MenuItem::DISABLED != 0 {
 				continue;
 			}
 			let (Some(at), Some(text)) = (item.key, &item.text) else {

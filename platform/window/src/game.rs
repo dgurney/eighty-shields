@@ -68,6 +68,9 @@ pub trait Game {
 	// The window's handler.
 	fn window_event(&mut self, event: &Event);
 
+	// Refresh the phone controls where pumping can safely read game state.
+	fn phone_frame(&mut self, _device: crate::phone::Device) {}
+
 	// Whether the game handles the window's close button (or Alt+F4): without
 	// a handler a close shuts the window, or ends the process where the host
 	// closes it.

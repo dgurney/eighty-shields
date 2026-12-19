@@ -121,6 +121,11 @@ pub fn city_draw_population(
 	rect: &mut UiRect,
 	compact: u8,
 ) {
+	let city_screen =
+		matches!(surface, Some(SurfaceAt::Form(id)) if id == cx.ui.city_management.id);
+	if city_screen && let Some(phone) = &mut cx.ui.phone {
+		phone.city.population.clear();
+	}
 	// The colours of a head's palette, where the original's frame has them.
 	let mut colours = [0u8; 0x300];
 	let head = CITIZEN_HEAD_WIDTH;
@@ -164,6 +169,24 @@ pub fn city_draw_population(
 				recolour_icon(cx, palette, sprite, &mut colours);
 			}
 			let x = rect.left + at;
+			// A later head can use the same sprite with a different
+			// nationality. Save its colours while the palette is current.
+			if city_screen && let Some(phone) = &mut cx.ui.phone {
+				let yields = if status == 0 {
+					specialist_yields(cx.gs, city, worker_type)
+				} else {
+					[0; 5]
+				};
+				phone.city.population.add(
+					cx.es,
+					&cx.gs.citizens[citizen],
+					sprite,
+					x + step / 2,
+					yields,
+				);
+				at += step;
+				continue;
+			}
 			// A head past the art's sprites is none, and draws nothing.
 			if let Some(sprite) = sprite {
 				draw(
@@ -185,22 +208,11 @@ pub fn city_draw_population(
 						draw(cx, icon, surface, width / 2 * j + x, y);
 					}
 				};
-				// A kind past the scenario's yields nothing.
-				let kind = cx
-					.gs
-					.scenario
-					.citizens
-					.as_ref()
-					.and_then(|kinds| kinds.get(worker_type as u32 as usize))
-					.map_or([0; 5], |k| {
-						[k.luxury, k.research, k.tax, k.construction, k.corruption]
-					});
+				let kind = specialist_yields(cx.gs, city, worker_type);
 				row(cx, domestic_icon::LUXURY_ICON, kind[0]);
 				row(cx, domestic_icon::SCIENCE_ICON, kind[1]);
 				row(cx, domestic_icon::TAX_ICON, kind[2]);
-				if cx.gs.cities[city].order.r#type == City::IMPROVEMENT {
-					row(cx, domestic_icon::CONSTRUCTION_ICON, kind[3]);
-				}
+				row(cx, domestic_icon::CONSTRUCTION_ICON, kind[3]);
 				row(cx, domestic_icon::CORRUPTION_ICON, kind[4]);
 			}
 			at += step;
@@ -209,6 +221,23 @@ pub fn city_draw_population(
 			at += step;
 		}
 	}
+}
+
+// Civil engineers contribute shields only to an improvement. As in
+// the city screen, a kind past the scenario's records yields nothing.
+fn specialist_yields(gs: &GameState, city: CityRef, worker_type: i32) -> [i32; 5] {
+	gs.scenario
+		.citizens
+		.as_ref()
+		.and_then(|kinds| kinds.get(worker_type as usize))
+		.map_or([0; 5], |k| {
+			let production = if gs.cities[city].order.r#type == City::IMPROVEMENT {
+				k.construction
+			} else {
+				0
+			};
+			[k.luxury, k.research, k.tax, production, k.corruption]
+		})
 }
 
 /// The index of the citizen whose head `city_draw_population` draws at
@@ -459,8 +488,11 @@ pub fn draw_espionage_icons(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt
 		}
 	}
 	for (i, icon) in icons.into_iter().enumerate() {
-		let sprite = cx.ui.espionage_icons[icon as usize];
-		draw(cx, sprite, Some(surface), x, y);
+		// Phone banners carry the same icons in display points.
+		if cx.ui.phone.is_none() {
+			let sprite = cx.ui.espionage_icons[icon as usize];
+			draw(cx, sprite, Some(surface), x, y);
+		}
 		let city_data = &mut cx.gs.cities[city];
 		city_data.hud_icons[3 * i] = icon;
 		city_data.hud_icons[3 * i + 1] = x;

@@ -27,6 +27,15 @@ Both backends share `layout()` and mouse coordinate conversion
 (`window_to_screen` / `screen_to_window`), so rendering and input never
 disagree.
 
+### iPhone
+
+On iPhone, the game screen stays at 1024×768. The phone layout takes
+live views of it and puts the controls inside the safe area reported by
+SDL. Touches use the same rectangles in reverse. The phone draws changed
+parts of the controls at two pixels per point. Each presentation combines
+them with the current views and uploads the complete result. The presenter
+scales it to the device. See [iPhone presentation](ARCHITECTURE.md#iphone-presentation).
+
 ## Pointer cursors
 
 The window uses SDL colour cursors for the static sprites in the scenario's
@@ -36,8 +45,8 @@ points. A resize also updates the active cursor while the mouse is still.
 Moving a native cursor leaves the game framebuffer untouched, so it is absent
 from game screenshots, like the system arrow.
 
-Deterministic replays, touch input, and unsupported cursor sizes or drivers
-use the software sprite. Repeated motion over the same pixel still reaches
+The phone layout hides the pointer. Elsewhere, deterministic replays, touch
+input, and unsupported cursor sizes or drivers use the software sprite. Repeated motion over the same pixel still reaches
 the window's input handler. When the sprite, hotspot, and position are
 unchanged and no tooltip or pending redraw needs work, the window skips the
 cursor copy. Both paths retain the simulated blit cost.
@@ -156,6 +165,7 @@ and defaults game resolution to `window_pixels / desktop_scale`.
 `MenuMusic`, `EdgeScroll`, and `conquests.ini`'s `WindowsFileBox` can also be
 changed in **Preferences → Remaster Settings**. On iOS, the popup omits
 Fullscreen, file dialogs, and the `Fullscreen only` edge-scroll option.
+On iPhone it also omits UI scale and edge scrolling altogether.
 Menu Music lists installed tracks and appears only when there are at least
 two. As on the domestic advisor screen, raising one starting rate beyond
 the combined 100% limit lowers the other.

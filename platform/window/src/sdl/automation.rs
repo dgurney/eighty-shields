@@ -16,8 +16,8 @@ use crate::{display, events};
 
 pub use crate::dialog::answer as answer_dialog;
 pub use crate::display::{
-	read_screen, ready as display_ready, request_fit as resize, save_presented as presented_shot,
-	screen_digest,
+	read_output as read_screen, ready as display_ready, request_fit as resize,
+	save_presented as presented_shot, screen_digest,
 };
 pub use crate::events::shown_cursor as cursor;
 pub use crate::window::request_close as close_window;
@@ -155,9 +155,14 @@ pub fn wheel(notches: i32) {
 }
 
 pub fn touch(phase: TouchPhase, finger: u64, x: i32, y: i32) {
-	let point = display::screen_to_window(x, y);
 	let window = display::window();
-	let (w, h) = window.and_then(super::Window::points).unwrap_or((1, 1));
+	let (point, (w, h)) = match display::phone_device() {
+		Some(d) => ((x as f32 + 0.5, y as f32 + 0.5), (d.width, d.height)),
+		None => (
+			display::screen_to_window(x, y),
+			window.and_then(super::Window::points).unwrap_or((1, 1)),
+		),
+	};
 	let mut event = SDL_Event::default();
 	event.tfinger = SDL_TouchFingerEvent {
 		r#type: match phase {

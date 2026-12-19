@@ -201,6 +201,9 @@ fn label_or_none(cx: &UiCx<'_>, offset: u32) -> Option<Vec<u8>> {
 
 /// A sprite drawn onto an engine surface, its pixels of `key` left out.
 fn draw_keyed(cx: &mut UiCx<'_>, sprite: SpriteRef, onto: BufferRef, x: i32, y: i32, key: i32) {
+	if let Some(phone) = cx.ui.phone.as_mut() {
+		phone.spy.keys |= 1u64 << key;
+	}
 	cx.engine(|calls, _| {
 		calls.with_sprite(sprite, |calls, sprite| {
 			calls.with_surface(onto, |calls, surface| {
@@ -503,6 +506,9 @@ impl EspionageWindow {
 	/// `void on_redraw()`, slot 0x58. The colours are RGB555's: the original asks
 	/// `JGLSys::screen_mask` (slot 0xb4) for each, even black, which answers 0.
 	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.spy.keys = 0;
+		}
 		let chosen = screen(cx, id).chosen;
 		if chosen > 0 && !player_in_game(cx.gs, cx.gs.players[chosen as usize].id) {
 			dispatch::hide(cx, id);
@@ -608,6 +614,9 @@ impl EspionageWindow {
 		label_text(cx, 0x24c, x0 + 0x193, y0 + 0x20c);
 		cx.es.temp_str.data_mut()[0] = 0;
 		let digits = gold(cx).to_string();
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.spy.gold.clone_from(&digits);
+		}
 		cx.es.temp_str.assign(digits.as_bytes());
 		cx.es.temp_str.append(STR_SPACE.get());
 		let words = label(cx, 0x360);
@@ -622,16 +631,25 @@ impl EspionageWindow {
 		let after = label_text(cx, 0xbb8, lines_x, y0 + 0x249);
 		white(cx);
 		let knows = Leader::has_tech_flag(cx.gs, mine, 1);
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.spy.assets[0] = knows;
+		}
 		label_text(cx, yes_no(knows), after + 6, y0 + 0x249);
 		yellow(cx);
 		label_text(cx, 0xbbc, lines_x, y0 + 0x262);
 		white(cx);
 		let knows = player_knows_building_with_flags(cx.gs, mine, 0x80);
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.spy.assets[1] = knows;
+		}
 		label_text(cx, yes_no(knows), after + 6, y0 + 0x262);
 		yellow(cx);
 		let after_2 = label_text(cx, 0xbc0, lines_x, y0 + 0x27b);
 		white(cx);
 		let has = Leader::count_wonders_with_small_flag(cx.gs, mine, 0x80, None) != 0;
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.spy.assets[2] = has;
+		}
 		label_text(cx, yes_no(has), after_2 + 6, y0 + 0x27b);
 		yellow(cx);
 		let after_3 = label_text(cx, 0xbc4, lines_x, y0 + 0x294);
@@ -847,6 +865,9 @@ impl EspionageWindow {
 				let percent = if leveled { PERCENTS[k as usize] } else { 100 };
 				base.wrapping_mul(percent) / 100
 			};
+			if let Some(phone) = cx.ui.phone.as_mut() {
+				phone.spy.cost[k as usize] = cost;
+			}
 			if target != -1 && cost > 0 && cost <= gold(cx) && (k == 2 || leveled) {
 				yellow(cx);
 				draw_keyed(cx, plain, hit, levels_x, y, k + 0x38);
@@ -1055,6 +1076,10 @@ impl EspionageWindow {
 	pub fn on_left(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		hover_at(cx, id, x, y);
 		let hit = screen(cx, id).hover;
+		Self::select(cx, id, hit);
+	}
+
+	pub(crate) fn select(cx: &mut UiCx<'_>, id: WindowId, hit: i32) {
 		if hit == -1 {
 			return;
 		}

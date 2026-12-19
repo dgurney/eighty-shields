@@ -135,7 +135,7 @@ fn region_id_at(cx: &UiCx<'_>, id: WindowId, x: i32, y: i32) -> Option<i32> {
 	spot_check(&advisor(cx, id).regions, x, y).map(|hit| hit.id as i32)
 }
 
-fn may_mobilize(cx: &UiCx<'_>) -> bool {
+pub(crate) fn may_mobilize(cx: &UiCx<'_>) -> bool {
 	Leader::has_tech_flag(cx.gs, screen_player(cx), 0x20)
 }
 
@@ -151,7 +151,7 @@ fn citizen_at(cx: &UiCx<'_>, city: CityRef, index: i32) -> Option<CitizenRef> {
 
 /// A column's header chosen: it sorts by it, or its order turns over if
 /// it already does.
-fn choose_column(cx: &mut UiCx<'_>, id: WindowId, column: i32) {
+pub(crate) fn choose_column(cx: &mut UiCx<'_>, id: WindowId, column: i32) {
 	let advisor = advisor_mut(cx, id);
 	if advisor.column == column {
 		let ascending = &mut advisor.ascending[column as usize];
@@ -1425,7 +1425,12 @@ impl DomesticAdvisor {
 			};
 			temp_clear(cx);
 			let mut text = label(cx, id, 21);
-			text.extend(number(turns(cx, &mut order)));
+			let turns_left = turns(cx, &mut order);
+			if let Some(phone) = cx.ui.phone.as_mut() {
+				phone.advisors.city_info[row as usize] =
+					[upkeep, happy, content, science, tax, turns_left];
+			}
+			text.extend(number(turns_left));
 			temp_append(cx, b" ");
 			let unit = if turns(cx, &mut order) > 1 { 16 } else { 17 };
 			text.extend(label(cx, id, unit));
@@ -1515,8 +1520,8 @@ impl DomesticAdvisor {
 				temp_append(cx, &line);
 				draw_temp_at(cx, surface, f, 0x181, at_y);
 			};
-		let science = Leader::total_money_for_science(cx.gs, player);
-		cost_line(cx, font_ref, 0x5b, science, 24);
+		let science_cost = Leader::total_money_for_science(cx.gs, player);
+		cost_line(cx, font_ref, 0x5b, science_cost, 24);
 		y = height(cx, font_ref) * 2 + 0x59;
 		font_ref = font(cx, 0xc);
 		style_black(cx, surface);
@@ -1603,6 +1608,22 @@ impl DomesticAdvisor {
 		let science = font(cx, 0xc);
 		let research = cx.gs.players[screen_player(cx) as usize].research;
 
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			let budget = &mut phone.advisors;
+			budget.income = [gnp, cities_gold, tribute, wonders, total];
+			budget.expenses = [
+				science_cost,
+				luxury,
+				corruption,
+				improvements,
+				units,
+				paid,
+				costs,
+			];
+			budget.treasury = treasury;
+			budget.net = income;
+			budget.research.clear();
+		}
 		if research == -1 {
 			return;
 		}
@@ -1617,6 +1638,9 @@ impl DomesticAdvisor {
 		*cx.es.temp_str.data_mut() = buffer;
 		let after = label(cx, id, 22);
 		temp_append(cx, &after);
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.advisors.research = crate::labels::text(cx.es.temp_str.view());
+		}
 		set_font(cx, surface, science);
 		fit_by_surface(cx, surface, 0xda);
 		draw_temp_at(cx, surface, science, 0x236, 0xa9);

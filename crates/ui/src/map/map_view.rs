@@ -401,6 +401,7 @@ impl Console {
 						!is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 8 == 8
 					};
 					let mut order_line = FixedString::<256>::new();
+					let mut phone_order = None;
 					// The turns to grow, read only for the player's own cities.
 					let (growth, width) = if own {
 						name_line.append(STR_SPACE.get());
@@ -445,6 +446,13 @@ impl Console {
 							order_line.append(STR_COLON);
 							let turns = City::order_turns(cx.gs, city, &mut order, true);
 							number(&mut order_line, turns);
+							if cx.ui.phone.is_some()
+								&& let Some(note) =
+									crate::phone::population_note(cx.gs, city, turns)
+							{
+								phone_order =
+									Some(format!("{} · {note}", crate::labels::text(&name)));
+							}
 						}
 						let order_width = text_width(cx, order_line.view());
 						let name_width = text_width(cx, name_line.view());
@@ -474,97 +482,117 @@ impl Console {
 					// The frame.
 					let (outer_left, outer_right) = (left - 0x18, right + icon_width);
 					let (line_top, line_bottom) = (top(0), top(0x15));
-					{
-						let gl = &mut cx.es.opengl_renderer;
-						gl.draw_line(outer_left, line_top, outer_right, line_top);
-						gl.draw_line(outer_left, line_top, outer_left, line_bottom);
-						gl.draw_line(outer_right, line_top, outer_right, line_bottom);
-						gl.draw_line(outer_left, line_bottom, outer_right, line_bottom);
-					}
-					let rect = |l: i32, r: i32, t: i32, b: i32| Clip {
-						left: l,
-						top: t,
-						right: r,
-						bottom: b,
-					};
-					// The name on black, over a band of the owner's colour and the
-					// production's box.
-					let mut name_box = rect(left, right, top(0), top(0xa));
-					style(cx, WHITE);
-					tint(cx, &name_box, 0x8000_0000, 0x32);
-					draw_text(cx, name_line.view(), &mut name_box);
-					let band = rect(left, right, top(0xa), top(0xb));
 					let owner_color = Leader::text_dark_color(&mut cx.rules(), owner_index);
-					tint(cx, &band, owner_color, 0x19);
-					let mut order_box = rect(left, right, top(0xb), top(0x15));
-					tint(cx, &order_box, 0x8000_24a5, 0x19);
-					let mut size_box = rect(left - 0x18, left, top(0), top(0x15));
-					let owner_color = Leader::text_dark_color(&mut cx.rules(), owner_index);
-					tint(cx, &size_box, owner_color, 0x19);
-					// A frame where the governor manages it [guess]: bit 0x10 the
-					// production, bit 1 the citizens.
-					let governor_frame = |cx: &mut UiCx<'_>, b: &Clip| {
-						cx.with_surface(target, |calls, s| {
-							s.draw_box(
-								calls.es(),
-								(b.left - 1) as u32,
-								(b.top - 1) as u32,
-								(b.right - 1) as u32,
-								b.bottom as u32,
-								WHITE,
-								WHITE,
-							);
-						});
-					};
 					let governor = cx.gs.cities[city].governor;
-					if own {
-						if governor & City::MANAGE_PRODUCTION != 0 {
-							governor_frame(cx, &order_box);
+					let shrinking = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] < 0;
+					let size_color = if !own || growth != NEVER {
+						WHITE
+					} else if shrinking {
+						0x8000_7c00
+					} else {
+						0x8000_7fe0
+					};
+					if cx.ui.phone.is_none() {
+						{
+							let gl = &mut cx.es.opengl_renderer;
+							gl.draw_line(outer_left, line_top, outer_right, line_top);
+							gl.draw_line(outer_left, line_top, outer_left, line_bottom);
+							gl.draw_line(outer_right, line_top, outer_right, line_bottom);
+							gl.draw_line(outer_left, line_bottom, outer_right, line_bottom);
 						}
+						let rect = |l: i32, r: i32, t: i32, b: i32| Clip {
+							left: l,
+							top: t,
+							right: r,
+							bottom: b,
+						};
+						// The name on black, over a band of the owner's colour and the
+						// production's box.
+						let mut name_box = rect(left, right, top(0), top(0xa));
 						style(cx, WHITE);
-						draw_text(cx, order_line.view(), &mut order_box);
-					}
-					// Its size, shadowed, in the colour of its growth.
-					let mut size_text = FixedString::<48>::new();
-					let mut digits = [0u8; 12];
-					write_decimal(&mut digits, cx.gs.cities[city].population.size);
-					size_text.append(cstr::view(&digits));
-					if cx.gs.game.preferences & Game::CITY_POPULATION_SHADOW != 0 {
-						shadow_font(cx, 1);
-						style(cx, 0x8000_0000);
-						draw_text(cx, size_text.view(), &mut size_box);
-					}
-					shadow_font(cx, 0);
-					if own {
-						if governor & 1 != 0 {
+						tint(cx, &name_box, 0x8000_0000, 0x32);
+						draw_text(cx, name_line.view(), &mut name_box);
+						let band = rect(left, right, top(0xa), top(0xb));
+						tint(cx, &band, owner_color, 0x19);
+						let mut order_box = rect(left, right, top(0xb), top(0x15));
+						tint(cx, &order_box, 0x8000_24a5, 0x19);
+						let mut size_box = rect(left - 0x18, left, top(0), top(0x15));
+						tint(cx, &size_box, owner_color, 0x19);
+						// A frame where the governor manages it [guess]: bit 0x10 the
+						// production, bit 1 the citizens.
+						let governor_frame = |cx: &mut UiCx<'_>, b: &Clip| {
+							cx.with_surface(target, |calls, s| {
+								s.draw_box(
+									calls.es(),
+									(b.left - 1) as u32,
+									(b.top - 1) as u32,
+									(b.right - 1) as u32,
+									b.bottom as u32,
+									WHITE,
+									WHITE,
+								);
+							});
+						};
+						if own {
+							if governor & City::MANAGE_PRODUCTION != 0 {
+								governor_frame(cx, &order_box);
+							}
+							style(cx, WHITE);
+							draw_text(cx, order_line.view(), &mut order_box);
+						}
+						// Its size, shadowed, in the colour of its growth.
+						let mut size_text = FixedString::<48>::new();
+						let mut digits = [0u8; 12];
+						write_decimal(&mut digits, cx.gs.cities[city].population.size);
+						size_text.append(cstr::view(&digits));
+						if cx.gs.game.preferences & Game::CITY_POPULATION_SHADOW != 0 {
+							shadow_font(cx, 1);
+							style(cx, 0x8000_0000);
+							draw_text(cx, size_text.view(), &mut size_box);
+						}
+						shadow_font(cx, 0);
+						if own && governor & 1 != 0 {
 							governor_frame(cx, &size_box);
 						}
-						if growth != NEVER {
-							style(cx, WHITE);
-						} else if cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize] < 0 {
-							style(cx, 0x8000_7c00);
-						} else {
-							style(cx, 0x8000_7fe0);
+						style(cx, size_color);
+						draw_text(cx, size_text.view(), &mut size_box);
+						if icon {
+							let icon_box = rect(right, right + 0x18, top(0), top(0x15));
+							tint(cx, &icon_box, owner_color, 0x19);
 						}
-					} else {
-						style(cx, WHITE);
 					}
-					draw_text(cx, size_text.view(), &mut size_box);
+					let mut icons = [-1; 3];
 					if icon {
-						let icon_box = rect(right, right + 0x18, top(0), top(0x15));
-						let owner_color = Leader::text_dark_color(&mut cx.rules(), owner_index);
-						tint(cx, &icon_box, owner_color, 0x19);
 						let (y, x) = (top(2), right + 2);
 						let saved_hud = (!record_state).then(|| {
 							let city_data = &cx.gs.cities[city];
 							(city_data.hud_icons, city_data.hud_drawn)
 						});
 						draw_espionage_icons(cx, city, target, x, y);
+						let hud = &cx.gs.cities[city].hud_icons;
+						icons = [hud[0], hud[3], hud[6]];
 						if let Some((hud_icons, hud_drawn)) = saved_hud {
 							let city_data = &mut cx.gs.cities[city];
 							city_data.hud_icons = hud_icons;
 							city_data.hud_drawn = hud_drawn;
 						}
+					}
+					if let Some(phone) = &mut cx.ui.phone {
+						phone.banners.push(crate::phone::Banner {
+							x: sx + w / 2,
+							y: raw_sy + h / 2,
+							top: line_top,
+							name: crate::labels::text(name_line.view()),
+							city_name: crate::labels::text(cx.gs.cities[city].name.view()),
+							order: phone_order
+								.unwrap_or_else(|| crate::labels::text(order_line.view())),
+							population: cx.gs.cities[city].population.size,
+							size_color: size_color as u16,
+							owner_color: owner_color as u16,
+							own,
+							governor: if own { governor } else { 0 },
+							icons,
+						});
 					}
 					// The trade icons, above the box: the harbour's, the airport's
 					// and the barracks', of the screen's player's own cities.

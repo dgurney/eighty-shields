@@ -457,10 +457,16 @@ impl Console {
 			return;
 		}
 		let part = Console::city_box_at(cx, id, sx, sy).map_or(NO_BOX, |(part, _)| part);
-		let pedia = cx.ui.civilopedia.id;
 		if part == NO_BOX {
 			Console::right_click_tile(cx, id, tx, ty, sx, sy);
-		} else if part == BOX_EMBASSIES {
+		} else {
+			Self::city_icon_help(cx, part);
+		}
+	}
+
+	pub(crate) fn city_icon_help(cx: &mut UiCx<'_>, part: i32) {
+		let pedia = cx.ui.civilopedia.id;
+		if part == BOX_EMBASSIES {
 			Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_EMBASSIES, true);
 		} else if part == BOX_ESPIONAGE {
 			Civilopedia::view_entry_by_key(cx, pedia, STR_GCON_ESPIONAGE, true);
@@ -602,6 +608,11 @@ impl Console {
 		sx: i32,
 		sy: i32,
 	) -> Option<(i32, CityRef)> {
+		// A phone tests the projected icons directly. Their desktop
+		// coordinates can lie on unrelated map tiles after a pinch.
+		if cx.ui.phone.is_some() {
+			return None;
+		}
 		let (tx, ty, on_map) = Console::pixel_to_tile(cx, id, sx, sy);
 		if !on_map {
 			return None;

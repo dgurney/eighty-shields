@@ -1,5 +1,8 @@
-//! The haptic tap of a long press, which iOS gives where a finger held still
-//! becomes a right click.
+//! Device idiom and long-press feedback, both read on the main thread.
+
+pub fn is_phone() -> bool {
+	os::is_phone()
+}
 
 pub fn long_press() {
 	os::long_press();
@@ -38,6 +41,22 @@ mod os {
 		unsafe { sel_registerName(name.as_ptr()) }
 	}
 
+	pub(super) fn is_phone() -> bool {
+		// SAFETY: [UIDevice currentDevice] returns an object, whose
+		// userInterfaceIdiom is an NSInteger. UIUserInterfaceIdiomPhone is 0.
+		unsafe {
+			let send = objc_msgSend as unsafe extern "C" fn();
+			let current: unsafe extern "C" fn(Object, Selector) -> Object =
+				std::mem::transmute(send);
+			let idiom: unsafe extern "C" fn(Object, Selector) -> isize = std::mem::transmute(send);
+			let device = current(
+				objc_getClass(c"UIDevice".as_ptr()),
+				selector(c"currentDevice"),
+			);
+			idiom(device, selector(c"userInterfaceIdiom")) == 0
+		}
+	}
+
 	pub(super) fn long_press() {
 		static GENERATOR: OnceLock<Generator> = OnceLock::new();
 		// objc_msgSend is called through the type of each message, as the
@@ -70,5 +89,8 @@ mod os {
 
 #[cfg(not(target_os = "ios"))]
 mod os {
+	pub(super) fn is_phone() -> bool {
+		false
+	}
 	pub(super) fn long_press() {}
 }

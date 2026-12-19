@@ -79,23 +79,23 @@ fn draw_view_tabs(cx: &mut UiCx<'_>, id: WindowId, in_force: bool) {
 	draw_centered_label(cx, surface, labels::ACTIVE, 0x230, 0x2da, 0x61);
 }
 
+pub(crate) fn not_accepted(cx: &UiCx<'_>, we: bool, by: i32, of: i32) -> bool {
+	let flag = if we {
+		cx.gs.mp_peer.we_have_not_accepted
+	} else {
+		cx.gs.mp_peer.they_have_not_accepted
+	};
+	if is_multiplayer(cx.gs) && flag == 1 {
+		return true;
+	}
+	cx.gs.game.is_offline_mp != 0 && cx.gs.players[by as usize].hotseat_accepted[of as usize] == 0
+}
+
 /// With a person: the two buttons' words, and whether each side has
 /// accepted what is on the table (a network game's flags, or a hotseat
 /// game's, which the players keep of each other in hotseat_accepted).
 fn draw_acceptance(cx: &mut UiCx<'_>, id: WindowId) {
 	let surface = surface_of(id);
-	let not_accepted = |cx: &UiCx<'_>, we: bool, by: i32, of: i32| {
-		let flag = if we {
-			cx.gs.mp_peer.we_have_not_accepted
-		} else {
-			cx.gs.mp_peer.they_have_not_accepted
-		};
-		if is_multiplayer(cx.gs) && flag == 1 {
-			return true;
-		}
-		cx.gs.game.is_offline_mp != 0
-			&& cx.gs.players[by as usize].hotseat_accepted[of as usize] == 0
-	};
 	let (screen, other) = (cx.ui.screen_player(), form(cx, id).other);
 	style_black(cx, surface);
 	let accept = not_accepted(cx, true, screen, other);
@@ -234,7 +234,17 @@ fn draw_duration(cx: &mut UiCx<'_>, id: WindowId, theirs_last: bool, ours_last: 
 	}
 	style_red(cx, surface);
 	// The treaties' list holds peace where the start-up read its names.
-	let text = if !(theirs_last && ours_last) {
+	let text = duration_label(cx, id, theirs_last, ours_last);
+	draw_centered_label(cx, surface, text, 0x13c, 0x232, 0x192);
+}
+
+pub(crate) fn duration_label(
+	cx: &UiCx<'_>,
+	id: WindowId,
+	theirs_last: bool,
+	ours_last: bool,
+) -> u32 {
+	if !(theirs_last && ours_last) {
 		labels::LASTS_TWENTY_TURNS
 	} else if form(cx, id)
 		.item(DiplomacyWindow::TREATIES, 0)
@@ -243,8 +253,7 @@ fn draw_duration(cx: &mut UiCx<'_>, id: WindowId, theirs_last: bool, ours_last: 
 		labels::LASTS_UNTIL_WAR
 	} else {
 		labels::LASTS_OR_CANCELED
-	};
-	draw_centered_label(cx, surface, text, 0x13c, 0x232, 0x192);
+	}
 }
 
 /// The two sides' heads over the offers: what was given once a deal is
