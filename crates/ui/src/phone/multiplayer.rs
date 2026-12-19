@@ -5,13 +5,14 @@ use civ3_game::net::{mp_player, multiplayer::is_multiplayer_host};
 use civ3_window::{Rect, input::key};
 
 use super::dialog::{self, Choice};
+use super::label as name;
 use super::paint::{Align, INK, UMBER};
 use super::pieces::inset;
 use super::{Action, Focus, Layout, Phone, setup};
 use crate::classes::ClassId;
 use crate::gamespy_connecting::GameSpyWindow;
 use crate::labels::text;
-use crate::mp::{human_leader, label, local_slot, offline};
+use crate::mp::{human_leader, local_slot, offline};
 use crate::mp_filters::FiltersWindow;
 use crate::mp_joining::ConnectionWindow;
 use crate::mp_lobby::NetLobbyWindow as Lobby;
@@ -92,10 +93,6 @@ fn cmd(command: Command) -> Action {
 fn click(r: UiRect) -> Action {
 	Action::Click((r.left + r.right) / 2, (r.top + r.bottom) / 2)
 }
-fn name(cx: &UiCx<'_>, k: u32) -> String {
-	dialog::clean(&text(&label(cx, k)))
-}
-
 fn field(cx: &UiCx<'_>, page: &mut Layout, r: Rect, picker: ComboBoxRef, caption: &str) {
 	if dialog::open(cx, cx.ui.windows.pickers[picker].picker.top_bar.id) {
 		page.picker(cx, r, picker);
@@ -180,30 +177,32 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 	}
 	if dialog::open(cx, w.limits_button.id) {
 		buttons.push((
-			"Game Limits".into(),
+			name(cx, 0x8c),
 			Action::Dialog(Choice::Control(w.limits_button.id)),
 		));
 	}
 	if online {
 		buttons.push((
-			if ready { "Not ready" } else { "Ready" }.into(),
+			name(cx, if ready { 0x488 } else { 0x484 }),
 			click(w.own_row),
 		));
 	}
 	if host {
 		let launch = if w.counting_down != 0 {
+			let seconds = (crate::net::session_poll::COUNTDOWN_MS as i32 / 1000
+				- w.countdown_seconds.max(0))
+			.max(0);
 			(
-				format!(
-					"Launching in {}",
-					(crate::net::session_poll::COUNTDOWN_MS as i32 / 1000
-						- w.countdown_seconds.max(0))
-					.max(0)
-				),
+				if seconds == 1 {
+					"Game starts in 1 second".into()
+				} else {
+					format!("Game starts in {seconds} seconds")
+				},
 				Action::None,
 			)
 		} else {
 			(
-				name(cx, 0x188),
+				name(cx, 0x48c),
 				click(w.hit_boxes[NetSetupWindow::LAUNCH_BOX]),
 			)
 		};
@@ -294,7 +293,7 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 					} else if host && dialog::open(cx, w.ready_buttons[i].id) {
 						page.button(
 							Rect::sized(end + 44, row.top, 59, h),
-							"Kick",
+							&name(cx, 0x58),
 							Action::Dialog(Choice::Control(w.ready_buttons[i].id)),
 						);
 					}
@@ -371,7 +370,7 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 				);
 				page.button(
 					Rect::sized(body.right - 100, body.bottom, 100, 48),
-					"Send",
+					&name(cx, civ3_game::labels::SEND),
 					Action::Key(key::ENTER),
 				);
 			}
@@ -430,7 +429,7 @@ fn waiting(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 				name(cx, labels::CONNECTING_TO_GAMESPY),
 				GameSpyWindow::TIMEOUT - w.seconds,
 				w.cancel_button.id,
-				"Cancel",
+				labels::CANCEL,
 			)
 		}
 		ClassId::ConnectionWindow => {
@@ -439,7 +438,7 @@ fn waiting(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 				name(cx, labels::CONNECTING_TO_GAME),
 				ConnectionWindow::TIMEOUT - w.seconds,
 				w.cancel_button.id,
-				"Cancel",
+				labels::CANCEL,
 			)
 		}
 		_ => {
@@ -448,7 +447,7 @@ fn waiting(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 				phone.multiplayer.waiting.clone(),
 				LinkLossWindow::TIMEOUT - w.seconds,
 				w.drop_button.id,
-				"Drop player",
+				labels::DROP_PLAYER,
 			)
 		}
 	};
@@ -479,7 +478,7 @@ fn waiting(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 	if enabled {
 		page.button(
 			Rect::sized(body.left + 42, body.bottom - 48, body.width() - 84, 48),
-			caption,
+			&name(cx, caption),
 			Action::Dialog(Choice::Control(button)),
 		);
 	}
@@ -602,7 +601,7 @@ fn lobby(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	page.tab(foot(3), &name(cx, 0x148), filters, spot(Lobby::FILTERS));
 	page.button(
 		foot(4),
-		"Direct IP",
+		&name(cx, civ3_game::labels::DIRECT_IP),
 		Action::Dialog(Choice::Control(w.direct_ip_button.id)),
 	);
 	if w.location == 1 {
@@ -620,7 +619,13 @@ fn lobby(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let h = body.height() / (body.height() / 46).max(1);
 	let (b, offset) = page.list(body, phone.offset, w.games_count * h);
 	let column = |k: usize, y, h| {
-		let stops = [0, 26, 45, 63, 76, 90, 100];
+		// In the local lobby "Simultaneous Moves" needs a whole line
+		// for its first word, even when the list also has a scrollbar.
+		let stops = if b.width() < 535 {
+			[0, 21, 44, 64, 77, 91, 100]
+		} else {
+			[0, 26, 45, 63, 76, 90, 100]
+		};
 		let x = |i: usize| b.left + stops[i] * b.width() / 100;
 		Rect::sized(x(k), y, x(k + 1) - x(k), h)
 	};

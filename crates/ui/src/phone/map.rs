@@ -22,7 +22,7 @@ use crate::map::map_renderer::{tile_height, tile_width};
 use crate::state::{InterfaceState, UiCx};
 use crate::windows::Part;
 
-use super::paint::{Align, Art, GOLD, INK, IVORY, Paint, Picture, UMBER, WHITE};
+use super::paint::{Align, Art, Assets, GOLD, INK, IVORY, Paint, Picture, UMBER, WHITE};
 use super::pieces::{centered, inset};
 use super::{Action, Layout, Panel, Phone};
 
@@ -86,7 +86,9 @@ impl Route {
 	}
 }
 
-const GROUPS: [&str; 2] = ["Move stack", "Move like units"];
+fn stack_order(g: &GameInterface, index: usize) -> String {
+	caption(&text(g.labels[24 + index].view()))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Command {
@@ -181,7 +183,8 @@ fn caption(label: &str) -> String {
 		};
 		let end = i + len + 1;
 		let key = &label[i + 1..end - 1];
-		if key.len() == 1
+		let letter = key.len() == 1 && key.as_bytes()[0].is_ascii_alphabetic();
+		if letter
 			&& (i == 0
 				|| !label[..i].ends_with(' ')
 				|| label[end..].starts_with(char::is_alphabetic))
@@ -192,136 +195,210 @@ fn caption(label: &str) -> String {
 				key.to_owned()
 			};
 			label.replace_range(i..end, &key);
-		} else if key.contains("Shift-")
-			|| key.contains("Ctrl-")
-			|| key == "Spacebar"
-			|| key.len() == 1
+		} else if key.starts_with("Shift-")
+			|| key.starts_with("Ctrl-")
+			|| matches!(key, "Spacebar" | "X, J")
+			|| letter
 		{
 			label.replace_range(i..end, "");
 		} else {
 			start = end;
 		}
 	}
-	label
+	let name = label
 		.split_whitespace()
 		.collect::<Vec<_>>()
 		.join(" ")
-		.replace(" :", ":")
+		.replace(" :", ":");
+	// The Civilopedia spells out the task behind abbreviated
+	// tooltips. Leave a scenario's replacement orders alone.
+	match name.as_str() {
+		"Wait" => "Wait (until end of turn)".to_owned(),
+		"Hold: Skip turn" => "Hold: Skip this unit’s turn".to_owned(),
+		"Colony to" => "Build Road Then Colony".to_owned(),
+		"Automate: Build Trade" => "Automate: Build Trade Network".to_owned(),
+		"Road to" => "Road to: Select destination".to_owned(),
+		"Rail to" => "Rail to: Select destination".to_owned(),
+		"Sentry (Enemy only)" => "Sentry (Until Enemy Contact)".to_owned(),
+		"Automate: No Altering/This City Only" => {
+			"Automate: No Altering / This City Only".to_owned()
+		}
+		_ => name,
+	}
 }
 
 impl Order {
-	fn short(&self) -> &str {
-		match self.icon {
-			0 => "Skip",
-			10 => "Pillage",
-			13 => "Army",
-			14 => "Hurry",
-			15 => "Upgrade",
-			16 => "Rescue",
-			19 => "Science",
-			21 => "Settle",
-			22 => "Road",
-			23 => "Rail",
-			24 => "Fort",
-			25 => "Mine",
-			27 | 28 => "Clear",
-			29 => "Plant",
-			30 => "Clean",
-			31 => "Auto",
-			32 => "Join",
-			34 => "Radar",
-			36 => "Barrier",
-			37 => "Bomb",
-			38 => "Recon",
-			39 => "Patrol",
-			40 => "Rebase",
-			41 => "Strike",
-			42 => "Sentry",
-			57 => "To city",
-			58 => "Rename",
-			_ => {
-				let name = self.name.split([':', '(']).next().unwrap().trim();
-				name.strip_prefix("Build ").unwrap_or(name)
-			}
+	// Omit only the next step and worker job time on the map. A sentry
+	// condition or the task after "Automate" is part of the order.
+	fn action(&self) -> &str {
+		match self.name.as_str() {
+			"Hold: Skip this unit’s turn" => return "Skip unit’s turn",
+			"Wait (until end of turn)" => return "Wait",
+			_ => {}
 		}
+		if let Some((action, hint)) = self.name.split_once(": ")
+			&& matches!(
+				hint,
+				"Select destination"
+					| "Select a target"
+					| "Choose new airbase"
+					| "Select a landing zone"
+					| "Choose a target"
+					| "Pick a recon zone"
+					| "Control the skies"
+					| "Choose a new base"
+					| "Pick an enemy city"
+			) {
+			return action;
+		}
+		if let Some((job, time)) = self.name.rsplit_once(" (")
+			&& let Some((n, unit)) = time.split_once(' ')
+			&& matches!(unit, "turns)" | "turn)")
+			&& n.parse::<u32>().is_ok()
+		{
+			return job;
+		}
+		&self.name
 	}
 
-	fn draw(&self, page: &mut Layout, area: Rect, full: bool) {
+	fn icon(&self, page: &mut Layout, area: Rect, icon: Rect, full: bool) -> bool {
 		let pressed = page.hit(area, Action::Map(Command::Order(self.slot, self.command)));
+		if full && pressed {
+			page.fill(area, 0x88daa34a);
+		}
 		let art = if pressed { PUSHED } else { ORDER };
-		let (x, y) = (self.icon % 8 * 32, self.icon / 8 * 32);
-		if full {
-			if pressed {
-				page.fill(area, 0x88daa34a);
-			}
-			page.image(
-				centered(Rect::sized(area.left, area.top, 48, area.height()), 40, 40),
-				art,
-				x,
-				y,
-				32,
-				32,
-			);
-			let label = Rect::sized(area.left + 51, area.top, area.width() - 56, area.height());
-			let title = self.name.strip_prefix("Hold: ").unwrap_or(&self.name);
-			if let Some((first, second)) = title.split_once(": ").or_else(|| title.split_once(" ("))
-			{
-				let first = if label.width() < 159 {
-					first.strip_suffix(" Mission").unwrap_or(first)
-				} else {
-					first
-				};
-				let second = if label.width() < 170 && second == "No Altering/This City Only" {
-					"No altering, this city"
-				} else {
-					second
-				};
-				page.label(
-					Rect::sized(label.left, label.top + 2, label.width(), label.height() / 2),
-					first,
-					15,
-					true,
-					INK,
-					Align::Left,
-				);
-				page.label(
-					Rect::sized(
-						label.left,
-						label.top + label.height() / 2,
-						label.width(),
-						label.height() / 2 - 2,
-					),
-					second.trim_end_matches(')'),
-					14,
-					false,
-					UMBER,
-					Align::Left,
-				);
+		page.image(icon, art, self.icon % 8 * 32, self.icon / 8 * 32, 32, 32);
+		pressed
+	}
+
+	fn draw(&self, page: &mut Layout, assets: &mut Assets, area: Rect) {
+		let icon = centered(Rect::sized(area.left, area.top, 48, area.height()), 40, 40);
+		self.icon(page, area, icon, true);
+		let label = Rect::sized(area.left + 51, area.top, area.width() - 56, area.height());
+		if let Some((first, second)) = self
+			.name
+			.split_once(": ")
+			.or_else(|| self.name.strip_suffix(')')?.split_once(" ("))
+		{
+			// A mission title or a condition can need two lines by
+			// itself. Leave room for the other half of the command.
+			let h = if assets.measure(first, 12, true) > label.width() {
+				32
+			} else if assets.measure(second, 12, false) > label.width() {
+				label.height() - 32
 			} else {
-				page.label(label, title, 15, true, INK, Align::Left);
-			}
-		} else {
-			let side = (area.width() - 7).clamp(36, 45);
-			page.image(
-				Rect::sized(
-					(area.left + area.right - side) / 2,
-					area.bottom - side - 18,
-					side,
-					side,
-				),
-				art,
-				x,
-				y,
-				32,
-				32,
+				label.height() / 2
+			};
+			page.label(
+				Rect {
+					bottom: label.top + h,
+					..label
+				},
+				first,
+				15,
+				true,
+				INK,
+				Align::Left,
 			);
+			page.label(
+				Rect {
+					top: label.top + h,
+					..label
+				},
+				second,
+				14,
+				false,
+				UMBER,
+				Align::Left,
+			);
+		} else {
+			page.label(label, &self.name, 15, true, INK, Align::Left);
+		}
+	}
+}
+
+fn quick_icon(area: Rect, lines: i32) -> Rect {
+	let side = if lines == 1 { 43 } else { 35 };
+	Rect::sized(
+		(area.left + area.right - side) / 2,
+		area.top + 6 - 4 * (lines - 1),
+		side,
+		side,
+	)
+}
+
+fn quick_label(area: Rect, lines: i32) -> Rect {
+	let h = if lines == 1 { 19 } else { 32 };
+	Rect::sized(area.left + 3, area.bottom - h, area.width() - 6, h)
+}
+
+// Share the space with the unit scroll. Prefer a single line when it fits,
+// then wrap whole words. Keep any longer command in the Orders list.
+fn quick_widths(assets: &mut Assets, orders: &[Order], room: i32) -> Vec<i32> {
+	let mut widths = Vec::new();
+	let mut used = 55;
+	for order in orders.iter().take(6).take_while(|o| o.icon != 3) {
+		let width = (assets.two_line_width(order.action(), 12, true) + 6).max(55);
+		used += width;
+		if used > room {
+			break;
+		}
+		widths.push(width);
+	}
+	widths.push(55);
+	widths
+}
+
+fn quick_bar(
+	assets: &mut Assets,
+	page: &mut Layout,
+	area: Rect,
+	orders: &[Order],
+	mut widths: Vec<i32>,
+) {
+	let count = widths.len() as i32;
+	let mut lines = 1;
+	let single: Vec<_> = orders
+		.iter()
+		.take(widths.len() - 1)
+		.map(|o| (assets.measure(o.action(), 12, true) + 6).max(49))
+		.chain([55])
+		.collect();
+	if single.iter().sum::<i32>() <= area.width() {
+		widths = single;
+	} else {
+		lines = 2;
+	}
+	let minimum = widths.iter().sum::<i32>();
+	let extra = (area.width() - minimum).min(count * 18);
+	let mut x = area.left + (area.width() - minimum - extra) / 2;
+	for (i, w) in widths.into_iter().enumerate() {
+		let width = w + extra / count + i32::from((i as i32) < extra % count);
+		let cell = Rect::sized(x, area.top, width, area.height());
+		x += width;
+		if i as i32 + 1 != count {
+			let order = &orders[i];
+			let pressed = order.icon(page, cell, quick_icon(cell, lines), false);
 			page.shadow(
-				Rect::sized(area.left - 2, area.bottom - 19, area.width() + 4, 19),
-				self.short(),
+				quick_label(cell, lines),
+				order.action(),
 				14,
 				if pressed { GOLD } else { WHITE },
 				Align::Center,
 			);
+		} else {
+			let pressed = page.hit(cell, Action::Panel(Panel::Orders));
+			let icon = quick_icon(cell, lines);
+			page.image(
+				icon,
+				if pressed { PUSHED } else { ORDER },
+				7 * 32,
+				7 * 32,
+				32,
+				32,
+			);
+			page.center(icon, "•••", 16, INK);
+			page.shadow(quick_label(cell, lines), "Orders", 14, IVORY, Align::Center);
 		}
 	}
 }
@@ -600,56 +677,86 @@ pub(super) fn empire_width(cx: &UiCx<'_>, safe: Rect) -> i32 {
 	} else {
 		0
 	};
-	((safe.width() * 39 / 100).clamp(258, 286) + warming)
-		.min(safe.width() - if mp { 264 } else { 196 })
+	(286 + warming).min(safe.width() - if mp { 264 } else { 196 })
 }
 
-fn empire(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
+fn empire(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let safe = page.device.safe;
 	let g = hud(cx);
 	let width = empire_width(cx, safe);
-	let box_ = Rect::sized(safe.right - width, safe.top + 1, width, 55);
+	let warming = cx.gs.game.warming_level;
+	let sun = (1..=3).contains(&warming);
+	let room = width - 38 - if sun { 34 } else { 0 };
+	let lines = &phone.status.empire;
+	let amount = lines
+		.get(1)
+		.or_else(|| lines.first())
+		.map_or("", String::as_str);
+	let tech = lines
+		.get(2)
+		.map(|s| if s.is_empty() { &lines[0] } else { s });
+	let tech = tech.map(|s| s.replace(" -- ", " · ")).unwrap_or_default();
+	let mut balance = amount.to_owned();
+	if phone.assets.measure(amount, 12, true) > room {
+		balance = amount.replace(" per turn", "/turn").replace("   ", " · ");
+	}
+	// A scenario may date each turn by month. Leave the income and
+	// research estimates visible even with a long date or a Golden Age.
+	let split = amount
+		.split_once("   ")
+		.filter(|_| phone.assets.measure(&balance, 12, true) > room);
+	let first = if split.is_some() { 32 } else { 18 };
+	let second = if phone.assets.measure(&tech, 12, false) > room {
+		32
+	} else {
+		18
+	};
+	let box_ = Rect::sized(safe.right - width, safe.top + 1, width, first + second + 19);
 	page.scroll(box_);
 	if page.hit(box_, Action::Panel(Panel::Empire)) {
 		page.fill(inset(box_, 17, 9), 0x66cc9033);
 	}
 	let mut box_ = box_;
-	let warming = cx.gs.game.warming_level;
-	if (1..=3).contains(&warming) {
+	if sun {
 		let sun = g.image(GameInterface::GLOBAL_WARMING_IMAGES + warming as u32 - 1);
 		page.sprite(cx, Rect::sized(box_.left + 17, box_.top + 10, 34, 34), sun);
 		box_.left += 34;
 	}
-	let width = box_.width();
-	let lines = &phone.status.empire;
-	let (amount, tech) = (lines.get(1).or_else(|| lines.first()), lines.get(2));
-	if let Some(amount) = amount {
-		let mut line = amount.replace(" per turn", "");
-		if width < 248 {
-			line = line.replace(" Gold", "g").replace("   ", " ");
-		}
+	let line = Rect::sized(box_.left + 19, box_.top + 9, room, first);
+	if let Some((date, treasury)) = split {
 		page.center(
-			Rect::sized(box_.left + 19, box_.top + 9, width - 38, 19),
-			line,
-			15,
+			Rect {
+				bottom: line.top + 16,
+				..line
+			},
+			date,
+			14,
 			INK,
 		);
-	}
-	if let Some(tech) = tech {
-		let full = if tech.is_empty() { &lines[0] } else { tech };
-		let shown = full
-			.replace(" turns)", "t)")
-			.replace(" turn)", "t)")
-			.replace(" -- ", " · ");
-		page.label(
-			Rect::sized(box_.left + 19, box_.top + 27, width - 38, 18),
-			shown,
+		let mut gold = treasury.to_owned();
+		if phone.assets.measure(&gold, 12, true) > room {
+			gold = gold.replace(" per turn", "/turn");
+		}
+		page.center(
+			Rect {
+				top: line.top + 16,
+				..line
+			},
+			gold,
 			14,
-			false,
-			UMBER,
-			Align::Center,
+			INK,
 		);
+	} else {
+		page.center(line, balance, 15, INK);
 	}
+	page.label(
+		Rect::sized(box_.left + 19, box_.top + 9 + first, room, second),
+		tech,
+		14,
+		false,
+		UMBER,
+		Align::Center,
+	);
 	for (i, id) in [
 		g.menu_button.id,
 		g.civilopedia_button.id,
@@ -817,7 +924,11 @@ fn unit(
 				area.width() - 82,
 				area.height() - 14,
 			),
-			if waiting { "End Turn" } else { "Please wait" },
+			if waiting {
+				"End Turn".into()
+			} else {
+				super::label(cx, 0x358)
+			},
 			17,
 			INK,
 		);
@@ -973,44 +1084,25 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			);
 		}
 		let room = safe.width() - mw - 4;
-		let quick = orders.iter().take_while(|o| o.icon != 3).count() as i32;
-		let count = ((room - uw) / 55 - 1).clamp(1, 6).min(quick);
+		let widths = quick_widths(&mut phone.assets, &orders, room - uw);
 		let uw = unit(
 			cx,
 			phone,
 			page,
 			Rect::sized(safe.right - uw, top, uw, 74),
-			room - (count + 1) * 55,
+			room - widths.iter().sum::<i32>(),
 		);
 		let span = room - uw;
 		if civ3_game::net::multiplayer::is_multiplayer(cx.gs) && cx.gs.mp_peer.paused != 0 {
 			let paused = Rect::sized(safe.left + mw, top + 14, span, 51);
 			page.button(paused, "Game paused", Action::Panel(Panel::Players));
 		} else if !orders.is_empty() && active_unit(cx).is_some() {
-			let width = (span / (count + 1)).min(73);
-			let start = safe.left + mw + (span - width * (count + 1)) / 2;
-			let segment = |slot| Rect::sized(start + slot * width, top + 5, width, 69);
-			for (i, o) in orders.iter().take(count as usize).enumerate() {
-				o.draw(page, segment(i as i32), false);
-			}
-			let more = segment(count);
-			let pressed = page.hit(more, Action::Panel(Panel::Orders));
-			let icon = Rect::sized((more.left + more.right - 43) / 2, more.bottom - 61, 43, 43);
-			page.image(
-				icon,
-				if pressed { PUSHED } else { ORDER },
-				7 * 32,
-				7 * 32,
-				32,
-				32,
-			);
-			page.center(icon, "•••", 16, INK);
-			page.shadow(
-				Rect::sized(more.left, more.bottom - 19, more.width(), 19),
-				"Orders",
-				14,
-				IVORY,
-				Align::Center,
+			quick_bar(
+				&mut phone.assets,
+				page,
+				Rect::sized(safe.left + mw, top + 5, span, 69),
+				&orders,
+				widths,
 			);
 		}
 		empire(cx, phone, page);
@@ -1030,17 +1122,49 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		let visible = point.is_some_and(|(x, y)| super::contains(view.source, x, y));
 		let near_bottom =
 			visible && point.is_some_and(|(_, y)| y >= view.point(safe.left, safe.bottom - 82).1);
-		let w = (safe.width() - 2 * (mw + 4)).clamp(290, 408);
+		let w = (safe.width() - 2 * (mw + 4))
+			.clamp(290, 408)
+			.max(phone.assets.measure(&state.order, 13, false) + 132)
+			.min(safe.width() - mw - 4);
+		let mut order = state.order.clone();
+		if let Some((x, y)) = point {
+			if let Some(city) = phone.banners.iter().find(|c| (c.x, c.y) == (x, y)) {
+				if !order.is_empty() {
+					order.push_str(" · ");
+				}
+				order.push_str(&city.city_name);
+			}
+			if let Route::Path(n) = state.route
+				&& n > 1
+			{
+				let plus = if console(cx).mode == 0x12 { "+" } else { "" };
+				if !order.is_empty() {
+					order.push_str(" · ");
+				}
+				order.push_str(&format!(
+					"{n}{plus} {}",
+					super::label(cx, civ3_game::labels::TURNS)
+				));
+			}
+		}
+		let intro = if order.is_empty() {
+			0
+		} else if phone.assets.measure(&order, 12, false) > w - 132 {
+			32
+		} else {
+			18
+		};
+		let height = 38 + intro.max(18);
 		let left = (safe.left + (safe.width() - w) / 2).max(safe.left + mw + 2);
 		let area = Rect::sized(
 			left,
 			if near_bottom {
 				safe.top + 1
 			} else {
-				safe.bottom - 57
+				safe.bottom - height - 1
 			},
 			w,
-			56,
+			height,
 		);
 		minimap(
 			cx,
@@ -1073,37 +1197,18 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		} else {
 			"Invalid target"
 		};
-		let mut order = state.order.clone();
-		if let Some(target) = target {
-			let center = project(cx, target.0, target.1);
-			if let Some(city) = phone.banners.iter().find(|c| (c.x, c.y) == center) {
-				if !order.is_empty() {
-					order.push_str(" · ");
-				}
-				order.push_str(city.name.split(" :").next().unwrap());
-			}
-			if let Route::Path(n) = state.route
-				&& n > 1
+		if let Some(target) = target
+			&& !valid
+			&& console(cx).mode_range >= 0
+			&& let Some((_, x, y)) = active_unit(cx)
+		{
+			let map = &cx.gs.scenario.map;
+			if (map.distance_x(x, target.0) + map.distance_y(y, target.1)) / 2
+				> console(cx).mode_range
 			{
-				let plus = if console(cx).mode == 0x12 { "+" } else { "" };
-				let estimate = format!("{order} · {n}{plus} turns");
-				if phone.assets.measure(&estimate, 13, false) <= w - 132 {
-					order = estimate;
-				}
-			}
-			if !valid
-				&& console(cx).mode_range >= 0
-				&& let Some((_, x, y)) = active_unit(cx)
-			{
-				let map = &cx.gs.scenario.map;
-				if (map.distance_x(x, target.0) + map.distance_y(y, target.1)) / 2
-					> console(cx).mode_range
-				{
-					hint = "Out of range";
-				}
+				hint = "Out of range";
 			}
 		}
-		let intro = if order.is_empty() { 0 } else { 18 };
 		// The scroll sits over selectable tiles. Its prompt must never
 		// retarget an order, even while the destination is invalid.
 		page.hit(area, Action::None);
@@ -1146,13 +1251,13 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			},
 		);
 		page.confirm(
-			Rect::sized(area.right - 66, area.top + 3, 50, 50),
+			Rect::sized(area.right - 66, area.top + (height - 50) / 2, 50, 50),
 			false,
 			Action::Map(Command::Cancel),
 		);
 		if valid {
 			page.confirm(
-				Rect::sized(area.left + 16, area.top + 3, 50, 50),
+				Rect::sized(area.left + 16, area.top + (height - 50) / 2, 50, 50),
 				true,
 				Action::Map(Command::Commit),
 			);
@@ -1176,7 +1281,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			);
 			page.button(
 				Rect::sized(r.left, r.bottom - 50, r.width() / 2, 50),
-				"Keep playing",
+				&super::label(cx, civ3_game::labels::CANCEL),
 				Action::Panel(Panel::Closed),
 			);
 			page.button(
@@ -1188,16 +1293,23 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	}
 }
 
-fn order_list(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, orders: &[Order]) {
+fn order_list(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, orders: &[Order]) {
 	let name = phone.status.unit.first().map_or("Unit", String::as_str);
 	let g = hud(cx);
 	let mut group = vec![(
-		format!("Units ({})", super::stack::count(cx)),
+		format!(
+			"{} ({})",
+			super::label(cx, civ3_game::labels::UNITS_SECTION),
+			super::stack::count(cx)
+		),
 		Action::Panel(Panel::Stack),
 	)];
-	for (i, name) in GROUPS.into_iter().enumerate() {
+	for i in 0..2 {
 		if cx.ui.windows.window(g.navigator_buttons[6 + i].id).style & Window::OPEN_STYLE != 0 {
-			group.push((name.to_owned(), Action::Map(Command::Button(i as i32 + 16))));
+			group.push((
+				stack_order(g, i),
+				Action::Map(Command::Button(i as i32 + 16)),
+			));
 		}
 	}
 	let cols = if page.device.safe.width() >= 657 {
@@ -1220,7 +1332,7 @@ fn order_list(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, orders: &[Order])
 		}
 		page.fill(Rect::sized(x, y + h - 1, cell.width() - 5, 1), 0x526d4920);
 		if let Some(order) = orders.get(i as usize) {
-			order.draw(page, cell, true);
+			order.draw(page, &mut phone.assets, cell);
 		} else {
 			let (name, action) = &group[i as usize - orders.len()];
 			page.button(cell, name, *action);
@@ -1243,11 +1355,7 @@ fn world(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	let territory = g.navigator.shown == Some(g.navigator.territory.0);
 	page.button(
 		Rect::sized(x, r.top, side, height),
-		if territory {
-			"Show terrain"
-		} else {
-			"Show territory"
-		},
+		&text(g.labels[if territory { 8 } else { 9 }].view()),
 		Action::Map(Command::Button(0)),
 	);
 	if aiming {
@@ -1258,24 +1366,8 @@ fn world(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 		);
 	} else {
 		for (i, n, filter) in [
-			(
-				1,
-				10,
-				if g.city_mode == 0 {
-					"All cities"
-				} else {
-					"Disorderly cities"
-				},
-			),
-			(
-				3,
-				13,
-				if g.unit_mode == 0 {
-					"All units"
-				} else {
-					"Same type"
-				},
-			),
+			(1, 10, if g.city_mode == 0 { 22 } else { 23 }),
+			(3, 13, if g.unit_mode == 0 { 18 } else { 19 }),
 		] {
 			let enabled = n == 10 || active_unit(cx).is_some();
 			let action = |id| {
@@ -1285,10 +1377,17 @@ fn world(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 					Action::None
 				}
 			};
-			let caption = if n == 10 { "Cities" } else { "Units" };
+			let caption = super::label(
+				cx,
+				if n == 10 {
+					0x700
+				} else {
+					civ3_game::labels::UNITS_SECTION
+				},
+			);
 			page.button(
 				Rect::sized(x, r.top + i * height, side, height),
-				filter,
+				text(g.labels[filter].view()).trim(),
 				action(n + 1),
 			);
 			let y = r.top + (i + 1) * height;
@@ -1302,11 +1401,11 @@ fn world(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 		}
 	}
 	let labels = if phone.map.hide_labels {
-		"Show labels"
+		"Show city names"
 	} else {
-		"Hide labels"
+		"Hide city names"
 	};
-	let caption = if aiming { "Target" } else { labels };
+	let caption = if aiming { "Back to map" } else { labels };
 	let middle = if aiming {
 		Action::Panel(Panel::Closed)
 	} else {
@@ -1314,43 +1413,35 @@ fn world(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	};
 	let third = width / 3;
 	for (i, (caption, action)) in [
-		("Zoom out", Action::Zoom(-1)),
-		(caption, middle),
-		("Zoom in", Action::Zoom(1)),
+		(super::label(cx, 0x7d4), Action::Zoom(-1)),
+		(caption.to_owned(), middle),
+		(super::label(cx, 0x7d0), Action::Zoom(1)),
 	]
 	.into_iter()
 	.enumerate()
 	{
 		page.button(
 			Rect::sized(r.left + i as i32 * third, r.bottom - 48, third, 48),
-			caption,
+			&caption,
 			action,
 		);
 	}
 }
 
 fn nation(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
-	let mut items = vec![("Advisors", Action::Map(Command::Button(9)))];
-	for (i, label) in [
-		"Diplomacy",
-		"Espionage",
-		"Palace",
-		"Victory",
-		"Spaceship",
-		"Introduction",
-	]
-	.into_iter()
-	.enumerate()
-	{
-		if cx.ui.windows.window(hud(cx).screen_buttons[i].id).style & Window::OPEN_STYLE != 0 {
+	let g = hud(cx);
+	let mut items = vec![(super::label(cx, 0x7c8), Action::Map(Command::Button(9)))];
+	for (i, button) in g.screen_buttons.iter().enumerate() {
+		let label = text(g.labels[10 + i].view());
+		if cx.ui.windows.window(button.id).style & Window::OPEN_STYLE != 0 {
 			items.push((label, Action::Map(Command::Button(i as i32 + 1))));
 		} else if matches!(i, 3 | 4) {
 			items.push((label, Action::Key(if i == 3 { 0x77 } else { 0x79 })));
 		}
 	}
 	items.extend([
-		("Wonders", Action::Key(0x76)),
-		("Demographics", Action::Key(0x7a)),
+		("Wonders of the World".to_owned(), Action::Key(0x76)),
+		("Demographics".to_owned(), Action::Key(0x7a)),
 	]);
 	let cols = 4;
 	let rows = (items.len() as i32 + cols - 1) / cols;
@@ -1403,7 +1494,7 @@ fn nation(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	let width = r.width() / if event { 3 } else { 2 };
 	page.button(
 		Rect::sized(r.left, r.bottom - 48, width, 48),
-		"World map",
+		"World Map",
 		Action::Panel(Panel::World),
 	);
 	if event {
@@ -1656,7 +1747,7 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 				let label = orders(cx.ui, hud(cx))
 					.into_iter()
 					.find(|o| o.slot == slot)
-					.map(|o| o.name.split(':').next().unwrap().to_string())
+					.map(|o| o.action().to_owned())
 					.unwrap_or_default();
 				GameInterface::button_press(cx, gui, slot);
 				if console(cx).mode != 0 {
@@ -1674,7 +1765,7 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 			}
 			GameInterface::button_press(cx, gui, GameInterface::FIRST_BUTTON + n);
 			if matches!(n, 16 | 17) && console(cx).mode != 0 {
-				cx.ui.phone.as_mut().unwrap().map.order = GROUPS[(n - 16) as usize].to_owned();
+				cx.ui.phone.as_mut().unwrap().map.order = stack_order(hud(cx), (n - 16) as usize);
 			}
 		}
 		Command::Center => {
@@ -1792,7 +1883,12 @@ pub fn info(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	));
 	let tile = &phone.tile;
 	let Some(yields) = tile.yields else {
-		let body = page.window("Terrain Info", 408, 127, close);
+		let body = page.window(
+			&super::label(cx, civ3_game::labels::TERRAIN_INFO),
+			408,
+			127,
+			close,
+		);
 		page.center(body, &tile.name, 18, INK);
 		return;
 	};
@@ -1813,7 +1909,7 @@ pub fn info(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 		page.bevel(art, 0xff71522b, 0xfffffaff);
 	}
 	let h = body.height() / 3;
-	for (i, (label, icon)) in [("Food", 6), ("Shields", 4), ("Commerce", 24)]
+	for (i, (label, icon)) in [(0x238, 6), (0x23c, 4), (0x240, 24)]
 		.into_iter()
 		.enumerate()
 	{
@@ -1825,7 +1921,7 @@ pub fn info(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 		);
 		page.label(
 			Rect::sized(row.left + 42, row.top, row.width() - 78, h),
-			label,
+			super::label(cx, label),
 			16,
 			true,
 			UMBER,
@@ -1842,4 +1938,77 @@ pub fn info(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 		}
 	}
 	page.hit(body, close);
+}
+
+#[cfg(test)]
+mod tests {
+	use super::{Order, caption};
+
+	#[test]
+	fn stack_moves_keep_their_scope() {
+		assert_eq!(caption("Move Units In Stack (X, J)"), "Move Units In Stack");
+		assert_eq!(
+			caption("Move Units of Same Type^in Stack (Ctrl-X, Ctrl-J)"),
+			"Move Units of Same Type in Stack"
+		);
+	}
+
+	#[test]
+	fn order_conditions_and_job_times_are_distinct_from_shortcuts() {
+		for (tooltip, full, quick) in [
+			("(B)uild City", "Build City", "Build City"),
+			(
+				"Build (R)oad (3turns)",
+				"Build Road (3 turns)",
+				"Build Road",
+			),
+			("Build (M)ine (1turn)", "Build Mine (1 turn)", "Build Mine"),
+			(
+				"(G)o to: Select destination",
+				"Go to: Select destination",
+				"Go to",
+			),
+			("Un(L)oad", "Unload", "Unload"),
+			(
+				"Hold (Spacebar): Skip turn",
+				"Hold: Skip this unit’s turn",
+				"Skip unit’s turn",
+			),
+			("(W)ait", "Wait (until end of turn)", "Wait"),
+			(
+				"Sentry (Enemy only) (Shift-Y)",
+				"Sentry (Until Enemy Contact)",
+				"Sentry (Until Enemy Contact)",
+			),
+			(
+				"Automate:^Clear Wetlands (Shift-W)",
+				"Automate: Clear Wetlands",
+				"Automate: Clear Wetlands",
+			),
+			(
+				"Automate:^Build Trade (Ctrl-N)",
+				"Automate: Build Trade Network",
+				"Automate: Build Trade Network",
+			),
+			(
+				"Airlif(T): Choose new airbase (Shift-T)",
+				"Airlift: Choose new airbase",
+				"Airlift",
+			),
+			(
+				"Guard: North Gate (2)",
+				"Guard: North Gate (2)",
+				"Guard: North Gate (2)",
+			),
+		] {
+			let order = Order {
+				name: caption(tooltip),
+				slot: 0,
+				icon: 0,
+				command: 0,
+			};
+			assert_eq!(order.name, full, "{tooltip}");
+			assert_eq!(order.action(), quick, "{tooltip}");
+		}
+	}
 }

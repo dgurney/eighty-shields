@@ -9,6 +9,7 @@ use crate::classes::ClassId;
 use crate::labels::text;
 use crate::state::UiCx;
 use civ3_engine::regions::WindowId;
+use civ3_game::labels as l;
 use civ3_game::state::scenario;
 use civ3_window::Rect;
 
@@ -150,11 +151,11 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<EspionageWindow>(id);
 	let s = &phone.spy;
 	let mode = s.page(f);
-	let body = reports::heading(page, "Espionage");
+	let body = reports::heading(page, &super::label(cx, 0xba0));
 	let left = Rect::sized(
 		body.left,
 		body.top,
-		(body.width() * 32 / 100).max(184),
+		(body.width() * 32 / 100).max(196),
 		body.height(),
 	);
 	let right = Rect::sized(
@@ -234,30 +235,22 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 			.name
 			.view(),
 	);
-	for (i, label) in [
-		"Treasury",
-		"Diplomacy",
-		"Espionage",
-		"Intelligence Center",
-		"Experience",
-	]
-	.into_iter()
-	.enumerate()
-	{
+	for (i, label) in [0x24c, 0xbb8, 0xbbc, 0xbc0, 0xbc4].into_iter().enumerate() {
 		let value = match i {
-			0 => format!("{} gold", s.gold),
+			0 => format!("{} {}", s.gold, super::label(cx, l::GOLD_ITEM)),
 			4 => level.clone(),
-			_ => String::from(if s.assets[i - 1] { "Yes" } else { "No" }),
+			_ => super::label(cx, if s.assets[i - 1] { 0xbe4 } else { 0xbe0 }),
 		};
-		let w = if i == 3 {
-			stats.width() - 34
-		} else {
-			stats.width() / 2
-		};
+		let w = stats.width()
+			- match i {
+				0 => stats.width() / 2,
+				4 => 70,
+				_ => 36,
+			};
 		let y = stats.top + i as i32 * step;
 		page.label(
 			Rect::sized(stats.left + 3, y, w - 6, step),
-			label,
+			super::label(cx, label),
 			14,
 			false,
 			INK,
@@ -274,7 +267,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	}
 	page.button(
 		Rect::sized(left.left, left.bottom - 46, left.width(), 46),
-		"Civilopedia",
+		&super::label(cx, l::CIVILOPEDIA),
 		cmd(Command::Help),
 	);
 
@@ -312,8 +305,10 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 					page.fill(row, if pressed { 0x70ca8823 } else { 0x5565a9c5 });
 				}
 				portrait(cx, page, k, Rect::sized(row.left + 4, row.top + 3, 41, 41));
+				let badges = i32::from(player.embassy[k as usize] != 0)
+					+ i32::from(player.spy[k as usize] != 0);
 				page.label(
-					Rect::sized(row.left + 50, row.top, row.width() - 129, h),
+					Rect::sized(row.left + 50, row.top, row.width() - 57 - 36 * badges, h),
 					nation(cx, k),
 					17,
 					true,
@@ -323,7 +318,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 				if player.embassy[k as usize] != 0 {
 					page.sprite(
 						cx,
-						Rect::sized(row.right - 73, row.top + 5, 35, 35),
+						Rect::sized(row.right - 36 * badges - 1, row.top + 5, 35, 35),
 						f.embassy_icon().0,
 					);
 				}
@@ -339,11 +334,11 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		}
 		Stage::Missions => {
 			let w = head.width() / 2;
-			for (i, name) in ["Diplomat", "Spy"].into_iter().enumerate() {
+			for (i, name) in [0x108, 0xbcc].into_iter().enumerate() {
 				let i = i as i32;
 				page.tab(
 					Rect::sized(head.left + i * w, head.top, w, 47),
-					name,
+					&super::label(cx, name),
 					f.agent == i,
 					s.choose(0x36 + i),
 				);
@@ -365,7 +360,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		Stage::Cities => {
 			page.button(
 				Rect::sized(head.left, head.top, 90, 47),
-				"Back",
+				&super::label(cx, l::BACK),
 				stage(Stage::Missions),
 			);
 			page.center(
@@ -406,7 +401,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 			};
 			page.button(
 				Rect::sized(head.left, head.top, 90, 47),
-				"Back",
+				&super::label(cx, l::BACK),
 				stage(before),
 			);
 			page.center(
@@ -426,45 +421,55 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 			let compact = list.height() < 3 * 44 + 75;
 			let name_h = if compact { 42 } else { 27 };
 			let height = list.height() - name_h - 48;
+			// "Immediately" is the longest choice. Keep its price
+			// together on the second line on a short screen.
+			let columns = [
+				0,
+				list.width() * 38 / 100,
+				list.width() * 70 / 100,
+				list.width(),
+			];
 			page.center(
 				Rect::sized(list.left, list.top, list.width(), name_h),
 				name,
 				17,
 				INK,
 			);
-			for (i, label) in ["Immediately", "Carefully", "Safely"]
-				.into_iter()
-				.enumerate()
-			{
+			for (i, label) in [0xbd0, 0xbd4, 0xbd8].into_iter().enumerate() {
+				let label = super::label(cx, label);
 				let c = s.cost[i];
 				let key = 0x38 + i as i32;
-				let i = i as i32;
 				let top = list.top + name_h;
 				let row = if compact {
 					Rect::sized(
-						list.left + i * list.width() / 3,
+						list.left + columns[i],
 						top,
-						list.width() / 3,
+						columns[i + 1] - columns[i],
 						height,
 					)
 				} else {
-					Rect::sized(list.left, top + i * height / 3, list.width(), height / 3)
+					Rect::sized(
+						list.left,
+						top + i as i32 * height / 3,
+						list.width(),
+						height / 3,
+					)
 				};
 				let name = if c > 0 && compact {
-					format!("{label} {c} gold")
+					format!("{label} {c} {}", super::label(cx, l::GOLD))
 				} else if c > 0 {
-					format!("{label}    ·    {c} gold")
+					format!("{label}    ·    {c} {}", super::label(cx, l::GOLD))
 				} else {
-					label.to_string()
+					label
 				};
-				page.tab(row, &name, f.level == i, s.choose(key));
+				page.tab(row, &name, f.level == i as i32, s.choose(key));
 			}
 			let w = list.width() / 2;
-			for (i, label) in ["Cancel", "Execute"].into_iter().enumerate() {
+			for (i, label) in [l::CANCEL, 0xbdc].into_iter().enumerate() {
 				let row = Rect::sized(list.left + i as i32 * w, list.bottom - 47, w, 47);
 				page.button(
 					row,
-					label,
+					&super::label(cx, label),
 					if i == 0 && f.level < 0 {
 						stage(Stage::Missions)
 					} else {

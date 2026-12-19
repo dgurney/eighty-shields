@@ -9,7 +9,7 @@ use civ3_game::unit::{Unit, UnitRef};
 use civ3_window::Rect;
 
 use super::advisors::{self, Command as Advisor};
-use super::paint::{Align, INK, UMBER};
+use super::paint::{Align, Assets, INK, UMBER};
 use super::pieces::{centered, inset};
 use super::trade::nation;
 use super::{Action, Layout, Phone};
@@ -128,76 +128,136 @@ fn icon(cx: &UiCx<'_>, page: &mut Layout, area: Rect, kind: i32) {
 	}
 }
 
-pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Rect) {
+fn army_summary(
+	page: &mut Layout,
+	assets: &mut Assets,
+	area: Rect,
+	fields: [(String, String, u32); 3],
+) {
+	let widths = fields.each_ref().map(|(caption, value, _)| {
+		assets
+			.measure(caption, 12, true)
+			.max(assets.measure(value, 12, true))
+			+ 8
+	});
+	let spare = area.width() - widths.iter().sum::<i32>();
+	let mut x = area.left;
+	for (i, (mut caption, value, color)) in fields.into_iter().enumerate() {
+		if spare < 0 {
+			let line = Rect::sized(
+				area.left + 6,
+				area.top + i as i32 * 15,
+				area.width() - 10,
+				15,
+			);
+			let split = line.right - assets.measure(&value, 12, true);
+			let label = Rect {
+				right: split - 3,
+				..line
+			};
+			if caption == "Army Support Cost" && assets.measure(&caption, 12, false) > label.width()
+			{
+				caption = "Support Cost".into();
+			}
+			page.label(label, caption, 13, false, color, Align::Left);
+			page.label(
+				Rect {
+					left: split,
+					..line
+				},
+				value,
+				12,
+				true,
+				color,
+				Align::Right,
+			);
+		} else {
+			let w = widths[i] + spare / 3;
+			page.center(Rect::sized(x + 3, area.top, w - 6, 21), caption, 14, color);
+			page.center(
+				Rect::sized(x + 3, area.top + 20, w - 6, 25),
+				value,
+				17,
+				color,
+			);
+			x += w;
+		}
+	}
+}
+
+pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r: Rect) {
 	let form = screen(cx, id);
 	let me = cx.ui.screen_player();
 	let p = &cx.gs.players[me as usize];
+	let name = |k: usize| text(form.section_labels[k].view()).trim().to_owned();
 	let state = &phone.advisors.military;
 	let other = state.rival && form.shown_player > 0 && form.shown_player != me;
 	let who = if other { form.shown_player } else { me };
 	let tab = phone.advisors.tab;
 	let available = form.shown_player > 0 && form.shown_player != me;
 	let header = Rect::sized(r.left, r.top, r.width(), 46);
-	let w = header.width() / 5;
+	// Keep both civilization names legible. With two long names the
+	// army figures fit better as three rows beside the selector.
+	let home = nation(cx, me);
+	let away = if available {
+		nation(cx, form.shown_player)
+	} else {
+		"Rivals".to_owned()
+	};
+	let usual = (header.width() / 5).min(((header.width() - 300) / 2).max(64));
+	let tab_width = |text_width: i32| usual.max(text_width + 10).min(header.width() / 3);
+	let home_w = tab_width(phone.assets.two_line_width(&home, 12, true));
+	let away_text = phone.assets.two_line_width(&away, 12, true);
+	let away_w = tab_width(away_text);
 	page.tab(
-		Rect::sized(header.left, r.top, w, 46),
-		&nation(cx, me),
+		Rect::sized(header.left, r.top, home_w, 46),
+		&home,
 		!other,
 		cmd(Command::Rival(false)),
 	);
-	let rival = Rect::sized(header.left + w, r.top, w, 46);
-	if available {
+	let rival = Rect::sized(header.left + home_w, r.top, away_w, 46);
+	if available && away_w >= away_text + 30 {
 		page.tab(rival, "", other, cmd(Command::Rival(true)));
-		let label = nation(cx, form.shown_player);
-		let icon = if w >= 112 || label.len() < 8 { 24 } else { 0 };
 		page.center(
-			Rect::sized(rival.left + 2, rival.top, w - icon - 6, 46),
-			label,
+			Rect::sized(rival.left + 2, rival.top, away_w - 30, 46),
+			away,
 			15,
 			INK,
 		);
-		if icon != 0 {
-			page.picker_arrow(Rect::sized(rival.right - 27, rival.top, 24, 46), 22);
-		}
+		page.picker_arrow(Rect::sized(rival.right - 27, rival.top, 24, 46), 22);
 	} else {
-		page.tab(rival, "Rivals", false, Action::None);
+		page.tab(
+			rival,
+			&away,
+			other,
+			if available {
+				cmd(Command::Rival(true))
+			} else {
+				Action::None
+			},
+		);
 	}
-	let stats = Rect::sized(header.left + w * 2, r.top, r.width() - 2 * w, 46);
+	let stats = Rect::sized(rival.right, r.top, header.right - rival.right, 46);
 	if other {
 		let leader = &cx.gs.players[who as usize];
-		let relation = if p.at_war[who as usize] != 0 {
-			"At war"
-		} else {
-			"At peace"
-		};
+		let relation = name(if p.at_war[who as usize] != 0 { 4 } else { 5 });
 		let government = text(scenario::government(cx.gs, leader.government).name.view());
 		page.center(stats, format!("{government}    ·    {relation}"), 17, UMBER);
 	} else {
 		let total = p.unit_count - Leader::maintenance_free_units(cx.gs, me);
 		let allowed = Leader::units_supported_for_free(cx.gs, me, p.government);
 		let cost = Leader::unit_support_cost(cx.gs, me, p.government);
-		for (i, (caption, n, color)) in [
-			("Units", total, UMBER),
-			("Allowed", allowed, 0xff21620f),
-			("Gold/turn", cost, 0xffa51b0d),
-		]
-		.into_iter()
-		.enumerate()
-		{
-			let x = stats.left + i as i32 * stats.width() / 3;
-			page.center(
-				Rect::sized(x, stats.top, stats.width() / 3, 21),
-				caption,
-				14,
-				color,
-			);
-			page.center(
-				Rect::sized(x, stats.top + 20, stats.width() / 3, 25),
-				n.to_string(),
-				17,
-				color,
-			);
-		}
+		let cost = format!("{cost} {}", name(15));
+		army_summary(
+			page,
+			&mut phone.assets,
+			stats,
+			[
+				(name(22), total.to_string(), UMBER),
+				(name(23), allowed.to_string(), 0xff21620f),
+				(name(24), cost, 0xffa51b0d),
+			],
+		);
 	}
 	let body = Rect::sized(r.left + 3, r.top + 94, r.width() - 6, r.height() - 96);
 	let offset = phone.offset;
@@ -232,7 +292,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 		};
 		page.button(
 			Rect::sized(r.left, r.top + 47, 101, 46),
-			"Back",
+			&super::label(cx, civ3_game::labels::BACK),
 			cmd(Command::Group(None)),
 		);
 		page.center(
@@ -246,14 +306,15 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 		{
 			page.button(
 				Rect::sized(r.right - 103, r.top + 47, 103, 46),
-				"City",
+				"Open City",
 				advisors::cmd(Advisor::Open(k)),
 			);
 		}
 		units(cx, page, body, offset, &members, false);
 		return;
 	}
-	for (i, caption) in ["Cities", "Units", "Captured", "Lost", "Leaders"]
+	let w = r.width() / 5;
+	for (i, caption) in ["Cities", "Units", "Captured Units", "Lost Units", "Leaders"]
 		.into_iter()
 		.enumerate()
 	{
@@ -276,7 +337,12 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 			.filter(|&key| cx.gs.cities[key].owner as i32 == who && can_locate(cx, who))
 			.collect();
 		if cities.is_empty() {
-			page.center(body, "No cities to show", 16, UMBER);
+			let message = if can_locate(cx, who) {
+				"No cities to show".to_owned()
+			} else {
+				name(12)
+			};
+			page.center(body, message, 16, UMBER);
 			return;
 		}
 		let (list, y, h) = page.rows(body, offset, cities.len() as i32, 52);
@@ -310,7 +376,9 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 			}
 			let count = garrison(cx, city.id);
 			let production = city.order.r#type == City::UNIT;
-			let room = row.width() - name_width - 51 - if production { 95 } else { 0 };
+			let production_width = 148;
+			let room =
+				row.width() - name_width - 51 - if production { production_width } else { 0 };
 			for (i, &unit) in count.iter().take((room / 43).max(0) as usize).enumerate() {
 				icon(
 					cx,
@@ -324,9 +392,14 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 				count.len() as i32,
 			);
 			if production {
-				let col = Rect::sized(row.right - 94, row.top, 94, h);
+				let col = Rect::sized(row.right - production_width, row.top, production_width, h);
 				page.fill(inset(col, 1, 3), 0x4ab48741);
-				page.center(Rect::sized(col.left, col.top, 48, h), "Build", 13, UMBER);
+				page.center(
+					Rect::sized(col.left, col.top, col.width() - 46, h),
+					name(0),
+					14,
+					UMBER,
+				);
 				icon(
 					cx,
 					page,
@@ -342,7 +415,12 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 	} else if tab == 1 {
 		let families: Vec<_> = families.collect();
 		if families.is_empty() || rows.player != Some(who) {
-			page.center(body, "No units to show", 16, UMBER);
+			let message = if other && !can_locate(cx, who) {
+				name(11)
+			} else {
+				"No units to show".to_owned()
+			};
+			page.center(body, message, 16, UMBER);
 			return;
 		}
 		let cols = if body.width() > 520 { 2 } else { 1 };
@@ -446,9 +524,11 @@ fn units(
 		};
 		page.hit(row, locate);
 		icon(cx, page, Rect::sized(row.left, row.top, 55, h), u.r#type);
+		let compact = row.width() < 448;
 		let width = row.width() - 248;
+		let title = if compact { width + 92 } else { width };
 		page.label(
-			Rect::sized(row.left + 57, row.top + h / 2 - 26, width, 27),
+			Rect::sized(row.left + 57, row.top + h / 2 - 26, title, 27),
 			name,
 			17,
 			true,
@@ -465,7 +545,12 @@ fn units(
 		);
 		if can {
 			page.center(
-				Rect::sized(row.left + 57 + width, row.top, 92, h),
+				Rect::sized(
+					row.left + 57 + width,
+					if compact { row.top + h / 2 } else { row.top },
+					92,
+					if compact { h / 2 } else { h },
+				),
 				text(&GameInterface::calculate_combat_info(cx, unit)),
 				14,
 				INK,
@@ -480,7 +565,7 @@ fn units(
 		} else if can {
 			page.button(
 				Rect::sized(row.right - 97, row.top + 2, 97, h - 4),
-				"Locate",
+				"Show on Map",
 				locate,
 			);
 		}

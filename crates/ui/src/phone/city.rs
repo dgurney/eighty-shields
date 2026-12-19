@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use civ3_engine::regions::WindowId;
 use civ3_game::city::{City, CityRef};
+use civ3_game::labels as l;
 use civ3_game::state::{GameState, scenario};
 use civ3_window::{Rect, phone::View};
 
@@ -44,7 +45,7 @@ pub(super) enum Section {
 	City,
 	Fields,
 	Citizens,
-	Buildings,
+	Improvements,
 	Garrison,
 	Resources,
 	Ledger,
@@ -442,37 +443,44 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 		Rect::sized(bar + 6, map.top + 4, w - 10, map.height() - 8),
 	);
 	let mut tabs = vec![
-		("Citizens", section(Section::Citizens)),
-		("Buildings", section(Section::Buildings)),
-		("Garrison", section(Section::Garrison)),
-		("Resources", section(Section::Resources)),
+		("Citizens".to_owned(), section(Section::Citizens)),
+		(
+			super::label(cx, l::CITY_IMPROVEMENTS),
+			section(Section::Improvements),
+		),
+		("Garrison".to_owned(), section(Section::Garrison)),
+		(super::label(cx, l::RESOURCES), section(Section::Resources)),
 	];
 	for (name, cmd, key) in [
-		("Governor", Form::GOVERNOR_ID, form.governor_button.id),
-		("Hurry", Form::HURRY_ID, form.hurry_button.id),
-		("Draft", Form::DRAFT_ID, form.draft_button.id),
+		(
+			l::CONTACT_GOVERNOR,
+			Form::GOVERNOR_ID,
+			form.governor_button.id,
+		),
+		(l::HURRY_PRODUCTION, Form::HURRY_ID, form.hurry_button.id),
+		(l::DRAFT_CITIZEN, Form::DRAFT_ID, form.draft_button.id),
 	] {
 		if state.owned && open(cx, key) {
-			tabs.push((name, button(cmd)));
+			tabs.push((super::label(cx, name), button(cmd)));
 		}
 	}
-	let compact = safe.width() < 560 && tabs.len() == 7;
+	// Share the spare width only after the longest word on every tab
+	// fits inside its border. All seven commands can appear together.
+	let widths: Vec<_> = tabs
+		.iter()
+		.map(|(name, _)| (phone.assets.two_line_width(name, 12, true) + 6).max(44))
+		.collect();
+	let mut free = safe.width() - widths.iter().sum::<i32>();
 	let mut x = safe.left;
 	for (i, (caption, a)) in tabs.iter().enumerate() {
-		// Hurry and Draft leave room for the four longer captions.
-		let end = if compact && i < 5 {
-			safe.left + (safe.width() - 108) * (i as i32 + 1) / 5
-		} else if compact {
-			safe.right - (6 - i as i32) * 54
-		} else {
-			safe.left + safe.width() * (i as i32 + 1) / tabs.len() as i32
-		};
-		let area = Rect::sized(x, map.bottom + 2, end - x, bottom - 2);
+		let extra = free / (tabs.len() - i) as i32;
+		free -= extra;
+		let area = Rect::sized(x, map.bottom + 2, widths[i] + extra, bottom - 2);
 		page.tab(area, caption, false, *a);
 		if *a == button(Form::HURRY_ID) {
 			page.explain(area, book::topic(cx, STR_GCON_HURRY_PRODUCTION));
 		}
-		x = end;
+		x = area.right;
 	}
 	state.population.strip(cx, page, citizens);
 	if form.list_shown != 0 && open(cx, form.production_list.id) {
@@ -607,9 +615,12 @@ pub(crate) fn population_note(gs: &GameState, city: CityRef, turns: i32) -> Opti
 		return None;
 	}
 	Some(if c.yields[City::FOOD_SURPLUS as usize] > 0 {
-		format!("Needs size {}", cost + 1)
+		format!("Requires city size {}", cost + 1)
 	} else {
-		format!("Costs {cost} pop.")
+		format!(
+			"Costs {cost} {}",
+			if cost == 1 { "citizen" } else { "citizens" }
+		)
 	})
 }
 
@@ -686,7 +697,7 @@ fn report(
 	page.label(name, current, 18, true, INK, Align::Left);
 	let duration = if let Some(reason) = &state.population_note {
 		reason
-	} else if turns.width() < 160 {
+	} else if assets.measure(&state.turns, 12, false) > turns.width() {
 		state
 			.turns
 			.strip_prefix("Complete in ")
@@ -698,11 +709,18 @@ fn report(
 	let label = Rect::sized(x + 4, turns.bottom, w - 8, name.height());
 	let rate = yields(City::SHIELDS_NET);
 	let shields = c.shields_toward_order();
-	let period = if w < 248 { "/turn" } else { " per turn" };
+	let mut per_turn = |value: String| {
+		let full = format!("{value} {}", super::label(cx, l::PER_TURN));
+		if assets.measure(&full, 12, true) <= w - 8 {
+			full
+		} else {
+			format!("{value}/{}", super::label(cx, l::TURN))
+		}
+	};
 	let stats = if state.shields > 0 {
-		format!("{shields}/{} shields · {rate:+}{period}", state.shields)
+		per_turn(format!("{shields}/{} shields · {rate:+}", state.shields))
 	} else {
-		format!("{rate} shields per turn")
+		per_turn(format!("{rate} shields"))
 	};
 	page.center(label, stats, 14, UMBER);
 	meter(
@@ -729,12 +747,12 @@ fn report(
 	);
 	page.center(
 		Rect::sized(x, food.top + fh, w, fh),
-		format!(
-			"{}/{} food  ·  {:+}{period}",
+		per_turn(format!(
+			"{}/{} food  ·  {:+}",
 			c.food,
 			state.food,
 			yields(City::FOOD_SURPLUS)
-		),
+		)),
 		14,
 		UMBER,
 	);
@@ -759,7 +777,7 @@ fn report(
 	page.center(
 		Rect::sized(x, r.top + 2, w, h),
 		format!(
-			"Commerce  {}    ·    Lost  {}",
+			"Commerce {}  ·  Corruption {}",
 			yields(City::COMMERCE_NET),
 			yields(City::CORRUPTION)
 		),
@@ -812,14 +830,15 @@ fn production(
 	let label = if count == City::QUEUE_CAPACITY {
 		"Queue full".into()
 	} else if state.queue && !state.show_queue {
-		format!("Queue at #{}", queue_row + 2)
+		format!("Add to Production Queue (slot {})", queue_row + 2)
 	} else {
-		"Add to queue".into()
+		"Add to Production Queue".into()
 	};
 	let show = format!("Queue  {count}/{}", City::QUEUE_CAPACITY);
+	let change = super::label(cx, l::CHANGE_PRODUCTION);
 	for (i, (caption, active, cmd)) in [
 		(
-			"Build now",
+			change.as_str(),
 			!state.show_queue && !state.queue,
 			Command::Queue(false),
 		),
@@ -899,9 +918,12 @@ fn production(
 		.collect();
 	if rows.count > 8 {
 		for (i, (name, filter)) in [
-			("All", None),
-			("Units", Some(City::UNIT)),
-			("Buildings", Some(City::IMPROVEMENT)),
+			(super::label(cx, 0xf0), None),
+			(super::label(cx, l::UNITS_SECTION), Some(City::UNIT)),
+			(
+				super::label(cx, l::CITY_IMPROVEMENTS),
+				Some(City::IMPROVEMENT),
+			),
 		]
 		.into_iter()
 		.enumerate()
@@ -914,7 +936,7 @@ fn production(
 			);
 			page.tab(
 				area,
-				name,
+				&name,
 				state.filter == filter,
 				action(Command::Filter(filter)),
 			);
@@ -973,7 +995,7 @@ fn production(
 		};
 		let (title, strength) = title.split_once("  ").unwrap_or((title, ""));
 		let info = if selected {
-			"Current production"
+			"Current Production"
 		} else {
 			strength
 		};
@@ -1056,7 +1078,11 @@ fn improvement(cx: &UiCx<'_>, page: &mut Layout, city: CityRef, building: i32, a
 	}
 	if granted || count == 0 {
 		// Selling the local building leaves a wonder's copy in place.
-		let label = if granted { "From wonder" } else { "No upkeep" };
+		let label = if granted {
+			"From a Wonder"
+		} else {
+			"No maintenance"
+		};
 		page.label(
 			Rect::sized(x, area.top, area.right - x, area.height()),
 			label,
@@ -1084,7 +1110,7 @@ fn details(
 			state.population.list(cx, state.owned, &mut entries);
 			"Citizens"
 		}
-		Section::Buildings => {
+		Section::Improvements => {
 			for (name, id) in items(cx, form.improvements_list.id) {
 				let sprite = form
 					.improvement_icons_small
@@ -1180,22 +1206,51 @@ fn details(
 		}
 		Section::Ledger => {
 			let y = |k: u32| c.yields[k as usize];
+			// The original labels for the halves of each bar are the
+			// tooltips on the City Display's regions, not the bar headings.
+			let regions = &cx.ui.windows.window(cx.ui.city_management.id).regions;
+			let tip = |id| {
+				regions
+					.entries
+					.as_deref()
+					.unwrap_or_default()
+					.iter()
+					.take(regions.count as usize)
+					.find(|r| r.id == id)
+					.and_then(|r| r.tooltip.as_deref())
+					.map(text)
+					.unwrap_or_default()
+			};
 			for (icon, label, value, topic) in [
-				(6, "Food eaten", y(City::FOOD_EATEN), STR_GCON_FOOD),
-				(4, "Production", y(City::SHIELDS_NET), STR_GCON_SHIELDS),
-				(5, "Waste", y(City::SHIELD_WASTE), STR_GCON_CORRUPTION),
-				(2, "Commerce", y(City::COMMERCE_NET), STR_GCON_COMMERCE),
-				(3, "Corruption", y(City::CORRUPTION), STR_GCON_CORRUPTION),
-				(24, "Taxes", state.income[0], STR_GCON_TREASURY),
-				(1, "Science", state.income[1], STR_GCON_RESEARCH),
-				(12, "Luxuries", state.income[2], STR_GCON_HAPPY_FACES),
+				(6, tip(0), y(City::FOOD_EATEN), STR_GCON_FOOD),
+				(4, tip(2), y(City::SHIELDS_NET), STR_GCON_SHIELDS),
+				(5, tip(3), y(City::SHIELD_WASTE), STR_GCON_CORRUPTION),
+				(
+					2,
+					super::label(cx, 0x240),
+					y(City::COMMERCE_NET),
+					STR_GCON_COMMERCE,
+				),
+				(3, tip(7), y(City::CORRUPTION), STR_GCON_CORRUPTION),
+				(24, tip(4), state.income[0], STR_GCON_TREASURY),
+				(1, tip(5), state.income[1], STR_GCON_RESEARCH),
+				(12, tip(6), state.income[2], STR_GCON_HAPPY_FACES),
 				(
 					11,
-					"Pollution",
+					super::label(cx, 0x234),
 					City::total_pollution_probability(cx.gs, city),
 					STR_GCON_POLLUTION,
 				),
-				(18, "Culture", c.culture_income, STR_GCON_CULTURE),
+				(
+					18,
+					format!(
+						"{} {}",
+						super::label(cx, l::CULTURE),
+						super::label(cx, l::PER_TURN)
+					),
+					c.culture_income,
+					STR_GCON_CULTURE,
+				),
 			] {
 				let note = if icon == 6 && state.granary {
 					form.section_labels[Form::GRANARY_LABEL]
@@ -1222,7 +1277,7 @@ fn details(
 	} else {
 		1
 	};
-	let height = if state.section == Section::Buildings {
+	let height = if state.section == Section::Improvements {
 		64
 	} else {
 		53
@@ -1249,7 +1304,7 @@ fn details(
 		page.divider(body);
 	}
 	if entries.is_empty() {
-		page.center(body, "None", 17, UMBER);
+		page.center(body, super::label(cx, l::NONE), 17, UMBER);
 		return;
 	}
 	let (r, y, h) = page.rows(
@@ -1354,13 +1409,13 @@ fn governor(cx: &UiCx<'_>, page: &mut Layout, id: WindowId, offset: i32) {
 	let footer = Rect::sized(body.left, body.bottom - 46, body.width(), 46);
 	page.row(
 		Rect::sized(footer.left, footer.top, footer.width() - 154, 46),
-		"Default for new cities",
+		&super::label(cx, l::DEFAULT_SETTING_FOR_NEW_CITIES),
 		CheckBoxState::state_pos(cx, check, 0),
 		Action::Dialog(super::dialog::Choice::Check(check, 0)),
 	);
 	page.button(
 		Rect::sized(footer.right - 151, footer.top, 151, 46),
-		"OK",
+		&super::label(cx, l::OK),
 		Action::Key(key::ENTER),
 	);
 	let initial = if g.tab == 0 {
@@ -1378,7 +1433,7 @@ fn governor(cx: &UiCx<'_>, page: &mut Layout, id: WindowId, offset: i32) {
 	let clip = page.clip;
 	page.clip = r;
 	let first = r.width() * 40 / 100;
-	let second = r.width() * 26 / 100;
+	let second = (r.width() * 26 / 100).max(117);
 	for i in 0..count {
 		let rect = Rect::sized(r.left, r.top + i * h - y, r.width(), h);
 		if rect.intersect(r).empty() {

@@ -101,23 +101,17 @@ pub(super) fn draw(
 		if !in_view(x, y) {
 			continue;
 		}
-		let caption = |s: &str| {
-			s.rsplit_once(" :").map_or_else(
-				|| s.to_owned(),
-				|(name, turns)| format!("{name} · {}", turns.trim()),
-			)
-		};
-		let name = caption(&b.name);
-		let order = caption(&b.order);
+		let name = &b.name;
+		let order = &b.order;
 		let icon = if b.icons[0] >= 0 { SIZE } else { 0 };
-		let label = assets.measure(&name, 14, true);
-		let words = label.max(assets.measure(&order, 13, false));
+		let label = assets.measure(name, 14, true);
+		let words = label.max(assets.measure(order, 13, false));
 		// A custom name can leave the growth estimate and the owner's
 		// adjective off the end. Reserve enough space even at the
 		// smallest type size before trying the compact banner.
 		let minimum = assets
-			.measure(&name, 12, true)
-			.max(assets.measure(&order, 12, false));
+			.measure(name, 12, true)
+			.max(assets.measure(order, 12, false));
 		let usual = words.clamp(58, (safe.width() / 3).clamp(197, 225));
 		let width = (usual.max(minimum) + 12 + SIZE + icon).min(safe.width());
 		let height = if order.is_empty() { 29 } else { 39 };

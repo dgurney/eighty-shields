@@ -82,76 +82,143 @@ pub(super) fn instructions(popup: &BasePopup, lines: &mut Vec<String>) {
 	let Some(key) = popup.script_key.as_deref() else {
 		return;
 	};
-	let lesson: &[&str] = match key {
-		b"PALACE_INSTRUCTIONS" => &[
-			"Choose a style on the left. Tap the palace or use the arrows to preview a section.",
-			"Tap {Build} to add it.",
-		],
-		b"TUT_FIRST_MESSAGE" => &[
-			"Look for fresh water, fertile land, or resources for your {capital}.",
-			"Tap {Settle} to build here. To move, tap {Go to}, a tile, then {Confirm order}.",
-		],
-		b"TUT_FIRST_MOVE" => &[
-			"Workers build $LINK<roads=TFRM_Road>, dig $LINK<mines=TFRM_Mine>, and provide $LINK<irrigation=TFRM_Irrigation>.",
-			"Tap {Orders} for the $LINK<jobs=GCON_Worker_Jobs> available here.",
-		],
-		b"TUT_FIRST_CITY_MANAGEMENT" => &[
-			"Tap a city name to choose what to $LINK<build=GCON_Shields> and where to put citizens to work.",
-			"Blue words open the $LINK<Civilopedia=MENU_Main>. Tap {X} to return to the map.",
-		],
-		b"TUT_PRODUCTION_BUTTON" => &[
-			"Tap the project to pick a $LINK<unit=MENU_Units> or $LINK<building=MENU_City_Improvements>.",
-			"{Build now} switches projects. {Add to queue} plans the next one.",
-		],
-		b"TUT_SHIELDS" => &[
-			"Your city collects $LINK<shields=GCON_Shields> each turn.",
-			"Fill the blue row to finish. A Worker or Settler may also need the city to grow.",
-		],
-		b"TUT_CITIZENS" => &[
-			"Tap {Work tiles} in the $LINK<city radius=GCON_Radius> to gather $LINK<food=GCON_Food>, $LINK<shields=GCON_Shields>, and $LINK<commerce=GCON_Commerce>.",
-			"Tap {Citizens} to assign specialists.",
-		],
-		_ => {
-			// Keep the game's advice about this particular location,
-			// resource, or city. Replace only the keyboard instructions.
-			let (suffix, action) = match key {
-				b"ACHIEVED_TECH_Construction" => (
-					"Press [Ctrl-F]",
-					"Select a worker, then tap {Orders} and {Build Fortress}.",
-				),
-				b"ACHIEVED_TECH_Engineering" => (
-					"Press [N]",
-					"Select a worker, then tap {Orders} and {Plant Forest}.",
-				),
-				b"TUT_IRRIGATE" => ("Press [I]", "Open {Orders} and choose {Irrigate}."),
-				b"TUT_MINE" => ("Press [M]", "Open {Orders} and choose {Build Mine}."),
-				b"TUT_ROAD" | b"TUT_STRATEGIC_RESOURCE" | b"TUT_STRATEGIC_LUXURY" => {
-					("Press [R]", "Open {Orders} and choose {Build Road}.")
-				}
-				b"TUT_FIRST_MILITARY_UNIT" => (
-					"Use [GO TO]",
-					"Tap {Go to} to move. Tap {Orders} for other commands.",
-				),
-				b"TUT_ONE_CITY" => (
-					"To do this, right-click",
-					"Tap the city name and change production to a $LINK<settler=PRTO_Settler>. Move it to a new site and tap {Settle}.",
-				),
-				k if k.starts_with(b"TUT_GOOD_CITY_SITE") => {
-					("Press [B]", "Tap {Settle} to found a city here.")
-				}
-				_ => return,
-			};
-			if let Some((i, at)) = lines
-				.iter()
-				.enumerate()
-				.find_map(|(i, s)| s.find(suffix).map(|at| (i, at)))
-			{
-				lines.truncate(i + 1);
-				lines[i].truncate(at);
-				lines[i].push_str(action);
+	adapt(key, lines);
+}
+
+// Keep the lesson itself, including the game's advice about this location
+// and any scenario-specific wording. Replace just the desktop directions.
+fn adapt(key: &[u8], lines: &mut Vec<String>) {
+	let (suffix, action) = match key {
+		b"PALACE_INSTRUCTIONS" => (
+			"Move your mouse around",
+			"Choose a style on the left. Tap the palace or use the arrows to preview a section. Tap {Build} to add it.",
+		),
+		b"TUT_FIRST_MESSAGE" => (
+			"To move your settler,",
+			"To move your settler, tap {Go to}, tap a destination, then tap {Confirm order}. Tap {Build City} to found your capital here.",
+		),
+		b"TUT_FIRST_MOVE" => (
+			"Keep an eye on the orders buttons",
+			"Tap {Orders} to see which jobs the worker can perform here.",
+		),
+		b"TUT_FIRST_CITY_MANAGEMENT" => (
+			"Access this screen",
+			"Tap a city name on the map to open the City Display. Hold a unit or improvement to read about it in the $LINK<Civilopedia=MENU_Main>. Tap {X} to return to the map.",
+		),
+		b"TUT_PRODUCTION_BUTTON" => {
+			for line in lines {
+				*line = line.replace("Clicking it", "Tapping it");
 			}
 			return;
 		}
+		b"TUT_CITIZENS" => {
+			if lines
+				.iter()
+				.any(|s| s.contains("The location of each citizen"))
+			{
+				lines.push("Tap {Work tiles} to assign citizens to the land. Tap {Citizens} to change a specialist’s job.".into());
+			}
+			return;
+		}
+		b"ACHIEVED_TECH_Construction" => (
+			"Press [Ctrl-F]",
+			"Select a worker, then tap {Orders} and {Build Fortress}.",
+		),
+		b"ACHIEVED_TECH_Engineering" => (
+			"Press [N]",
+			"Select a worker, then tap {Orders} and {Plant Forest}.",
+		),
+		b"TUT_IRRIGATE" => (
+			"Press [I]",
+			"Tap {Orders}, then {Irrigate} to irrigate this square.",
+		),
+		b"TUT_MINE" => (
+			"Press [M]",
+			"Tap {Orders}, then {Build Mine} to mine this square.",
+		),
+		b"TUT_ROAD" | b"TUT_STRATEGIC_RESOURCE" | b"TUT_STRATEGIC_LUXURY" => (
+			"Press [R]",
+			"Tap {Orders}, then {Build Road} to build a road here.",
+		),
+		b"TUT_FIRST_MILITARY_UNIT" => (
+			"Use [GO TO]",
+			"Tap {Go to} to move units and {Orders} to give special commands.",
+		),
+		b"TUT_ONE_CITY" => (
+			"To do this, right-click",
+			"Tap the city name, then tap the current project and choose a $LINK<settler=PRTO_Settler>. Move the settler to a new city site and tap {Build City}.",
+		),
+		k if k.starts_with(b"TUT_GOOD_CITY_SITE") => {
+			("Press [B]", "Tap {Build City} to found a city here.")
+		}
+		_ => return,
 	};
-	*lines = lesson.iter().map(|s| s.to_string()).collect();
+	if let Some((i, at)) = lines
+		.iter()
+		.enumerate()
+		.find_map(|(i, s)| s.find(suffix).map(|at| (i, at)))
+	{
+		lines[i].truncate(at);
+		lines[i].push_str(action);
+		let next = i + 1;
+		if let Some(prompt) = (next..lines.len()).find(|&j| !lines[j].is_empty())
+			&& matches!(
+				lines[prompt].as_str(),
+				"Press [Enter] to continue." | "{Press Enter to continue....}"
+			) {
+			lines.drain(next..=prompt);
+		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::adapt;
+
+	#[test]
+	fn lessons_keep_game_advice_and_links_before_the_touch_directions() {
+		let mut lines = vec![
+			"Find a site near fresh water.".into(),
+			"The land is fertile. To move your settler, use the keypad.".into(),
+			"Press [Enter] to continue.".into(),
+		];
+		adapt(b"TUT_FIRST_MESSAGE", &mut lines);
+		assert_eq!(lines.len(), 2);
+		assert_eq!(lines[0], "Find a site near fresh water.");
+		assert!(lines[1].starts_with("The land is fertile."));
+		assert!(lines[1].contains("{Go to}"));
+		assert!(lines[1].contains("{Build City}"));
+		assert!(!lines[1].contains("keypad"));
+
+		let mut lines = vec![
+			"Choose what to $LINK<build=GCON_Shields>. Access this screen by double-clicking."
+				.into(),
+			String::new(),
+			"{Press Enter to continue....}".into(),
+			"Look for the granary in your capital.".into(),
+		];
+		adapt(b"TUT_FIRST_CITY_MANAGEMENT", &mut lines);
+		assert_eq!(lines.len(), 2);
+		assert_eq!(lines[1], "Look for the granary in your capital.");
+		let links: Vec<_> = lines[0]
+			.split("$LINK<")
+			.skip(1)
+			.map(|s| s.split_once('>').unwrap().0)
+			.collect();
+		assert_eq!(links, ["build=GCON_Shields", "Civilopedia=MENU_Main"]);
+	}
+
+	#[test]
+	fn a_scenario_can_reuse_a_tutorial_key() {
+		for key in [
+			"TUT_FIRST_MESSAGE",
+			"TUT_CITIZENS",
+			"TUT_MINE",
+			"TUT_ONE_CITY",
+		] {
+			let mut lines = vec!["Mine the hills near the capital.".into()];
+			adapt(key.as_bytes(), &mut lines);
+			assert_eq!(lines, ["Mine the hills near the capital."]);
+		}
+	}
 }

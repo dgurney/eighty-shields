@@ -122,34 +122,42 @@ impl Assets {
 impl Assets {
 	// Measure the two lines in the game font. A long player or city
 	// name can be a single word, sometimes followed by a short count.
-	fn line_break(&mut self, label: &str, width: i32, bold: bool) -> Option<usize> {
-		let mut split = label
+	fn word_break(&mut self, label: &str, size: i32, bold: bool) -> Option<(usize, i32)> {
+		label
 			.match_indices(' ')
 			.filter(|&(i, _)| i > 0 && !label[i + 1..].trim().is_empty())
-			.min_by_key(|&(i, _)| {
-				self.measure(&label[..i], 14, bold).max(self.measure(
-					label[i..].trim_start(),
-					14,
-					bold,
-				))
+			.map(|(i, _)| {
+				let first = self.measure(&label[..i], size, bold);
+				let second = self.measure(label[i..].trim_start(), size, bold);
+				(i, first.max(second))
 			})
-			.map(|(i, _)| i);
-		if self.measure(label, 12, bold) > width
-			&& split.is_none_or(|i| {
-				self.measure(&label[..i], 12, bold).max(self.measure(
-					label[i..].trim_start(),
-					12,
-					bold,
-				)) > width
-			}) {
-			let half = self.measure(label, 14, bold) / 2;
-			split = label
-				.char_indices()
-				.skip(1)
-				.map(|(i, _)| i)
-				.min_by_key(|&i| self.measure(&label[..i], 14, bold).abs_diff(half));
+			.min_by_key(|&(_, w)| w)
+	}
+
+	pub fn two_line_width(&mut self, label: &str, size: i32, bold: bool) -> i32 {
+		self.word_break(label, size, bold)
+			.map_or_else(|| self.measure(label, size, bold), |(_, w)| w)
+	}
+
+	fn line_break(&mut self, label: &str, width: i32, bold: bool) -> Option<usize> {
+		if let Some((at, w)) = self.word_break(label, 14, bold) {
+			if w <= width {
+				return Some(at);
+			}
+			if let Some((at, w)) = self.word_break(label, 12, bold)
+				&& w <= width
+			{
+				return Some(at);
+			}
+		} else if self.measure(label, 12, bold) <= width {
+			return None;
 		}
-		split
+		let half = self.measure(label, 14, bold) / 2;
+		label
+			.char_indices()
+			.skip(1)
+			.map(|(i, _)| i)
+			.min_by_key(|&i| self.measure(&label[..i], 14, bold).abs_diff(half))
 	}
 
 	fn label(&mut self, canvas: &mut Canvas<'_>, area: Rect, label: &str, style: TextStyle) {

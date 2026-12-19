@@ -2,7 +2,7 @@
 //! scroll bars. Use the book's complete index in both directions so all
 //! the advances, production choices and resources are within reach.
 use super::super::{
-	Layout,
+	Layout, label as name,
 	paint::{Align, INK, UMBER},
 	pieces::{centered, inset},
 };
@@ -11,9 +11,7 @@ use crate::civilopedia::{
 	civilopedia_terrains::terrain_of, civilopedia_units::upgrade_to,
 	civilopedia_worker_jobs::job_of,
 };
-use crate::civilopedia_page::{
-	commerce_icon, culture_icon, food_icon, label, resource, shield_icon,
-};
+use crate::civilopedia_page::{commerce_icon, culture_icon, food_icon, resource, shield_icon};
 use crate::labels::text;
 use crate::state::UiCx;
 use civ3_engine::flc::SpriteRef;
@@ -42,10 +40,6 @@ enum Block {
 
 #[derive(Default)]
 pub(super) struct Sheet(Vec<Block>);
-
-fn name(cx: &UiCx<'_>, id: u32) -> String {
-	text(&label(cx, id).unwrap_or_default())
-}
 
 impl Sheet {
 	pub(super) fn new(cx: &UiCx<'_>, lib: &Library, book: &mut Book, item: &Item) -> Self {

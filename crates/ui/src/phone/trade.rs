@@ -4,9 +4,11 @@ use super::advisors::{Command, cmd, tab};
 use super::paint::{Align, INK, Paint, Picture, UMBER};
 use super::pieces::{centered, inset};
 use super::{Layout, Phone};
+use crate::advisor_trade::TradeAdvisor;
 use crate::advisors::advisor_trade::{deal_items, listed, others, spare_count};
 use crate::labels::text;
 use crate::state::UiCx;
+use civ3_engine::regions::WindowId;
 use civ3_game::city::City;
 use civ3_game::player::Leader;
 use civ3_game::state::scenario;
@@ -21,13 +23,30 @@ pub fn nation(cx: &UiCx<'_>, k: i32) -> String {
 	}
 }
 
-pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
+struct Entry {
+	name: String,
+	details: String,
+	items: Vec<i32>,
+	command: Command,
+	blocked: bool,
+}
+
+pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Rect) {
+	let form = cx.ui.windows.part::<TradeAdvisor>(id);
+	let name = |k: usize| text(form.labels[k].view());
 	let section = phone.advisors.tab;
-	for (i, caption) in ["Resources", "Partners", "Cities"].into_iter().enumerate() {
+	for (i, caption) in [
+		super::label(cx, civ3_game::labels::RESOURCES),
+		"Trade Partners".into(),
+		name(7),
+	]
+	.into_iter()
+	.enumerate()
+	{
 		let i = i as i32;
 		page.tab(
 			Rect::sized(r.left + i * r.width() / 3, r.top, r.width() / 3, 46),
-			caption,
+			&caption,
 			i == section,
 			tab(i),
 		);
@@ -53,7 +72,7 @@ pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
 				}
 				let mut info = Vec::new();
 				if local > 0 {
-					info.push(format!("Local  {local}"));
+					info.push(format!("{}  {local}", name(2)));
 				}
 				for (incoming, total) in [(true, import), (false, export)] {
 					if total == 0 {
@@ -69,21 +88,22 @@ pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
 						})
 						.map(|p| nation(cx, p))
 						.collect();
-					let label = if incoming { "From" } else { "To" };
+					let label = if incoming { "Import from" } else { "Export to" };
 					info.push(if names.is_empty() {
-						format!("{}  {total}", if incoming { "Import" } else { "Export" })
+						format!("{}  {total}", name(if incoming { 3 } else { 4 }))
 					} else {
 						format!("{label} {}", names.join(", "))
 					});
 				}
-				entries.push((
-					text(scenario::resource(cx.gs, g).name.view()),
-					info.join("  ·  "),
-					vec![g],
-					Command::Resource(g),
-				));
+				entries.push(Entry {
+					name: text(scenario::resource(cx.gs, g).name.view()),
+					details: info.join("  ·  "),
+					items: vec![g],
+					command: Command::Resource(g),
+					blocked: false,
+				});
 			}
-			"No strategic or luxury resources"
+			"No strategic or luxury resources".to_owned()
 		}
 		1 => {
 			let mut partners: Vec<_> = others(cx).into_iter().filter(|&k| listed(cx, k)).collect();
@@ -94,31 +114,32 @@ pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
 				)
 			});
 			for k in partners {
-				let status = if a.at_war[k as usize] != 0 {
-					"At war"
-				} else if a.embargoes[k as usize] != 0
-					|| cx.gs.players[k as usize].embargoes[me as usize] != 0
-				{
-					"Embargo"
+				let (status, blocked) = if a.at_war[k as usize] != 0 {
+					("At War", true)
+				} else if a.embargoes[k as usize] != 0 {
+					("We have an embargo against them", true)
+				} else if cx.gs.players[k as usize].embargoes[me as usize] != 0 {
+					("They have a trade embargo against us", true)
 				} else if Leader::trades_resource_with(cx.gs, me, k) {
-					"Trading"
+					("Trading", false)
 				} else if Leader::can_trade_with(cx.gs, me, k, true) {
-					"Trade route"
+					("Can trade", false)
 				} else {
-					"No trade route"
+					("Cannot trade", true)
 				};
 				let sells = goods
 					.clone()
 					.filter(|&g| Leader::can_export_resource_to(cx.gs, k, me, g, true, true, true))
 					.collect();
-				entries.push((
-					nation(cx, k),
-					String::from(status),
-					sells,
-					Command::Trade(k),
-				));
+				entries.push(Entry {
+					name: nation(cx, k),
+					details: status.into(),
+					items: sells,
+					command: Command::Trade(k),
+					blocked,
+				});
 			}
-			"No known trade partners"
+			name(13)
 		}
 		_ => {
 			for k in 0..=cx.gs.city_list.last {
@@ -138,22 +159,32 @@ pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
 						.filter(|&g| c.resources & (1 << (g & 31)) != 0)
 						.collect()
 				};
-				entries.push((
-					text(c.name.view()),
-					String::from(if linked { "Connected" } else { "Unconnected" }),
-					local,
-					Command::Open(k),
-				));
+				entries.push(Entry {
+					name: text(c.name.view()),
+					details: if linked {
+						"Connected to capital"
+					} else {
+						"Not connected to capital"
+					}
+					.into(),
+					items: local,
+					command: Command::Open(k),
+					blocked: !linked,
+				});
 			}
-			entries.sort_by_key(|v| v.1 != "Unconnected");
-			"No cities"
+			entries.sort_by_key(|v| !v.blocked);
+			super::label(cx, 0x7dc)
 		}
 	};
 	if entries.is_empty() {
 		page.center(area, empty, 17, UMBER);
 		return;
 	}
-	let widest = entries.iter().map(|v| v.2.len() as i32).max().unwrap_or(0);
+	let widest = entries
+		.iter()
+		.map(|v| v.items.len() as i32)
+		.max()
+		.unwrap_or(0);
 	let cols = if section != 1 && area.width() >= 564 && (section == 0 || widest == 0) {
 		2
 	} else {
@@ -161,7 +192,11 @@ pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
 	};
 	let contact = if section == 1 { 109 } else { 0 };
 	let capacity = (((area.width() - 46) * 61 / 100 - contact - 16) / 44).max(1);
-	let stride = 57 + ((widest - 1).max(0) / capacity) * 44;
+	let stride = if section == 0 {
+		66
+	} else {
+		(57 + ((widest - 1).max(0) / capacity) * 44).max(64)
+	};
 	let (list, y, stride) = page.rows(
 		area,
 		offset,
@@ -170,7 +205,17 @@ pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
 	);
 	let w = list.width() / cols;
 	page.clip = list;
-	for (i, (name, details, items, command)) in entries.into_iter().enumerate() {
+	for (
+		i,
+		Entry {
+			name,
+			details,
+			items,
+			command,
+			blocked,
+		},
+	) in entries.into_iter().enumerate()
+	{
 		let i = i as i32;
 		let row = Rect::sized(
 			list.left + i % cols * w,
@@ -186,19 +231,12 @@ pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
 			page.fill(inset(row, 1, 1), 0x6ec88724);
 		}
 		let x = row.left + if section == 0 { 55 } else { 6 };
-		let room = if section == 1 || section == 2 && widest > 0 {
+		let room = if section != 0 && !items.is_empty() {
 			w * 39 / 100
 		} else {
-			row.right - x - 6
+			row.right - x - contact - 6
 		};
-		let colour = if matches!(
-			details.as_str(),
-			"At war" | "No trade route" | "Unconnected" | "Embargo"
-		) {
-			0xff9d1c09
-		} else {
-			UMBER
-		};
+		let colour = if blocked { 0xff9d1c09 } else { UMBER };
 		page.label(
 			Rect::sized(x, row.top + 1, room, 29),
 			name,
@@ -208,7 +246,7 @@ pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
 			Align::Left,
 		);
 		page.label(
-			Rect::sized(x, row.top + 29, room, 23),
+			Rect::sized(x, row.top + 29, room, 33),
 			details,
 			14,
 			false,
@@ -239,7 +277,7 @@ pub fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, r: Rect) {
 		if section == 1 {
 			page.button(
 				Rect::sized(row.right - 108, row.top + 3, 108, 49),
-				"Contact",
+				&super::label(cx, civ3_game::labels::CONTACT),
 				action,
 			);
 		}

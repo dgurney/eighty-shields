@@ -156,25 +156,25 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			),
 			(
 				Icon::Map,
-				"World map",
-				"Tap the minimap to jump to a place or cycle through cities and units.",
+				"World Map",
+				"Tap the minimap to find cities and units. Hold it to hide or show city labels.",
 			),
 			(
 				Icon::Label,
-				"Labels",
-				"Hold the minimap to hide city labels. Hold it again to bring them back.",
+				"City Labels",
+				"The top line shows turns to growth. The bottom line shows turns to completion.",
 			),
 		],
 		Units => [
 			(
 				Icon::Unit,
-				"Select",
-				"Tap the name to center the map. Tap the portrait for units. Hold one for help.",
+				"Unit Stack",
+				"Tap a unit’s name to center the map. Tap its portrait to see your units on that tile.",
 			),
 			(
 				Icon::Order(63),
 				"Orders",
-				"Tap Orders for all actions. Drag the list to see more.",
+				"Tap Orders to see all commands for the selected unit. Scroll for more.",
 			),
 			(
 				Icon::Order(4),
@@ -190,8 +190,8 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 		Cities => [
 			(
 				Icon::Label,
-				"Open",
-				"Tap a city name. Hold the name on the map for more options.",
+				"City Display",
+				"Tap a city name to open it. Hold the name on the map for more options.",
 			),
 			(
 				Icon::City(6),
@@ -201,16 +201,20 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::City(4),
 				"Production",
-				"Tap a project to change it or queue another. Hold one to read about it.",
+				"Tap the current project to change production or add to the queue.",
 			),
 			(
 				Icon::City(12),
 				"Citizens",
-				"Tap the faces to assign specialists. Tap the city name to rename it.",
+				"Tap a face to change a specialist’s job. Tap the city name to rename it.",
 			),
 		],
 		Empire => [
-			(Icon::Menu(0), "Menu", "Save, load, or change preferences."),
+			(
+				Icon::Menu(0),
+				"Main Menu",
+				"Save, load, or change preferences.",
+			),
 			(
 				Icon::Menu(1),
 				"Civilopedia",

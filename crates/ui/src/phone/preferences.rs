@@ -1,6 +1,6 @@
 //! Use the same check boxes, pickers and volume ranges that the original
 //! settings dialog saves and rolls back on Cancel.
-use super::dialog::{self, Choice};
+use super::dialog::Choice;
 use super::paint::{Align, INK, UMBER};
 use super::pieces::{centered, inset};
 use super::{Action, Focus, Layout, Phone};
@@ -8,7 +8,6 @@ use crate::check_box::CheckBoxState;
 use crate::classes::ClassId;
 use crate::labels::text;
 use crate::preferences_screen::PreferencesWindow;
-use crate::screens::player_setup::label;
 use crate::screens::remaster_settings::{BOX_LABELS, RemasterSettingsDialog};
 use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
@@ -83,11 +82,7 @@ impl Layout {
 
 fn preferences(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let p = cx.ui.windows.part::<PreferencesWindow>(id);
-	let name = |n| {
-		label(cx, n)
-			.map(|s| dialog::clean(&text(&s)))
-			.unwrap_or_default()
-	};
+	let name = |n| super::label(cx, n);
 	let mut body = heading(page, &name(0xb88), p.ok_button.id, p.cancel_button.id);
 	let tab = phone.settings_tab;
 	let width = body.width() / 4;
@@ -101,7 +96,7 @@ fn preferences(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	}
 	page.button(
 		Rect::sized(body.left + 3 * width, body.top, width, 46),
-		"Remaster",
+		"Remaster Settings",
 		Action::Click(144, 738),
 	);
 	body.top += 49;
@@ -258,7 +253,7 @@ fn remaster(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		if i == 1 {
 			page.center(
 				Rect::sized(r.left + 7, top, r.width() - 14, h),
-				"Taxes take the rest. The starting government limits each rate.",
+				"Remaining commerce goes to taxes. Your starting government limits each rate.",
 				14,
 				UMBER,
 			);

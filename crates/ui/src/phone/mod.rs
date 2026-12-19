@@ -50,6 +50,13 @@ use map::guide;
 use paint::{Assets, Element, Picture};
 use std::sync::Arc;
 
+// Read the scenario's own #LABELS table, including substitutions made by
+// the installed game. The phone doesn't show desktop shortcut markup.
+fn label(cx: &UiCx<'_>, offset: u32) -> String {
+	let bytes = civ3_game::state::labels::get(cx.gs, cx.es, offset).unwrap_or_default();
+	dialog::clean(&crate::labels::text(bytes))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 enum Panel {
 	#[default]

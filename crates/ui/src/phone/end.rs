@@ -11,6 +11,7 @@ use crate::labels::text;
 use crate::replay_screen::ReplayScreen;
 use crate::state::UiCx;
 use civ3_engine::regions::WindowId;
+use civ3_game::labels as l;
 use civ3_window::{Rect, phone::View};
 use std::sync::Arc;
 
@@ -257,12 +258,15 @@ pub(crate) fn seek(cx: &mut UiCx<'_>, id: WindowId, button: u32) {
 fn replay(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<ReplayScreen>(id);
 	let s = &phone.end;
-	let heading = if page.device.safe.width() < 590 {
-		"Replay"
-	} else {
-		"Summary replay"
-	};
-	let area = reports::heading_with_close(page, heading, cmd(Command::CloseReplay));
+	let area = reports::heading_with_close(page, "", cmd(Command::CloseReplay));
+	let check_w = (area.width() / 3).clamp(170, 240);
+	let title = Rect::sized(
+		area.left + check_w,
+		area.top - 49,
+		area.width() - check_w - 54,
+		49,
+	);
+	page.center(title, super::label(cx, l::REPLAY_TITLE), 21, INK);
 	let w = area.width() * 54 / 100;
 	let left = Rect::sized(area.left, area.top, w - 4, area.height());
 	let right = Rect::sized(
@@ -276,8 +280,8 @@ fn replay(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let h = 48;
 	let location = f.locate.id;
 	page.row(
-		Rect::sized(left.left, area.top - 49, area.width() / 3, 48),
-		"Event location",
+		Rect::sized(left.left, area.top - 49, check_w, 48),
+		&super::label(cx, l::REPLAY_SHOW_LOCATION),
 		CheckBoxState::state_pos(cx, location, 0),
 		Action::Dialog(dialog::Choice::Check(location, 0)),
 	);
@@ -349,7 +353,7 @@ fn replay(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	);
 	page.tab(
 		Rect::sized(a.left + half, a.top, half, h),
-		"Histograph",
+		&super::label(cx, crate::victory_status_text::label::HISTOGRAPH),
 		s.chart,
 		cmd(Command::Chart(true)),
 	);
@@ -392,7 +396,7 @@ fn replay(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<RankView>(id);
 	let s = &phone.end;
-	let area = reports::heading(page, "Historical ranking");
+	let area = reports::heading(page, &super::label(cx, l::RANK_VIEW_TITLE));
 	let art = Rect::sized(419, 21, 456, 711);
 	let right_w = (area.height() - 8) * art.width() / art.height() + 8;
 	let left_w = (area.width() - right_w - 8).min(408);
@@ -421,7 +425,7 @@ fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		.clamp(18, 30);
 	page.center(
 		Rect::sized(body.left, body.top, body.width(), h + 6),
-		"History will remember you as",
+		super::label(cx, l::RANK_VIEW_HEADING),
 		16,
 		UMBER,
 	);
@@ -459,7 +463,8 @@ fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 
 fn hall(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<HallOfFame>(id);
-	let a = reports::heading(page, "Hall of Fame");
+	let label = |index: u32| text(f.labels[index as usize].view());
+	let a = reports::heading(page, &label(HallOfFame::TITLE));
 	let data = &phone.end;
 	let pick = |r: HallRect| {
 		cmd(Command::Hall(
@@ -469,25 +474,27 @@ fn hall(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	};
 	page.tab(
 		Rect::sized(a.left, a.top - 49, a.width() / 4, 48),
-		"Civilizations",
+		&super::label(cx, 0x720),
 		data.filter,
 		cmd(Command::Filter(!data.filter)),
 	);
 	page.paper(a);
 	let area = inset(a, 5, 5);
-	let col = |r: Rect, k: usize| r.left + r.width() * [0, 14, 39, 58, 74, 100][k] / 100;
+	let col = |r: Rect, k: usize| r.left + r.width() * [0, 13, 35, 57, 75, 100][k] / 100;
 	let (list, y, h) = page.rows(
 		Rect::sized(area.left, area.top + 46, area.width(), area.height() - 46),
 		phone.offset,
 		data.scores.len() as i32,
 		44,
 	);
-	for (i, label) in ["Score", "Name", "Civilization", "Difficulty", "Victory"]
-		.into_iter()
-		.enumerate()
-	{
+	for i in 0..HallOfFame::HEAD_COUNT as usize {
 		let head = Rect::sized(col(list, i), area.top, col(list, i + 1) - col(list, i), 46);
-		page.tab(head, label, f.column == i as i32, pick(f.heads[i]));
+		page.tab(
+			head,
+			&label(HallOfFame::FIRST_HEAD + i as u32),
+			f.column == i as i32,
+			pick(f.heads[i]),
+		);
 	}
 	if data.scores.is_empty() {
 		page.center(list, "No scores", 17, UMBER);
@@ -513,20 +520,21 @@ fn hall(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	if !data.filter {
 		return;
 	}
-	let r = page.window("Civilizations", 718, 710, cmd(Command::Filter(false)));
+	let r = page.window(
+		&label(HallOfFame::CIVILIZATIONS_HEAD),
+		718,
+		710,
+		cmd(Command::Filter(false)),
+	);
 	let check = Rect::sized(r.left, r.top, 175, 46);
 	let selected = f.shown_civilizations.iter().filter(|&&b| b != 0).count();
 	page.button(
 		check,
-		if f.all_checked != 0 {
-			"Clear checks"
-		} else {
-			"Select all"
-		},
+		&label(HallOfFame::CHECK_BOX_LABEL + u32::from(f.all_checked != 0)),
 		pick(f.check_box),
 	);
 	let summary = if selected == 0 || selected >= data.civs.len() {
-		"All leaders".to_string()
+		label(2)
 	} else {
 		format!("{selected} of {} civilizations", data.civs.len())
 	};
@@ -566,7 +574,7 @@ fn campaigns(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	if dialog::open(cx, f.hall_of_fame_button.id) {
 		page.button(
 			Rect::sized(frame.left + 3, frame.top - 48, frame.width() / 4, 47),
-			"Hall of Fame",
+			&label(1),
 			control(f.hall_of_fame_button.id),
 		);
 	}
@@ -635,7 +643,11 @@ fn campaigns(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 			value.right = cell(2, row.top, height).right;
 			page.label(value, label(7), 15, false, UMBER, Align::Left);
 			if next {
-				page.button(cell(3, row.top, height), "Next", control(f.next_button.id));
+				page.button(
+					cell(3, row.top, height),
+					&label(8),
+					control(f.next_button.id),
+				);
 			}
 		}
 		page.divider(row);

@@ -72,10 +72,11 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	};
 	let units = at_unit(cx, active);
 	let a = &cx.gs.units[active];
+	let caption = super::label(cx, civ3_game::labels::UNITS_SECTION);
 	let title = if let Some(tile) = phone.status.unit.last() {
-		format!("{tile}  ·  Units ({})", units.len())
+		format!("{tile}  ·  {caption} ({})", units.len())
 	} else {
-		"Units".to_owned()
+		caption
 	};
 	let body = page.dialog(&title, 682, 60 + units.len() as i32 * 58);
 	let (list, offset, h) = page.rows(body, phone.offset, units.len() as i32, 55);
@@ -156,10 +157,11 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 			)
 		} else if Unit::current_cargo(cx.gs, k) > 0 {
 			let count = Unit::current_cargo(cx.gs, k);
+			let cargo = format!("{count} {}", if count == 1 { "unit" } else { "units" });
 			if proto.has_ability(civ3_game::biq::unit_type::UnitPrototype::ARMY as i32) {
-				format!("{count} {}", if count == 1 { "unit" } else { "units" })
+				cargo
 			} else {
-				format!("Carrying {count}")
+				format!("Carrying {cargo}")
 			}
 		} else if !u.name.is_empty() {
 			text(proto.name.view())
@@ -196,9 +198,19 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 		if k == active {
 			page.center(end, "Selected", 15, UMBER);
 		} else if action == Action::None {
-			page.center(end, if in_army { "In army" } else { "Moved" }, 15, UMBER);
+			page.center(
+				end,
+				if in_army { "In army" } else { "No moves left" },
+				15,
+				UMBER,
+			);
 		} else {
-			page.button(end, if u.orders != 0 { "Wake" } else { "Select" }, action);
+			let label = if u.orders == Unit::FORTIFIED {
+				0x400
+			} else {
+				0x3fc
+			};
+			page.button(end, &super::label(cx, label), action);
 		}
 	}
 }

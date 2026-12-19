@@ -58,7 +58,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, area:
 	let label = eras
 		.get(era)
 		.map_or_else(String::new, |v| text(v.name.view()));
-	let era_width = (area.width() * 43 / 100).min(300);
+	let era_width = (area.width() * 43 / 100).clamp(196, 300);
 	for (i, x) in [area.left, area.left + era_width - 46]
 		.into_iter()
 		.enumerate()
@@ -83,7 +83,10 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, area:
 	);
 	let w = (area.width() - era_width) / 3;
 	let tab = phone.advisors.tab;
-	for (i, name) in ["Advances", "Queue", "Tech Tree"].into_iter().enumerate() {
+	for (i, name) in ["Advances", "Research Queue", "Tech Tree"]
+		.into_iter()
+		.enumerate()
+	{
 		let i = i as i32;
 		let r = Rect::sized(area.left + era_width + i * w, area.top, w, 46);
 		page.tab(
@@ -152,7 +155,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, area:
 		page.center(
 			body,
 			if tab == 1 {
-				"No goals in this era. Choose an advance, then use + to add another."
+				"No research queued for this era. Open Advances to choose what to research."
 			} else {
 				"No advances in this era."
 			},
@@ -221,18 +224,18 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, area:
 		);
 		let hint = if chart.thief != -1 {
 			if can_learn {
-				"Steal technology"
+				"Steal Technology"
 			} else {
 				"Unavailable"
 			}
 		} else {
 			match kind {
 				0 if tab == 1 => "Civilopedia",
-				0 => "Research goal",
-				1 => "Research now",
+				0 => "Research Goal",
+				1 => "Research Now",
 				3 => "Discovered",
-				_ if can_learn => "Plan research",
-				_ => "Future era",
+				_ if can_learn => "Set Research Goal",
+				_ => "Future Era",
 			}
 		};
 		page.label(

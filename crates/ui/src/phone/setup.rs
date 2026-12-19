@@ -2,10 +2,11 @@
 //! original earth, terrain previews, animated leader and difficulty ramp.
 use civ3_engine::regions::WindowId;
 use civ3_game::biq::world_size::WorldSize;
-use civ3_game::state::scenario;
+use civ3_game::{labels as l, state::scenario};
 use civ3_window::{Rect, phone::View};
 
 use super::dialog::{self, Choice, Picker};
+use super::label as name;
 use super::paint::{Align, Art, INK, UMBER};
 use super::pieces::{centered, inset};
 use super::{Action, Focus, Layout, Phone};
@@ -14,7 +15,7 @@ use crate::front_end::WorldSetup;
 use crate::labels::text;
 use crate::player_setup::{PlayerSetup, PlayerSetupComboBox};
 use crate::screens::player_setup::{
-	civ_of, civilization_count, difficulty_count, has_human_leader, label, leader_at, players,
+	civ_of, civilization_count, difficulty_count, has_human_leader, leader_at, players,
 };
 use crate::screens::player_setup_draw::{may_take, player_setup_all_rules, rule_enabled};
 use crate::screens::player_setup_input::fixed;
@@ -117,12 +118,6 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 	true
 }
 
-fn name(cx: &UiCx<'_>, offset: u32) -> String {
-	label(cx, offset)
-		.map(|s| dialog::clean(&text(&s)))
-		.unwrap_or_default()
-}
-
 fn size(cx: &UiCx<'_>, index: i32) -> String {
 	let name = scenario::record(cx.gs.scenario.world_sizes.as_deref(), index).name;
 	text(name.view())
@@ -217,13 +212,19 @@ fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let w = safe.width();
 	let label = Rect::sized(safe.left + 2, safe.top + 1, w / 2 - 5, 46);
 	page.image(label, WORLD, 0, 16, 422, 35);
-	page.center(inset(label, 6, 0), "Choose Your World", 21, INK);
+	page.center(inset(label, 6, 0), name(cx, 0x80c), 21, INK);
 	let seed = Rect::sized(label.right + 7, label.top, w - w / 2 - 8, 46);
 	page.image(seed, WORLD, 603, 16, 421, 35);
-	page.center(Rect::sized(seed.left, seed.top, 70, 46), "Seed", 16, INK);
+	let prompt = 110;
+	page.center(
+		Rect::sized(seed.left, seed.top, prompt, 46),
+		name(cx, l::ENTER_SEED),
+		16,
+		INK,
+	);
 	page.field(
 		cx,
-		Rect::sized(seed.left + 70, seed.top, seed.width() - 70, 46),
+		Rect::sized(seed.left + prompt, seed.top, seed.width() - prompt, 46),
 		s.seed_field.id,
 	);
 	let foot = safe.bottom - 49;
@@ -395,17 +396,17 @@ fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let bw = (w / 4).min(180);
 	page.button(
 		Rect::sized(safe.left, foot, bw, 48),
-		"Back",
+		&name(cx, l::BACK),
 		control(s.back_button.id),
 	);
 	page.button(
 		Rect::sized(safe.right - bw, foot, bw, 48),
-		"Continue",
+		&name(cx, l::CONTINUE_LABEL),
 		control(s.ok_button.id),
 	);
 	page.tab(
 		Rect::sized(safe.left + bw + 6, foot, w - bw * 2 - 12, 48),
-		"Random environment",
+		"Random climate, temperature, and age",
 		s.aridity == 3,
 		cmd(Command::World(WorldSetup::SPOT_CLIMATE + 3)),
 	);
@@ -465,19 +466,19 @@ fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 			if n == chosen {
 				page.jewel(Rect::sized(pic.left + 3, pic.top + 1, 28, 28), true, false);
 			}
-			let banner = Rect::sized(pic.left + 2, pic.bottom - 24, pic.width() - 4, 22);
+			let height = if pic.width() < 191 { 32 } else { 22 };
+			let banner = Rect::sized(
+				pic.left + 2,
+				pic.bottom - height - 2,
+				pic.width() - 4,
+				height,
+			);
 			page.fill(banner, if n == chosen { 0xeed4f3fc } else { 0xeef9efce });
-			let label = land_name(cx, n);
-			let name = if banner.width() < 191 {
-				label.trim_end_matches(" Water")
-			} else {
-				&label
-			};
-			page.center(inset(banner, 2, 0), name, 14, INK);
+			page.center(inset(banner, 2, 0), land_name(cx, n), 14, INK);
 		}
 		page.tab(
 			Rect::sized(area.left, area.bottom - 44, area.width(), 44),
-			"Random",
+			&name(cx, 0x884),
 			chosen == 9,
 			cmd(Command::World(WorldSetup::SPOT_LANDMASS_RANDOM)),
 		);
@@ -577,7 +578,7 @@ fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 			INK,
 		);
 	}
-	let w = panel.width() / 2;
+	let w = (panel.width() / 2).min(panel.width() - 92);
 	let desc = if (1..count).contains(&s.civilization) {
 		control(s.description_button.id)
 	} else {
@@ -585,27 +586,39 @@ fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	};
 	page.button(
 		Rect::sized(panel.left, panel.bottom - 44, w, 44),
-		"Edit",
+		if w >= 91 {
+			"Customize Your Tribe"
+		} else {
+			"Edit Tribe"
+		},
 		choice(count + 1),
 	);
 	page.button(
-		Rect::sized(panel.left + w, panel.bottom - 44, w, 44),
-		"Details",
+		Rect::sized(panel.left + w, panel.bottom - 44, panel.width() - w, 44),
+		&name(cx, l::CIVILOPEDIA),
 		desc,
 	);
 	page.paper(body);
 	let b = inset(body, 5, 4);
 	let tabs = [
-		("Your civ", Tab::Civilizations),
-		("Rivals", Tab::Rivals),
-		("Rules", Tab::Rules),
-		("Difficulty", Tab::Difficulty),
+		(0x880, Tab::Civilizations),
+		(0x894, Tab::Rivals),
+		(0x898, Tab::Rules),
+		(0x888, Tab::Difficulty),
 	];
-	for (i, (caption, tab)) in tabs.into_iter().enumerate() {
-		let area = Rect::sized(b.left + i as i32 * b.width() / 4, b.top, b.width() / 4, 44);
+	// On the smallest screens let Civilization use the space Rules
+	// doesn't need so every tab can use the full setup heading.
+	let stops = if b.width() < 430 {
+		[0, 36, 56, 72, 100]
+	} else {
+		[0, 25, 50, 75, 100]
+	};
+	for (i, (offset, tab)) in tabs.into_iter().enumerate() {
+		let x = |k: usize| b.left + stops[k] * b.width() / 100;
+		let area = Rect::sized(x(i), b.top, x(i + 1) - x(i), 44);
 		page.tab(
 			area,
-			caption,
+			&name(cx, offset),
 			phone.setup.tab == tab,
 			cmd(Command::Tab(tab)),
 		);
@@ -614,7 +627,7 @@ fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	let bw = (body.width() / 4).min(135);
 	page.button(
 		Rect::sized(body.left, foot, bw, 48),
-		"Back",
+		&name(cx, l::BACK),
 		control(s.back_button.id),
 	);
 	page.button(
@@ -689,7 +702,7 @@ fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 			if dialog::open(cx, s.limits_button.id) {
 				page.button(
 					Rect::sized(list.right - width, list.bottom - 44, width, 44),
-					"Game Limits",
+					&name(cx, 0x8c),
 					control(s.limits_button.id),
 				);
 			}
@@ -753,7 +766,7 @@ fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	if let Some(row) = aggression {
 		let label = Rect::sized(r.left, r.top + row * h - y, r.width(), h);
 		page.divider(label);
-		page.center(label, "AI aggression", 16, UMBER);
+		page.center(label, name(cx, 0x4bc), 16, UMBER);
 	}
 	for (i, (caption, selected, a)) in options.iter().enumerate() {
 		let i = i as i32;

@@ -504,7 +504,6 @@ fn pulldown(cx: &UiCx<'_>, id: WindowId, menu: &PullDown, page: &mut Layout, off
 fn browser(cx: &UiCx<'_>, id: WindowId, form: &AlphaSave, page: &mut Layout, offset: i32) {
 	let b = &form.browser;
 	let list = cx.ui.windows.part::<ListBoxBase>(b.list.id);
-	let saving = b.state == FileWindow::SAVING;
 	let close = Action::Dialog(Choice::Control(b.cancel_button.id));
 	let folder = text(&civ3_io::vfs::current_directory());
 	let here = folder
@@ -512,7 +511,8 @@ fn browser(cx: &UiCx<'_>, id: WindowId, form: &AlphaSave, page: &mut Layout, off
 		.rsplit(['/', '\\'])
 		.next()
 		.unwrap_or_default();
-	let title = format!("{}  ·  {}", text(form.title.view()), here);
+	let caption = text(form.title.view());
+	let title = format!("{caption}  ·  {here}");
 	let body = page.window(&title, 599, 398, close);
 	let footer = Rect::sized(body.left, body.bottom - 49, body.width(), 49);
 	page.field(
@@ -528,7 +528,7 @@ fn browser(cx: &UiCx<'_>, id: WindowId, form: &AlphaSave, page: &mut Layout, off
 	};
 	page.button(
 		Rect::sized(footer.right - 118, footer.top, 118, 49),
-		if saving { "Save" } else { "Open" },
+		&caption,
 		submit,
 	);
 	let mut bounds = body;
@@ -795,7 +795,7 @@ fn prompt(
 			.ok_text
 			.as_deref()
 			.map(text)
-			.unwrap_or_else(|| "OK".to_owned());
+			.unwrap_or_else(|| super::label(cx, civ3_game::labels::OK));
 		buttons.push((name, Action::Dialog(Choice::Control(ok))));
 	}
 	if choices.is_empty()
@@ -803,7 +803,10 @@ fn prompt(
 		&& close == Action::None
 		&& popup.flags & BasePopup::NONBLOCKING == 0
 	{
-		buttons.push(("Continue".into(), Action::Key(key::ENTER)));
+		buttons.push((
+			super::label(cx, civ3_game::labels::CONTINUE_LABEL),
+			Action::Key(key::ENTER),
+		));
 	}
 	let columns = buttons.len().clamp(1, 3) as i32;
 	let footer = ((buttons.len() as i32 + columns - 1) / columns) * 48;
