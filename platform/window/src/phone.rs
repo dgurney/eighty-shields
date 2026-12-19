@@ -2,7 +2,7 @@
 //! of touch controls. The game still owns its original surfaces and clock.
 #[cfg(not(test))]
 pub use crate::uikit::long_press;
-use crate::{Rect, Size};
+use crate::{Rect, Size, geometry::Layout, gesture::Point};
 
 pub const GAME: Size = Size {
 	width: 1024,
@@ -12,6 +12,32 @@ pub const GAME: Size = Size {
 // Layout and contacts use UIKit points. Two samples per point keep the
 // small type crisp without rasterizing the entire map at the panel's DPI.
 pub const SCALE: i32 = 2;
+
+// iPhone 18 Pro in landscape, with the home indicator at the bottom.
+const DEFAULT_PREVIEW: &str = "874x402,62,0,62,20";
+
+// Keep host window units separate from the phone's points. A small window
+// or an iPad in split view must never select the phone interface by itself.
+#[cfg(not(test))]
+pub(crate) static PREVIEW: std::sync::LazyLock<Option<(i32, i32)>> =
+	std::sync::LazyLock::new(|| {
+		if cfg!(any(target_os = "ios", target_os = "emscripten")) {
+			return None;
+		}
+		let spec = std::env::var("CIV3R_PHONE_WINDOW")
+			.ok()
+			.filter(|s| !s.is_empty())?;
+		Some(
+			dimensions(&spec)
+				.expect("CIV3R_PHONE_WINDOW expects a positive WxH in window coordinates"),
+		)
+	});
+
+fn dimensions(spec: &str) -> Option<(i32, i32)> {
+	let (w, h) = spec.split_once('x')?;
+	let (width, height) = (w.parse().ok()?, h.parse().ok()?);
+	(width > 0 && height > 0).then_some((width, height))
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Device {
@@ -32,23 +58,48 @@ impl Device {
 		}
 	}
 
+	pub(crate) fn layout(self) -> Layout {
+		Layout {
+			screen: self.output(),
+			keep_aspect: true,
+			integer_scale: false,
+		}
+	}
+
+	// Match the presenter's pixel rounding, including fractional desktop
+	// scaling. The bars beside a resized phone aren't touch targets.
+	pub(crate) fn preview_point(
+		self,
+		window: (i32, i32),
+		pixels: (i32, i32),
+		x: f32,
+		y: f32,
+	) -> Option<Point> {
+		let r = self.layout().rect(pixels.0, pixels.1);
+		let x = (x * pixels.0 as f32 / window.0 as f32 - r.left as f32) / r.width() as f32;
+		let y = (y * pixels.1 as f32 / window.1 as f32 - r.top as f32) / r.height() as f32;
+		((0.0..1.0).contains(&x) && (0.0..1.0).contains(&y)).then_some(Point {
+			x: x * self.width as f32,
+			y: y * self.height as f32,
+		})
+	}
+
 	#[cfg(not(test))]
 	pub(crate) fn detect(window: crate::sdl::Window) -> Option<Self> {
 		if crate::uikit::is_phone() {
 			return Some(Self::landscape(window.points(), window.safe_area()));
 		}
-		// A test session can replay phone contacts in points on a headless
-		// host. A small desktop window or iPad split view never opts in.
-		if civ3_core::clock::deterministic() && crate::sdl::unseen_video() {
-			let spec = std::env::var("CIV3R_PHONE")
-				.ok()
-				.filter(|s| !s.is_empty())?;
-			return Some(
-				Self::parse(&spec)
-					.expect("CIV3R_PHONE expects WxH[,left,top,right,bottom] in landscape points"),
-			);
+		if PREVIEW.is_none() && !(civ3_core::clock::deterministic() && crate::sdl::unseen_video()) {
+			return None;
 		}
-		None
+		let spec = std::env::var("CIV3R_PHONE").ok().filter(|s| !s.is_empty());
+		let spec = spec
+			.as_deref()
+			.or(PREVIEW.is_some().then_some(DEFAULT_PREVIEW))?;
+		Some(
+			Self::parse(spec)
+				.expect("CIV3R_PHONE expects WxH[,left,top,right,bottom] in landscape points"),
+		)
 	}
 
 	fn landscape(points: Option<(i32, i32)>, safe: Option<(i32, i32, i32, i32)>) -> Self {
@@ -72,9 +123,7 @@ impl Device {
 
 	fn parse(spec: &str) -> Option<Self> {
 		let mut fields = spec.split(',');
-		let (w, h) = fields.next()?.split_once('x')?;
-		let width: i32 = w.parse().ok()?;
-		let height: i32 = h.parse().ok()?;
+		let (width, height) = dimensions(fields.next()?)?;
 		let mut inset = [0; 4];
 		if fields.clone().next().is_some() {
 			for side in &mut inset {
@@ -82,8 +131,7 @@ impl Device {
 			}
 		}
 		if fields.next().is_some()
-			|| !(1..=4096).contains(&width)
-			|| height <= 0
+			|| width > 4096
 			|| height > width
 			|| inset.iter().any(|&v| !(0..=width).contains(&v))
 		{
@@ -235,7 +283,7 @@ mod tests {
 
 	#[test]
 	fn safe_area_is_in_points_and_does_not_crop_the_map() {
-		let p = Device::parse("874x402,62,0,62,20").unwrap();
+		let p = Device::parse(DEFAULT_PREVIEW).unwrap();
 		assert_eq!(
 			p,
 			Device::landscape(Some((874, 402)), Some((62, 0, 750, 382)))
@@ -252,6 +300,31 @@ mod tests {
 		assert!(Device::parse("402x874").is_none());
 		assert!(Device::parse("874x402,62,0").is_none());
 		assert!(Device::parse("874x402,62,0,600,0").is_none());
+	}
+
+	#[test]
+	fn preview_tracks_the_displayed_phone_after_scaling_and_resizing() {
+		let p = Device::parse(DEFAULT_PREVIEW).unwrap();
+		let point = |window, pixels, x, y| {
+			p.preview_point(window, pixels, x, y)
+				.map(|p| (p.x as i32, p.y as i32))
+		};
+		// The same Load Game button at fractional desktop scaling and
+		// with the entire phone panel shown pixel for pixel.
+		assert_eq!(
+			point((621, 285), (932, 428), 143.0, 177.0),
+			Some((201, 249))
+		);
+		assert_eq!(
+			point((1748, 804), (2622, 1206), 403.0, 499.0),
+			Some((201, 249))
+		);
+		for (w, h) in [(1000, 402), (874, 610)] {
+			let project = |x, y| point((w, h), (w, h), x, y);
+			assert_eq!(project(w as f32 / 2.0, h as f32 / 2.0), Some((437, 201)));
+			assert_eq!(project(0.0, 0.0), None);
+			assert_eq!(project((w - 1) as f32, (h - 1) as f32), None);
+		}
 	}
 
 	#[test]

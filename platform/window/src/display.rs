@@ -102,15 +102,10 @@ impl Display {
 		if let Some(device) = self.phone
 			&& self.layer.is_some()
 		{
-			let screen = device.output();
 			return Frame {
-				layout: Layout {
-					screen,
-					keep_aspect: true,
-					integer_scale: false,
-				},
+				layout: device.layout(),
 				pixels: &self.output,
-				damage: Some(screen.rect()),
+				damage: Some(device.output().rect()),
 			};
 		}
 		Frame {
@@ -323,12 +318,18 @@ pub fn init() {
 	if lock.borrow().ready {
 		return;
 	}
-	let config = config();
+	let mut config = config();
 	let Desktop {
 		mut width,
 		mut height,
 		density,
 	} = Desktop::primary();
+	if let Some((w, h)) = *phone::PREVIEW {
+		config.fullscreen = false;
+		config.high_dpi = true;
+		config.window_width = w;
+		config.window_height = h;
+	}
 	let fullscreen = if fullscreen_only() {
 		if height > width {
 			std::mem::swap(&mut width, &mut height);
@@ -409,8 +410,8 @@ pub fn init() {
 	}
 	state.resize_screen();
 	state.update_pacing();
-	// A replay or a hidden run must leave the player's saved size alone.
-	if displaying && !clock::deterministic() {
+	// Replays, phone previews and hidden runs leave the saved size alone.
+	if displaying && !clock::deterministic() && phone::PREVIEW.is_none() {
 		civ3_core::process::at_exit(save_window_size);
 	}
 	state.ready = true;
@@ -862,7 +863,7 @@ pub fn show() {
 }
 
 pub fn set_cursor_visible(visible: bool) -> bool {
-	sdl::cursor_visible(visible)
+	sdl::cursor_visible(visible || phone::PREVIEW.is_some())
 }
 
 pub fn set_cursor_clip(clip: bool) {
