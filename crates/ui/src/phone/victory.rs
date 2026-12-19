@@ -8,6 +8,7 @@ use crate::classes::ClassId;
 use crate::labels::text;
 use crate::state::UiCx;
 use crate::victory_status::HistographView as History;
+use crate::victory_status_text::label as l;
 use civ3_engine::regions::WindowId;
 use civ3_window::{Rect, phone::View};
 
@@ -30,22 +31,16 @@ impl Condition {
 			&& self.own.is_empty()
 			&& self.rival.is_empty()
 	}
-	fn cells(&self, w: i32) -> [(String, String); 3] {
+	fn cells(&self) -> [(String, String); 3] {
 		let goal = format!("{} {}", self.requirement, self.goal);
 		let header = |s: &str| {
 			let s = s.trim_end_matches(':');
-			let s = if w < 181 {
-				s.trim_start_matches("Your ")
-					.replace("world population", "population")
-			} else {
-				s.to_owned()
-			};
 			if let Some((city, nation)) = s.split_once('(')
 				&& !city.is_empty()
 			{
 				format!("{} ({nation}", city.trim_end())
 			} else {
-				s
+				s.to_owned()
 			}
 		};
 		[
@@ -136,30 +131,47 @@ pub fn handle(cx: &mut UiCx<'_>, ch: u8) {
 pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<History>(id);
 	let status = f.page == History::STATUS;
-	let area = super::reports::heading(
-		page,
-		if status {
-			"Victory conditions"
-		} else {
-			"Histograph"
-		},
-	);
+	let area = super::reports::heading(page, "");
 	let w = area.width() / 4;
 	let head = Rect::sized(area.left, area.top - 49, w, 48);
 	page.picker(cx, head, f.pickers[0].picker);
 	if status {
-		conditions(&phone.victory, &mut phone.assets, page, area, phone.offset);
+		let title = super::label(cx, l::TITLE);
+		let caption = title
+			.split_once(" -- ")
+			.map_or(title.as_str(), |(_, name)| name);
+		page.center(
+			Rect::sized(head.right + 4, head.top, area.width() - w - 56, 48),
+			caption,
+			21,
+			INK,
+		);
+		conditions(
+			cx,
+			&phone.victory,
+			&mut phone.assets,
+			page,
+			area,
+			phone.offset,
+		);
 		return;
 	}
+	page.center(
+		Rect::sized(head.right, head.top, area.width() - w - 149, 48),
+		super::label(cx, l::HISTOGRAPH),
+		21,
+		INK,
+	);
 	if cx.gs.scenario.game_setup.base_time_unit == 0 {
-		let axis = if f.axis == History::TURNS {
-			"By turn"
+		let unit = if f.axis == History::TURNS {
+			0x758
 		} else {
-			"By year"
+			0x75c
 		};
+		let axis = format!("{} {}", super::label(cx, 0x754), super::label(cx, unit));
 		page.button(
 			Rect::sized(area.right - 149, head.top, 99, 48),
-			axis,
+			&axis,
 			Action::Victory(b'm'),
 		);
 	}
@@ -204,13 +216,13 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	let header = Rect::sized(b.left + 4, b.top + 3, b.width() - 8, 46);
 	let w = if f.page == History::SCORE {
 		let label = if f.turn_scores == 0 {
-			"Average"
+			super::label(cx, 0x77c)
 		} else {
-			"This turn"
+			super::label(cx, l::CURRENT_TURN_SCORE)
 		};
 		page.tab(
 			Rect::sized(header.right - 100, header.top, 100, 46),
-			label,
+			label.trim_end_matches(':'),
 			f.turn_scores != 0,
 			Action::Victory(b't'),
 		);
@@ -220,7 +232,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	};
 	page.center(
 		Rect::sized(header.left, header.top, w, 46),
-		"World ranking",
+		super::label(cx, l::RANKING).trim_end_matches(':'),
 		17,
 		INK,
 	);
@@ -336,7 +348,14 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	page.clip = page.device.bounds();
 }
 
-fn conditions(v: &Victory, assets: &mut Assets, page: &mut Layout, area: Rect, offset: i32) {
+fn conditions(
+	cx: &UiCx<'_>,
+	v: &Victory,
+	assets: &mut Assets,
+	page: &mut Layout,
+	area: Rect,
+	offset: i32,
+) {
 	page.paper(area);
 	let a = inset(area, 5, 5);
 	let body = Rect::sized(a.left, a.top + 34, a.width(), a.height() - 34);
@@ -347,7 +366,7 @@ fn conditions(v: &Victory, assets: &mut Assets, page: &mut Layout, area: Rect, o
 		.conditions
 		.iter()
 		.map(|row| {
-			let cells = row.cells(narrow);
+			let cells = row.cells();
 			let mut label_h = 22;
 			let mut value_h = 24;
 			for (i, (label, value)) in cells.iter().enumerate() {
@@ -371,7 +390,14 @@ fn conditions(v: &Victory, assets: &mut Assets, page: &mut Layout, area: Rect, o
 	let (r, y) = page.list_step(body, offset, height, (body.height() - overlap).max(1));
 	let w = r.width() / 3;
 	let x = r.left;
-	for (i, title) in ["To win", &v.nation, "Rivals"].into_iter().enumerate() {
+	for (i, title) in [
+		super::label(cx, l::TO_WIN),
+		v.nation.clone(),
+		super::label(cx, l::RIVALS),
+	]
+	.into_iter()
+	.enumerate()
+	{
 		page.center(Rect::sized(x + i as i32 * w, a.top, w, 33), title, 17, INK);
 	}
 	page.clip = r;

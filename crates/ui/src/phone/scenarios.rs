@@ -60,10 +60,10 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 		0
 	};
 	if players > 0 {
-		stats.push(format!("{players} players"));
+		stats.push(format!("{} {players}", label(4)));
 	}
 	if sc.sections_loaded[1] != 0 {
-		stats.push(format!("{} × {}", sc.map.width, sc.map.height));
+		stats.push(format!("{} {} × {}", label(5), sc.map.width, sc.map.height));
 	}
 	let stats = stats.join("   ·   ");
 	let button = |key| Action::Dialog(Choice::Control(key));
@@ -140,7 +140,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	);
 	page.button(
 		Rect::sized(controls.left + half, controls.top, half, 49),
-		"Start",
+		&super::label(cx, 0x470),
 		if file.is_empty() {
 			Action::None
 		} else {

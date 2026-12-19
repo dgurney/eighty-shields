@@ -135,7 +135,15 @@ fn demographic_city(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, r: Rect, i: 
 
 fn demographics(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<Demographics>(id);
-	let body = heading(page, "Top 5 Cities    ·    Demographics");
+	let label = |index: u32| text(f.labels[index as usize].view());
+	let body = heading(
+		page,
+		&format!(
+			"{}   ·   {}",
+			label(Demographics::TOP_CITIES),
+			label(Demographics::TITLE)
+		),
+	);
 	let split = body.left + body.width() * 42 / 100;
 	let left = Rect::sized(body.left, body.top, split - body.left - 3, body.height());
 	let right = Rect::sized(split + 3, body.top, body.right - split - 3, body.height());
@@ -160,7 +168,7 @@ fn demographics(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 		}
 		let size = (row.height() - 4)
 			.min(row.width() / 4)
-			.min((row.width() - 127) * 3 / 5);
+			.min((row.width() - 142) * 3 / 5);
 		let art = Rect::sized(row.left + 1, row.top + 1, size * 5 / 3, size);
 		demographic_city(cx, id, page, art, i);
 		let w = row.right - art.right - 6;
@@ -246,7 +254,7 @@ fn demographics(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 	);
 	page.center(
 		Rect::sized(stats.right - rank, stats.top, rank, h),
-		"Rank",
+		label(Demographics::RANK),
 		14,
 		UMBER,
 	);
@@ -267,7 +275,15 @@ fn demographics(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 		}
 		let value = match phone.reports.statistics[i].as_str() {
 			"1 children" => "1 child".to_owned(),
-			value if width < 165 => value.replace("square miles", "sq. mi."),
+			"1 tons" => "1 ton".to_owned(),
+			"1 years" => "1 year".to_owned(),
+			"1 megatons" => "1 megaton".to_owned(),
+			value
+				if value.ends_with("square miles")
+					&& phone.assets.measure(value, 12, true) > width - 2 =>
+			{
+				value.replace("square miles", "sq. mi.")
+			}
 			value => value.to_owned(),
 		};
 		page.center(
@@ -364,7 +380,7 @@ pub fn scroll(cx: &mut UiCx<'_>) {
 
 fn wonders(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<WonderWindow>(id);
-	let r = heading(page, "Wonders of the World");
+	let r = heading(page, &text(f.labels[0].view()));
 	if f.count == 0 {
 		page.paper(r);
 		page.center(r, "No wonders yet", 17, UMBER);
@@ -447,12 +463,12 @@ fn wonders(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		);
 		let year = building_entry(cx.gs, city, k).year;
 		let date = if building_it {
-			"In progress".to_string()
+			super::label(cx, 0x158)
 		} else {
 			format!(
 				"{} {}",
 				year.unsigned_abs(),
-				if year < 0 { "BC" } else { "AD" }
+				super::label(cx, if year < 0 { 0x4a8 } else { 0x4ac })
 			)
 		};
 		let h = (details.height() - crest - 1) / 2;
@@ -515,12 +531,12 @@ fn spaceship(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let middle = buttons.left + buttons.width() * 55 / 100;
 	page.button(
 		Rect::sized(buttons.left, buttons.top, middle - buttons.left, 49),
-		"Space race",
+		&super::label(cx, 0x72c),
 		command(INFO_SPOT),
 	);
 	page.button(
 		Rect::sized(middle, buttons.top, buttons.right - middle, 49),
-		"Launch",
+		&super::label(cx, 0x6ec),
 		if done {
 			command(LAUNCH_SPOT)
 		} else {
@@ -535,7 +551,7 @@ fn spaceship(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	);
 	page.paper(right);
 	let title = Rect::sized(right.left + 4, right.top + 2, right.width() - 8, 44);
-	page.center(inset(title, 46, 0), "Parts", 20, INK);
+	page.center(inset(title, 46, 0), super::label(cx, 0x6e0), 20, INK);
 	if f.locked == 0 {
 		page.confirm(
 			Rect::sized(title.right - 46, title.top, 46, 44),
@@ -549,6 +565,7 @@ fn spaceship(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		title.width(),
 		right.bottom - title.bottom - 5,
 	);
+	let prefix = format!("{} ", super::label(cx, 0x710));
 	let (list, y, h) = page.rows(area, phone.offset, 10, 53);
 	page.clip = list;
 	for (i, k) in [6, 7, 8, 9, 4, 5, 0, 1, 2, 3].into_iter().enumerate() {
@@ -572,9 +589,13 @@ fn spaceship(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 			command(k as i32)
 		};
 		let status = if complete {
-			"Built".to_owned()
+			super::label(cx, 0x6f4)
 		} else if needs {
-			format!("Needs {}", text(scenario::tech(cx.gs, tech).name.view()))
+			format!(
+				"{} {}",
+				super::label(cx, 0x6e8),
+				text(scenario::tech(cx.gs, tech).name.view())
+			)
 		} else if let Some(city) = cx.gs.city_list.object(f.city[k]) {
 			let name = text(cx.gs.cities[city].name.view());
 			if f.slot[k] == 0 {
@@ -583,7 +604,7 @@ fn spaceship(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 					super::pieces::turns(phone.reports.turns[k])
 				)
 			} else {
-				format!("{name}  ·  Queue {}", f.slot[k] + 1)
+				format!("{name}  ·  {} {}", super::label(cx, 0x70c), f.slot[k] + 1)
 			}
 		} else {
 			"Choose a city".to_owned()
@@ -597,7 +618,7 @@ fn spaceship(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		let name = text(part.name.view());
 		page.label(
 			Rect::sized(row.left + 8, row.top + 3, row.width() - 14, 23),
-			name.trim_start_matches("SS "),
+			name.strip_prefix(&prefix).unwrap_or(&name),
 			16,
 			true,
 			INK,

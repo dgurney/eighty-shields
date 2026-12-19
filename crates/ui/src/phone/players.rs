@@ -125,9 +125,9 @@ pub fn status(
 	let players = &phone.players;
 	let clock = if online { &*players.clock } else { "" };
 	let status = if online && !can_end(cx, true) {
-		"Waiting"
+		"Waiting".to_owned()
 	} else {
-		"Players"
+		super::label(cx, 0x3cc)
 	};
 	let time = if clock.starts_with(':') {
 		format!("0{clock}")
@@ -135,7 +135,7 @@ pub fn status(
 		clock.to_owned()
 	};
 	let label = if clock.is_empty() {
-		status.to_owned()
+		status
 	} else if area.width() < 142 || cx.gs.mp_peer.paused != 0 {
 		time
 	} else {
@@ -181,12 +181,13 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, g: &GameInterfa
 	} else {
 		count * 49 + if online { 166 } else { 70 }
 	};
-	let mut body = page.dialog(if online { "Multiplayer" } else { "Players" }, 590, h);
+	let players = super::label(cx, 0x3cc);
+	let mut body = page.dialog(if online { "Multiplayer" } else { &players }, 590, h);
 	if online {
 		let half = body.width() / 2;
 		page.tab(
 			Rect::sized(body.left, body.top, half, 46),
-			"Players",
+			&players,
 			!log,
 			Action::Panel(Panel::Players),
 		);
@@ -209,7 +210,7 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, g: &GameInterfa
 		);
 		page.button(
 			Rect::sized(body.left + half, body.bottom + 2, half, 48),
-			"Send message",
+			"Send Message",
 			cmd(Command::Chat),
 		);
 	}
@@ -220,6 +221,8 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, g: &GameInterfa
 	} else {
 		let (area, offset, h) = page.rows(body, phone.offset, count, 46);
 		page.clip = area;
+		let score = super::label(cx, civ3_game::labels::SCORE);
+		let computer = super::label(cx, 0x1e4);
 		for (index, k) in current(cx).enumerate() {
 			let p = &phone.players.rows[k];
 			let row = Rect::sized(
@@ -243,13 +246,13 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, g: &GameInterfa
 			// Only the player who has the device can move.
 			let playing = if online { p.moving } else { local };
 			let status = if online && cx.gs.mp_peer.dropped[k] != 0 {
-				"Left"
+				"Left the game"
 			} else if playing {
 				"Playing"
 			} else if !human {
-				"Computer"
+				&computer
 			} else if done {
-				"Ended turn"
+				"Turn ended"
 			} else {
 				"Waiting"
 			};
@@ -264,8 +267,8 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, g: &GameInterfa
 			);
 			page.center(
 				Rect::sized(right - 154, row.top, 62, h),
-				p.score.to_string(),
-				16,
+				format!("{score} {}", p.score),
+				15,
 				INK,
 			);
 			page.center(Rect::sized(right - 92, row.top, 92, h), status, 14, UMBER);

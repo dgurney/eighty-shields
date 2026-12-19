@@ -59,7 +59,7 @@ fn scene(cx: &UiCx<'_>, id: WindowId, lens: Option<&Lens>, page: &mut Layout) ->
 	// whole scene tappable and put the tools in the landscape margins.
 	let side = (safe.width() - safe.height() * 4 / 3) / 2;
 	let styles = side.clamp(62, 94);
-	let controls = side.clamp(100, 118);
+	let controls = side.clamp(121, 134);
 	let scene = if choices.is_empty() {
 		safe
 	} else {
@@ -133,7 +133,7 @@ fn scene(cx: &UiCx<'_>, id: WindowId, lens: Option<&Lens>, page: &mut Layout) ->
 		let title = text(tip);
 		page.center(
 			Rect::sized(r.left + 2, r.top, r.width() - 4, 52),
-			title.trim_end_matches(" Architecture"),
+			title.trim(),
 			15,
 			INK,
 		);

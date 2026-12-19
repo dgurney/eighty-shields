@@ -75,6 +75,7 @@ pub fn scroll(cx: &mut UiCx<'_>, id: WindowId) {
 
 pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Rect) {
 	let f = cx.ui.windows.part::<CultureAdvisor>(id);
+	let label = |index: usize| text(f.labels[index].view());
 	let a = &phone.advisors.culture;
 	if let Some((number, _)) = a.details
 		&& let Some(key) = cx.gs.city_list.object(number)
@@ -83,7 +84,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 		let head = Rect::sized(r.left, r.top, r.width(), 47);
 		page.button(
 			Rect::sized(head.left, head.top, 90, 47),
-			"Back",
+			&super::label(cx, civ3_game::labels::BACK),
 			cmd(Command::Back),
 		);
 		page.center(
@@ -94,7 +95,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 		);
 		page.button(
 			Rect::sized(head.right - 174, head.top, 88, 47),
-			"City",
+			"Open City",
 			advisors::cmd(Advisor::Open(c.id)),
 		);
 		let view = if cx.gs.scenario.game_setup.is_scenario == 0 {
@@ -102,20 +103,33 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 		} else {
 			Action::None
 		};
-		page.button(Rect::sized(head.right - 86, head.top, 86, 47), "View", view);
+		page.button(
+			Rect::sized(head.right - 86, head.top, 86, 47),
+			&super::label(cx, civ3_game::labels::AERIAL_VIEW),
+			view,
+		);
 		let total = c.culture[c.owner as usize];
 		page.center(
 			Rect::sized(r.left, head.bottom, r.width(), 38),
 			format!(
-				"Culture   {total}     ·     +{} per turn     ·     Influence   {}",
-				c.culture_income, c.culture_level
+				"{}   {total}     ·     +{} {}     ·     {}   {}",
+				label(0),
+				c.culture_income,
+				super::label(cx, civ3_game::labels::PER_TURN),
+				label(7),
+				c.culture_level
 			),
 			16,
 			INK,
 		);
 		let area = Rect::sized(r.left + 4, r.top + 87, r.width() - 8, r.height() - 89);
 		if a.buildings.is_empty() {
-			page.center(area, "No cultural buildings", 17, UMBER);
+			page.center(
+				area,
+				"No improvements or Wonders produce culture here.",
+				17,
+				UMBER,
+			);
 			return;
 		}
 		let (list, y, h) = page.rows(area, phone.offset, a.buildings.len() as i32, 50);
@@ -180,7 +194,12 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 	let summary = Rect::sized(r.left, r.top, r.width() - 119, 45);
 	page.center(
 		summary,
-		format!("Total culture   {total}     ·     {} cities", f.city_count),
+		format!(
+			"{} {total}    ·    {} {}",
+			label(22),
+			f.city_count,
+			label(20)
+		),
 		17,
 		UMBER,
 	);
@@ -194,30 +213,35 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 	);
 	let body = Rect::sized(r.left + 2, r.top + 93, r.width() - 4, r.height() - 95);
 	let (list, y, h) = page.rows(body, phone.offset, f.city_count, 46);
-	let columns = if list.width() < 590 {
-		[0, 24, 38, 51, 64, 83, 100]
+	let compact = list.width() < 535;
+	let columns = if compact {
+		[0, 12, 27, 45, 57, 83, 100]
 	} else {
-		[0, 28, 43, 57, 70, 85, 100]
+		[0, 26, 40, 54, 65, 85, 100]
 	};
-	let columns = columns.map(|n| list.left + list.width() * n / 100);
+	// The sort buttons sit above the scroll arrows. On a narrow list
+	// let the last heading extend over that gap, keeping the figures
+	// themselves inside the list.
+	let columns = if list.width() < 381 {
+		[0, 44, 98, 163, 207, 306, list.width().max(370)]
+	} else {
+		columns.map(|n| list.width() * n / 100)
+	}
+	.map(|x| list.left + x);
 	let cell = |j: usize, top, h| Rect::sized(columns[j], top, columns[j + 1] - columns[j], h);
-	let headings = if list.width() < 590 {
-		["City", "Total", "Level", "Rate", "Buildings", "Wonders"]
-	} else {
-		[
-			"City",
-			"Culture",
-			"Influence",
-			"Per turn",
-			"Buildings",
-			"Wonders",
-		]
-	};
+	let headings = [
+		super::label(cx, 0x538),
+		label(0),
+		label(7),
+		super::label(cx, civ3_game::labels::PER_TURN),
+		label(3),
+		label(5),
+	];
 	for (i, name) in headings.into_iter().enumerate() {
 		let col = i as i32 + 1;
 		page.sort(
 			cell(i, r.top + 45, 46),
-			name,
+			&name,
 			f.column == col,
 			f.ascending[i + 1] == 0,
 			cmd(Command::Sort(col)),
@@ -245,9 +269,15 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 				if pressed { 0x79ce852a } else { 0x4267a4be },
 			);
 		}
-		let name = inset(cell(0, top, 32), 5, 0);
+		// In the narrow table use the first line for the name. Keep
+		// all five figures aligned with their column headings below it.
+		let name = if compact {
+			Rect::sized(area.left + 5, area.top, area.width() - 10, h / 2)
+		} else {
+			inset(cell(0, top, 32), 5, 0)
+		};
 		page.label(name, text(c.name.view()), 16, true, INK, Align::Left);
-		let bar = Rect::sized(name.left, name.bottom + 1, name.width(), 9);
+		let bar = Rect::sized(name.left, top + 32, cell(0, top, h).width() - 10, 9);
 		page.fill(bar, 0xffe6d9ba);
 		page.bevel(bar, 0xff8e7646, 0xfffffbdf);
 		let width = ((bar.width() - 2) as f32 * a.progress[row as usize].clamp(0., 1.)) as i32;
@@ -267,7 +297,13 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 		.enumerate()
 		{
 			let color = [INK, INK, 0xff37247c, 0xff676312, 0xffaf3a10][j];
-			page.center(cell(j + 1, top, h), n.to_string(), 16, color);
+			let value_top = if compact { name.bottom } else { top };
+			page.center(
+				cell(j + 1, value_top, area.bottom - value_top),
+				n.to_string(),
+				16,
+				color,
+			);
 		}
 		page.divider(Rect::sized(area.left, area.bottom - 2, area.width(), 2));
 	}

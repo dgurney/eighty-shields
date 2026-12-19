@@ -109,16 +109,16 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) -
 			let name = text(scenario::building(cx.gs, f.building).name.view());
 			let link = super::book::building(cx, f.building);
 			if link != Action::None {
-				actions.push(("Civilopedia".into(), link));
+				actions.push((super::label(cx, civ3_game::labels::CIVILOPEDIA), link));
 			}
 			if dialog::open(cx, f.eye_button.id) {
 				actions.push((
-					"City view".into(),
+					super::label(cx, civ3_game::labels::CITY_VIEW),
 					Action::Dialog(Choice::Control(f.eye_button.id)),
 				));
 			}
 			actions.push((
-				"Continue".into(),
+				super::label(cx, civ3_game::labels::CONTINUE_LABEL),
 				Action::Dialog(Choice::Control(f.close_button.id)),
 			));
 			let r = f.movie;

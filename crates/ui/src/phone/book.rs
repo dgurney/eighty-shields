@@ -15,6 +15,7 @@ use crate::civilopedia::{
 use crate::labels::text;
 use crate::state::UiCx;
 use civ3_engine::regions::WindowId;
+use civ3_game::labels as l;
 use civ3_io::cp1252;
 use civ3_window::Rect;
 use std::collections::HashMap;
@@ -109,7 +110,7 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let e = entry.map(|e| e.entry());
 	let safe = page.device.safe;
 	let main = lib.section(Library::MAIN);
-	let heading = e.map_or_else(|| "Unknown entry".into(), |e| text(e.name.view()));
+	let heading = e.map_or_else(|| super::label(cx, 0x5d8), |e| text(e.name.view()));
 	let kind = e.map_or(Item::INVALID, |e| e.kind);
 	let header = Rect::sized(safe.left + 2, safe.top + 1, safe.width() - 4, 48);
 	let side = (safe.width() * 19 / 100).clamp(114, 152);
@@ -121,7 +122,11 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	);
 	super::setup::ground(page, None);
 	let logo = Rect::sized(header.left, header.top, side + 8, 48);
-	page.button(logo, "Civilopedia", action(Command::View(main)));
+	page.button(
+		logo,
+		&super::label(cx, l::CIVILOPEDIA),
+		action(Command::View(main)),
+	);
 	let step = lib.step.map(|k| &lib.steps[k]);
 	for (i, (arrows, enabled, command)) in [
 		(
@@ -187,14 +192,14 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 				matches!(kind, Item::CONCEPT_KIND | Item::CIVILIZATION),
 				e.shown_more != 0,
 			) {
-				(true, true) => "Previous",
-				(true, false) => "More",
-				(false, true) => "Effects",
-				(false, false) => "Description",
+				(true, true) => 0x5e8,
+				(true, false) => l::MORE,
+				(false, true) => 0x5e4,
+				(false, false) => l::DESCRIPTION,
 			};
 			page.button(
 				Rect::sized(aside.left, top, side, 46),
-				caption,
+				&super::label(cx, caption),
 				button(Library::MORE_ID),
 			);
 			top += 47;
@@ -242,7 +247,7 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	} else {
 		page.button(
 			Rect::sized(aside.left, art.bottom + 6, side, 48),
-			"A – Z",
+			&super::label(cx, l::CIVILOPEDIA_INDEX),
 			action(Command::View(lib.section(Library::EVERYTHING))),
 		);
 	}

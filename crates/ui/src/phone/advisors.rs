@@ -30,9 +30,21 @@ fn index(class: ClassId) -> Option<usize> {
 	}
 }
 
-const NAMES: [&str; 6] = [
-	"Domestic", "Trade", "Military", "Foreign", "Cultural", "Science",
-];
+fn advisor_title(cx: &UiCx<'_>, form: &AdvisorWindow, which: usize) -> String {
+	let name = text(form.tab_names[which].view());
+	let word = text(form.tab_names[6].view());
+	if cx.es.language == 4 {
+		format!("{word}: {name}")
+	} else {
+		format!("{name} {word}")
+	}
+}
+
+fn domestic_label(form: &DomesticAdvisor, index: usize) -> String {
+	text(form.labels[index].view())
+		.trim_matches([' ', ':'])
+		.to_owned()
+}
 
 #[derive(Default)]
 pub(crate) struct Advisors {
@@ -173,7 +185,7 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 	let frame = chrome(cx, form, page, which);
 	match f.class {
 		ClassId::DomesticAdvisor => domestic(cx, f.id, page, phone, frame),
-		ClassId::TradeAdvisor => super::trade::draw(cx, phone, page, frame),
+		ClassId::TradeAdvisor => super::trade::draw(cx, f.id, phone, page, frame),
 		ClassId::MilitaryAdvisor => super::military::draw(cx, f.id, phone, page, frame),
 		ClassId::CultureAdvisor => super::culture::draw(cx, f.id, phone, page, frame),
 		ClassId::ForeignAdvisor => super::foreign::draw(cx, f.id, phone, page, frame),
@@ -230,12 +242,7 @@ fn chrome(cx: &UiCx<'_>, form: &AdvisorWindow, page: &mut Layout, which: usize) 
 		610,
 		47,
 	);
-	page.center(
-		inset(band, 6, 0),
-		format!("{} Advisor", NAMES[which]),
-		20,
-		INK,
-	);
+	page.center(inset(band, 6, 0), advisor_title(cx, form, which), 20, INK);
 	let r = Rect::sized(upper.right - 160, upper.top, 111, 49);
 	if page.hit(r, cmd(Command::Advice(true))) {
 		page.fill(r, 0x77c98b45);
@@ -265,7 +272,7 @@ fn advice(cx: &UiCx<'_>, page: &mut Layout, form: &AdvisorWindow, phone: &mut Ph
 		.wrap(&super::dialog::clean(&message), w - 175, 16, false);
 	let h = (lines.len() as i32 * 24 + 117).max(223);
 	let r = page.window(
-		&format!("{} Advisor", NAMES[which]),
+		&advisor_title(cx, form, which),
 		w,
 		h,
 		cmd(Command::Advice(false)),
@@ -291,23 +298,23 @@ fn advice(cx: &UiCx<'_>, page: &mut Layout, form: &AdvisorWindow, phone: &mut Ph
 	}
 	page.button(
 		Rect::sized(r.right - 160, r.bottom - 48, 160, 48),
-		"More",
+		&super::label(cx, civ3_game::labels::MORE),
 		cmd(Command::More),
 	);
 }
 
-fn domestic(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, phone: &Phone, body: Rect) {
+fn domestic(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, phone: &mut Phone, body: Rect) {
 	let form = cx.ui.windows.part::<DomesticAdvisor>(id);
 	let a = &phone.advisors;
 	let count = i32::from(form.city_count);
 	if count == 0 {
-		page.center(body, "Found a city to manage your economy.", 18, UMBER);
+		page.center(body, super::label(cx, 0x7dc), 18, UMBER);
 		return;
 	}
 	let cols = [
 		"Budget",
-		"Revenue",
-		&format!("Cities  ({count})"),
+		"Income and Expenses",
+		&format!("{}  ({count})", domestic_label(form, 19)),
 		"Commerce",
 		"Details",
 	];
@@ -328,8 +335,8 @@ fn domestic(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, phone: &Phone, body:
 		body.height() - 49,
 	);
 	match a.tab {
-		0 => budget(cx, form, page, a, r),
-		1 => revenue(page, a, r),
+		0 => budget(cx, form, page, a, &mut phone.assets, r),
+		1 => income_and_expenses(form, page, a, r),
 		_ => cities(cx, form, page, a, r, phone.offset),
 	}
 }
@@ -354,9 +361,16 @@ pub fn rate(cx: &mut UiCx<'_>, science: bool, bar: Rect, x: i32) {
 	}
 }
 
-fn budget(cx: &UiCx<'_>, form: &DomesticAdvisor, page: &mut Layout, a: &Advisors, r: Rect) {
+fn budget(
+	cx: &UiCx<'_>,
+	form: &DomesticAdvisor,
+	page: &mut Layout,
+	a: &Advisors,
+	assets: &mut super::paint::Assets,
+	r: Rect,
+) {
 	let p = &cx.gs.players[cx.ui.screen_player() as usize];
-	let h = (r.height() / 5).clamp(31, 51);
+	let h = (r.height() / 5).clamp(32, 51);
 	let footer = h.max(44);
 	let revenue = if r.height() - h - footer >= 136 {
 		h.max(44)
@@ -366,12 +380,35 @@ fn budget(cx: &UiCx<'_>, form: &DomesticAdvisor, page: &mut Layout, a: &Advisors
 	let count_h = (r.height() - h - revenue - footer - 2) / 2;
 	let w = r.width() / 2;
 	let upper = Rect::sized(r.left, r.top, r.width(), h);
-	page.center(
-		Rect::sized(upper.left, upper.top, w, h),
-		format!("Treasury   {} Gold  ({:+})", a.treasury, a.net),
-		17,
-		if a.net < 0 { 0xff9d2109 } else { 0xff2a621a },
+	let treasury = format!(
+		"{} {} {}",
+		text(form.labels[27].view()),
+		a.treasury,
+		domestic_label(form, 28)
 	);
+	let income = format!(
+		"({:+} {})",
+		a.net,
+		super::label(cx, civ3_game::labels::PER_TURN)
+	);
+	let balance = format!("{treasury} {income}");
+	let color = if a.net < 0 { 0xff9d2109 } else { 0xff2a621a };
+	if assets.measure(&balance, 14, true) <= w {
+		page.center(Rect::sized(upper.left, upper.top, w, h), balance, 17, color);
+	} else {
+		page.center(
+			Rect::sized(upper.left, upper.top, w, h / 2),
+			treasury,
+			15,
+			color,
+		);
+		page.center(
+			Rect::sized(upper.left, upper.top + h / 2, w, h / 2),
+			income,
+			14,
+			color,
+		);
+	}
 	page.center(
 		Rect::sized(upper.left + w, upper.top, w, h),
 		&a.research,
@@ -379,12 +416,12 @@ fn budget(cx: &UiCx<'_>, form: &DomesticAdvisor, page: &mut Layout, a: &Advisors
 		0xff682f60,
 	);
 	page.divider(Rect::sized(r.left, upper.bottom, r.width(), 2));
-	let bw = if r.width() > 560 { 141 } else { 116 };
+	let bw = 141;
 	let left = r.left + bw + 48;
 	let right = r.right - 122;
 	for (i, (caption, n, icon)) in [
-		("Science", p.science_rate, 1),
-		("Luxuries", p.luxury_rate, 12),
+		(domestic_label(form, 24), p.science_rate, 1),
+		(domestic_label(form, 29), p.luxury_rate, 12),
 	]
 	.into_iter()
 	.enumerate()
@@ -444,7 +481,7 @@ fn budget(cx: &UiCx<'_>, form: &DomesticAdvisor, page: &mut Layout, a: &Advisors
 	}
 	let y = upper.bottom + 2 + 2 * count_h;
 	let color = |k| if k == 0 { 0xff215c19 } else { 0xff992907 };
-	for (i, (label, value)) in [("Income", a.income[4]), ("Expenses", a.expenses[6])]
+	for (i, (label, value)) in [(0, a.income[4]), (5, a.expenses[6])]
 		.into_iter()
 		.enumerate()
 	{
@@ -454,7 +491,12 @@ fn budget(cx: &UiCx<'_>, form: &DomesticAdvisor, page: &mut Layout, a: &Advisors
 		let b = Rect::sized(r.left + i as i32 * w, y, w, revenue);
 		page.hit(b, tab(1));
 		page.fill(inset(b, 2, 2), if i == 0 { 0x70c6df71 } else { 0x70f59578 });
-		page.center(b, format!("{label}  {value}"), 16, color(i));
+		page.center(
+			b,
+			format!("{}  {value}", text(form.labels[label].view())),
+			16,
+			color(i),
+		);
 	}
 	let panel = |b: civ3_engine::regions::UiRect| {
 		Action::Click((b.left + b.right) / 2, (b.top + b.bottom) / 2)
@@ -463,13 +505,13 @@ fn budget(cx: &UiCx<'_>, form: &DomesticAdvisor, page: &mut Layout, a: &Advisors
 	let gov = text(scenario::government(cx.gs, p.government).name.view());
 	page.button(
 		Rect::sized(r.left, t, w, footer),
-		&format!("Government   ·   {gov}"),
+		&format!("{}: {gov}", domestic_label(form, 49)),
 		panel(form.government_box),
 	);
 	let mode = text(form.labels[if p.mobilized == 0 { 51 } else { 52 }].view());
 	page.button(
 		Rect::sized(r.left + w, t, w, footer),
-		&format!("Mobilization   ·   {mode}"),
+		&format!("{}: {mode}", domestic_label(form, 50)),
 		if may_mobilize(cx) {
 			panel(form.mobilize_box)
 		} else {
@@ -478,34 +520,12 @@ fn budget(cx: &UiCx<'_>, form: &DomesticAdvisor, page: &mut Layout, a: &Advisors
 	);
 }
 
-fn revenue(page: &mut Layout, a: &Advisors, r: Rect) {
+fn income_and_expenses(form: &DomesticAdvisor, page: &mut Layout, a: &Advisors, r: Rect) {
 	let w = r.width() / 2;
 	let h = r.height() / 7;
 	for (k, (names, values, colour)) in [
-		(
-			&[
-				"From cities",
-				"Tax collectors",
-				"Other civilizations",
-				"Interest",
-				"Income",
-			][..],
-			&a.income[..],
-			0xff215c19,
-		),
-		(
-			&[
-				"Science",
-				"Entertainment",
-				"Corruption",
-				"Maintenance",
-				"Unit costs",
-				"To other civilizations",
-				"Expenses",
-			][..],
-			&a.expenses[..],
-			0xff982609,
-		),
+		(&[1, 3, 2, 4, 0][..], &a.income[..], 0xff215c19),
+		(&[24, 29, 6, 7, 8, 9, 5][..], &a.expenses[..], 0xff982609),
 	]
 	.into_iter()
 	.enumerate()
@@ -523,7 +543,7 @@ fn revenue(page: &mut Layout, a: &Advisors, r: Rect) {
 			}
 			page.label(
 				Rect::sized(col.left + 9, y, w - 67, h),
-				*name,
+				domestic_label(form, *name),
 				16,
 				total,
 				INK,
@@ -552,7 +572,9 @@ fn cities(
 	let n = i32::from(form.city_count);
 	let mut body = r;
 	body.top += 46;
-	let (list, y, h) = page.rows(body, offset, n, if body.width() < 480 { 52 } else { 46 });
+	// A narrow production column needs two lines for a Wonder's
+	// name and one for the time left to complete it.
+	let (list, y, h) = page.rows(body, offset, n, if body.width() < 680 { 52 } else { 46 });
 	let w = list.width();
 	let city = (w * 25 / 100).clamp(98, 172);
 	let last = if a.tab == 4 {
@@ -564,27 +586,32 @@ fn cities(
 	let fields = match a.tab {
 		2 => [
 			(8, "Size", None),
-			(1, "Food", Some(6)),
+			(1, "Food Surplus", Some(6)),
 			(2, "Shields", Some(4)),
-			(3, "Trade", Some(2)),
+			(3, "Commerce", Some(2)),
 		],
 		3 => [
 			(5, "Happy", Some(12)),
-			(4, "Upkeep", Some(24)),
+			(4, "Maintenance", Some(24)),
 			(6, "Science", Some(1)),
-			(7, "Tax", Some(2)),
+			(7, "Treasury", Some(2)),
 		],
 		_ => [
 			(14, "Content", None),
-			(11, "Eaten", Some(7)),
-			(12, "Waste", Some(5)),
+			(11, "Food Eaten", Some(7)),
+			(12, "Shields Wasted", Some(5)),
 			(13, "Corruption", Some(3)),
 		],
 	};
 	let value = (w - city - last) / 4;
 	let head = |page: &mut Layout, x, w, col, name: &str, icon: Option<i32>| {
 		let r = Rect::sized(x, r.top, w, 45);
-		let use_icon = icon.is_some() && w < if name == "Corruption" { 96 } else { 75 };
+		let use_icon = icon.is_some()
+			&& w < match name {
+				"Maintenance" => 101,
+				"Commerce" | "Corruption" => 83,
+				_ => 75,
+			};
 		page.sort(
 			r,
 			if use_icon { "" } else { name },
@@ -650,8 +677,16 @@ fn cities(
 		if page.hit(name, cmd(Command::Open(number))) {
 			page.fill(name, 0x77df9942);
 		}
+		let compact = w < 480;
+		let name_w = if compact { w - last } else { city };
+		let value_top = if compact { y + h / 2 } else { y };
 		page.label(
-			Rect::sized(list.left + 4, y, city - 8, h),
+			Rect::sized(
+				list.left + 4,
+				y,
+				name_w - 8,
+				if compact { h / 2 } else { h },
+			),
 			text(c.name.view()),
 			15,
 			true,
@@ -661,7 +696,12 @@ fn cities(
 		for (k, v) in values.into_iter().enumerate() {
 			let k = k as i32;
 			page.center(
-				Rect::sized(edge(k), y, edge(k + 1) - edge(k), h),
+				Rect::sized(
+					edge(k),
+					value_top,
+					edge(k + 1) - edge(k),
+					slot.bottom - value_top,
+				),
 				v,
 				16,
 				INK,
@@ -691,7 +731,7 @@ fn cities(
 			City::UNIT => text(scenario::unit_type(cx.gs, c.order.id).name.view()),
 			_ => String::new(),
 		};
-		let title_h = if last < 120 { h - 20 } else { h / 2 };
+		let title_h = if h >= 52 { h - 20 } else { h / 2 };
 		page.center(
 			Rect::sized(produce.left, y, last - 2, title_h),
 			label,

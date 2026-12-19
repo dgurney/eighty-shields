@@ -3,6 +3,7 @@
 //! gets as much space as the current conversation needs.
 use civ3_engine::regions::WindowId;
 use civ3_game::diplomacy::diplomacy::is_annual_offer;
+use civ3_game::labels as l;
 use civ3_game::player::Leader;
 use civ3_window::Rect;
 use civ3_window::phone::View;
@@ -135,7 +136,7 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 		let t = Rect::sized(band.right - 102, band.top, 102, 44);
 		page.button(
 			t,
-			if active { "New deal" } else { "Active" },
+			if active { "New Deal" } else { "Active Deals" },
 			Action::Click(if active { 511 } else { 603 }, 735),
 		);
 		band.right = t.left;
@@ -143,7 +144,11 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 	let nonempty = offers(cx, id, true).count > 0 || offers(cx, id, false).count > 0;
 	if can_edit && nonempty {
 		let t = Rect::sized(band.right - 78, band.top, 78, 44);
-		page.button(t, "Clear", Action::Click(424, 735));
+		page.button(
+			t,
+			&super::label(cx, l::CLEAR_TABLE),
+			Action::Click(424, 735),
+		);
 		band.right = t.left;
 	}
 	page.center(inset(band, 4, 0), name, 19, UMBER);
@@ -205,7 +210,7 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 			message.len() as i32 * 21 + 8
 		};
 		let table_height = if show_table {
-			50 + rows.len() as i32 * 44 + if duration.is_some() { 26 } else { 0 }
+			50 + rows.len() as i32 * 44 + if duration.is_some() { 36 } else { 0 }
 		} else {
 			0
 		};
@@ -243,19 +248,16 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 	y += message_height;
 	if show_table {
 		let half = list.width() / 2;
-		for (ours, name) in [
-			(false, trade::nation(cx, other)),
-			(true, trade::nation(cx, me)),
-		] {
+		for ours in [false, true] {
 			let head = Rect::sized(list.left + if ours { half } else { 0 }, y, half, 46);
-			let caption = if can_edit && (!person || ours) {
-				format!("+  {name}")
-			} else {
-				format!("{name} gives")
-			};
 			if head.intersect(list) == head {
+				let caption = trade_heading(cx, id, ours, active, person);
 				if can_edit && (!person || ours) {
-					page.button(head, &caption, cmd(Command::Side(Some(ours))));
+					page.button(
+						head,
+						&format!("+  {caption}"),
+						cmd(Command::Side(Some(ours))),
+					);
 				} else {
 					page.fill(inset(head, 2, 2), 0x38ba8e4a);
 					page.center(inset(head, 4, 0), caption, 16, BLUE);
@@ -290,7 +292,12 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 						);
 					}
 					let line = if row.remaining > 0 {
-						format!("{value}  ({})", row.remaining)
+						let turns = if row.remaining == 1 {
+							l::TURN
+						} else {
+							l::TURNS
+						};
+						format!("{value}  ({} {})", row.remaining, super::label(cx, turns))
 					} else {
 						value.clone()
 					};
@@ -313,8 +320,8 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 		}
 		y += 50 + rows.len() as i32 * 44;
 		if let Some(label) = duration {
-			page.center(Rect::sized(list.left, y, list.width(), 26), label, 14, RED);
-			y += 26;
+			page.center(Rect::sized(list.left, y, list.width(), 36), label, 14, RED);
+			y += 36;
 		}
 	}
 	if !replies.is_empty() {
@@ -362,6 +369,54 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 	}
 }
 
+// The two columns always have the same owners. The words depend on
+// whose proposal is on the table and whether the deal has been made.
+fn trade_heading(cx: &UiCx<'_>, id: WindowId, ours: bool, active: bool, person: bool) -> String {
+	let f = form(cx, id);
+	let we = || super::label(cx, l::WE);
+	// Reading the name for a redraw must not change the gender used
+	// for pronouns in the next line of dialogue.
+	let leader = || {
+		let p = &cx.gs.players[f.other as usize];
+		if p.custom_leader_name.is_empty() {
+			text(
+				civ3_game::state::scenario::civilization(cx.gs, p.race)
+					.leader_name
+					.view(),
+			)
+		} else {
+			text(p.custom_leader_name.view())
+		}
+	};
+	let (who, verb) = if active {
+		if ours {
+			(we(), l::GIVE)
+		} else {
+			(leader(), l::GIVES)
+		}
+	} else if f.outcome == 3 {
+		let who = if ours {
+			we()
+		} else if person {
+			trade::nation(cx, f.other)
+		} else {
+			super::label(cx, l::THEY)
+		};
+		(who, l::GAVE)
+	} else if person {
+		if ours {
+			(we(), l::OFFER)
+		} else {
+			(leader(), l::OFFERS)
+		}
+	} else if f.their_proposal != 0 {
+		(leader(), if ours { l::WANTS } else { l::OFFERS })
+	} else {
+		(we(), if ours { l::OFFER } else { l::WANT })
+	};
+	format!("{who} {}", super::label(cx, verb))
+}
+
 fn reply_height(lines: &[String]) -> i32 {
 	(lines.len() as i32 * 21 + 6).max(44)
 }
@@ -375,7 +430,7 @@ fn advice(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, r: Rect) {
 	let more = Action::Click(966, 186);
 	page.button(
 		Rect::sized(head.right, r.top + 3, r.width() - head.width() - 8, 46),
-		"More",
+		&super::label(cx, l::MORE),
 		more,
 	);
 	let msg = text(cx.ui.advisor_ai.diplo_message.view());
@@ -413,19 +468,21 @@ fn multiplayer(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, r: Rect) {
 	let send = cx.gs.game.is_offline_mp != 0 && proposal;
 	let active = form(cx, id).trade_state == TalkWindow::DEALS_IN_FORCE;
 	let status = if active {
-		"Current deals"
+		"Active Deals".to_owned()
 	} else if !proposal {
-		"Make an offer"
+		"Make an offer".to_owned()
 	} else if !wait {
-		"Partner accepted"
+		super::label(cx, l::THEY_ACCEPTED)
 	} else if !accept {
-		"Awaiting reply"
+		super::label(cx, l::WE_ACCEPTED)
 	} else {
-		"Negotiating"
+		"Negotiating".to_owned()
 	};
 	page.paper(r);
+	// At the minimum height there are exactly two lines above the
+	// buttons. Both acceptance messages need the full text width.
 	page.center(
-		Rect::sized(r.left + 5, r.top + 2, r.width() - 10, r.height() - 94),
+		Rect::sized(r.left + 3, r.top + 1, r.width() - 6, r.height() - 88),
 		status,
 		14,
 		INK,
@@ -436,13 +493,13 @@ fn multiplayer(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, r: Rect) {
 		Action::Click(570, 664)
 	};
 	page.button(
-		Rect::sized(r.left + 3, r.bottom - 94, r.width() - 6, 45),
-		if accept { "Accept" } else { "Withdraw" },
+		Rect::sized(r.left + 3, r.bottom - 88, r.width() - 6, 44),
+		&super::label(cx, if accept { l::ACCEPT } else { l::DO_NOT_ACCEPT }),
 		action,
 	);
 	page.button(
-		Rect::sized(r.left + 3, r.bottom - 49, r.width() - 6, 45),
-		if send { "Send" } else { "Exit" },
+		Rect::sized(r.left + 3, r.bottom - 44, r.width() - 6, 44),
+		&super::label(cx, if send { l::SEND } else { l::EXIT_TALK }),
 		Action::Click(655, 664),
 	);
 }
@@ -459,17 +516,17 @@ fn conversation(
 	let w = body.width() / 4;
 	page.button(
 		Rect::sized(body.left, body.top, w, 46),
-		"Table",
+		"Trade Table",
 		cmd(Command::Chat(false)),
 	);
 	let radio = &cx.es.sprites[cx.ui.round_button_sprites[6]];
 	let h = radio.height;
-	for (i, name) in ["Happy", "Neutral", "Angry"].into_iter().enumerate() {
+	for (i, name) in [l::HAPPY, l::NEUTRAL, l::ANGRY].into_iter().enumerate() {
 		let i = i as i32;
 		let button = Rect::sized(body.left + (i + 1) * w, body.top, w, 46);
 		page.tab(
 			button,
-			name,
+			&super::label(cx, name),
 			f.expression == i,
 			Action::Click(0x31c + radio.width / 2, 0x280 - 3 * h + i * (h + 2) + h / 2),
 		);
@@ -483,7 +540,7 @@ fn conversation(
 	);
 	page.button(
 		Rect::sized(body.right - 90, body.bottom, 90, 48),
-		"Send",
+		&super::label(cx, l::SEND),
 		cmd(Command::Send),
 	);
 	super::multiplayer::chat(phone, page, body, recent.into_iter());
@@ -560,7 +617,10 @@ fn choices(cx: &mut UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, ou
 			}
 			let mut name = text(&buffer_text(cx, c.label));
 			if i == TalkWindow::GOLD as usize {
-				name.push_str(&format!("  ({treasury})"));
+				name.push_str(&format!(
+					"  ({treasury} {})",
+					super::label(cx, l::IN_TREASURY)
+				));
 			}
 			if k == Some(i) {
 				title.push_str(&format!("   ·   {name}"));
@@ -585,7 +645,7 @@ fn choices(cx: &mut UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, ou
 	if let Some(k) = k {
 		page.button(
 			Rect::sized(r.left - 6, r.top - 48, 92, 44),
-			"Back",
+			&super::label(cx, l::BACK),
 			cmd(Command::Category(None)),
 		);
 		let (list, off, h) = page.rows(r, phone.offset, counts[k], 50);
@@ -635,7 +695,7 @@ fn choices(cx: &mut UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, ou
 					.and_then(|v| v.get(j))
 					.copied()
 					.unwrap_or(0);
-				label.push_str(&format!("  ({spare} spare)"));
+				label.push_str(&format!("  ({spare} {})", super::label(cx, l::EXTRA)));
 				trade::resource(
 					cx,
 					page,

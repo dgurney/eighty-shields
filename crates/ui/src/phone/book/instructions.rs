@@ -30,11 +30,14 @@ fn touch(key: &[u8], line: String) -> String {
 	match key {
 		b"GCON_Hotkeys_Controls" | b"GCON_Hotkeys_Units" => {
 			if let Some((action, shortcut)) = line.rsplit_once('\t') {
-				let shortcut = match shortcut.trim() {
-					"Shift+Click" => "Tap Add to queue",
-					s => s,
-				};
-				return format!("{}  ·  {{{shortcut}}}", action.trim_end());
+				let action = action.trim_end();
+				let shortcut = shortcut.trim();
+				if action == "Add to Production Queue" && shortcut == "Shift+Click" {
+					return format!(
+						"On the City Display, tap the current project, then {{{action}}} ({{{shortcut}}} with a mouse and keyboard)."
+					);
+				}
+				return format!("{action}  ·  {{{shortcut}}}");
 			}
 		}
 		b"GCON_Landmark_Terrain" => {
@@ -45,6 +48,12 @@ fn touch(key: &[u8], line: String) -> String {
 		}
 		b"GCON_Revolution" => {
 			return line.replace("click the \"Government\" button", "tap {Government}");
+		}
+		b"GCON_Draft" => {
+			return line.replace("press the \"Draft\" button", "tap {Draft Citizen}");
+		}
+		b"GCON_Hurry_Production" => {
+			return line.replace("Use the \"Hurry\" button", "Tap {Hurry Production}");
 		}
 		b"GCON_Air_Missions" if line.contains("command button or hot key") => {
 			return "Select the aircraft, tap {Orders}, and choose a mission. If it needs a target, tap a tile within range, then tap {Confirm order}.".into();
@@ -60,7 +69,7 @@ fn touch(key: &[u8], line: String) -> String {
 		}
 		b"GCON_Espionage_Missions" => {
 			if line.contains("in the Opponents area") {
-				return "{1 -} Tap the nation on the left to choose a target civilization.".into();
+				return "{1 -} Select the target civilization on the left.".into();
 			}
 			if line.contains("in the Operational Costs area") {
 				return "{5 -} Choose how much to spend on the mission.".into();
@@ -70,7 +79,7 @@ fn touch(key: &[u8], line: String) -> String {
 				.replace("click Cancel", "tap {Cancel}");
 		}
 		b"GCON_Embassies" if line.contains("double-clicking the capital") => {
-			return "After learning Writing, tap the {date} on the map, then {Espionage}. Tap the nation on the left to choose a civilization. Select {Diplomat}, then {Build an Embassy}.".into();
+			return "After learning Writing, tap the {date} on the map, then {Espionage}. Tap the nation on the left to choose a civilization. Select {Diplomatic}, then {Build an Embassy}.".into();
 		}
 		b"GCON_Specialists" if line.contains("click any square") => {
 			if let Some((_, rest)) = line.split_once("all the specialists.") {
@@ -80,7 +89,7 @@ fn touch(key: &[u8], line: String) -> String {
 			}
 		}
 		b"GCON_Victory" if line.contains("press the {F8}") => {
-			return "To see your progress, tap the {date} on the map, then {Victory}.".into();
+			return "To see your progress, tap the {date} on the map, then {Victory Status Screen}.".into();
 		}
 		b"GCON_Leaders" => {
 			return line.replace(
@@ -89,7 +98,7 @@ fn touch(key: &[u8], line: String) -> String {
 			);
 		}
 		b"PRTO_Settler" | b"PRTO_Worker" => {
-			return line.replace("press B.", "tap {Settle}.").replace(
+			return line.replace("press B.", "tap {Build City}.").replace(
 				"click the \"Join City\" button",
 				"tap {Orders}, then {Join City}",
 			);
@@ -126,6 +135,13 @@ mod tests {
 
 	#[test]
 	fn touch_directions_preserve_links_and_scenario_text() {
+		let queue = touch(
+			b"GCON_Hotkeys_Controls",
+			"Add to Production Queue\t\tShift+Click".into(),
+		);
+		assert_eq!(queue.matches("Add to Production Queue").count(), 1);
+		assert!(queue.contains("current project"));
+		assert!(queue.contains("Shift+Click"));
 		let linked = "From an $LINK<airfield=GCON_Airfields>. Press [A] then click a tile to launch the airdrop. More.";
 		let changed = touch(b"PRTO_Paratrooper", linked.into());
 		assert!(changed.starts_with("From an $LINK<airfield=GCON_Airfields>. Tap"));

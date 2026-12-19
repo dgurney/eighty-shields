@@ -78,7 +78,7 @@ impl Layout {
 			self.bevel(r, light, dark);
 		}
 		self.center(
-			inset(r, if r.width() < 79 { 1 } else { 3 }, 0),
+			inset(r, 1, 0),
 			label,
 			15,
 			if action == Action::None {
