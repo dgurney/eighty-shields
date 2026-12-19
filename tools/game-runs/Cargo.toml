@@ -15,4 +15,5 @@ tempfile = "3"
 [dev-dependencies]
 # Its DCL explode, for tests that change the install's compressed rules.
 civ3-base = { path = "../../crates/base" }
+png = "0.18"
 regex-lite = "0.1"

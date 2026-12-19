@@ -42,6 +42,7 @@ const SHELL: Art = Art(
 	"Art/interface/nextturn states color.pcx",
 	"Art/interface/nextturn states alpha.pcx",
 );
+const END_TURN: &str = "End Turn";
 
 #[derive(Default)]
 pub(crate) struct Status {
@@ -899,39 +900,37 @@ fn unit(
 ) -> i32 {
 	let g = hud(cx);
 	if active_unit(cx).is_none() {
-		page.scroll(area);
-		let waiting = super::players::can_end(cx, console(cx).turn_waiting != 0);
-		let pressed = waiting && page.hit(area, Action::Map(Command::EndTurn));
-		let state = if pressed {
-			2
-		} else if waiting {
-			1
+		const WIDTH: i32 = 47;
+		const HEIGHT: i32 = 28;
+		const GAP: i32 = 10;
+		let paper = page.scroll(area);
+		let waiting = g.end_turn_prompt_active != 0
+			&& super::players::can_end(cx, console(cx).turn_waiting != 0);
+		// The game's prompt alternates orange and blue independently of touch.
+		let (label, state, action) = if waiting {
+			(
+				END_TURN.into(),
+				g.end_turn_picture,
+				Action::Map(Command::EndTurn),
+			)
 		} else {
-			0
+			(super::label(cx, 0x358), 0, Action::None)
 		};
-		page.image(
-			Rect::sized(area.left + 12, area.top + 20, 50, 31),
-			SHELL,
-			47 * state,
-			0,
-			46,
-			28,
+		if page.hit(area, action) {
+			page.fill(paper, 0x55cc9734);
+		}
+		// Keep the shell in place when the longer waiting message wraps.
+		let width = WIDTH + GAP + phone.assets.measure(END_TURN, 17, true);
+		let mut content = centered(paper, width.min(paper.width()), 40);
+		let shell = Rect::sized(
+			content.left,
+			(content.top + content.bottom - HEIGHT) / 2,
+			WIDTH,
+			HEIGHT,
 		);
-		page.center(
-			Rect::sized(
-				area.left + 64,
-				area.top + 7,
-				area.width() - 82,
-				area.height() - 14,
-			),
-			if waiting {
-				"End Turn".into()
-			} else {
-				super::label(cx, 0x358)
-			},
-			17,
-			INK,
-		);
+		page.image(shell, SHELL, state * WIDTH, 0, WIDTH, HEIGHT);
+		content.left = shell.right + GAP;
+		page.center(content, label, 17, INK);
 		return area.width();
 	}
 	let lines = &phone.status.unit;
@@ -1272,7 +1271,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		Panel::Stack => super::stack::draw(cx, phone, page),
 		Panel::Empire => nation(cx, phone, page),
 		Panel::Turn => {
-			let r = page.dialog("End Turn", 420, 166);
+			let r = page.dialog(END_TURN, 420, 166);
 			page.center(
 				Rect::sized(r.left, r.top, r.width(), 50),
 				"End your turn with units still active?",
@@ -1286,7 +1285,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			);
 			page.button(
 				Rect::sized(r.left + r.width() / 2, r.bottom - 50, r.width() / 2, 50),
-				"End Turn",
+				END_TURN,
 				Action::Map(Command::EndTurn),
 			);
 		}
@@ -1517,7 +1516,7 @@ fn nation(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	};
 	page.button(
 		Rect::sized(r.right - width, r.bottom - 48, width, 48),
-		"End Turn",
+		END_TURN,
 		end,
 	);
 }

@@ -1084,7 +1084,8 @@ fn prompt(
 			}
 			Dialogs::CHECK_KIND => {
 				let checked = CheckBoxState::state_pos(cx, controls, i as u32);
-				page.row(
+				page.check(
+					cx,
 					row,
 					&name,
 					checked,

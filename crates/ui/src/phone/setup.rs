@@ -7,7 +7,7 @@ use civ3_window::{Rect, phone::View};
 
 use super::dialog::{self, Choice, Picker};
 use super::label as name;
-use super::paint::{Align, Art, INK, UMBER};
+use super::paint::{Align, Art, BLACK, INK, UMBER};
 use super::pieces::{centered, inset};
 use super::{Action, Focus, Layout, Phone};
 use crate::classes::ClassId;
@@ -519,6 +519,60 @@ fn civ(cx: &UiCx<'_>, k: i32) -> String {
 	}
 }
 
+pub(super) enum RuleControl {
+	Checkbox,
+	Defaults,
+	Locked,
+}
+
+impl Layout {
+	pub(super) fn rule(
+		&mut self,
+		cx: &UiCx<'_>,
+		area: Rect,
+		label: &str,
+		checked: bool,
+		action: Action,
+		control: RuleControl,
+	) {
+		let pressed = self.hit(area, action);
+		let (state, color) = if checked {
+			(2, 0x01d7)
+		} else if pressed {
+			(1, 0x5960)
+		} else {
+			(0, 0)
+		};
+		let slot = Rect::sized(area.left, area.top, 35, area.height());
+		// Default Rules restores a preset. Only the individual rules are
+		// independent checkboxes, and scenarios can lock some of them.
+		match control {
+			RuleControl::Checkbox => {
+				self.sprite(cx, centered(slot, 22, 22), cx.ui.check_box_sprites[state])
+			}
+			RuleControl::Defaults => self.sprite(
+				cx,
+				centered(slot, 25, 25),
+				cx.ui.round_button_sprites[state],
+			),
+			RuleControl::Locked => (),
+		}
+		let text = Rect {
+			left: slot.right,
+			right: area.right - 4,
+			..area
+		};
+		self.label(
+			centered(text, text.width(), text.height().min(40)),
+			label,
+			16,
+			true,
+			BLACK | civ3_render2d::rgb555_to_rgb(color),
+			Align::Left,
+		);
+	}
+}
+
 fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	let s = cx.ui.windows.part::<PlayerSetup>(id);
 	let safe = page.device.safe;
@@ -691,12 +745,16 @@ fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 		Tab::Rules => {
 			let base = count + diff + 2;
 			let width = list.width() / 2;
+			page.divider(Rect::sized(list.left, list.bottom - 47, list.width(), 2));
 			if rule_enabled(cx, 18) {
-				page.tab(
+				page.rule(
+					cx,
 					Rect::sized(list.left, list.bottom - 44, width, 44),
 					&name(cx, 0x8e4),
-					s.rules == player_setup_all_rules(),
+					s.rules == player_setup_all_rules()
+						|| s.rules & PLAYER_SETUP_RULE_BITS[18] as u32 != 0,
 					choice(base + 18),
+					RuleControl::Defaults,
 				);
 			}
 			if dialog::open(cx, s.limits_button.id) {
@@ -779,7 +837,16 @@ fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 		if area.intersect(r).empty() {
 			continue;
 		}
-		page.row(area, caption, *selected, *a);
+		if phone.setup.tab == Tab::Rules {
+			let control = if *a == Action::None {
+				RuleControl::Locked
+			} else {
+				RuleControl::Checkbox
+			};
+			page.rule(cx, area, caption, *selected, *a, control);
+		} else {
+			page.row(area, caption, *selected, *a);
+		}
 	}
 	page.clip = page.device.bounds();
 }

@@ -2,6 +2,7 @@
 //! complete frames so a control lighting up alone cannot pass a test.
 use std::fmt::Write as _;
 use std::fs;
+use std::io::BufReader;
 use std::path::Path;
 use std::time::Duration;
 
@@ -45,6 +46,93 @@ fn play(case: &Case, overlay: &Path, layout: &str, script: &str, expected: &[&st
 		);
 	}
 	fs::remove_file(dump).unwrap();
+}
+
+// Sample in touch coordinates. Animations elsewhere in the frame (the
+// leader, units, and terrain) can change between shots of the same control.
+fn pixels(dir: &Path, name: &str) -> impl Fn(usize, usize) -> [u8; 3] {
+	let file = BufReader::new(fs::File::open(dir.join(name)).unwrap());
+	let mut reader = png::Decoder::new(file).read_info().unwrap();
+	let mut data = vec![0; reader.output_buffer_size().unwrap()];
+	let info = reader.next_frame(&mut data).unwrap();
+	assert_eq!(info.color_type, png::ColorType::Rgb);
+	move |x, y| data.as_chunks::<3>().0[2 * (y * info.width as usize + x)]
+}
+
+#[test]
+fn end_turn_flashes_inside_the_scroll_and_accepts_a_tap() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("turn");
+	replace_save(&overlay, "idle_workers_gog.SAV");
+	// No touch between frames. Tapping the shell then completes the
+	// Musketman at Akwesasne and offers a Temple.
+	let script = format!(
+		"{}shot first.png;wait 535;shot next.png;wait 535;shot back.png;{}",
+		taps(LOAD),
+		taps(&[(671, 345)]),
+	);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[
+			"\ncities[81].shields = 0\n",
+			"\ncities[81].order.id = 3\ncities[81].order.type = 1\n",
+		],
+	);
+	let first = pixels(&overlay, "first.png");
+	let next = pixels(&overlay, "next.png");
+	let back = pixels(&overlay, "back.png");
+	let tint = |[r, _, b]: [u8; 3]| i16::from(b) - i16::from(r);
+	let (a, b) = (tint(first(667, 345)), tint(next(667, 345)));
+	assert!(a.min(b) < -80 && a.max(b) > 80, "expected orange and blue");
+	assert_eq!(first(667, 345), back(667, 345));
+	// The brass rods occupy the outer 20 points at each end. Only
+	// the shell changes colour, never the frame or the caption.
+	for y in 322..369 {
+		for x in (625..645).chain(700..812) {
+			assert_eq!(first(x, y), next(x, y), "flash reached ({x}, {y})");
+		}
+	}
+}
+
+#[test]
+fn rule_checkboxes_restore_defaults_and_respect_locked_rules() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("rules");
+	// Clear Domination at its box, restore the defaults, scroll to the
+	// end, and tap both the locked flag rule and Scientific Leaders by
+	// their labels. Only the latter should differ in the new game.
+	let script = format!(
+		"{}shot rules.png;{}shot off.png;{}shot last.png;{}",
+		taps(&[(201, 145), (731, 357), (605, 29)]),
+		taps(&[(304, 81)]),
+		taps(&[(443, 297), (780, 253), (780, 253)]),
+		taps(&[(379, 248), (616, 248), (748, 354)]),
+	);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&["\ngame.flags = 0x81df\n"],
+	);
+	let rules = pixels(&overlay, "rules.png");
+	let off = pixels(&overlay, "off.png");
+	let last = pixels(&overlay, "last.png");
+	// The upper left corner of the square frame stays dark even when
+	// empty. Its centre changes to match the unchecked Wonder Victory.
+	assert!(rules(296, 73)[0] < 128 && off(296, 73)[0] < 128);
+	assert_ne!(rules(304, 81), off(304, 81));
+	assert_eq!(off(304, 81), rules(538, 193));
+	assert_ne!(rules(304, 303), off(304, 303));
+	assert_eq!(rules(304, 303), last(304, 303));
+	assert!(last(304, 248)[0] > 220, "locked rule should have no box");
 }
 
 #[test]
