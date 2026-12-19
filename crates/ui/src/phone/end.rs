@@ -279,7 +279,8 @@ fn replay(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	page.paper(right);
 	let h = 48;
 	let location = f.locate.id;
-	page.row(
+	page.check(
+		cx,
 		Rect::sized(left.left, area.top - 49, check_w, 48),
 		&super::label(cx, l::REPLAY_SHOW_LOCATION),
 		CheckBoxState::state_pos(cx, location, 0),
@@ -528,9 +529,11 @@ fn hall(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	);
 	let check = Rect::sized(r.left, r.top, 175, 46);
 	let selected = f.shown_civilizations.iter().filter(|&&b| b != 0).count();
-	page.button(
+	page.check(
+		cx,
 		check,
-		&label(HallOfFame::CHECK_BOX_LABEL + u32::from(f.all_checked != 0)),
+		&label(HallOfFame::CHECK_BOX_LABEL),
+		f.all_checked != 0,
 		pick(f.check_box),
 	);
 	let summary = if selected == 0 || selected >= data.civs.len() {

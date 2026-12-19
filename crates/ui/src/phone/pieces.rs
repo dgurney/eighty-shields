@@ -381,14 +381,11 @@ impl Layout {
 		}
 	}
 
-	pub fn scroll(&mut self, area: Rect) {
-		self.framed(
-			area,
-			SCROLL,
-			Rect::sized(14, 7, 280, 130),
-			(31, 23),
-			(20, 13),
-		);
+	/// Return the parchment between the scroll's two rods.
+	pub fn scroll(&mut self, area: Rect) -> Rect {
+		let border = (20, 13);
+		self.framed(area, SCROLL, Rect::sized(14, 7, 280, 130), (31, 23), border);
+		inset(area, border.0, border.1)
 	}
 
 	pub fn paper(&mut self, area: Rect) {

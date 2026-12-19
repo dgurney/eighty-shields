@@ -127,14 +127,17 @@ per inch, divide by 460, then divide by the desktop scale factor.
 
 Run `civ3-game-runs` with the filter `phone` to play through the interface
 in a separate process. The cases use real saves, touch contacts, and an
-isolated overlay. They check the budget with different safe areas, a
-specialist's output, and a production queue before and after reading the
-Civilopedia. They also found, name, save, and reload a city, move a worker,
-and choose research. Movement tests compare a map corner before and after
-travel and zoom, redirect a stack after picking impassable terrain, land
-an infantry unit, and board a transport with an explorer. Double taps must
-open a menu without choosing an order and still let the player queue two
-copies of the same unit.
+isolated overlay. They check that the End Turn shell flashes inside its
+scroll and responds to a tap, and that rule checkboxes, locked rules,
+and Default Rules produce the expected settings in a new game.
+Other cases check the budget with different safe areas, a specialist's
+output, and a production queue before and after reading the Civilopedia.
+One case covers founding, naming, saving, and reloading a city, moving a
+worker, and choosing research. Movement tests compare a map corner before
+and after travel and zoom, redirect a stack after picking impassable
+terrain, land an infantry unit, and board a transport with an explorer.
+Double taps must open a menu without choosing an order and still let the
+player queue two copies of the same unit.
 
 To capture a phone title screen with a local release build, run this from
 the repository root. The temporary directory holds the capture and settings.

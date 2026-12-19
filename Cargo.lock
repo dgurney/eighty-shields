@@ -345,6 +345,7 @@ name = "civ3-game-runs"
 version = "1.2.0"
 dependencies = [
  "civ3-base",
+ "png",
  "regex-lite",
  "tempfile",
 ]

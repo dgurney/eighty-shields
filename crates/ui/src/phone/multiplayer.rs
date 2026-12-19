@@ -334,8 +334,7 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 			}
 		}
 		Tab::Rules => {
-			let h = body.height() / (body.height() / 44);
-			let (b, offset) = page.list(body, phone.offset, 9 * h);
+			let (b, offset, h) = page.rows(body, phone.offset, 9, 44);
 			page.clip = b;
 			for (i, &rule) in MP_SETUP_RULES.iter().enumerate() {
 				let k = i as i32;
@@ -345,18 +344,24 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 					b.width() / 2,
 					h,
 				);
-				let action = if edit && NetSetupWindow::allows_rule(cx, k) {
+				let allowed = NetSetupWindow::allows_rule(cx, k);
+				let action = if edit && allowed {
 					cmd(Command::Rule(k))
 				} else {
 					Action::None
 				};
 				let label = name(cx, 0x89c + i as u32 * 4);
-				page.check(
+				page.rule(
 					cx,
 					row,
 					&label,
 					cx.ui.net.mp_setup.rules & rule as u32 != 0,
 					action,
+					if allowed {
+						setup::RuleControl::Checkbox
+					} else {
+						setup::RuleControl::Locked
+					},
 				);
 			}
 		}
