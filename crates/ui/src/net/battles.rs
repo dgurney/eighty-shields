@@ -696,7 +696,12 @@ impl Walk {
 		let (by, facing) = (queues(cx).by[slot], queues(cx).facing[slot]);
 		match queues(cx).action[slot] {
 			0 => {
-				if cx.gs.mp_peer.turn_slices_since_reset > 3 {
+				// A pause may arrive between a tap on Settle and the
+				// animation finishing. A command sent then is discarded
+				// while the settler still gets marked as having sent it.
+				// Cancel that touch so it can be repeated after Resume.
+				let interrupted = cx.ui.phone.is_some() && cx.gs.mp_peer.paused != 0;
+				if cx.gs.mp_peer.turn_slices_since_reset > 3 && !interrupted {
 					crate::net::senders::send_build_city(cx, Some(unit_ref));
 				} else {
 					queue_idle(cx, unit_ref);

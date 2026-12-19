@@ -233,7 +233,15 @@ fn call_timer_method(cx: &mut UiCx<'_>, method: TimerMethod, first: Word, second
 impl Game for UiCx<'_> {
 	/// The window's procedure: jgl's, which gives the events to this sink.
 	fn window_event(&mut self, event: &Event) {
-		civ3_jgl::graphsy_window::window_proc(self, event);
+		if event.kind == civ3_window::EventKind::Touch {
+			crate::phone::contact(self, event);
+		} else {
+			civ3_jgl::graphsy_window::window_proc(self, event);
+		}
+	}
+
+	fn phone_frame(&mut self, device: civ3_window::phone::Device) {
+		crate::phone::refresh(self, device);
 	}
 
 	/// The game's close handler (`crate::state::window_hide`'s), which is
@@ -759,7 +767,7 @@ pub fn hit_test(cx: &mut UiCx<'_>, screen_x: i32, screen_y: i32) -> u32 {
 	if y < caption { 2 } else { 0 }
 }
 
-fn can_pan_map(cx: &mut UiCx<'_>) -> bool {
+pub(crate) fn can_pan_map(cx: &mut UiCx<'_>) -> bool {
 	if cx.gs.no_game_running != 0
 		|| cx.gs.quit_game != 0
 		|| cx.ui.main_menu_shown != 0

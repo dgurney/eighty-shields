@@ -31,7 +31,7 @@ fn now() -> u32 {
 const SOUND_COUNTDOWN_MARK: u32 = 0x19;
 const SOUND_COUNTDOWN_TICK: u32 = 0x30;
 // The countdown's length, and its line at half of it.
-const COUNTDOWN_MS: u32 = 10000;
+pub(crate) const COUNTDOWN_MS: u32 = 10000;
 const COUNTDOWN_HALF_MS: u32 = 5000;
 // How often the poll sends what is due, and how often it draws the screen.
 const SEND_MS: u32 = 5000;

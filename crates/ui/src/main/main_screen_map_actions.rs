@@ -699,7 +699,7 @@ impl Console {
 			PullDown::show(cx, menu, sx, sy, None);
 			let m = cx.ui.windows.part::<PullDown>(menu);
 			let mut chosen = m.chosen;
-			if chosen != -1 && m.items[chosen as usize].flags & MenuItem::SUBMENU != 0 {
+			if chosen != -1 && m.items[chosen as usize].flags & MenuItem::DISABLED != 0 {
 				chosen = -1;
 			}
 			let item_id = if (0..PullDown::CAPACITY).contains(&chosen) {
@@ -878,7 +878,7 @@ impl Console {
 /// the popup is put away; then the name the field holds taken (sent in a
 /// network game; lstrcpynA's at most 23 bytes and a NUL), as the original
 /// takes it after either.
-fn rename_city(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) {
+pub(crate) fn rename_city(cx: &mut UiCx<'_>, id: WindowId, city: civ3_game::city::CityRef) {
 	frame_popup(cx, |cx, popup| {
 		loop {
 			let name = cx.gs.cities[city].name.view().to_vec();
@@ -1098,6 +1098,10 @@ fn open_tile_info_on(
 		style(cx);
 		cx.es.temp_str.data_mut()[0] = 0;
 		append_label(cx, civ3_game::labels::NO_INFORMATION);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.tile = Default::default();
+			phone.tile.name = crate::labels::text(cx.es.temp_str.view());
+		}
 		draw(cx, 0x1e, 0x7e);
 	} else {
 		let was_zoomed = cx.gs.scenario.map_zoomed;
@@ -1138,6 +1142,11 @@ fn open_tile_info_on(
 			terrain.name().to_vec()
 		};
 		cx.es.temp_str.append(&name);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.tile = Default::default();
+			phone.tile.name = crate::labels::text(&name);
+			phone.tile.yields = Some([food, shields, commerce]);
+		}
 		draw(cx, 0x1e, 0x6e);
 		let resource = if Game::has_debug_bit(cx.gs, 8) {
 			cx.gs.tiles[t].resource()
@@ -1148,6 +1157,9 @@ fn open_tile_info_on(
 			cx.es.temp_str.data_mut()[0] = 0;
 			let name = scenario::resource(cx.gs, resource).name.view().to_vec();
 			cx.es.temp_str.append(&name);
+			if let Some(phone) = &mut cx.ui.phone {
+				phone.tile.resource = crate::labels::text(&name);
+			}
 			draw(cx, 0x1e, 0x8a);
 		}
 	}
@@ -1166,6 +1178,9 @@ fn open_tile_info_on(
 			0x80
 		};
 		let text = cx.es.temp_str.view().to_vec();
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.tile.name.push_str(&format!(" ({x}, {y})"));
+		}
 		Buffer::draw_text_in(cx, at, &text, w, 0, 0x1e, 0xf, text.len() as i32);
 	}
 	close_popups(cx, false);

@@ -62,6 +62,7 @@ fn item_text(gs: &GameState, es: &EngineState, k: i32) -> Option<Vec<u8>> {
 /// button that a click there takes (`under_mouse`), and whether it is the
 /// highlighted line, which a click picks.
 pub struct ShownItem {
+	pub item: i32,
 	pub label: Vec<u8>,
 	pub x: i32,
 	pub y: i32,
@@ -83,6 +84,7 @@ pub fn shown_items(gs: &GameState, es: &EngineState, ui: &InterfaceState) -> Vec
 		.filter(|&k| shown(gs, k))
 		.filter_map(|k| {
 			Some(ShownItem {
+				item: k,
 				label: item_text(gs, es, k)?,
 				x: at.left + 0x20,
 				y: at.top + k * SPACING + button / 2,

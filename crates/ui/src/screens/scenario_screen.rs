@@ -138,6 +138,9 @@ fn rules(cx: &mut UiCx<'_>, at: SurfaceAt, bits: &[i32], first: u32, end: u32, x
 				.wrapping_add(0x15d);
 			n += 1;
 			let text = cx.es.temp_str.view().to_vec();
+			if let Some(p) = &mut cx.ui.phone {
+				p.scenarios.rules.push(crate::labels::text(&text));
+			}
 			draw_at(cx, at, &text, x, y);
 		}
 		k += 4;
@@ -382,6 +385,9 @@ impl ScenarioScreen {
 		let kind = Game::is_mod(cx.gs, 2);
 		let caption = label(cx, id, if kind { 6 } else { 7 });
 		centered(cx, at, &caption, 0x1f6, 0x140, 0x1c5);
+		if let Some(p) = &mut cx.ui.phone {
+			p.scenarios.rules.clear();
+		}
 		let setup = &cx.gs.scenario.game_setup;
 		let (default_victory, default_rules) =
 			(setup.default_victory_conditions, setup.use_default_rules);

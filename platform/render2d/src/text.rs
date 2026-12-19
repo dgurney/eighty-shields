@@ -69,3 +69,20 @@ pub fn measure(font: Font, text: &[u8]) -> i32 {
 		.measured(font)
 		.map_or(0, |f| f.measure(text))
 }
+
+/// Complete an independent font for labels that may include every
+/// printable Windows-1252 character. The original game's fonts are
+/// shared by drawing and layout, so they must retain their advances.
+pub fn complete_cp1252(font: Font) {
+	if let Some(instance) = renderer().fonts.instance(font) {
+		instance.complete_cp1252();
+	}
+}
+
+/// Visits each glyph's antialiased mask at its offset from the baseline.
+/// The callback draws outside the renderer and must not call it again.
+pub fn coverage(font: Font, text: &[u8], draw: impl FnMut(i32, i32, i32, &[u8])) {
+	if let Some(instance) = renderer().fonts.measured(font) {
+		instance.coverage(text, draw);
+	}
+}

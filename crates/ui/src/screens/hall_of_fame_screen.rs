@@ -776,6 +776,9 @@ impl HallOfFame {
 		style(cx, id, BLACK);
 		let f = font(cx, 0xc, 0);
 		set_font(cx, id, f);
+		if let Some(p) = &mut cx.ui.phone {
+			p.end.civs.clear();
+		}
 		for k in 0..civilization_count(cx) - 1 {
 			let h = hall(cx, id);
 			// A box past the 32 (an edited scenario's) is checked by none.
@@ -791,6 +794,9 @@ impl HallOfFame {
 			cx.es.temp_str.data_mut()[0] = 0;
 			let noun = scenario::civilization(cx.gs, k + 1).noun(cx.es).to_vec();
 			cx.es.temp_append(&noun);
+			if let Some(p) = &mut cx.ui.phone {
+				p.end.civs.push(crate::labels::text(&noun));
+			}
 			draw_temp(cx, id, civilization_x(k), civilization_y(k));
 		}
 	}
@@ -801,6 +807,9 @@ impl HallOfFame {
 	/// score, name, civilization, difficulty and kind of end, with "(Won)"
 	/// or "(Lost)".
 	pub fn draw_table(cx: &mut UiCx<'_>, id: WindowId) {
+		if let Some(p) = &mut cx.ui.phone {
+			p.end.scores.clear();
+		}
 		HallOfFame::draw_heads(cx, id);
 		let rows_font = font(cx, 0xc, 0);
 		HallOfFame::fill_shown(cx, id);
@@ -903,6 +912,19 @@ impl HallOfFame {
 				},
 			);
 			cx.es.temp_append(&result);
+		}
+		if let Some(p) = &mut cx.ui.phone {
+			use crate::labels::text;
+			p.end.scores.push((
+				colour as u16,
+				[
+					s.score.to_string(),
+					text(s.name.view()),
+					text(&noun),
+					text(&difficulty),
+					text(cx.es.temp_str.view()),
+				],
+			));
 		}
 		draw_temp_with(cx, id, rows_font, HEAD_X[4], text_y);
 	}

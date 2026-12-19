@@ -231,7 +231,7 @@ fn in_game(cx: &UiCx<'_>, player_slot: i32) -> bool {
 }
 
 /// The players, from 1, in the game and not the screen's.
-fn others(cx: &UiCx<'_>) -> Vec<i32> {
+pub(crate) fn others(cx: &UiCx<'_>) -> Vec<i32> {
 	(1..32).filter(|&p| p != me(cx) && in_game(cx, p)).collect()
 }
 
@@ -245,7 +245,7 @@ fn routed(cx: &mut UiCx<'_>, player: i32) -> bool {
 
 /// A civilization the screen may list: one the player has met, or any
 /// where the debug bits' 4 is set outside a network game.
-fn listed(cx: &UiCx<'_>, player_slot: i32) -> bool {
+pub(crate) fn listed(cx: &UiCx<'_>, player_slot: i32) -> bool {
 	if player(cx.gs, me(cx) as u32).contact[player_slot as usize] & 1 != 0 {
 		return true;
 	}
@@ -331,7 +331,7 @@ fn shares_capital_landmass(cx: &UiCx<'_>, city: CityRef) -> bool {
 }
 
 /// The Civilopedia opened at a resource's entry, the tip hidden first.
-fn open_resource(cx: &mut UiCx<'_>, good: i32) {
+pub(crate) fn open_resource(cx: &mut UiCx<'_>, good: i32) {
 	tooltip_hide(cx);
 	let section = resource_pedia_section(cx, good);
 	let civilopedia = cx.ui.civilopedia.id;
@@ -383,7 +383,7 @@ fn city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 /// A deal list's items, each the three dwords of its node, in order.
-fn deal_items(cx: &UiCx<'_>, of: i32, with: i32) -> Vec<[i32; 3]> {
+pub(crate) fn deal_items(cx: &UiCx<'_>, of: i32, with: i32) -> Vec<[i32; 3]> {
 	let list = &player(cx.gs, of as u32).active_deals[with as usize];
 	let mut items = Vec::new();
 	let mut node = list.head;
@@ -1473,18 +1473,25 @@ impl TradeAdvisor {
 			if first(cx) == -1 || cx.ui.windows.part::<DiplomacyWindow>(diplomacy).is_open != 0 {
 				continue;
 			}
-			trade_mut(cx, id).busy = 1;
-			let parent = cx
-				.ui
-				.windows
-				.window(id)
-				.parent
-				.expect("the trade advisor is the advisors' form's");
-			dispatch::hide(cx, parent);
-			let civ = first(cx);
-			DiplomacyWindow::start_diplomacy(cx, diplomacy, -1, 0, civ, 1, 0, 0, None, None);
-			trade_mut(cx, id).busy = 0;
+			Self::contact(cx, id, first(cx));
 		}
+	}
+
+	pub(crate) fn contact(cx: &mut UiCx<'_>, id: WindowId, civ: i32) {
+		let diplomacy = cx.ui.diplomacy_window.id;
+		if cx.ui.windows.part::<DiplomacyWindow>(diplomacy).is_open != 0 {
+			return;
+		}
+		trade_mut(cx, id).busy = 1;
+		let parent = cx
+			.ui
+			.windows
+			.window(id)
+			.parent
+			.expect("the trade advisor is the advisors' form's");
+		dispatch::hide(cx, parent);
+		DiplomacyWindow::start_diplomacy(cx, diplomacy, -1, 0, civ, 1, 0, 0, None, None);
+		trade_mut(cx, id).busy = 0;
 	}
 
 	/// The mouse's wheel over a list: the list scrolled a line, within it.
@@ -1817,7 +1824,7 @@ fn draw_counted(
 }
 
 /// A player's spare copies of a good.
-fn spare_count(cx: &UiCx<'_>, player_slot: i32, good: i32) -> i32 {
+pub(crate) fn spare_count(cx: &UiCx<'_>, player_slot: i32, good: i32) -> i32 {
 	let spare = player(cx.gs, player_slot as u32)
 		.spare_resources
 		.as_deref()

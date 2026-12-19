@@ -1107,9 +1107,7 @@ impl Click {
 	}
 
 	/// One of the other's offers taken off the table.
-	fn take_back_theirs(&self, cx: &mut UiCx<'_>) {
-		let line = self.line_height(cx);
-		let row = checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_their_offer;
+	fn take_back_theirs(&self, cx: &mut UiCx<'_>, row: i32) {
 		if row >= self.offers(cx, Side::Theirs).count {
 			return;
 		}
@@ -1144,9 +1142,7 @@ impl Click {
 	}
 
 	/// One of the player's.
-	fn take_back_ours(&self, cx: &mut UiCx<'_>) {
-		let line = self.line_height(cx);
-		let row = checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_our_offer;
+	fn take_back_ours(&self, cx: &mut UiCx<'_>, row: i32) {
 		if row >= self.offers(cx, Side::Ours).count {
 			return;
 		}
@@ -1199,10 +1195,15 @@ impl Click {
 	fn click_table(&self, cx: &mut UiCx<'_>) {
 		if self.x >= 0x13c && self.x <= 0x205 && self.on_table_rows() {
 			if !self.person(cx) {
-				self.take_back_theirs(cx);
+				let line = self.line_height(cx);
+				let row =
+					checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_their_offer;
+				self.take_back_theirs(cx, row);
 			}
 		} else if self.x > 0x205 && self.x <= 0x2ce && self.on_table_rows() {
-			self.take_back_ours(cx);
+			let line = self.line_height(cx);
+			let row = checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_our_offer;
+			self.take_back_ours(cx, row);
 		}
 	}
 
@@ -1328,11 +1329,17 @@ impl Click {
 		if self.x < 0x13c || self.x > 0x2ce || !self.on_table_rows() {
 			return;
 		}
+		self.renegotiate_row(cx, None);
+	}
+
+	fn renegotiate_row(&self, cx: &mut UiCx<'_>, index: Option<i32>) {
 		frame_popup(cx, |cx, deals_popup| {
 			let (me, other) = (self.me(cx), self.other(cx));
 			let (my_index, other_index) = (me as u32 as usize, other as u32 as usize);
-			let line = self.line_height(cx);
-			let mut row = checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_deal;
+			let mut row = index.unwrap_or_else(|| {
+				let line = self.line_height(cx);
+				checked_div(self.y - 0x1cc, line, FUNCTION) + self.form(cx).first_deal
+			});
 			let mut theirs_head = cx.gs.players[other_index].active_deals[my_index].head;
 			let mut ours_head = cx.gs.players[my_index].active_deals[other_index].head;
 			while let (Some(theirs), Some(ours)) = (theirs_head, ours_head) {
@@ -1682,17 +1689,52 @@ fn radio_button_sprite(cx: &UiCx<'_>) -> SpriteRef {
 }
 
 impl DiplomacyWindow {
+	fn begin_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> Click {
+		let f = cx.ui.windows.part_mut::<DiplomacyWindow>(id);
+		f.advice_shade = 0;
+		f.advice_fades = 0;
+		f.advice_time = civ3_core::timer::milliseconds();
+		Click { id, x, y }
+	}
+
+	/// Touch lists scroll independently of the original form. Resolve the
+	/// selection by its position in the full list, including off-screen rows.
+	pub(crate) fn select_trade_row(
+		cx: &mut UiCx<'_>,
+		id: WindowId,
+		ours: bool,
+		category: Option<usize>,
+		row: i32,
+	) {
+		let click = Self::begin_click(cx, id, 0, 0);
+		let f = click.form(cx);
+		if f.mode != 2 || row < 0 {
+			return;
+		}
+		if f.trade_state == Self::DEALS_IN_FORCE && category.is_none() {
+			click.sound(cx, 0x15);
+			click.renegotiate_row(cx, Some(row));
+		} else if f.trade_state == Self::NEW_DEAL && (ours || !click.person(cx)) {
+			if let Some(k) = category {
+				if click.is_open(cx, ours, k) && row < click.count(cx, ours, k) {
+					click.click_item(cx, ours, k, row + 1);
+				}
+			} else if ours {
+				click.take_back_ours(cx, row);
+			} else {
+				click.take_back_theirs(cx, row);
+			}
+		}
+		dispatch::on_redraw(cx, id);
+	}
+
 	/// A click on the screen (0x00507600, its slot 0x74; C3X's
 	/// DiploForm_handle_left_click), at (x, y) of its 1024 by 768: the
 	/// advisor's words stand anew, the click is handled, and, unless the
 	/// screen was left, a click on the expressions' radio buttons is taken
 	/// and the screen painted.
 	pub fn left_click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let f = cx.ui.windows.part_mut::<DiplomacyWindow>(id);
-		f.advice_shade = 0;
-		f.advice_fades = 0;
-		f.advice_time = civ3_core::timer::milliseconds();
-		let click = Click { id, x, y };
+		let click = Self::begin_click(cx, id, x, y);
 		if !click.run(cx) {
 			return;
 		}

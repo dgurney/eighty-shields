@@ -235,6 +235,10 @@ fn draw_title(cx: &mut UiCx<'_>, id: WindowId, title_at: u32, y: i32) {
 	);
 	cx.es.temp_str.assign(&text);
 	let text = cx.es.temp_str.view().to_vec();
+	if let Some(p) = &mut cx.ui.phone {
+		let k = ((title_at - labels::RANK_TITLES) / 4) as usize;
+		p.end.titles[k] = crate::labels::text(&text);
+	}
 	let length = text.len() as i32;
 	Buffer::draw_text_centered(
 		cx,
@@ -503,11 +507,19 @@ impl RankView {
 	/// Its paint (slot 0x58): the background and the title, the phase's
 	/// draw, and the close box, lit under the mouse.
 	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
+		if let Some(p) = &mut cx.ui.phone {
+			p.end.lit = None;
+			for title in &mut p.end.titles {
+				title.clear();
+			}
+		}
 		let background = rank(cx, id).background.0;
 		draw_at(cx, Some(background), id, 0, 0);
 		let title = label_text(cx, labels::RANK_VIEW_TITLE);
 		let font = font_get(cx, TITLE_FONT, 0);
-		if let Some(title) = title {
+		if let Some(title) = title
+			&& cx.ui.phone.is_none()
+		{
 			let length = civ3_base::text::cstr::len(&title) as i32;
 			Buffer::draw_text_centered_at_with_font(
 				cx,
@@ -684,6 +696,9 @@ impl RankView {
 		set_font(cx, id, HEADING_FONT);
 		let none = score_bulbs(cx).floor() <= 0.0;
 		let lit = ftol(if none { 0.0 } else { bulbs_held(cx) });
+		if let Some(p) = &mut cx.ui.phone {
+			p.end.lit = Some(lit as usize);
+		}
 		let r = lay_out(cx, id);
 		set_font(cx, id, RANK_FONT);
 		let mut row = RankView::BULB_COUNT;

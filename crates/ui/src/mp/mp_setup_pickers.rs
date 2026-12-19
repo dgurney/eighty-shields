@@ -615,27 +615,13 @@ fn picker_id(cx: &UiCx<'_>, picker: ComboBoxRef) -> i32 {
 }
 
 impl NetSetupComboBox {
-	/// A picker's open (slot 0 of net_setup_combo_box_vtable, 0x00484a00): the
-	/// others closed, and a civilization's choices made anew: the
-	/// civilizations that no other slot has, playable, each with the AI's
-	/// mark of a scenario's leader of it, and random. The text of a
-	/// civilization's choice is where the original's frame has it.
-	pub fn open_slot(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+	pub(crate) fn fill_civilizations(cx: &mut UiCx<'_>, picker: ComboBoxRef, slot: i32) {
 		let mut text = FixedString::<0x104>::new();
-		let screen = cx.ui.net_setup_window.id;
-		close_pickers(cx, screen);
-		let own = picker_id(cx, picker);
-		session(cx, screen).open_picker_id = own;
-		if own < NetSetupComboBox::FIRST_CIV {
-			ComboBox::show_list_box(cx, picker);
-			play_civ_sound(&mut cx.rules(), 0x27);
-			return;
-		}
 		let count = cx.gs.scenario.civilization_count;
 		let mut taken = 0u64;
 		for k in 1..=8 {
 			let civ = cx.ui.net.record(k as u32).civ;
-			if civ < count && k != local_slot(cx) {
+			if civ < count && k != slot {
 				taken |= cx.gs.civ_bit(civ);
 			}
 		}
@@ -674,6 +660,24 @@ impl NetSetupComboBox {
 			ComboBox::add_item(cx, picker, Some(text.view()), civ);
 			civ += 1;
 		}
+	}
+
+	/// A picker's open (slot 0 of net_setup_combo_box_vtable, 0x00484a00): the
+	/// others closed, and a civilization's choices made anew: the
+	/// civilizations that no other slot has, playable, each with the AI's
+	/// mark of a scenario's leader of it, and random. The text of a
+	/// civilization's choice is where the original's frame has it.
+	pub fn open_slot(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+		let screen = cx.ui.net_setup_window.id;
+		close_pickers(cx, screen);
+		let own = picker_id(cx, picker);
+		session(cx, screen).open_picker_id = own;
+		if own < NetSetupComboBox::FIRST_CIV {
+			ComboBox::show_list_box(cx, picker);
+			play_civ_sound(&mut cx.rules(), 0x27);
+			return;
+		}
+		Self::fill_civilizations(cx, picker, local_slot(cx));
 		let k = own - NetSetupComboBox::FIRST_CIV;
 		let civ_slot = session(cx, screen).civs[k as usize].picker;
 		ComboBox::init(

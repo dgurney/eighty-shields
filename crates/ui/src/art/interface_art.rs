@@ -497,9 +497,10 @@ impl BuildingIcon {
 	/// era or culture group past the record's names (a culture group past
 	/// the editor's five) has none, where the original reads past the
 	/// array.
-	pub fn file_name(cx: &mut UiCx<'_>, k: i32, player: i32, large: bool) -> Vec<u8> {
-		let kind = record(cx, k).kind;
-		let index = match kind {
+	pub fn file_name(cx: &UiCx<'_>, k: i32, player: i32, large: bool) -> Vec<u8> {
+		let player_record =
+			&cx.ui.building_icons.as_ref().expect("the records are made")[k as u32 as usize];
+		let index = match player_record.kind {
 			BuildingIcon::SINGLE => 0,
 			BuildingIcon::BY_ERA => cx.gs.players[player as u32 as usize].era.max(0),
 			BuildingIcon::BY_CULTURE => {
@@ -508,7 +509,6 @@ impl BuildingIcon {
 			}
 			_ => return STR_NONE.to_vec(),
 		};
-		let player_record = record(cx, k);
 		let table = if large {
 			&player_record.large
 		} else {

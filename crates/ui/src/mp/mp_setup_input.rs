@@ -198,6 +198,30 @@ impl NetSetupWindow {
 		}
 	}
 
+	pub(crate) fn allows_rule(cx: &UiCx<'_>, k: i32) -> bool {
+		let setup = &cx.gs.scenario.game_setup;
+		let rule = MP_SETUP_RULES[k as usize] as u32;
+		let editable = (setup.default_victory_conditions != 0 && rule & 0x1001f != 0)
+			|| (setup.use_default_rules != 0 && rule & 0x6ffe0 != 0)
+			|| cx.ui.net.mp_setup.game_kind == 3;
+		let global = cx.ui.net_setup_window.id;
+		editable && rule != 0x20000 && cx.ui.windows.part::<Self>(global).from_save == 0
+	}
+
+	pub(crate) fn toggle_rule(cx: &mut UiCx<'_>, id: WindowId, k: i32) {
+		let rule = MP_SETUP_RULES[k as usize] as u32;
+		// The rule turned on or off.
+		let rules = &mut cx.ui.net.mp_setup.rules;
+		*rules = if *rules & rule != 0 {
+			*rules & !rule
+		} else {
+			*rules | rule
+		};
+		session(cx, id).hosting = 1;
+		play_civ_sound(&mut cx.rules(), 0xd);
+		session(cx, id).redraw = 1;
+	}
+
 	/// The rules' hit (0x0048e450): a hover over a rule that may be changed
 	/// marks it, a click turns it on or off; none hit, the game's mode is
 	/// the mode picker's, or the victory's that the rules set (9 for
@@ -206,24 +230,9 @@ impl NetSetupWindow {
 	pub fn clicked_on_rules(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, hovering: i32) {
 		let old_rule = session(cx, id).hovered_rule;
 		let scroll = session(cx, id).rules_scroll;
-		let (victory_default, rules_default) = {
-			let setup = &cx.gs.scenario.game_setup;
-			(setup.default_victory_conditions, setup.use_default_rules)
-		};
-		let global = cx.ui.net_setup_window.id;
 		for k in 0..18 {
-			let rule = MP_SETUP_RULES[k as usize] as u32;
 			let row = k % 9 - scroll;
-			let mut editable = (victory_default != 0 && rule & 0x1001f != 0)
-				|| (rules_default != 0 && rule & 0x6ffe0 != 0)
-				|| cx.ui.net.mp_setup.game_kind == 3;
-			if editable && rule == 0x20000 {
-				editable = false;
-			}
-			if session(cx, global).from_save != 0 {
-				editable = false;
-			}
-			if !(0..5).contains(&row) || !editable {
+			if !(0..5).contains(&row) || !Self::allows_rule(cx, k) {
 				continue;
 			}
 			let top = 0x1d0 + 23 * (row % 5);
@@ -243,16 +252,7 @@ impl NetSetupWindow {
 				session_data.redraw = 1;
 				return;
 			}
-			// The rule turned on or off.
-			let rules = &mut cx.ui.net.mp_setup.rules;
-			*rules = if *rules & rule != 0 {
-				*rules & !rule
-			} else {
-				*rules | rule
-			};
-			session(cx, id).hosting = 1;
-			play_civ_sound(&mut cx.rules(), 0xd);
-			session(cx, id).redraw = 1;
+			Self::toggle_rule(cx, id, k);
 			return;
 		}
 		let game = &mut cx.ui.net.mp_setup;

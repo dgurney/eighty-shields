@@ -1758,6 +1758,78 @@ pub fn should_draw_clean(cx: &mut UiCx<'_>) -> bool {
 	debug_bits(cx.gs) & 1 != 0
 }
 
+// The phone can bring the outermost tiles into view. Their transition
+// diamonds refer to neighbours beyond a non-wrapping map, leaving holes
+// in the southern two rows and the other outer edges. Lay the matching
+// solid terrain under those diamonds before the regular layers and fog.
+// A terrain info window draws one tile on its own surface.
+fn underpaint_edges(
+	cx: &mut UiCx<'_>,
+	player: i32,
+	surface: SurfaceAt,
+	(x, y): (i32, i32),
+	(px, py): (i32, i32),
+) {
+	let map = &cx.gs.scenario.map;
+	let (w, h) = (map.width, map.height);
+	let horizontal = map.wrap_flags & Civ3World::WRAPS_X == 0;
+	let vertical = map.wrap_flags & Civ3World::WRAPS_Y == 0;
+	let hw = tile_width(cx.gs) / 2;
+	let hh = tile_height(cx.gs) / 2;
+	let s = screen(cx);
+	let (left, top, right, bottom, dx, dy) = if map.in_bounds(x, y) {
+		(x, y, x, y, px - hw, py - hh)
+	} else {
+		(
+			s.screen_tile_left,
+			s.screen_tile_top,
+			s.screen_tile_right,
+			s.screen_tile_bottom,
+			-hw - s.scroll_x % hw,
+			-hh - s.scroll_y % hh,
+		)
+	};
+	if !(horizontal && (left <= 0 || right >= w - 1) || vertical && (top <= 0 || bottom >= h - 2)) {
+		return;
+	}
+	for ty in top..=bottom {
+		let row = wrap_y(cx.gs, ty);
+		for tx in left..=right {
+			let col = wrap_x(cx.gs, tx);
+			if (col + row) & 1 != 0
+				|| !(horizontal && (col == 0 || col == w - 1)
+					|| vertical && (row == 0 || row >= h - 2))
+				|| !cx.gs.scenario.map.in_bounds(col, row)
+				|| !seen(cx.gs, player, col, row)
+			{
+				continue;
+			}
+			let tile = tile_xy(cx.gs, col, row);
+			let file = match tile.base_terrain() {
+				Tile::TUNDRA => 0,
+				Tile::PLAINS => 1,
+				Tile::DESERT => 2,
+				Tile::GRASSLAND => 5,
+				Tile::COAST => 6,
+				Tile::SEA => 7,
+				Tile::OCEAN => 8,
+				_ => continue,
+			};
+			let landmark = tile.is_landmark() != 0;
+			draw_base_terrain_sprite(
+				cx,
+				file,
+				0,
+				surface,
+				dx + (tx - left) * hw,
+				dy + (ty - top) * hh,
+				1,
+				landmark,
+			);
+		}
+	}
+}
+
 /// Slot 20: the tiles' layers in their passes (base_real_paint) for
 /// `player`, for none where the debug bits show everything, then the
 /// surface's clip reset through slot 0xc4.
@@ -1777,6 +1849,10 @@ pub fn real_paint(
 	} else {
 		player
 	};
+	if cx.ui.phone.is_some() && rect.is_none() {
+		reset_clip(cx, surface);
+		underpaint_edges(cx, who, surface, (x, y), (px, py));
+	}
 	base_real_paint(cx, who, px, py, surface, rect, x, y);
 	reset_clip(cx, surface);
 }
@@ -2444,18 +2520,22 @@ pub fn paint_world(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect: Opt
 		let area = area(cx.gs);
 		// Black: the original asks `JGLSys::screen_mask` (slot 0xb4) first and
 		// doesn't use the answer.
-		if cx
-			.ui
-			.windows
-			.part::<CityManagementWindow>(cx.ui.city_management.id)
-			.is_open
-			!= 0
+		if (cx.ui.phone.is_some() && rect.is_none())
+			|| cx
+				.ui
+				.windows
+				.part::<CityManagementWindow>(cx.ui.city_management.id)
+				.is_open
+				!= 0
 		{
 			cx.with_surface(own, |calls, s| {
 				s.fill_rect(calls.es(), Some(&area), 0x8000_0000);
 			});
 		}
 		base_paint_world(cx, player, own, rect);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.banners.clear();
+		}
 		if !should_draw_clean(cx) {
 			let id = cx.ui.console.id;
 			Console::draw_city_hud(cx, id, Some(own));

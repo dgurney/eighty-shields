@@ -122,7 +122,7 @@ fn select(cx: &mut UiCx<'_>, id: WindowId, k: i32, civ: i32) {
 }
 
 /// Whether the scenario fixes other player `k`.
-fn fixed(cx: &UiCx<'_>, id: WindowId, k: i32) -> bool {
+pub(crate) fn fixed(cx: &UiCx<'_>, id: WindowId, k: i32) -> bool {
 	has_human_leader(cx) && setup(cx, id).fixed_players & bit(k) != 0
 }
 
@@ -148,6 +148,10 @@ impl PlayerSetup {
 	/// aggression.
 	pub fn left_up(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		let spot = spot_at(cx, id, x, y);
+		Self::select_spot(cx, id, spot);
+	}
+
+	pub(crate) fn select_spot(cx: &mut UiCx<'_>, id: WindowId, spot: i32) {
 		setup_mut(cx, id).hovered = spot;
 		close_open_picker(cx, id);
 		let spot = setup(cx, id).hovered;
@@ -637,20 +641,12 @@ fn limits(cx: &mut UiCx<'_>, id: WindowId) {
 }
 
 impl PlayerSetupComboBox {
-	/// A picker's slot 0 (0x005852f0): its choices made anew (its own,
-	/// none, random and the civilizations no other player has), the open
-	/// picker closed, and it opened.
-	pub fn open_picker(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
-		let (screen, player, x, y, width) = {
-			let own = picker_fields(cx, picker);
-			(
-				own.screen.expect("a player setup picker knows its screen"),
-				own.player,
-				own.x,
-				own.y,
-				own.width,
-			)
-		};
+	pub(crate) fn prepare_choices(cx: &mut UiCx<'_>, picker: ComboBoxRef) -> i32 {
+		let own = picker_fields(cx, picker);
+		let (screen, player) = (
+			own.screen.expect("a player setup picker knows its screen"),
+			own.player,
+		);
 		let count = civilization_count(cx);
 		// The civilizations taken: the player's and the other players'.
 		let civilization = setup(cx, screen).civilization;
@@ -706,6 +702,24 @@ impl PlayerSetupComboBox {
 			}
 			k += 1;
 		}
+		rows
+	}
+
+	/// A picker's slot 0 (0x005852f0): its choices made anew (its own,
+	/// none, random and the civilizations no other player has), the open
+	/// picker closed, and it opened.
+	pub fn open_picker(cx: &mut UiCx<'_>, picker: ComboBoxRef) {
+		let (screen, player, x, y, width) = {
+			let own = picker_fields(cx, picker);
+			(
+				own.screen.expect("a player setup picker knows its screen"),
+				own.player,
+				own.x,
+				own.y,
+				own.width,
+			)
+		};
+		let rows = Self::prepare_choices(cx, picker);
 		// As high as its rows of 19, up to 0x156, below its field.
 		let field = cx.ui.windows.pickers[picker].picker.top_bar.id;
 		let field_height = |cx: &mut UiCx<'_>| surface_height(cx, SurfaceAt::Form(field)) as i32;
@@ -723,7 +737,7 @@ impl PlayerSetupComboBox {
 		setup_mut(cx, screen).open_picker = player;
 		ComboBox::show_list_box(cx, picker);
 		ComboBox::show(cx, picker);
-		let civ = own(cx);
+		let civ = civ_of(cx, screen, player);
 		ComboBox::set_selected_id(cx, picker, civ);
 		sound(cx, SOUND_PICKER);
 	}

@@ -225,7 +225,7 @@ impl City {
 	}
 
 	/// Whether the improvement is obsolete for its owner.
-	pub fn improvement_obsolete(gs: &mut GameState, city: CityRef, building_id: i32) -> bool {
+	pub fn improvement_obsolete(gs: &GameState, city: CityRef, building_id: i32) -> bool {
 		obsolete(gs, city, building_id)
 	}
 
@@ -324,7 +324,7 @@ impl City {
 	/// What an improvement costs it a turn: nothing for one its owner's
 	/// cities have without building it, or for a commercial one where the
 	/// owner has a wonder that pays for them, else its maintenance.
-	pub fn improvement_maintenance(gs: &mut GameState, city: CityRef, building_id: i32) -> i32 {
+	pub fn improvement_maintenance(gs: &GameState, city: CityRef, building_id: i32) -> i32 {
 		let owner = owner_of(gs, city);
 		if granted_by_wonder(gs, city, building_id) {
 			return 0;
@@ -918,7 +918,7 @@ impl City {
 	}
 
 	/// Tourism starts after 1,000 years and rises with the age of the building.
-	pub fn tourism_bonus(gs: &mut GameState, city: CityRef, building_id: i32) -> i32 {
+	pub fn tourism_bonus(gs: &GameState, city: CityRef, building_id: i32) -> i32 {
 		if scenario::building(gs, building_id).wonder_flags & Building::DRAWS_TOURISTS == 0 {
 			return 0;
 		}
@@ -1132,7 +1132,7 @@ impl BuildingInfo {
 	/// The years since improvement b was built: the year of the game's turn
 	/// (1 for a year of 0) less its entry's year. The turn's DATE is a local
 	/// of the frame.
-	pub fn age(gs: &mut GameState, city: CityRef, improvement: u32) -> i32 {
+	pub fn age(gs: &GameState, city: CityRef, improvement: u32) -> i32 {
 		let turn = gs.game.turn;
 		let mut now = GameDate::at(gs, frame_place());
 		now.set_turn(gs, turn);
@@ -1162,7 +1162,7 @@ impl Culture {
 	/// that another player built; doubled once the city's building is a
 	/// thousand years old, halved (rounded up) for a mobilized player.
 	pub fn adjusted_building_culture_value(
-		gs: &mut GameState,
+		gs: &GameState,
 		player: i32,
 		building_id: i32,
 		city: CityRef,

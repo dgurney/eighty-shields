@@ -731,13 +731,10 @@ impl MilitaryAdvisor {
 			return;
 		}
 		MilitaryAdvisor::hit(cx, id, x, y, &mut unit_at, &mut city_at);
-		if let Some(unit) = unit_at {
-			let owner = cx.gs.units[unit].owner;
-			if owner == screen_player(cx) || debug_bit(cx, 8) || has_military_map(cx, owner) {
-				close_advisors(cx);
-				center_on(cx, unit);
-				return;
-			}
+		if let Some(unit) = unit_at
+			&& Self::locate(cx, unit)
+		{
+			return;
 		}
 		if let Some(city) = city_at
 			&& i32::from(cx.gs.cities[city].owner) == screen_player(cx)
@@ -745,6 +742,16 @@ impl MilitaryAdvisor {
 			dispatch::hide(cx, id);
 			City::zoom_to(&mut cx.rules(), city, 0x72);
 		}
+	}
+
+	pub(crate) fn locate(cx: &mut UiCx<'_>, unit: UnitRef) -> bool {
+		let owner = cx.gs.units[unit].owner;
+		if owner == screen_player(cx) || debug_bit(cx, 8) || has_military_map(cx, owner) {
+			close_advisors(cx);
+			center_on(cx, unit);
+			return true;
+		}
+		false
 	}
 
 	/// `void on_advisor_init()`, slot 0x184 (the screen's making): its

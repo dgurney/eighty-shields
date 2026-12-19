@@ -1,0 +1,285 @@
+//! Network turns keep running underneath the players panel. Its clock,
+//! scores, and active-player markers follow the game's original draw.
+use super::paint::{Align, INK, IVORY, UMBER};
+use super::pieces::inset;
+use super::{Action, Layout, Panel, Phone};
+use crate::labels::text;
+use crate::main_screen::GameInterface;
+use crate::net::{mp_keys, mp_setup};
+use crate::state::UiCx;
+use civ3_game::net::multiplayer::is_multiplayer;
+use civ3_window::Rect;
+
+#[derive(Default)]
+pub(crate) struct Row {
+	pub name: String,
+	pub civ: String,
+	pub colour: u16,
+	pub moving: bool,
+	pub score: i32,
+}
+
+#[derive(Default)]
+pub(crate) struct Players {
+	pub rows: [Row; 9],
+	pub clock: String,
+	pub progress: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Command {
+	Chat,
+	Mark(usize),
+	Pause,
+	Event,
+}
+
+pub fn handle(cx: &mut UiCx<'_>, cmd: Command) {
+	let id = cx.ui.game_interface();
+	if let Command::Mark(row) = cmd {
+		let b = cx.ui.windows.part::<GameInterface>(id).players_marks[row];
+		GameInterface::click_players_panel(cx, id, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
+		return;
+	}
+	let phone = cx.ui.phone.as_mut().unwrap();
+	phone.panel = Panel::Closed;
+	phone.offset = 0;
+	match cmd {
+		Command::Event => GameInterface::goto_next_event(cx, id),
+		Command::Chat => mp_keys::chat(cx),
+		Command::Pause => mp_keys::key_down(cx, 0, 0x13),
+		Command::Mark(_) => unreachable!(),
+	}
+}
+
+pub fn can_end(cx: &UiCx<'_>, local: bool) -> bool {
+	if !is_multiplayer(cx.gs) {
+		return local;
+	}
+	let mp = &cx.gs.mp_peer;
+	if mp.waiting != 0 || mp.paused != 0 {
+		return false;
+	}
+	match civ3_game::interface::Network::game_type(cx.ui) {
+		mp_setup::TURN_BASED => mp.turn_player == cx.ui.screen_player() && mp.turn_begun != 0,
+		mp_setup::SIMULTANEOUS_MOVES => mp.turn_done[cx.ui.screen_player() as usize] == 0,
+		_ => false,
+	}
+}
+
+fn cmd(c: Command) -> Action {
+	Action::Players(c)
+}
+
+fn current<'a>(cx: &'a UiCx<'_>) -> impl Iterator<Item = usize> + 'a {
+	(1..=8)
+		.filter(|&k| cx.gs.game.active_players & (1u32 << (cx.gs.players[k].id as u32 & 31)) != 0)
+}
+
+pub(super) fn messages<'a>(
+	players: &'a Players,
+	g: &'a GameInterface,
+	participants: Option<[i32; 2]>,
+) -> impl DoubleEndedIterator<Item = String> + 'a {
+	let n = g.message_time.len();
+	(0..n).filter_map(move |i| {
+		let k = (g.next_message as usize + i) % n;
+		let from = g.message_from[k];
+		if from == -1
+			|| g.messages[k].is_empty()
+			|| participants.is_some_and(|pair| !pair.contains(&from))
+		{
+			return None;
+		}
+		let msg = text(g.messages[k].view());
+		Some(
+			if let Some(p) = players.rows.get(from as usize)
+				&& !p.name.is_empty()
+			{
+				format!("{}: {msg}", p.name)
+			} else {
+				msg
+			},
+		)
+	})
+}
+
+pub fn status(
+	cx: &UiCx<'_>,
+	phone: &Phone,
+	page: &mut Layout,
+	g: &GameInterface,
+) -> Option<(Rect, String)> {
+	let online = is_multiplayer(cx.gs);
+	if !online && cx.gs.game.is_offline_mp == 0 {
+		return None;
+	}
+	let safe = page.device.safe;
+	let width = super::map::empire_width(cx, safe);
+	let area = Rect::sized(
+		safe.left + 148,
+		safe.top + 1,
+		(safe.width() - width - 150).min(187),
+		54,
+	);
+	let players = &phone.players;
+	let clock = if online { &*players.clock } else { "" };
+	let status = if online && !can_end(cx, true) {
+		"Waiting"
+	} else {
+		"Players"
+	};
+	let time = if clock.starts_with(':') {
+		format!("0{clock}")
+	} else {
+		clock.to_owned()
+	};
+	let label = if clock.is_empty() {
+		status.to_owned()
+	} else if area.width() < 142 || cx.gs.mp_peer.paused != 0 {
+		time
+	} else {
+		format!("{status}   {time}")
+	};
+	page.scroll(area);
+	if page.hit(area, Action::Panel(Panel::Players)) {
+		page.fill(inset(area, 17, 9), 0x66cc9033);
+	}
+	page.center(inset(area, 18, 8), label, 15, INK);
+	if online {
+		let w = area.width() - 41;
+		let bar = Rect::sized(area.left + 20, area.bottom - 13, w, 3);
+		page.fill(bar, 0xff71522b);
+		page.fill(
+			Rect::sized(bar.left, bar.top, w * players.progress / 48, 3),
+			0xff308897,
+		);
+		if phone.panel == Panel::Closed
+			&& let Some(message) = messages(&phone.players, g, None).next_back()
+		{
+			let area = Rect::sized(
+				safe.left,
+				safe.top + 57,
+				(safe.width() * 2 / 3).min(410),
+				44,
+			);
+			page.fill(inset(area, 0, 4), 0xc5211509);
+			page.shadow(inset(area, 12, 3), &message, 16, IVORY, Align::Left);
+			page.hit(area, Action::Panel(Panel::Messages));
+			return Some((area, message));
+		}
+	}
+	None
+}
+
+pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, g: &GameInterface) {
+	let online = is_multiplayer(cx.gs);
+	let count = current(cx).count() as i32;
+	let log = phone.panel == Panel::Messages;
+	let h = if log {
+		412
+	} else {
+		count * 49 + if online { 166 } else { 70 }
+	};
+	let mut body = page.dialog(if online { "Multiplayer" } else { "Players" }, 590, h);
+	if online {
+		let half = body.width() / 2;
+		page.tab(
+			Rect::sized(body.left, body.top, half, 46),
+			"Players",
+			!log,
+			Action::Panel(Panel::Players),
+		);
+		page.tab(
+			Rect::sized(body.left + half, body.top, half, 46),
+			"Messages",
+			log,
+			Action::Panel(Panel::Messages),
+		);
+		body.top += 49;
+		body.bottom -= 50;
+		page.button(
+			Rect::sized(body.left, body.bottom + 2, half, 48),
+			if cx.gs.mp_peer.paused != 0 {
+				"Resume"
+			} else {
+				"Pause"
+			},
+			cmd(Command::Pause),
+		);
+		page.button(
+			Rect::sized(body.left + half, body.bottom + 2, half, 48),
+			"Send message",
+			cmd(Command::Chat),
+		);
+	}
+	let clip = page.clip;
+	if log {
+		let recent: Vec<_> = messages(&phone.players, g, None).collect();
+		super::multiplayer::chat(phone, page, body, recent.into_iter());
+	} else {
+		let (area, offset, h) = page.rows(body, phone.offset, count, 46);
+		page.clip = area;
+		for (index, k) in current(cx).enumerate() {
+			let p = &phone.players.rows[k];
+			let row = Rect::sized(
+				area.left,
+				area.top + index as i32 * h - offset,
+				area.width(),
+				h,
+			);
+			let local = k as i32 == cx.ui.screen_player();
+			if local {
+				page.fill(row, 0x3e428899);
+			}
+			let colour = 0xff000000 | civ3_render2d::rgb555_to_rgb(p.colour);
+			page.fill(Rect::sized(row.left + 4, row.top + 6, 9, h - 12), colour);
+			let caption = format!("{} ({})", p.name, p.civ);
+			let human = cx.gs.game.human_players & (1u32 << (cx.gs.players[k].id as u32 & 31)) != 0;
+			let done = online
+				&& civ3_game::interface::Network::game_type(cx.ui) == mp_setup::SIMULTANEOUS_MOVES
+				&& cx.gs.mp_peer.turn_done[k] != 0;
+			// A hotseat save can carry simultaneous readiness flags.
+			// Only the player who has the device can move.
+			let playing = if online { p.moving } else { local };
+			let status = if online && cx.gs.mp_peer.dropped[k] != 0 {
+				"Left"
+			} else if playing {
+				"Playing"
+			} else if !human {
+				"Computer"
+			} else if done {
+				"Ended turn"
+			} else {
+				"Waiting"
+			};
+			let right = row.right - if online { 96 } else { 0 };
+			page.label(
+				Rect::sized(row.left + 21, row.top, right - row.left - 177, h),
+				caption,
+				16,
+				true,
+				INK,
+				Align::Left,
+			);
+			page.center(
+				Rect::sized(right - 154, row.top, 62, h),
+				p.score.to_string(),
+				16,
+				INK,
+			);
+			page.center(Rect::sized(right - 92, row.top, 92, h), status, 14, UMBER);
+			if online && human {
+				page.check(
+					cx,
+					Rect::sized(right, row.top, 96, h),
+					"Chat",
+					cx.gs.mp_peer.player_marks[index + 1] != 0,
+					cmd(Command::Mark(index)),
+				);
+			}
+			page.divider(row);
+		}
+	}
+	page.clip = clip;
+}

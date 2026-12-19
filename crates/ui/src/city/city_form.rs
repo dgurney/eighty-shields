@@ -485,7 +485,11 @@ impl CityManagementWindow {
 		);
 		cx.es.temp_str.append(STR_SPACE.get());
 		let turns = |cx: &mut UiCx<'_>| City::turns_to_build(cx.gs, city, r#type, order, true);
-		write_decimal(digits.data_mut(), turns(cx));
+		let turns_left = turns(cx);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.city.population_note = crate::phone::population_note(cx.gs, city, turns_left);
+		}
+		write_decimal(digits.data_mut(), turns_left);
 		cx.es.temp_str.append(digits.view());
 		cx.es.temp_str.append(STR_SPACE.get());
 		let k = if turns(cx) == 1 {
@@ -555,6 +559,12 @@ impl CityManagementWindow {
 		GameInterface::hide_interface(cx, gui, 0);
 		cx.gs.scenario.map.renderer.city = Some(city);
 		cx.gs.scenario.map_zoomed = 0;
+		if cx.ui.phone.is_some() {
+			let own = controls_city(cx, city);
+			let state = &mut cx.ui.phone.as_mut().unwrap().city;
+			state.open();
+			state.owned = own;
+		}
 		form_mut(cx, id).is_open = 1;
 		let (x, y) = (
 			i32::from(cx.gs.cities[city].x),
@@ -1935,6 +1945,7 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	clear_temp(cx);
 	{
 		let surplus = cx.gs.cities[city].yields[City::FOOD_SURPLUS as usize];
+		let mut required = -1;
 		let text = if surplus < 0 {
 			font(cx, 0xe, 1);
 			style(cx, 0x80007c00);
@@ -1960,11 +1971,8 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 					q += 1;
 				}
 				turns = if q == 0 {
-					if City::requires_improvement_to_grow(cx.gs, city) != -1 {
-						9999
-					} else {
-						1
-					}
+					required = City::requires_improvement_to_grow(cx.gs, city);
+					if required != -1 { 9999 } else { 1 }
 				} else if q < 1 {
 					1
 				} else {
@@ -1984,6 +1992,17 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		let food = form(cx, id).food_box;
 		let eaten_top = form(cx, id).eaten_box[1];
 		let line = temp(cx);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.city.growth = if required != -1 {
+				let building = scenario::building(cx.gs, required);
+				format!(
+					"Needs {} to grow",
+					crate::labels::text(building.name.view())
+				)
+			} else {
+				crate::labels::text(&line)
+			};
+		}
 		Buffer::draw_text_fit(
 			cx,
 			surface,
@@ -2036,9 +2055,11 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		let mut stock_box = food_box;
 		let cost = food_cost(cx);
 		let half = ((size_level(cx) as u32 + 1) * cost as u32 * 2) as i32 / 2;
-		if City::count_improvements_with_flag(cx.gs, city, 0x200) != 0
-			&& cx.gs.cities[city].food >= half
-		{
+		let granary = City::count_improvements_with_flag(cx.gs, city, 0x200) != 0;
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.city.granary = granary;
+		}
+		if granary && cx.gs.cities[city].food >= half {
 			// With a granary [guess]: the half that it keeps after the city
 			// grows above, the rest below, a line between them.
 			stock_box[1] = (stock_box[3] - stock_box[1]) / 2 + stock_box[1] + 4;
@@ -2141,6 +2162,13 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 	for (kind, dy) in RATES {
 		clear_temp(cx);
 		let value = commerce(cx, kind);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.city.income[match kind {
+				TradeBenefit::Tax => 0,
+				TradeBenefit::Science => 1,
+				TradeBenefit::Luxury => 2,
+			}] = value;
+		}
 		append_number(cx, value);
 		append(cx, STR_SPACE.get());
 		append(cx, STR_OPEN_PAREN.get());
@@ -2429,6 +2457,16 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		cost = Leader::unit_cost(cx.gs, owner, order, false);
 	}
 	let shields = cx.gs.cities[city].shields_toward_order();
+	// The screen has already accounted for mobilization, custom build costs,
+	// and the scenario's own wording. Use the same figures in its phone view.
+	if let Some(phone) = &mut cx.ui.phone {
+		let food_capacity = (City::size_level(cx.gs, city) + 1) * 2 * cost_factor;
+		phone.city.production = crate::labels::text(production.order.view());
+		phone.city.turns = crate::labels::text(production.turns.view());
+		phone.city.shields = cost;
+		phone.city.food = food_capacity;
+		phone.city.culture = next;
+	}
 	if cost_factor == 0 || (cost_factor == -1 && cost == i32::MIN) {
 		divide_error("CityManagementWindow::on_redraw");
 	}
@@ -2443,6 +2481,40 @@ fn paint_city(cx: &mut UiCx<'_>, id: WindowId, city: CityRef) {
 		shields,
 		cost,
 	);
+}
+
+/// The four icon counts in an improvement row, in display order.
+pub(crate) fn improvement_yields(gs: &GameState, city: CityRef, building: i32) -> [i32; 4] {
+	let owner = i32::from(gs.cities[city].owner);
+	[
+		City::improvement_maintenance(gs, city, building),
+		City::tourism_bonus(gs, city, building),
+		Culture::adjusted_building_culture_value(gs, owner, building, city),
+		improvement_happiness(gs, owner, building),
+	]
+}
+
+fn improvement_happiness(gs: &GameState, owner: i32, building: i32) -> i32 {
+	let improvement = scenario::building(gs, building);
+	let (characteristics, required_government, obsolete_by, happy) = (
+		improvement.characteristics,
+		improvement.required_government,
+		improvement.obsolete_by,
+		improvement.happy,
+	);
+	if characteristics & 4 != 0 {
+		if required_government != -1 && required_government != player(gs, owner as u32).government {
+			return 0;
+		}
+		if obsolete_by != -1 && Leader::has_tech(gs, owner, obsolete_by) {
+			return 0;
+		}
+	}
+	let mut happy = happy;
+	if Leader::has_wonder_doubling_happiness_of(gs, owner, building) {
+		happy *= 2;
+	}
+	happy
 }
 
 /// The list box's row callback (0x00421240): an improvement's row of the
@@ -2483,7 +2555,7 @@ pub fn city_management_draw_improvement_icons(
 	let quarter = (room - 10 - icon_width) / 4;
 	let middle = icon_height / 2 + y;
 	let city = shown_city(cx, screen);
-	let owner = i32::from(cx.gs.cities[city].owner);
+	let [maintenance, tourism, culture, happy] = improvement_yields(cx.gs, city, building);
 	// A group of n small icons from `at` to `end`, each its width apart or
 	// squeezed together to fit (by its trimmed width, its origin above the
 	// middle): the first two clamped by clamp_int, the rest at least 1 even
@@ -2531,7 +2603,7 @@ pub fn city_management_draw_improvement_icons(
 	let happy_icon = form(cx, screen).icons[1 + 18].0;
 	{
 		let mid = middle;
-		let n = City::improvement_maintenance(cx.gs, city, building);
+		let n = maintenance;
 		let from = at;
 		group(
 			cx,
@@ -2551,7 +2623,7 @@ pub fn city_management_draw_improvement_icons(
 		let from = end + 1;
 		end = from + quarter;
 		let mid = middle;
-		let n = City::tourism_bonus(cx.gs, city, building);
+		let n = tourism;
 		if n > 0 {
 			at += step;
 			group(
@@ -2571,7 +2643,7 @@ pub fn city_management_draw_improvement_icons(
 		at = end + 1;
 		end = at + quarter;
 		let mid = middle;
-		let n = Culture::adjusted_building_culture_value(cx.gs, owner, building, city);
+		let n = culture;
 		let from = at;
 		group(
 			cx,
@@ -2585,30 +2657,9 @@ pub fn city_management_draw_improvement_icons(
 			mid,
 		);
 	}
-	let improvement = scenario::building(cx.gs, building);
-	let (characteristics, required_government, obsolete_by, happy) = (
-		improvement.characteristics,
-		improvement.required_government,
-		improvement.obsolete_by,
-		improvement.happy,
-	);
-	if characteristics & 4 != 0 {
-		if required_government != -1
-			&& required_government != player(cx.gs, owner as u32).government
-		{
-			return;
-		}
-		if obsolete_by != -1 && Leader::has_tech(cx.gs, owner, obsolete_by) {
-			return;
-		}
-	}
 	at = end + 1;
 	end = at + quarter;
 	let mid = middle;
-	let mut happy = happy;
-	if Leader::has_wonder_doubling_happiness_of(cx.gs, owner, building) {
-		happy *= 2;
-	}
 	let from = at;
 	group(
 		cx, &mut step, &mut at, end, happy_icon, happy, from, false, mid,

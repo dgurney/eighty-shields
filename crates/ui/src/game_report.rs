@@ -12,7 +12,6 @@ use std::fmt::Write;
 use civ3_base::FixedString;
 use civ3_engine::regions::WindowId;
 use civ3_engine::state::EngineState;
-use civ3_engine::ui::name_list::NameList;
 use civ3_game::city::CityRef;
 use civ3_game::map::{Civ3World, Tile};
 use civ3_game::player::player::in_game;
@@ -43,6 +42,7 @@ use crate::file_window::AlphaSave;
 use crate::front_end::WorldSetup;
 use crate::gamespy_connecting::GameSpyWindow;
 use crate::hall_of_fame_screen::CampaignRecordWindow;
+use crate::labels::{plain, rows, text};
 use crate::list_box::{ListBox, ListBoxBase};
 use crate::main_screen::Console;
 use crate::mp_filters::FiltersWindow;
@@ -86,10 +86,6 @@ pub fn answer(
 /// Whether a game is running with its map: not the front end's screens.
 fn running(gs: &GameState) -> bool {
 	gs.no_game_running == 0 && gs.scenario.map.tile_count != 0
-}
-
-fn text(bytes: &[u8]) -> String {
-	civ3_io::cp1252::to_utf8(civ3_base::text::until_nul(bytes))
 }
 
 fn fixed<const N: usize>(name: &FixedString<N>) -> String {
@@ -394,13 +390,13 @@ fn windows(es: &EngineState, ui: &InterfaceState, out: &mut String) {
 /// control. None for a window that is not a control.
 fn owner(ui: &InterfaceState, id: WindowId) -> Option<WindowId> {
 	let mut at = ui.windows.get(id)?;
-	if !control(at.class.id()) {
+	if !at.class.id().is_control() {
 		return None;
 	}
 	loop {
 		let parent = at.window.parent?;
 		at = ui.windows.get(parent)?;
-		if !control(at.class.id()) {
+		if !at.class.id().is_control() {
 			return Some(parent);
 		}
 	}
@@ -486,31 +482,6 @@ fn control_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut S
 	}
 }
 
-fn control(class: ClassId) -> bool {
-	use ClassId::*;
-	matches!(
-		class,
-		FlatButton
-			| CheckBox
-			| SpriteBox
-			| CityWindowListBox
-			| ProductionButton
-			| CommandButton
-			| BaseButton
-			| ComboBoxListBox
-			| ImprovementList
-			| ListBox
-			| ComboBoxTopBar
-			| Dialogs
-			| ProductionList
-			| RadioButton
-			| ScrollBar
-			| ClickOnlyListBox
-			| EditBox
-			| EditGroup
-	)
-}
-
 /// Where the window's client area starts on the screen, as
 /// `Window::to_screen` finds it: its place in its parent's client area, and
 /// its parent's place where it is drawn in its parent (flag 0x20).
@@ -546,7 +517,7 @@ fn window_line(es: &EngineState, ui: &InterfaceState, id: WindowId, out: &mut St
 		return false;
 	};
 	let window = &object.window;
-	if window.style & Window::OPEN_STYLE == 0 || control(object.class.id()) {
+	if window.style & Window::OPEN_STYLE == 0 || object.class.id().is_control() {
 		return false;
 	}
 	let (x, y) = origin(ui, id);
@@ -612,35 +583,6 @@ fn menu_items(menu: &PullDown, out: &mut String) {
 		}
 		out.push('\n');
 	}
-}
-
-/// A name list's lines in order with their tags (a list's row's height in
-/// lines), read from its first node rather than by its cursor, which the
-/// game's own walks move.
-fn rows(es: &EngineState, list: &NameList) -> Vec<(String, i32)> {
-	let mut lines = Vec::new();
-	let mut at = list.list.first;
-	for _ in 0..list.list.count.max(0) {
-		let Some(node) = at.and_then(|node| es.name_nodes.get(node)) else {
-			break;
-		};
-		if let Some(item) = node.item.and_then(|item| es.name_items.get(item))
-			&& let Some(name) = item.name.as_deref()
-		{
-			lines.push((text(name), item.tag as i32));
-		}
-		at = node.next;
-	}
-	lines
-}
-
-/// A label or tip without the game's text markup: `^` breaks a line, and a
-/// doubled bracket stands for one.
-fn plain(label: &str) -> String {
-	label
-		.replace('^', " ")
-		.replace("[[", "[")
-		.replace("]]", "]")
 }
 
 /// A list's row as text: a `|` starts the part the list draws at the

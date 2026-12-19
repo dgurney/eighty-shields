@@ -99,6 +99,9 @@ fn rival(cx: &UiCx<'_>, k: i32, mine: i32) -> bool {
 /// The texts of a row, on the screen's surface, each with its length.
 fn at(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>, t: &[u8], x: i32, y: i32) {
 	let view = cstr::view(t);
+	if let Some(p) = &mut cx.ui.phone {
+		p.victory.cell(x, y, view);
+	}
 	Buffer::draw_text_at(
 		cx,
 		SurfaceAt::Form(id),
@@ -147,6 +150,9 @@ fn right_with(cx: &mut UiCx<'_>, id: WindowId, font: Option<FontRef>, t: &[u8], 
 
 fn right(cx: &mut UiCx<'_>, id: WindowId, t: &[u8], x: i32, y: i32) {
 	let view = cstr::view(t);
+	if let Some(p) = &mut cx.ui.phone {
+		p.victory.cell(x, y, view);
+	}
 	Buffer::draw_text_right(
 		cx,
 		SurfaceAt::Form(id),
@@ -159,6 +165,9 @@ fn right(cx: &mut UiCx<'_>, id: WindowId, t: &[u8], x: i32, y: i32) {
 
 fn plain(cx: &mut UiCx<'_>, id: WindowId, t: &[u8], x: i32, y: i32) {
 	let view = cstr::view(t);
+	if let Some(p) = &mut cx.ui.phone {
+		p.victory.cell(x, y, view);
+	}
 	Buffer::draw_text(
 		cx,
 		SurfaceAt::Form(id),
@@ -531,6 +540,9 @@ impl HistographView {
 		let at = SurfaceAt::Form(id);
 		let bar = screen(cx, id).scroll_bar.id;
 		let scrolls = cx.ui.victory_status_scrolls != 0;
+		if let Some(p) = &mut cx.ui.phone {
+			p.victory = Default::default();
+		}
 		if screen(cx, id).page == HistographView::STATUS {
 			if scrolls {
 				dispatch::hide(cx, bar);
@@ -621,6 +633,11 @@ impl HistographView {
 				x = 0x96;
 			}
 			let colour = Leader::color(&mut cx.rules(), k);
+			if let Some(p) = &mut cx.ui.phone {
+				p.victory
+					.legend
+					.push((k, colour as u16, crate::labels::text(&name)));
+			}
 			GraphicWindow::fill_rect(
 				cx,
 				id,
@@ -710,6 +727,9 @@ fn draw_conditions(cx: &mut UiCx<'_>, id: WindowId) {
 	label_at(cx, id, heading_font, label::TOP_RIVAL, left + 0x2b9, at_y);
 	at_y += line;
 	let mut y = at_y;
+	if let Some(p) = &mut cx.ui.phone {
+		p.victory.begin(left, at_y, &header);
+	}
 
 	let flags = cx.gs.game.flags;
 	if flags & ALLOWS_DOMINATION != 0 {

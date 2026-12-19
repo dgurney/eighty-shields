@@ -104,7 +104,7 @@ fn large_icon(number: i32) -> &'static [u8] {
 	][number as u32 as usize]
 		.get()
 }
-fn small_icon(number: i32) -> &'static [u8] {
+pub(crate) fn small_icon(number: i32) -> &'static [u8] {
 	use crate::source_literals::STR_CONCEPTS_SMALL;
 	[
 		STR_CIVILOPEDIA_MENU_SMALL,

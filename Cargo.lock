@@ -520,6 +520,7 @@ dependencies = [
  "civ3-render2d",
  "civ3-window",
  "font-test-data",
+ "pcx",
 ]
 
 [[package]]

@@ -91,6 +91,26 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   mouse move.
 - **Production-done popup without an order:** Opens with no preselected choice
   instead of crashing while formatting its text.
+- **iPhone controls.** Landscape play uses the original art in larger controls
+  laid out inside the safe area. The map can move and zoom behind them.
+  At a non-wrapping edge, the renderer fills exposed tile edges with their
+  base terrain and lets the last tile move clear of the controls. Orders
+  that need a target wait for a separate confirmation. The movement
+  preview shows travel time or **No route** for unreachable destinations.
+  Double-tapping a button can repeat its action, but the second tap cannot
+  activate a different command that just appeared under the finger.
+  The phone omits the desktop controls for fullscreen, UI scale, and edge
+  scrolling. The Civilopedia and tutorial explain touch actions. Lessons
+  highlight the controls they refer to.
+  A touch keyboard edits the game's existing text fields. Its right arrow
+  stops at the end of a field without appending a space.
+- **iPhone multiplayer.** If another player pauses while a settler is
+  founding a city, the phone cancels the unsubmitted order so the player
+  can give it again after resuming. Otherwise the interface would wait for
+  a reply to an order discarded during the pause.
+- **iPhone replay controls.** Play and Step skip repeated empty records of
+  turn zero left by loading a save. A new request during an event waits
+  for the current turn to finish. The saved log is unchanged.
 - **Native file dialogs on iOS/iPadOS:** Falls back to the in-game file window
   even when `WindowsFileBox` is enabled, because SDL provides no native file
   dialog on iOS.
@@ -137,8 +157,8 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   touchscreen pans the viewport directly in pixels; pinching two fingers inward
   or outward zooms the map out or back in. `[General] EdgeScroll` (`always`,
   `fullscreen`, or `off`, default `always`) controls whether moving the pointer
-  to the map edge scrolls the view. On iOS and iPadOS, Remaster Settings
-  shows it only with a mouse or trackpad connected. Mouse wheel
+  to the map edge scrolls the view. Remaster Settings hides it on iPhone
+  and shows it on iPad only with a mouse or trackpad connected. Mouse wheel
   scrolling (including `Shift` + wheel) and all existing controls keep their
   original behaviour.
 - **City HUD labels near screen edges:** `Console::draw_city_hud` draws

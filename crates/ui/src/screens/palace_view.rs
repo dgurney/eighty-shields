@@ -562,6 +562,14 @@ impl PalaceView {
 				None,
 			);
 		}
+		if cx.ui.phone.is_some() && palace_of(cx, id).levels_to_build > 0 {
+			// A finger has no hover. Show the first available part until
+			// the player picks one, with a separate confirmation to build.
+			let choices = Self::choices(cx, id);
+			if !choices.contains(&view(cx, id).hover) {
+				view_mut(cx, id).hover = choices.first().copied().unwrap_or(-1);
+			}
+		}
 		if palace_of(cx, id).levels_to_build != 0 && count_of_style(view(cx, id)) > 0 {
 			let mut i = 0;
 			while i < count_of_style(view(cx, id)) {
@@ -673,6 +681,34 @@ impl PalaceView {
 		if pixel_at(cx, id, x, y) != view(cx, id).hover {
 			return;
 		}
+		Self::build(cx, id, Some((x, y)));
+	}
+
+	pub(crate) fn choices(cx: &UiCx<'_>, id: WindowId) -> Vec<i32> {
+		let form = view(cx, id);
+		if form.loaded == 0 || form.palace.is_none() {
+			return Vec::new();
+		}
+		let p = palace_of(cx, id);
+		if p.levels_to_build == 0 || p.levels_built >= form.most_parts {
+			return Vec::new();
+		}
+		(0..count_of_style(form))
+			.filter(|&i| {
+				may_build(form, p.built, i)
+					&& sprite_of(form, form.style, i).is_some()
+					&& place(form, i).is_some()
+			})
+			.collect()
+	}
+
+	pub(crate) fn confirm(cx: &mut UiCx<'_>, id: WindowId) {
+		if Self::choices(cx, id).contains(&view(cx, id).hover) {
+			Self::build(cx, id, None);
+		}
+	}
+
+	fn build(cx: &mut UiCx<'_>, id: WindowId, pointer: Option<(i32, i32)>) {
 		if palace_of(cx, id).levels_to_build != 0 {
 			play_civ_sound(&mut cx.rules(), SOUND_BUILD);
 		}
@@ -710,7 +746,7 @@ impl PalaceView {
 			);
 		}
 		draw_choices(cx, id);
-		let hover = pixel_at(cx, id, x, y);
+		let hover = pointer.map_or(-1, |(x, y)| pixel_at(cx, id, x, y));
 		view_mut(cx, id).hover = hover;
 		dispatch::redraw(cx, id);
 	}

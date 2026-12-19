@@ -812,12 +812,16 @@ impl TechChooser {
 	/// the others) where the player may research it, or a popup why not; a
 	/// spy's tree asks whether to steal it, and does.
 	pub fn click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let popup = popup_form(cx);
 		AdvisorChild::word_box_click(cx, id, x, y);
 		let hit = TechChooser::hit(cx, id, x, y);
 		if hit == -1 {
 			return;
 		}
+		Self::select_tech(cx, id, hit, false);
+	}
+
+	pub(crate) fn select_tech(cx: &mut UiCx<'_>, id: WindowId, hit: i32, append: bool) {
+		let popup = popup_form(cx);
 		tooltip_hide(cx);
 		play_civ_sound(&mut cx.rules(), 0x1e);
 		let tech = hit as u32;
@@ -846,7 +850,7 @@ impl TechChooser {
 			if tree(cx, id).era as i32 > player(cx.gs, shown(cx, id) as u32).era {
 				return;
 			}
-			if !civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT) {
+			if !append && !civ3_window::input::is_key_down(cx, civ3_window::input::key::SHIFT) {
 				clear_goals(cx, id);
 			}
 			let at = tree_ring(cx, id);
@@ -1583,6 +1587,12 @@ impl TechChooser {
 		let width =
 			|cx: &mut UiCx<'_>, text: &[u8]| Buffer::text_width(cx, surface(id), Some(text)) as i32;
 		let text = temp.view().to_vec();
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone
+				.advisors
+				.tech_names
+				.insert(tech, crate::labels::text(&text));
+		}
 		if !debugging(cx) && width(cx, &text) + 0xa > room {
 			let mut cut_text = FixedString::<0x100>::new();
 			let mut kept_text = FixedString::<0x100>::new();

@@ -97,6 +97,9 @@ impl LinkLossWindow {
 			let text = sprintf(&format, &[Arg::Int(player as u32), Arg::Text(Some(&name))]);
 			line.assign_truncated(&text);
 		}
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.multiplayer.waiting = crate::labels::text(line.view());
+		}
 		// Cut to its width, a character at a time, with "..." after it.
 		let ellipsis = civ3_base::literals::source::STR_ELLIPSIS;
 		if text_width(cx, id, line.view()) > LinkLossWindow::LINE_WIDTH {

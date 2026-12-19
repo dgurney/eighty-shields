@@ -25,7 +25,7 @@ fn resource_place(cx: &UiCx<'_>, r: i32) -> Option<i32> {
 }
 
 /// The worker job an entry's record is.
-fn job_of(cx: &UiCx<'_>, place: i32) -> TerraformImprovement {
+pub(crate) fn job_of(cx: &UiCx<'_>, place: i32) -> TerraformImprovement {
 	match the_civilopedia(cx).entry(place).record_at() {
 		RecordAt::WorkerJob(own) => (**own).clone(),
 		RecordAt::Scenario(i) => {

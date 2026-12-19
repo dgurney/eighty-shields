@@ -96,6 +96,10 @@ fn in_rect(cx: &mut UiCx<'_>, id: WindowId, mut rect: UiRect) {
 
 fn in_box(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32, w: i32, h: i32) {
 	let t = text(cx, id);
+	if let Some(phone) = &mut cx.ui.phone {
+		let row = (y - 0x7e) / NetSetupWindow::ROW_HEIGHT;
+		phone.multiplayer.slots[row as usize][usize::from(x == 0x2ae)] = crate::labels::text(&t);
+	}
 	Buffer::draw_text_in(
 		cx,
 		SurfaceAt::Form(id),
@@ -209,6 +213,9 @@ fn rect_empty(rect: &UiRect) -> bool {
 impl NetSetupWindow {
 	/// The screen drawn (slot 0x58).
 	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.multiplayer.clear_labels();
+		}
 		set_style(cx, id, BLACK);
 		NetSetupWindow::draw_standard(cx, id);
 		set_font(cx, id, 0xe);
@@ -504,6 +511,9 @@ impl NetSetupWindow {
 				}
 				let t = label(cx, offset);
 				set_text(cx, id, &t);
+				if let Some(phone) = &mut cx.ui.phone {
+					phone.multiplayer.settings[k as usize] = crate::labels::text(&t);
+				}
 				centred(cx, id, 0x2c, 0x137 + 0x2d * (k - 3), 0xfb);
 			}
 		}
@@ -736,6 +746,10 @@ impl NetSetupWindow {
 		}
 		set_font(cx, id, 0xe);
 		let setting = |cx: &mut UiCx<'_>, t: &[u8], y: i32| {
+			if let Some(phone) = &mut cx.ui.phone {
+				let row = (y - 0xb0) / 0x2d;
+				phone.multiplayer.settings[row as usize] = crate::labels::text(t);
+			}
 			set_text(cx, id, t);
 			centred(cx, id, 0x2c, y, 0xfb);
 		};

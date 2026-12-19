@@ -148,16 +148,16 @@ fn civilopedia_of(cx: &UiCx<'_>, race: i32) -> Vec<u8> {
 		.to_vec()
 }
 
-fn in_game(cx: &UiCx<'_>, player: i32) -> bool {
+pub(crate) fn in_game(cx: &UiCx<'_>, player: i32) -> bool {
 	let id = cx.gs.players[player as usize].id as u32;
 	cx.gs.game.active_players & (1u32 << (id & 31)) != 0
 }
 
-fn leader_x(kind: i32, slot: u32) -> i32 {
+pub(crate) fn leader_x(kind: i32, slot: u32) -> i32 {
 	VICTORY_SCREEN_LEADER_X[(slot + kind as u32 * VictoryScreen::LEADER_SLOTS) as usize]
 }
 
-fn leader_y(kind: i32, slot: u32) -> i32 {
+pub(crate) fn leader_y(kind: i32, slot: u32) -> i32 {
 	VICTORY_SCREEN_LEADER_Y[(slot + kind as u32 * VictoryScreen::LEADER_SLOTS) as usize]
 }
 

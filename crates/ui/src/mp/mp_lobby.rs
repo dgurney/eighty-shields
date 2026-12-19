@@ -795,10 +795,14 @@ impl NetLobbyWindow {
 		if !in_list(x, y) {
 			return;
 		}
-		let was = lobby(cx, id).selected;
-		click(cx);
+		let game = game_at(lobby(cx, id), y);
+		Self::select_game(cx, id, game);
+	}
+
+	pub(crate) fn select_game(cx: &mut UiCx<'_>, id: WindowId, game: i32) {
+		play_civ_sound(&mut cx.rules(), 0x1b);
 		let lobby_data = lobby(cx, id);
-		let game = game_at(lobby_data, y);
+		let was = lobby_data.selected;
 		lobby_data.selected = game;
 		if lobby_data.games[game as usize].name.is_empty() {
 			lobby_data.selected = -1;

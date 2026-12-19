@@ -1,0 +1,284 @@
+//! City labels follow the map but keep a fixed type size. The map pass
+//! supplies only what this player is allowed to see, including wrapped copies.
+use super::paint::{Align, Assets, GOLD, WHITE};
+use super::pieces::{centered, inset};
+use super::{Action, Layout};
+use crate::map::map_renderer::tile_height;
+use crate::state::UiCx;
+use civ3_game::{city::City, game::Game};
+use civ3_window::{Rect, phone::View};
+
+pub(crate) struct Banner {
+	pub x: i32,
+	pub y: i32,
+	pub top: i32,
+	pub name: String,
+	pub city_name: String,
+	pub order: String,
+	pub population: i32,
+	pub size_color: u16,
+	pub owner_color: u16,
+	pub own: bool,
+	pub governor: u32,
+	pub icons: [i32; 3],
+}
+
+const SIZE: i32 = 32;
+
+pub(super) fn draw(
+	cx: &UiCx<'_>,
+	page: &mut Layout,
+	assets: &mut Assets,
+	banners: &[Banner],
+	view: View,
+) {
+	let s = view.source;
+	let d = view.target;
+	let screen_x = |x: i32| d.left + ((x - s.left) * d.width()).div_euclid(s.width());
+	let screen_y = |y: i32| d.top + ((y - s.top) * d.height()).div_euclid(s.height());
+	// A fixed gap puts an elevated label under the wrong town on
+	// the overview, and on top of the buildings at close range.
+	let tile = screen_y(tile_height(cx.gs)) - screen_y(0);
+	let roof = (3 * tile / 4).max(28);
+	let screen = cx
+		.ui
+		.windows
+		.part::<crate::main_screen::Console>(cx.ui.console.id);
+	let render = &screen.render;
+	let visible = &render.timers[..render.timer_count as usize];
+	let mut figures = Vec::new();
+	for unit in screen
+		.current_unit_holder
+		.current_unit
+		.iter()
+		.chain(visible.iter().flatten())
+	{
+		let Some(u) = cx.gs.units.get(*unit) else {
+			continue;
+		};
+		let (x, y) = super::map::project(cx, u.x, u.y);
+		let (x, y) = (screen_x(x), screen_y(y));
+		let selected = Some(*unit) == screen.current_unit_holder.current_unit;
+		// Include the selection ring and flag, which scale with the
+		// underlying terrain even though the labels stay legible.
+		let radius = if selected { tile * 5 / 9 } else { tile / 3 };
+		let above = tile * 7 / 12;
+		let below = if selected { tile * 2 / 9 } else { tile / 11 };
+		figures.push(Rect::sized(
+			x - radius,
+			y - above,
+			radius * 2,
+			above + below,
+		));
+	}
+	// The controls reserve their real touch bounds, including the
+	// optional multiplayer clock and chat, before labels are placed.
+	let mut occupied: Vec<_> = page
+		.hits
+		.iter()
+		.filter(|(_, a)| !matches!(a, Action::Terrain(_)))
+		.map(|(r, _)| *r)
+		.collect();
+	let mut safe = page.device.safe;
+	safe.bottom -= 74;
+	// Locate City and the advisor screens bring a city to the centre.
+	// Give that city the first choice of space in a crowded region.
+	let mut cities: Vec<_> = banners.iter().collect();
+	cities.sort_by_key(|b| {
+		let dx = screen_x(b.x) - page.device.width / 2;
+		let dy = screen_y(b.y) - page.device.height / 2;
+		dx * dx + dy * dy
+	});
+	// A city can still be visible between the minimap and End Turn.
+	let bottom = page.device.safe.bottom;
+	let in_view = |x: i32, y: i32| {
+		y >= safe.top - 8 && y < bottom && x >= safe.left - 45 && x <= safe.right + 45
+	};
+	for b in cities {
+		let x = screen_x(b.x);
+		let y = screen_y(b.y);
+		let top = screen_y(b.top);
+		if !in_view(x, y) {
+			continue;
+		}
+		let caption = |s: &str| {
+			s.rsplit_once(" :").map_or_else(
+				|| s.to_owned(),
+				|(name, turns)| format!("{name} · {}", turns.trim()),
+			)
+		};
+		let name = caption(&b.name);
+		let order = caption(&b.order);
+		let icon = if b.icons[0] >= 0 { SIZE } else { 0 };
+		let label = assets.measure(&name, 14, true);
+		let words = label.max(assets.measure(&order, 13, false));
+		// A custom name can leave the growth estimate and the owner's
+		// adjective off the end. Reserve enough space even at the
+		// smallest type size before trying the compact banner.
+		let minimum = assets
+			.measure(&name, 12, true)
+			.max(assets.measure(&order, 12, false));
+		let usual = words.clamp(58, (safe.width() / 3).clamp(197, 225));
+		let width = (usual.max(minimum) + 12 + SIZE + icon).min(safe.width());
+		let height = if order.is_empty() { 29 } else { 39 };
+		// A one-line label has the same touch height as a full one,
+		// including when it sits flush against the edge of the safe area.
+		let target = |r: Rect| {
+			Rect::sized(
+				r.left,
+				((r.top + r.bottom) / 2 - 22).clamp(safe.top, safe.bottom - 44),
+				r.width(),
+				44,
+			)
+		};
+		let clear = |r: Rect| {
+			r.intersect(safe) == r
+				&& occupied
+					.iter()
+					.chain(&figures)
+					.all(|p| target(r).intersect(*p).empty())
+		};
+		// Keep the city above or below its caption. Try a nudge to
+		// either side of an obstacle, then fall back to the name only.
+		let place = |at, h, width: i32| {
+			let left = (x - width / 2).clamp(safe.left, safe.right - width);
+			let natural = Rect::sized(left, at, width, h);
+			// A one-pixel overlap with a unit shouldn't send the name
+			// half a tile sideways. Try a short vertical shift first.
+			for gap in [0, 4, 8] {
+				let y = if at >= y { at + gap } else { at - gap };
+				let near = Rect::sized(left, y, width, h);
+				if clear(near) {
+					return Some(near);
+				}
+			}
+			occupied
+				.iter()
+				.chain(&figures)
+				.filter(|p| !target(natural).intersect(**p).empty())
+				.flat_map(|p| [p.left - 2 - width, p.right + 2])
+				.filter(|&start| start <= x && x <= start + width)
+				.map(|start| Rect::sized(start, at, width, h))
+				.filter(|r| clear(*r))
+				.min_by_key(|r| (r.left - left).abs())
+		};
+		// On a short display a unit stationed in the city can leave
+		// just one row of space above the orders. Keep its city's tap
+		// target available even when the normal gap does not fit.
+		let snug = (safe.bottom - height - 2).clamp(y + 19, y + 30);
+		// In a north-south pair the lower city may have space only
+		// above it. Let it have that space if both can fit above.
+		let lower = banners.iter().any(|other| {
+			let (ox, oy) = (screen_x(other.x), screen_y(other.y));
+			oy > y
+				&& oy + 63 > safe.bottom
+				&& oy - roof - 44 < top + 44
+				&& (ox - x).abs() < width
+				&& in_view(ox, oy)
+		});
+		let edge = (y - roof).min(safe.bottom - 2);
+		let above = || place(edge - height, height, width);
+		let below = || place(top, height, width).or_else(|| place(snug, height, width));
+		let first = if lower {
+			above().or_else(below)
+		} else {
+			below().or_else(above)
+		};
+		// Dropping the project also frees its horizontal space. Keep
+		// the owner's name and growth time whenever they still fit.
+		let one_line = |width| place(y + 25, 27, width).or_else(|| place(edge - 27, 27, width));
+		let short = (label.max(56) + 12 + SIZE + icon).min(width);
+		let Some((area, name)) = first
+			.or_else(|| one_line(short))
+			.map(|r| (r, name.as_str()))
+			.or_else(|| {
+				let compact = assets.measure(&b.city_name, 14, true).max(56) + 12 + SIZE + icon;
+				if compact >= short {
+					return None;
+				}
+				one_line(compact).map(|r| (r, b.city_name.as_str()))
+			})
+		else {
+			continue;
+		};
+		let hit = target(area);
+		occupied.push(hit);
+		let pressed = page.hit(hit, Action::Banner(b.x, b.y, b.own));
+		let color = 0xee000000 | civ3_render2d::rgb555_to_rgb(b.owner_color);
+		let border = if pressed { GOLD } else { 0xff201708 };
+		let body = Rect::sized(
+			area.left + SIZE,
+			area.top,
+			area.width() - SIZE - icon,
+			area.height(),
+		);
+		page.fill(area, 0x78090300);
+		page.fill(body, 0x86151009);
+		let size = Rect::sized(area.left, area.top, SIZE, area.height());
+		page.fill(size, color);
+		let pop = b.population.to_string();
+		let ink = 0xff000000 | civ3_render2d::rgb555_to_rgb(b.size_color);
+		if cx.gs.game.preferences & Game::CITY_POPULATION_SHADOW != 0 {
+			page.shadow(inset(size, 1, 1), &pop, 18, ink, Align::Center);
+		} else {
+			page.center(inset(size, 1, 1), pop, 18, ink);
+		}
+		if b.governor & 1 != 0 {
+			page.bevel(inset(size, 1, 1), WHITE, WHITE);
+		}
+		page.fill(Rect::sized(body.left, body.top, 1, body.height()), border);
+		if area.height() > 30 {
+			let lower = Rect::sized(body.left, body.top + 20, body.width(), body.height() - 20);
+			page.fill(lower, 0x89613627);
+			page.fill(Rect::sized(body.left, lower.top, body.width(), 1), color);
+			if b.governor & City::MANAGE_PRODUCTION != 0 {
+				page.bevel(inset(lower, 1, 1), WHITE, WHITE);
+			}
+			page.label(inset(lower, 4, 0), order, 13, false, WHITE, Align::Center);
+			page.center(
+				Rect::sized(body.left + 4, body.top + 1, body.width() - 8, 19),
+				name,
+				14,
+				WHITE,
+			);
+		} else {
+			page.center(inset(body, 4, 1), name, 14, WHITE);
+		}
+		if icon != 0 {
+			let badge = Rect::sized(body.right, body.top, icon, body.height());
+			page.fill(badge, color);
+			let side = badge.height().min(30);
+			for &i in b.icons.iter().filter(|&&i| i >= 0) {
+				page.sprite(
+					cx,
+					centered(badge, side, side),
+					cx.ui.espionage_icons[i as usize],
+				);
+			}
+			if let Some(&i) = b.icons.iter().find(|&&i| i == 0 || i == 2) {
+				let badge_hit = Rect::sized(badge.right - 44, hit.top, 44, 44);
+				if page.hit(badge_hit, Action::CityIcon(i)) {
+					page.bevel(inset(badge, 1, 1), GOLD, GOLD);
+				}
+			}
+		}
+		page.bevel(inset(area, 1, 1), 0x38ffffff, 0x61000000);
+		page.bevel(area, border, border);
+		// Point back to the city when its name had to move.
+		let above = area.bottom < y;
+		if above || (area.left + area.width() / 2).abs_diff(x) > 16 {
+			let tip = x.clamp(area.left + 9, area.right - 10);
+			for n in 0..8 {
+				let row = if above {
+					area.bottom + n
+				} else {
+					area.top - n - 1
+				};
+				page.fill(Rect::sized(tip + n - 8, row, 17 - 2 * n, 1), border);
+				if n < 7 {
+					page.fill(Rect::sized(tip + n - 7, row, 15 - 2 * n, 1), color);
+				}
+			}
+		}
+	}
+}

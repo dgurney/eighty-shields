@@ -21,23 +21,7 @@ use crate::main_screen::{Console, GameInterface};
 use crate::preferences_screen::PreferencesWindow;
 use crate::state::{InterfaceState, UiCx};
 
-/// The zoom's tile, in pixels: 0x80 wide and 0x40 high, half as much
-/// zoomed out.
-fn tile_width(gs: &GameState) -> i32 {
-	if gs.scenario.map.is_zoomed(gs) {
-		0x40
-	} else {
-		0x80
-	}
-}
-
-fn tile_height(gs: &GameState) -> i32 {
-	if gs.scenario.map.is_zoomed(gs) {
-		0x20
-	} else {
-		0x40
-	}
-}
+use crate::map::map_renderer::{tile_height, tile_width};
 
 fn screen<'a>(cx: &'a UiCx<'_>, id: WindowId) -> &'a Console {
 	cx.ui.windows.part::<Console>(id)
@@ -193,6 +177,7 @@ impl Console {
 			py - (bottom - top) / 2,
 			force as u8,
 		);
+		crate::phone::centered_on(cx, x, y);
 	}
 
 	/// The view's top left at the pixel (px, py) of the map, its scroll
@@ -327,6 +312,9 @@ impl Console {
 	/// by twice the tile's size over the distance to the edge plus one,
 	/// centred anew where that moved it (0x004de430).
 	pub fn edge_scroll(cx: &mut UiCx<'_>, id: WindowId) {
+		if civ3_window::display::is_phone() {
+			return;
+		}
 		if !civ3_window::has_focus() || cx.ui.map_pan_drag.is_some() {
 			return;
 		}

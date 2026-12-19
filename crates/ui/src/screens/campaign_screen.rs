@@ -420,6 +420,9 @@ impl CampaignRecordWindow {
 		let rows = font_get(cx, 0xc, 0);
 		set_font(cx, id, rows);
 		let mut next_shown = false;
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.end.next_campaign = None;
+		}
 		let mut y = top + 0x49;
 		let mut k = 0;
 		while k < cx.gs.campaign_record.count {
@@ -473,6 +476,9 @@ impl CampaignRecordWindow {
 					);
 					dispatch::show(cx, next, 0);
 					next_shown = true;
+					if let Some(phone) = &mut cx.ui.phone {
+						phone.end.next_campaign = Some(k);
+					}
 				}
 				draw_text(cx, id, rows, &entry_name, left, y);
 				table_text_style(cx, id, 0x80004210);

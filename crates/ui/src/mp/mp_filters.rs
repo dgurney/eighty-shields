@@ -131,6 +131,18 @@ fn box_rect(f: &FiltersWindow, row: u32) -> UiRect {
 	f.boxes[ROWS[row as usize].rect as usize]
 }
 
+pub(crate) fn choices(f: &FiltersWindow) -> impl Iterator<Item = (u32, UiRect, bool)> + '_ {
+	(0..FiltersWindow::BOXES_COUNT)
+		.filter(|&k| k != TURNLESS)
+		.map(|k| {
+			(
+				ROWS[k as usize].label,
+				box_rect(f, k),
+				f.checked[k as usize] != 0,
+			)
+		})
+}
+
 /// The box under (x, y), or -1.
 fn box_at(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) -> i32 {
 	let f = filters(cx, id);

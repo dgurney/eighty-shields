@@ -27,8 +27,26 @@ pub enum Button {
 	Right,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Contact {
+	#[default]
+	Start,
+	Tap,
+	Drag,
+	End,
+	Hold,
+	Cancel,
+	Pan {
+		from_x: i32,
+		from_y: i32,
+	},
+	ZoomIn,
+	ZoomOut,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
+	Direct(Contact),
 	Move,
 	Down,
 	Up,
@@ -102,9 +120,10 @@ enum State {
 #[derive(Default)]
 pub struct Recognizer {
 	params: Params,
+	direct: bool,
 	state: State,
 	id: u64,
-	start: u64,
+	hold_at: Option<u64>,
 	pen: bool,
 	origin: Point,
 	last: Point,
@@ -112,6 +131,38 @@ pub struct Recognizer {
 }
 
 impl Recognizer {
+	pub fn direct(&mut self, direct: bool) {
+		if direct != self.direct {
+			self.direct = direct;
+			self.params = Params::default();
+			if direct {
+				self.params.pinch_min_delta = 32.0;
+				self.params.pinch_ratio = 1.28;
+			}
+		}
+	}
+
+	fn contact(out: &mut Vec<Action>, point: Point, contact: Contact) {
+		Self::actions(out, Button::Left, point, &[Kind::Direct(contact)]);
+	}
+
+	fn pan(&self, from: Point, to: Point, out: &mut Vec<Action>) {
+		if self.direct {
+			// Two motion events often move the midpoint half a point
+			// each. Rounding each delta would lose every slow pan.
+			let (from_x, from_y) = (from.x as i32, from.y as i32);
+			if (from_x, from_y) != (to.x as i32, to.y as i32) {
+				Self::contact(out, to, Contact::Pan { from_x, from_y });
+			}
+		} else if from != to {
+			let delta = Point {
+				x: to.x - from.x,
+				y: to.y - from.y,
+			};
+			Self::actions(out, Button::Left, delta, &[Kind::Pan]);
+		}
+	}
+
 	fn actions(out: &mut Vec<Action>, button: Button, point: Point, kinds: &[Kind]) {
 		out.extend(kinds.iter().map(|&kind| Action {
 			kind,
@@ -125,6 +176,10 @@ impl Recognizer {
 			return;
 		}
 		if !pen {
+			if self.direct && matches!(self.state, State::Pending | State::Drag) {
+				Self::contact(out, self.last, Contact::Cancel);
+				self.state = State::Pending;
+			}
 			match self.state {
 				State::Pending | State::TwoFingerLift => {
 					self.state = State::TwoFinger {
@@ -147,10 +202,13 @@ impl Recognizer {
 		self.cancel(out);
 		self.state = State::Pending;
 		self.id = id;
-		self.start = now;
+		self.hold_at = Some(now.wrapping_add(self.params.long_press_us));
 		self.pen = pen;
 		self.origin = point;
 		self.last = point;
+		if self.direct {
+			Self::contact(out, point, Contact::Start);
+		}
 	}
 
 	pub fn motion(&mut self, id: u64, point: Point, out: &mut Vec<Action>) {
@@ -173,17 +231,7 @@ impl Recognizer {
 				let new_center = self.last.midpoint(other);
 				let dist = self.last.distance(other);
 				match mode {
-					TwoFingerMode::Pan => {
-						let dx = new_center.x - old_center.x;
-						let dy = new_center.y - old_center.y;
-						if dx != 0.0 || dy != 0.0 {
-							out.push(Action {
-								kind: Kind::Pan,
-								button: Button::Left,
-								point: Point { x: dx, y: dy },
-							});
-						}
-					}
+					TwoFingerMode::Pan => self.pan(old_center, new_center, out),
 					TwoFingerMode::Pinch { mut anchor_dist } => {
 						if dist >= anchor_dist * self.params.pinch_ratio
 							&& dist - anchor_dist >= self.params.pinch_min_delta
@@ -225,7 +273,14 @@ impl Recognizer {
 							&& (d1x * d2x + d1y * d2y) > 0.0;
 						// Moving one finger by D changes distance by at most D and
 						// centroid by D/2, so > 2*pan_dist requires opposing motion.
-						let pinch_dominant = pinch_delta > pan_dist * 2.0 + 1.0;
+						// On the phone one thumb can stay planted. Wait for
+						// a second sample to tell this from the first half
+						// of a fast swipe along the axis of the fingers.
+						let anchored = self.direct
+							&& d1_len.min(d2_len) < self.params.pan_slop
+							&& old_center.distance(start_center) > self.params.pan_slop / 2.0
+							&& pinch_delta > pan_dist * 1.6;
+						let pinch_dominant = anchored || pinch_delta > pan_dist * 2.0 + 1.0;
 						if pinch_dominant
 							&& dist >= start_dist * self.params.pinch_ratio
 							&& dist - start_dist >= self.params.pinch_min_delta
@@ -249,15 +304,7 @@ impl Recognizer {
 						} else if same_direction
 							|| (pan_dist >= self.params.pan_slop && pan_dist > pinch_delta * 1.25)
 						{
-							let dx = new_center.x - start_center.x;
-							let dy = new_center.y - start_center.y;
-							if dx != 0.0 || dy != 0.0 {
-								out.push(Action {
-									kind: Kind::Pan,
-									button: Button::Left,
-									point: Point { x: dx, y: dy },
-								});
-							}
+							self.pan(start_center, new_center, out);
 							mode = TwoFingerMode::Pan;
 						}
 					}
@@ -285,11 +332,17 @@ impl Recognizer {
 			if point.within(self.origin, self.params.slop) {
 				return;
 			}
-			Self::actions(out, Button::Left, self.origin, &[Kind::Move, Kind::Down]);
+			if !self.direct {
+				Self::actions(out, Button::Left, self.origin, &[Kind::Move, Kind::Down]);
+			}
 			self.state = State::Drag;
 		}
 		if self.state == State::Drag {
-			Self::actions(out, Button::Left, point, &[Kind::Move]);
+			if self.direct {
+				Self::contact(out, point, Contact::Drag);
+			} else {
+				Self::actions(out, Button::Left, point, &[Kind::Move]);
+			}
 		}
 		self.last = point;
 	}
@@ -320,6 +373,20 @@ impl Recognizer {
 			return;
 		}
 		match self.state {
+			State::Pending if self.direct => {
+				if point.within(self.origin, self.params.slop) {
+					Self::contact(out, self.origin, Contact::Tap);
+				} else {
+					Self::contact(out, point, Contact::Drag);
+					Self::contact(out, point, Contact::End);
+				}
+			}
+			State::Drag if self.direct => {
+				if point != self.last {
+					Self::contact(out, point, Contact::Drag);
+				}
+				Self::contact(out, point, Contact::End);
+			}
 			State::Pending => {
 				// Snap near taps to the first point, within the mouse's 2-pixel radius.
 				let point = self
@@ -372,18 +439,27 @@ impl Recognizer {
 	}
 
 	pub fn cancel(&mut self, out: &mut Vec<Action>) {
-		if self.state == State::Drag {
+		if self.direct && matches!(self.state, State::Pending | State::Drag) {
+			Self::contact(out, self.last, Contact::Cancel);
+		} else if self.state == State::Drag {
 			Self::actions(out, Button::Left, self.last, &[Kind::Up]);
 		}
 		self.state = State::Idle;
 	}
 
 	pub fn deadline(&self) -> Option<u64> {
-		(self.state == State::Pending).then(|| self.start.wrapping_add(self.params.long_press_us))
+		self.hold_at.filter(|_| self.state == State::Pending)
 	}
 
 	pub fn tick(&mut self, now: u64, out: &mut Vec<Action>) {
 		if self.deadline().is_some_and(|until| now >= until) {
+			if self.direct {
+				// Only some controls have a secondary action. The receiver
+				// can consume the hold or keep tracking until release.
+				self.hold_at = None;
+				Self::contact(out, self.origin, Contact::Hold);
+				return;
+			}
 			Self::actions(
 				out,
 				Button::Right,
@@ -413,6 +489,7 @@ mod tests {
 			.iter()
 			.map(|a| {
 				let kind = match a.kind {
+					Kind::Direct(c) => return format!("{c:?} {} {}", a.point.x, a.point.y),
 					Kind::Move => "m",
 					Kind::Down => "d",
 					Kind::Up => "u",
@@ -594,5 +671,66 @@ mod tests {
 		assert_eq!(recognizer.deadline(), Some(500 * MS));
 		recognizer.lost(9, &mut out);
 		assert_eq!(recognizer.deadline(), None);
+	}
+
+	#[test]
+	fn phone_taps_holds_and_lost_contacts_do_not_send_mouse_clicks() {
+		let (mut g, mut out) = (Recognizer::default(), Vec::new());
+		g.direct(true);
+		g.down(1, at(100., 50.), 0, FINGER, &mut out);
+		g.up(1, at(103., 53.), 45 * MS, &mut out);
+		assert_eq!(text(&mut out), "Start 100 50; Tap 100 50");
+		g.down(1, at(102., 54.), 90 * MS, FINGER, &mut out);
+		g.tick(600 * MS, &mut out);
+		assert_eq!(g.deadline(), None);
+		g.tick(620 * MS, &mut out);
+		g.up(1, at(103., 53.), 650 * MS, &mut out);
+		assert_eq!(text(&mut out), "Start 102 54; Hold 102 54; Tap 102 54");
+		g.down(2, at(101., 49.), 660 * MS, FINGER, &mut out);
+		g.motion(2, at(200., 126.), &mut out);
+		g.lost(2, &mut out);
+		g.up(2, at(210., 126.), 800 * MS, &mut out);
+		assert_eq!(text(&mut out), "Start 101 49; Drag 200 126; Cancel 200 126");
+	}
+
+	#[test]
+	fn phone_pinch_cancels_pending_order_and_accepts_a_stationary_thumb() {
+		let (mut g, mut out) = (Recognizer::default(), Vec::new());
+		g.direct(true);
+		g.down(1, at(200., 100.), 0, FINGER, &mut out);
+		g.down(2, at(300., 100.), 10 * MS, FINGER, &mut out);
+		g.motion(2, at(320., 100.), &mut out);
+		g.motion(2, at(340., 100.), &mut out);
+		g.motion(2, at(300., 100.), &mut out);
+		g.up(1, at(200., 100.), 100 * MS, &mut out);
+		g.up(2, at(300., 100.), 130 * MS, &mut out);
+		assert_eq!(
+			text(&mut out),
+			"Start 200 100; Cancel 200 100; zi L 270 100; zo L 250 100"
+		);
+	}
+
+	#[test]
+	fn phone_pan_preserves_subpoint_motion_and_lifting_does_not_select() {
+		let (mut g, mut out) = (Recognizer::default(), Vec::new());
+		g.direct(true);
+		g.down(1, at(200., 100.), 0, FINGER, &mut out);
+		g.down(2, at(300., 100.), 10 * MS, FINGER, &mut out);
+		out.clear();
+		for i in [20., 21., 22.] {
+			g.motion(1, at(200. + i, 100.), &mut out);
+			g.motion(2, at(300. + i, 100.), &mut out);
+		}
+		g.up(1, at(222., 100.), 150 * MS, &mut out);
+		g.up(2, at(322., 100.), 175 * MS, &mut out);
+		let mut total = 0;
+		for action in out {
+			let Kind::Direct(Contact::Pan { from_x, from_y }) = action.kind else {
+				panic!("{action:?}");
+			};
+			assert_eq!(from_y, 100);
+			total += action.point.x as i32 - from_x;
+		}
+		assert_eq!(total, 22);
 	}
 }

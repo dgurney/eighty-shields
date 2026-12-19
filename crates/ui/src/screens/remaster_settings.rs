@@ -69,7 +69,7 @@ const MUTE_ON_FOCUS_LOSS_BOX: usize = 3;
 const SAVE_MESSAGES_BOX: usize = 4;
 const BOX_COUNT: usize = 5;
 
-const BOX_LABELS: [&[u8]; BOX_COUNT] = [
+pub(crate) const BOX_LABELS: [&[u8]; BOX_COUNT] = [
 	b"Fullscreen (Alt+Enter)",
 	b"Skip Intro Movie",
 	b"Native Load/Save Dialog",

@@ -23,7 +23,7 @@ use sdl3_sys::{events::*, keycode::*};
 use crate::geometry::{Layout, Mapping, Rect, Size, requested_size};
 use crate::presenter::{Frame, PresentResult, Presenter, Stats};
 use crate::sdl::{self, Desktop, Event, Window};
-use crate::window;
+use crate::{phone, window};
 
 // A display mode: its size, bits a pixel and refresh rate.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,6 +49,9 @@ struct Display {
 	mode: Mode,
 	modes: Vec<Mode>,
 	pixels: Vec<u32>,
+	phone: Option<phone::Device>,
+	layer: Option<phone::Layer>,
+	output: Vec<u32>,
 	damage: Option<Rect>,
 	redraw: bool,
 	last_present: Option<Instant>,
@@ -89,7 +92,27 @@ impl Display {
 		Mapping::new(self.layout(&config()), points, pixels)
 	}
 
+	fn compose(&mut self) {
+		if let (Some(device), Some(layer)) = (self.phone, &self.layer) {
+			layer.compose(device, &self.pixels, &mut self.output);
+		}
+	}
+
 	fn frame(&self) -> Frame<'_> {
+		if let Some(device) = self.phone
+			&& self.layer.is_some()
+		{
+			let screen = device.output();
+			return Frame {
+				layout: Layout {
+					screen,
+					keep_aspect: true,
+					integer_scale: false,
+				},
+				pixels: &self.output,
+				damage: Some(screen.rect()),
+			};
+		}
 		Frame {
 			layout: self.layout(&config()),
 			pixels: &self.pixels,
@@ -103,11 +126,8 @@ impl Display {
 		self.pixels
 			.resize(size.width as usize * size.height as usize, 0);
 		self.pixels.fill(0);
-		PRESENTER.with_borrow_mut(|presenter| {
-			if let Some(presenter) = presenter {
-				presenter.resize(size);
-			}
-		});
+		self.layer = None;
+		resize_presenter(size);
 		self.damage = Some(size.rect());
 		self.resize_cursors();
 	}
@@ -157,6 +177,19 @@ impl Display {
 		self.min_interval = interval;
 	}
 
+	fn update_phone(&mut self) {
+		if self.phone.is_some()
+			&& let Some(device) = self.window.and_then(phone::Device::detect)
+			&& self.phone != Some(device)
+		{
+			self.phone = Some(device);
+			if self.layer.take().is_some() {
+				resize_presenter(self.size());
+			}
+			self.redraw = true;
+		}
+	}
+
 	fn fit_window(&self, config: &Config) -> Size {
 		let window = self.window.unwrap();
 		let (width, height) = window.pixels();
@@ -164,6 +197,10 @@ impl Display {
 	}
 
 	fn note_window_size(&mut self) {
+		if self.phone.is_some() {
+			self.update_phone();
+			return;
+		}
 		let config = config();
 		if clock::deterministic()
 			|| civ3_io::config::game_chooses_display()
@@ -179,6 +216,65 @@ impl Display {
 			window::post_display_change();
 		}
 	}
+}
+
+fn resize_presenter(size: Size) {
+	PRESENTER.with_borrow_mut(|presenter| {
+		if let Some(presenter) = presenter {
+			presenter.resize(size);
+		}
+	});
+}
+
+static PHONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn is_phone() -> bool {
+	PHONE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn phone_device() -> Option<phone::Device> {
+	if !is_phone() {
+		return None;
+	}
+	let lock = DISPLAY.lock();
+	let state = lock.borrow();
+	state.phone.filter(|_| state.size() == phone::GAME)
+}
+
+pub fn has_phone_layer() -> bool {
+	DISPLAY.lock().borrow().layer.is_some()
+}
+
+/// Freeze the underlying phone screen before laying out a nested form.
+/// A second form can open in the same display refresh, when the last
+/// presented image still contains a dismissed picker.
+pub fn phone_backdrop(device: phone::Device) -> Option<Vec<u32>> {
+	let lock = DISPLAY.lock();
+	let mut state = lock.borrow_mut();
+	if state.phone != Some(device) || state.layer.is_none() {
+		return None;
+	}
+	if state.redraw {
+		state.compose();
+	}
+	Some(state.output.iter().map(|&p| p | 0xff000000).collect())
+}
+
+pub fn paint_phone(views: &[phone::View], paint: impl FnOnce(&mut [u32])) {
+	let lock = DISPLAY.lock();
+	let mut state = lock.borrow_mut();
+	let size = state.phone.unwrap().output();
+	let layer = state.layer.get_or_insert_with(|| {
+		resize_presenter(size);
+		phone::Layer {
+			views: Vec::new(),
+			pixels: vec![0; (size.width * size.height) as usize],
+		}
+	});
+	layer.views.clear();
+	layer.views.extend_from_slice(views);
+	paint(&mut layer.pixels);
+	state.redraw = true;
 }
 
 fn window_scale(window: Window, config: &Config) -> f32 {
@@ -273,7 +369,12 @@ pub fn init() {
 		window.pixels()
 	};
 	let scale = window_scale(window, &config);
-	let size = fit(pixels_w, pixels_h, scale, &config, true);
+	let phone = phone::Device::detect(window);
+	let size = if phone.is_some() {
+		phone::GAME
+	} else {
+		fit(pixels_w, pixels_h, scale, &config, true)
+	};
 	log(
 		Level::Info,
 		format_args!(
@@ -286,6 +387,8 @@ pub fn init() {
 	);
 	let mut state = lock.borrow_mut();
 	state.presenting = displaying;
+	state.phone = phone;
+	PHONE.store(phone.is_some(), std::sync::atomic::Ordering::Relaxed);
 	state.desktop = Mode {
 		width: size.width,
 		height: size.height,
@@ -462,7 +565,7 @@ pub fn erase(area: Rect) {
 pub fn present(force: bool) {
 	let _measured = profile::Span::new(profile::Phase::Present);
 	let lock = DISPLAY.lock();
-	{
+	let start = {
 		let mut state = lock.borrow_mut();
 		if !state.presenting {
 			return;
@@ -490,16 +593,18 @@ pub fn present(force: bool) {
 		if hidden {
 			return;
 		}
-	}
-	let start = Instant::now();
-	let result = {
-		let state = lock.borrow();
+		let start = Instant::now();
 		if state
 			.last_present
 			.is_some_and(|last| start - last < state.min_interval)
 		{
 			return;
 		}
+		state.compose();
+		start
+	};
+	let result = {
+		let state = lock.borrow();
 		PRESENTER.with_borrow_mut(|presenter| presenter.as_mut().unwrap().present(&state.frame()))
 	};
 	if result == PresentResult::Presented {
@@ -570,8 +675,12 @@ pub fn handle_event(event: &Event) -> bool {
 			state.note_window_size();
 			state.resize_cursors();
 		}
+		SDL_EVENT_WINDOW_SAFE_AREA_CHANGED => DISPLAY.lock().borrow_mut().update_phone(),
 		SDL_EVENT_WINDOW_SHOWN | SDL_EVENT_WINDOW_RESTORED | SDL_EVENT_WINDOW_EXPOSED => {
-			DISPLAY.lock().borrow_mut().redraw = true;
+			let lock = DISPLAY.lock();
+			let mut state = lock.borrow_mut();
+			state.update_phone();
+			state.redraw = true;
 		}
 		_ => {}
 	}
@@ -621,6 +730,9 @@ fn refit_size() -> Option<Size> {
 }
 
 pub fn request_fit(width: u32, height: u32) {
+	if is_phone() {
+		return;
+	}
 	let size = Size::fit(width, height);
 	let lock = DISPLAY.lock();
 	let mut state = lock.borrow_mut();
@@ -695,6 +807,9 @@ pub fn safe_area() -> Rect {
 	let lock = DISPLAY.lock();
 	let state = lock.borrow();
 	let size = state.size();
+	if state.phone.is_some() {
+		return size.rect();
+	}
 	match state.window.and_then(Window::safe_area) {
 		Some((x, y, w, h)) => state
 			.mapping()
@@ -761,6 +876,7 @@ pub fn set_cursor_clip(clip: bool) {
 
 pub fn save_presented(path: &Path, width: i32, height: i32) -> bool {
 	let lock = DISPLAY.lock();
+	lock.borrow_mut().compose();
 	let state = lock.borrow();
 	if !state.ready || !state.presenting {
 		return false;
@@ -814,10 +930,32 @@ pub fn save_presented(path: &Path, width: i32, height: i32) -> bool {
 	result.is_ok()
 }
 
-// Saves the game's screen, at its own resolution, as a PNG at the host path
+// Captures include the phone controls. The game's own screen, including
+// the deterministic round checks, stays in game pixels.
+pub fn read_output<T>(read: impl FnOnce(u32, u32, &[u32]) -> T) -> T {
+	if !is_phone() {
+		return read_screen(read);
+	}
+	let lock = DISPLAY.lock();
+	{
+		let mut state = lock.borrow_mut();
+		let size = state.size();
+		render2d::convert_waiting(&mut state.pixels, size.width as usize, size.height as usize);
+		state.compose();
+	}
+	let state = lock.borrow();
+	let frame = state.frame();
+	read(
+		frame.layout.screen.width,
+		frame.layout.screen.height,
+		frame.pixels,
+	)
+}
+
+// Saves the screen as a PNG at the host path
 // `path`.
 pub fn save_screen(path: &Path) -> bool {
-	let (width, height, rgb) = read_screen(|width, height, pixels| {
+	let (width, height, rgb) = read_output(|width, height, pixels| {
 		let rgb: Vec<u8> = pixels
 			.iter()
 			.flat_map(|pixel| {

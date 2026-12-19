@@ -104,8 +104,8 @@ impl MenuItem {
 	// MenuItem::Flag
 	/// shown (counted by 0x0061a220 and 0x0061a280)
 	pub const USED: u32 = 0x1;
-	/// disabled, or a submenu (set by 0x0061a2e0)
-	pub const SUBMENU: u32 = 0x2;
+	/// disabled (set by 0x0061a2e0)
+	pub const DISABLED: u32 = 0x2;
 	pub const SEPARATOR: u32 = 0x4;
 	pub const CHECKED: u32 = 0x8;
 	pub const HAS_ICON: u32 = 0x10;

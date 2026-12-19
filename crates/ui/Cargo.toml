@@ -20,6 +20,8 @@ civ3-net = { path = "../../platform/net" }
 civ3-render2d = { path = "../../platform/render2d" }
 civ3-window = { path = "../../platform/window" }
 
+pcx = "0.2.5"
+
 [dev-dependencies]
 civ3-game = { path = "../game", features = ["testing"] }
 font-test-data = "0.10"

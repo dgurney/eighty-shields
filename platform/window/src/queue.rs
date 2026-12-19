@@ -45,11 +45,13 @@ pub enum Kind {
 	// `width` and `height`; and its activation, `active`.
 	Size,
 	Activate,
+	// Direct phone gestures, in points.
+	Touch,
 }
 
 impl From<u8> for Kind {
 	fn from(value: u8) -> Self {
-		const KINDS: [Kind; 18] = [
+		const KINDS: [Kind; 19] = [
 			Kind::KeyDown,
 			Kind::KeyUp,
 			Kind::Character,
@@ -68,6 +70,7 @@ impl From<u8> for Kind {
 			Kind::Close,
 			Kind::Size,
 			Kind::Activate,
+			Kind::Touch,
 		];
 		KINDS[usize::from(value)]
 	}
@@ -88,6 +91,7 @@ impl Kind {
 				| Self::Wheel
 				| Self::MapPan
 				| Self::MapZoom
+				| Self::Touch
 				| Self::Close
 		)
 	}
@@ -102,7 +106,7 @@ impl Kind {
 pub struct Filter(pub u32);
 
 impl Filter {
-	pub const ANY: Self = Self((1 << Kind::Size as u8) - 1);
+	pub const ANY: Self = Self((1 << Kind::Size as u8) - 1).or(Self::only(Kind::Touch));
 	pub const KEY: Self = Self::only(Kind::KeyDown)
 		.or(Self::only(Kind::KeyUp))
 		.or(Self::only(Kind::Character))
@@ -114,7 +118,8 @@ impl Filter {
 		.or(Self::only(Kind::DoubleClick))
 		.or(Self::only(Kind::Wheel))
 		.or(Self::only(Kind::MapPan))
-		.or(Self::only(Kind::MapZoom));
+		.or(Self::only(Kind::MapZoom))
+		.or(Self::only(Kind::Touch));
 	pub const PAINT: Self = Self::only(Kind::Paint);
 	pub const TIMER_TICK: Self = Self::only(Kind::TimerTick);
 
@@ -136,6 +141,7 @@ impl Filter {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Event {
 	pub kind: Kind,
+	pub contact: crate::Contact,
 	pub key: u32,
 	pub system: bool,
 	pub character: u32,

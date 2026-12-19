@@ -108,7 +108,7 @@ fn set_city_cursor(cx: &mut UiCx<'_>, id: WindowId) {
 
 /// A column's header chosen: it sorts by it, or its order turns over if it
 /// already does.
-fn choose_column(cx: &mut UiCx<'_>, id: WindowId, column: i32) {
+pub(crate) fn choose_column(cx: &mut UiCx<'_>, id: WindowId, column: i32) {
 	let screen = advisor_mut(cx, id);
 	if screen.column == column {
 		let ascending = &mut screen.ascending[column as usize];
@@ -589,6 +589,9 @@ impl CultureAdvisor {
 				}
 			}
 			let fraction = (f64::from(culture) / f64::from(next as i32)) as f32;
+			if let Some(phone) = cx.ui.phone.as_mut() {
+				phone.advisors.culture.progress[row as usize] = fraction;
+			}
 			if culture > 0 {
 				let rgb = 0x80006f0a;
 				let width = ftol(f64::from(fraction) * 69.0) as u32;
@@ -644,6 +647,9 @@ impl CultureAdvisor {
 		centered(cx, 0x1be);
 		let player = screen_player(cx);
 		let points = culture_city_points(cx.gs, player, city);
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.advisors.culture.points[row as usize] = [points.buildings, points.wonders];
+		}
 		temp_clear(cx);
 		style(cx, surface, 0x800041e0);
 		temp_append_int(cx, points.buildings);
@@ -680,6 +686,9 @@ impl CultureAdvisor {
 	pub fn draw_buildings(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		advisor_mut(cx, id).building_count = 0;
+		if let Some(phone) = cx.ui.phone.as_mut() {
+			phone.advisors.culture.buildings.clear();
+		}
 		let title = font(cx, 0x12);
 		let selected = advisor(cx, id).selected_row;
 		if selected < 0 {
@@ -729,6 +738,9 @@ impl CultureAdvisor {
 			}
 			if record.culture <= 0 {
 				continue;
+			}
+			if let Some(phone) = cx.ui.phone.as_mut() {
+				phone.advisors.culture.buildings.push(building_id);
 			}
 			let screen = advisor(cx, id);
 			let row = screen.building_count - screen.first_building;
@@ -1301,7 +1313,7 @@ impl CultureAdvisor {
 
 /// A city's entry of a building; a city's entries cover every building of
 /// the scenario.
-fn building_entry(
+pub(crate) fn building_entry(
 	gs: &GameState,
 	city: CityRef,
 	building_id: i32,

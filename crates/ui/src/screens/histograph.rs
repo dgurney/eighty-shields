@@ -69,7 +69,7 @@ fn shift_down(cx: &mut UiCx<'_>) -> bool {
 /// The score page's real scores (the T key's, with Shift): Shift is asked
 /// first, every time, as the original's condition asks it.
 fn real_scores(cx: &mut UiCx<'_>, id: WindowId) -> bool {
-	shift_down(cx)
+	(cx.ui.phone.is_some() || shift_down(cx))
 		&& status(cx, id).turn_scores != 0
 		&& status(cx, id).page == HistographView::SCORE
 }
@@ -374,6 +374,9 @@ impl HistographView {
 		date_of(cx, &mut first_date, first_turn);
 		if !plain {
 			let text = temp(cx);
+			if let Some(p) = &mut cx.ui.phone {
+				p.victory.dates.push((0, crate::labels::text(&text)));
+			}
 			Buffer::draw_text_right(
 				cx,
 				surface,
@@ -491,6 +494,9 @@ impl HistographView {
 				cx.es.temp_append(&era);
 				let mid = graph_font.map_or(0, |f| cx.es.fonts[f].baseline_height) / 2;
 				let text = temp(cx);
+				if let Some(p) = &mut cx.ui.phone {
+					p.victory.dates.push((k, crate::labels::text(&text)));
+				}
 				Buffer::draw_text_right(
 					cx,
 					own,
@@ -520,6 +526,9 @@ impl HistographView {
 		if !plain {
 			let h = graph_font.map_or(0, |f| cx.es.fonts[f].baseline_height);
 			let text = temp(cx);
+			if let Some(p) = &mut cx.ui.phone {
+				p.victory.dates.push((0x23b, crate::labels::text(&text)));
+			}
 			Buffer::draw_text_right(
 				cx,
 				own,
@@ -582,6 +591,9 @@ impl HistographView {
 		} else {
 			append_decimal(cx, ftol((f64::from(score) + 0.5).floor()));
 		}
+		if let Some(p) = &mut cx.ui.phone {
+			p.victory.value(heading.as_deref(), cx.es.temp_str.view());
+		}
 		at_y = fitted(cx, s, x, at_y, 0x96);
 		let f = font(cx, 0xe, 0);
 		set_font(cx, s, f);
@@ -614,6 +626,9 @@ impl HistographView {
 					v += v;
 				}
 				format_double(cx, STR_SCORE_TENTHS, v);
+			}
+			if let Some(p) = &mut cx.ui.phone {
+				p.victory.value(text.as_deref(), cx.es.temp_str.view());
 			}
 			fitted(cx, s, x, y1, 0x96)
 		};
@@ -674,6 +689,9 @@ impl HistographView {
 			count += 1;
 		}
 		sort_ranks(&mut ranks, count);
+		if let Some(p) = &mut cx.ui.phone {
+			p.victory.total = count;
+		}
 		let scroll = status(cx, id).scroll;
 		let mut k = 0;
 		while k < count.min(16) && scroll + k < count {
@@ -697,6 +715,13 @@ impl HistographView {
 			temp_clear(cx);
 			let value = ftol((f64::from(ranks[(scroll + k) as usize].value.get()) + 0.5).floor());
 			format_int(cx, STR_NUMBER, value);
+			if let Some(p) = &mut cx.ui.phone {
+				p.victory.ranks.push((
+					r.player,
+					crate::labels::text(&name),
+					crate::labels::text(cx.es.temp_str.view()),
+				));
+			}
 			rank_y = wrapped_right(cx, s, x + 0x82, rank_y, 0x1e);
 			k += 1;
 		}
@@ -704,7 +729,7 @@ impl HistographView {
 		temp_clear(cx);
 		let page = status(cx, id).page;
 		let help = if page == HistographView::SCORE {
-			if shift_down(cx) && status(cx, id).turn_scores != 0 {
+			if real_scores(cx, id) {
 				label::ABOUT_TURN_SCORE
 			} else {
 				label::ABOUT_SCORE
@@ -717,6 +742,9 @@ impl HistographView {
 		let text = label_text(cx, help).unwrap_or_default();
 		cx.es.temp_append(&text);
 		let text = temp(cx);
+		if let Some(p) = &mut cx.ui.phone {
+			p.victory.help = crate::labels::text(&text);
+		}
 		wrapped(cx, s, Some(&text), x, top + 0x24e, 0x96);
 	}
 
@@ -771,6 +799,9 @@ impl HistographView {
 			count += 1;
 		}
 		sort_ranks(&mut ranks, count);
+		if let Some(p) = &mut cx.ui.phone {
+			p.victory.total = count;
+		}
 		let scroll = status(cx, id).scroll;
 		for k in 0..count.min(16) {
 			let r = ranks[(scroll + k) as usize];
@@ -796,6 +827,13 @@ impl HistographView {
 			);
 			temp_clear(cx);
 			format_int(cx, STR_NUMBER, ftol(f64::from(r.value.get())));
+			if let Some(p) = &mut cx.ui.phone {
+				p.victory.ranks.push((
+					r.player,
+					crate::labels::text(&name),
+					crate::labels::text(cx.es.temp_str.view()),
+				));
+			}
 			rank_y = wrapped_right(cx, s, x + 0x82, rank_y, 0x1e);
 		}
 
@@ -810,6 +848,9 @@ impl HistographView {
 		set_font(cx, s, f);
 		let sp = cx.ui.screen_player();
 		append_decimal(cx, cx.gs.players[sp as usize].victory_points[0]);
+		if let Some(p) = &mut cx.ui.phone {
+			p.victory.value(yours.as_deref(), cx.es.temp_str.view());
+		}
 		at_y = fitted(cx, s, x, at_y, 0x96);
 		temp_clear(cx);
 		let mut source = |cx: &mut UiCx<'_>, what: u32, of: fn(&Leader) -> i32| {
@@ -835,6 +876,9 @@ impl HistographView {
 				v = of(&cx.gs.players[screen_player as usize]);
 			}
 			append_decimal(cx, v);
+			if let Some(p) = &mut cx.ui.phone {
+				p.victory.value(text.as_deref(), cx.es.temp_str.view());
+			}
 			at_y = fitted(cx, s, x, y1, 0x96);
 			temp_clear(cx);
 		};

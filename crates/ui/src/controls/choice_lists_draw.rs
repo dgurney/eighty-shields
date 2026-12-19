@@ -569,6 +569,11 @@ pub fn radio_list_mouse_down(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
 		return;
 	}
 	let row = radio_row_under(cx, l, x);
+	radio_list_press(cx, id, row);
+}
+
+pub(crate) fn radio_list_press(cx: &mut UiCx<'_>, id: WindowId, row: i32) {
+	let l = Choices::Radio(id);
 	let selected = l.part(cx).selected;
 	if selected == row {
 		if let Some(callback) = RadioButtonState::of(&cx.ui.windows, id).on_choice {
