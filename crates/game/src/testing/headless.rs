@@ -1104,6 +1104,7 @@ impl Interface for Headless {
 	fn log(&mut self, _gs: &mut GameState, _es: &mut EngineState, _text: &[u8], _x: i32, _y: i32) {
 		// The main GUI's log.
 	}
+	fn game_saved(&mut self, _autosave: bool) {}
 	fn hut_message(
 		&mut self,
 		gs: &mut GameState,

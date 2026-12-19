@@ -621,6 +621,7 @@ pub trait Interface: Network + Any {
 		building: i32,
 	);
 	fn log(&mut self, gs: &mut GameState, es: &mut EngineState, text: &[u8], x: i32, y: i32);
+	fn game_saved(&mut self, autosave: bool);
 	fn hut_message(
 		&mut self,
 		gs: &mut GameState,

@@ -43,9 +43,9 @@ files prefs_read_string 0x00585a30 format_1 | value=default
 files prefs_read_string 0x00585a30 no_format | value=default
 files prefs_write_setup 0x00587090 game_preferences | format_first=true setup_is_game=true preferences=00000001100110001010011111111110 file_hash=3097547256 game=0x0198a7fe
 files save_game 0x00591bb0 two_saves | written=true first_added=1 second_added_past_stamp=0 uncompressed=true
-files autosave 0x00593c30 rotation | kept_on_failure=true rotated=true same_date_kept=true
-files save_game_dialog 0x00592c50 players_turn | size_nonzero=true compressed=true latest=C:\Civ3\Conquests\Saves\RuleTest\Rule Saved
-files save_game_dialog 0x00592c50 failed | latest_unchanged=true
+files autosave 0x00593c30 rotation | kept_on_failure=true silent_failure=true confirmation=Game autosaved. silent_when_off=true rotated=true same_date_kept=true
+files save_game_dialog 0x00592c50 players_turn | confirmation=Game saved. size_nonzero=true compressed=true latest=C:\Civ3\Conquests\Saves\RuleTest\Rule Saved
+files save_game_dialog 0x00592c50 failed | latest_unchanged=true silent_cancel=true silent_failure=true
 files scenario_find_folder 0x00597fe0 other_file_of_its_name | path= file= changed=0
 files scenario_resolve 0x00598580 folder_too_long | found=true sections_kept=true counts_kept=true
 files scenario_lists_fill 0x0059dd50 players_files | biq=Local.biq#0/BICQ; bix=alpha.biq#2/BIC;Middle.bix#3/BICX;Zulu.biq#1/BICX; bic=Classic.bic#4/BIC;

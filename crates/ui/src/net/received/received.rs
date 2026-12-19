@@ -281,7 +281,7 @@ pub fn execute_command(cx: &mut UiCx<'_>, packet: &[u8]) {
 			let Some(path) = save_path(message.name.view(), cx.gs.save_extension.get()) else {
 				return;
 			};
-			civ3_game::save::save::save_game(&mut cx.rules(), &path, true, Some(&message.guid));
+			civ3_game::save::save::save_manual_game(&mut cx.rules(), &path, Some(&message.guid));
 		}
 		MessageKind::Revolution => {
 			let message: messages::RevolutionMessage = read(packet);

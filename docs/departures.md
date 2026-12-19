@@ -12,7 +12,10 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   file in the same folder and atomically renames it into place. A failed
   write or rename leaves the previous save intact. The Save dialog reports
   the failure. Only a successful save updates Latest Save or retires an
-  older autosave. The original truncates the destination before saving.
+  older autosave. **Show save messages** in Remaster Settings shows a
+  confirmation on the map for two seconds after each successful manual
+  save or autosave.
+  The original truncates the destination before saving.
 - **Foreign Advisor.** The original places the More Civs menu at fixed
   screen coordinates. When the advisor is centred on a larger screen, the
   menu now opens below the button, or at the pointer when you Shift-right-click

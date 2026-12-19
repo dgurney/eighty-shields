@@ -23,6 +23,17 @@ fn gui_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GameInterface {
 }
 
 impl GameInterface {
+	const SYSTEM_MESSAGE: i32 = 0x80007fffu32 as i32;
+	pub(super) const SAVE_CONFIRMATION: i32 = -2;
+
+	pub(super) fn log_line_expired(sender: i32, age_ms: u32) -> bool {
+		if sender == Self::SAVE_CONFIRMATION {
+			age_ms >= 2_000
+		} else {
+			age_ms > 14_000
+		}
+	}
+
 	/// (0x005540d0) A message at (x, y), unless the last one says the
 	/// same: its text in the next slot, its place first among the places
 	/// (the others moved down one), its colour and time; the jump starting
@@ -45,14 +56,7 @@ impl GameInterface {
 		g.message_y.copy_within(..MESSAGES_KEPT as usize - 1, 1);
 		g.message_x[0] = x;
 		g.message_y[0] = y;
-		let next = g.next_message as usize;
-		civ3_io::cp1252::copy_bounded(&mut g.messages[next].data_mut()[..0x100], text);
-		g.message_from[next] = 0x80007fffu32 as i32;
-		g.message_time[next] = milliseconds();
-		g.next_message += 1;
-		if g.next_message >= MESSAGES_KEPT {
-			g.next_message = 0;
-		}
+		g.append_log_line(text, Self::SYSTEM_MESSAGE);
 		g.jump_at = 0;
 		dispatch::redraw(cx, id);
 	}
@@ -63,16 +67,21 @@ impl GameInterface {
 	/// and has no place. A line longer than its slot is cut to it, where
 	/// the original's copy runs on into the next slot.
 	pub fn add_chat(cx: &mut UiCx<'_>, id: WindowId, text: &[u8], player: i32) {
-		let gui = gui_mut(cx, id);
-		let next = gui.next_message as usize;
-		gui.messages[next].assign_truncated(text);
-		gui.message_from[next] = player;
-		gui.message_time[next] = milliseconds();
-		gui.next_message += 1;
-		if gui.next_message >= MESSAGES_KEPT {
-			gui.next_message = 0;
-		}
+		gui_mut(cx, id).append_log_line(text, player);
 		dispatch::redraw(cx, id);
+	}
+
+	/// Chat and save confirmations have no map location. Every occurrence
+	/// belongs in the log without changing the events Shift-J jumps to.
+	pub(super) fn append_log_line(&mut self, text: &[u8], sender: i32) {
+		let next = self.next_message as usize;
+		self.messages[next].assign_truncated(text);
+		self.message_from[next] = sender;
+		self.message_time[next] = milliseconds();
+		self.next_message += 1;
+		if self.next_message >= MESSAGES_KEPT {
+			self.next_message = 0;
+		}
 	}
 
 	/// (0x005541f0) The main screen centred on the place of the message
@@ -148,5 +157,21 @@ impl GameInterface {
 			_ => UiRect::default(),
 		};
 		GameInterface::begin_progress_in_rect(cx, id, steps as i32, Some(&mut rect), font);
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::GameInterface;
+
+	#[test]
+	fn only_save_confirmations_expire_after_two_seconds() {
+		let expired = GameInterface::log_line_expired;
+		assert!(!expired(GameInterface::SAVE_CONFIRMATION, 1_999));
+		assert!(expired(GameInterface::SAVE_CONFIRMATION, 2_000));
+		for sender in [GameInterface::SYSTEM_MESSAGE, 1] {
+			assert!(!expired(sender, 14_000));
+			assert!(expired(sender, 14_001));
+		}
 	}
 }

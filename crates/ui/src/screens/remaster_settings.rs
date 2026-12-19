@@ -66,13 +66,15 @@ const FULLSCREEN_BOX: usize = 0;
 const SKIP_INTRO_BOX: usize = 1;
 const FILE_DIALOG_BOX: usize = 2;
 const MUTE_ON_FOCUS_LOSS_BOX: usize = 3;
-const BOX_COUNT: usize = 4;
+const SAVE_MESSAGES_BOX: usize = 4;
+const BOX_COUNT: usize = 5;
 
 const BOX_LABELS: [&[u8]; BOX_COUNT] = [
 	b"Fullscreen (Alt+Enter)",
 	b"Skip Intro Movie",
 	b"Native Load/Save Dialog",
 	b"Mute on focus loss",
+	b"Show save messages",
 ];
 
 // The starting rates' choices: 0% to 100%, a choice per tenth.
@@ -313,6 +315,7 @@ impl RemasterSettingsDialog {
 			dialog.box_rows[FILE_DIALOG_BOX] = next(box_h);
 		}
 		dialog.box_rows[MUTE_ON_FOCUS_LOSS_BOX] = next(box_h);
+		dialog.box_rows[SAVE_MESSAGES_BOX] = next(box_h);
 		if dialog.menu_music_shown {
 			dialog.menu_music_row = next(picker_h);
 		}
@@ -347,10 +350,12 @@ impl RemasterSettingsDialog {
 		dialog.shown[FULLSCREEN_BOX] = !civ3_window::display::fullscreen_only();
 		dialog.shown[SKIP_INTRO_BOX] = true;
 		dialog.shown[MUTE_ON_FOCUS_LOSS_BOX] = true;
+		dialog.shown[SAVE_MESSAGES_BOX] = true;
 		dialog.shown[FILE_DIALOG_BOX] = civ3_window::dialog::has_file_box();
 		dialog.checked[FULLSCREEN_BOX] = civ3_window::display::fullscreen();
 		dialog.checked[SKIP_INTRO_BOX] = cfg.skip_intro;
 		dialog.checked[MUTE_ON_FOCUS_LOSS_BOX] = cfg.mute_on_focus_loss;
+		dialog.checked[SAVE_MESSAGES_BOX] = cfg.save_messages;
 		dialog.file_dialog_was = file_dialog_was;
 		dialog.checked[FILE_DIALOG_BOX] = dialog.file_dialog_was;
 		dialog.science_choice = cfg.start_science / 10;
@@ -707,6 +712,7 @@ impl RemasterSettingsDialog {
 			scale: dialog_data.scale_options[dialog_data.scale_choice as usize].value,
 			skip_intro: dialog_data.checked[SKIP_INTRO_BOX],
 			mute_on_focus_loss: dialog_data.checked[MUTE_ON_FOCUS_LOSS_BOX],
+			save_messages: dialog_data.checked[SAVE_MESSAGES_BOX],
 			menu_music: if dialog_data.menu_music_shown {
 				dialog_data.menu_music_options[dialog_data.menu_music_choice as usize].value
 			} else {

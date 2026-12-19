@@ -324,8 +324,8 @@ pub struct GameInterface {
 	pub jump_at: i32,
 	/// 0x106c0, by slot, timeGetTime's as it was added
 	pub message_time: [u32; 12],
-	/// 0x106f0, by slot, the player who sent a chat message (0 to 31), or
-	/// the colour of another (GameInterface::add_message's, negative); -1 for none
+	/// 0x106f0, by slot, the chat sender (0 to 31), a map event's colour
+	/// (negative), SAVE_CONFIRMATION, or -1 for an empty slot.
 	pub message_from: [i32; 12],
 	/// 0x10720, the map's navigator (globals::map_view)
 	#[hash(skip)]

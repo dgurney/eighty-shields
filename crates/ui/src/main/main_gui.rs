@@ -2193,14 +2193,14 @@ impl GameInterface {
 
 	/// (0x00553b40) Its log's messages drawn in its panel's third box, where
 	/// it is open and has its 16-point font: the box cleared and clipped to,
-	/// then from the oldest each message added in the last 14 seconds, below
+	/// then from the oldest each message still visible (14 seconds for chat
+	/// and map events, two seconds for save confirmations), below
 	/// the one before (8 apart) from the box's top and 10 in from its left:
 	/// a chat message's sender's leader name and ": " in the sender's
 	/// colours (cut to "...: " within 90 pixels), then the message in
 	/// yellow; and, where it ends above the box's bottom, the turn window's
-	/// backing of it filled and shaded. An older message is cleared from its
-	/// slot (its box cleared on both, where it had a time). The font, the
-	/// style and the clip after.
+	/// backing of it filled and shaded. Expired messages lose their slots
+	/// and backing. The font, style, and clip are restored afterward.
 	pub fn draw_chat(cx: &mut UiCx<'_>, id: WindowId) {
 		let surface = SurfaceAt::Form(id);
 		let turn_window = cx.ui.turn_window();
@@ -2252,16 +2252,14 @@ impl GameInterface {
 			let mut k = if next == 0xb { 0 } else { next + 1 };
 			while k != gui(cx, id).next_message {
 				let time = gui(cx, id).message_time[k as usize];
-				if milliseconds().wrapping_sub(time) > 0x36b0 {
-					if time as i32 > 0 {
-						let own_clear = clear_colour(cx, surface);
-						GraphicWindow::fill_area(cx, id, &mut as_rect(&bounds), own_clear);
-						GraphicWindow::fill_area(
-							cx,
-							turn_window,
-							&mut as_rect(&bounds),
-							turn_clear,
-						);
+				let from = gui(cx, id).message_from[k as usize];
+				if Self::log_line_expired(from, milliseconds().wrapping_sub(time)) {
+					// A save can expire before older lines. Keep their text
+					// and shading intact when clearing the remaining backing.
+					let mut remaining = as_rect(&bounds);
+					remaining.top = y - 2;
+					if time as i32 > 0 && remaining.top < remaining.bottom {
+						GraphicWindow::fill_area(cx, turn_window, &mut remaining, turn_clear);
 					}
 					let g = gui_mut(cx, id);
 					g.messages[k as usize].assign(literals::STR_NONE);
@@ -2273,7 +2271,6 @@ impl GameInterface {
 				let mut x = bounds[0] + 10;
 				let top = y;
 				temp_clear(cx);
-				let from = gui(cx, id).message_from[k as usize];
 				if from > -1 {
 					let contrast = Leader::text_contrast_color(&mut cx.rules(), from);
 					let text_colour = Leader::text_color(&mut cx.rules(), from);

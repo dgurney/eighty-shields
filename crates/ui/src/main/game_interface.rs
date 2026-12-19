@@ -876,6 +876,23 @@ impl Interface for InterfaceState {
 		GameInterface::add_message(&mut UiCx::new(gs, es, self), gui, text, x, y);
 	}
 
+	fn game_saved(&mut self, autosave: bool) {
+		if !civ3_io::config::current().save_messages {
+			return;
+		}
+		let text: &[u8] = if autosave {
+			b"Game autosaved."
+		} else {
+			b"Game saved."
+		};
+		// The map draws the log every frame. Forcing a redraw here would
+		// change the timing of multiplayer turns.
+		let gui = self.game_interface();
+		self.windows
+			.part_mut::<GameInterface>(gui)
+			.append_log_line(text, GameInterface::SAVE_CONFIRMATION);
+	}
+
 	fn hut_message(
 		&mut self,
 		gs: &mut GameState,

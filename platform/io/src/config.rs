@@ -82,6 +82,7 @@ const DEFAULT_MCP_PORT: u16 = 0;
 pub struct Config {
 	pub skip_intro: bool,
 	pub mute_on_focus_loss: bool,
+	pub save_messages: bool,
 	pub menu_music: MenuMusic,
 	pub edge_scroll: EdgeScroll,
 	// Percentages: multiples of 10 that together make at most 100.
@@ -109,6 +110,7 @@ impl Default for Config {
 		Self {
 			skip_intro: false,
 			mute_on_focus_loss: false,
+			save_messages: false,
 			menu_music: MenuMusic::Conquests,
 			edge_scroll: EdgeScroll::Always,
 			start_science: 50,
@@ -136,6 +138,7 @@ fn settings_text(config: &Config) -> String {
 	let Config {
 		skip_intro,
 		mute_on_focus_loss,
+		save_messages,
 		menu_music,
 		edge_scroll,
 		start_science,
@@ -158,6 +161,7 @@ fn settings_text(config: &Config) -> String {
 	} = config;
 	let skip_intro = u8::from(*skip_intro);
 	let mute_on_focus_loss = u8::from(*mute_on_focus_loss);
+	let save_messages = u8::from(*save_messages);
 	let fullscreen = u8::from(*fullscreen);
 	let high_dpi = u8::from(*high_dpi);
 	let keep_aspect = u8::from(*keep_aspect);
@@ -184,6 +188,8 @@ fn settings_text(config: &Config) -> String {
 SkipIntro={skip_intro}
 ; Mute audio while the game window is out of focus
 MuteOnFocusLoss={mute_on_focus_loss}
+; Show a message after each successful manual save or autosave
+SaveMessages={save_messages}
 ; Main menu music: conquests, ptw, civ3
 MenuMusic={menu_music}
 ; Map edge scrolling: always, fullscreen, off
@@ -387,6 +393,7 @@ fn parse_settings(path: &Path, config: &mut Config) -> Parsed {
 			let status = match (section.as_str(), key.as_str()) {
 				("general", "skipintro") => boolean(&mut config.skip_intro, &value),
 				("general", "muteonfocusloss") => boolean(&mut config.mute_on_focus_loss, &value),
+				("general", "savemessages") => boolean(&mut config.save_messages, &value),
 				("general", "menumusic") => choice(&mut config.menu_music, &value, &MENU_MUSICS),
 				("general", "edgescroll") => choice(&mut config.edge_scroll, &value, &EDGE_SCROLLS),
 				("newgame", "science") => {
@@ -576,6 +583,7 @@ pub struct RemasterSettings {
 	pub scale: f64,
 	pub skip_intro: bool,
 	pub mute_on_focus_loss: bool,
+	pub save_messages: bool,
 	pub menu_music: MenuMusic,
 	pub edge_scroll: EdgeScroll,
 	pub start_science: i32,
@@ -588,6 +596,7 @@ impl RemasterSettings {
 		config.scale = self.scale;
 		config.skip_intro = self.skip_intro;
 		config.mute_on_focus_loss = self.mute_on_focus_loss;
+		config.save_messages = self.save_messages;
 		config.menu_music = self.menu_music;
 		config.edge_scroll = self.edge_scroll;
 		config.start_science = self.start_science;
@@ -728,6 +737,11 @@ fn save_remaster_settings(settings: RemasterSettings) -> bool {
 			"General",
 			"MuteOnFocusLoss",
 			u8::from(settings.mute_on_focus_loss).to_string(),
+		),
+		(
+			"General",
+			"SaveMessages",
+			u8::from(settings.save_messages).to_string(),
 		),
 		(
 			"General",

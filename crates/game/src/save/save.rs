@@ -515,6 +515,15 @@ pub fn save_present_with_guid(path: &[u8], guid: &[u8; 16]) -> bool {
 const PATH_SIZE: u32 = 0x100;
 const NONE: u32 = 0xffff_ffff;
 
+/// Player-requested saves, including the local copy of a network save.
+pub fn save_manual_game(cx: &mut Cx<'_>, path: &[u8], guid: Option<&[u8; 16]>) -> bool {
+	if save_game(cx, path, true, guid) == 0 {
+		return false;
+	}
+	cx.ui.game_saved(false);
+	true
+}
+
 /// The Save dialog's game, during the player's turn or a play-by-email game,
 /// written compressed, its path without the extension kept as "Latest Save"; a
 /// message where it cannot be.
@@ -542,7 +551,7 @@ pub fn save_game_dialog(cx: &mut Cx<'_>) {
 	};
 	let mut latest = FixedString::<{ PATH_SIZE as usize }>::new();
 	latest.assign(stem);
-	if save_game(cx, &name, true, None) != 0 {
+	if save_manual_game(cx, &name, None) {
 		prefs::write_string(cx.gs, source::STR_LATEST_SAVE, latest.view());
 		popup.release(cx);
 		return;
@@ -617,8 +626,11 @@ pub fn autosave(cx: &mut Cx<'_>) {
 	let path = cx.es.temp_str.view().to_vec();
 	// A failed autosave must leave the previous turn available. Two turns
 	// can also have the same displayed date and hence the same file.
-	if save_game(cx, &path, false, None) != 0
-		&& let Some(expired) = expired
+	if save_game(cx, &path, false, None) == 0 {
+		return;
+	}
+	cx.ui.game_saved(true);
+	if let Some(expired) = expired
 		&& expired != path
 	{
 		let _ = civ3_io::file::remove(&expired);

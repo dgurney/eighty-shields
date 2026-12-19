@@ -33,7 +33,7 @@ use civ3_ui::engine::file_dialog::FileBox;
 use civ3_ui::engine::form::GraphicWindow;
 use civ3_ui::hall_of_fame_screen::{HallOfFame, HighScore, HighScoreList};
 use civ3_ui::list_box::ListBoxBase;
-use civ3_ui::main_screen::Console;
+use civ3_ui::main_screen::{Console, GameInterface};
 use civ3_ui::scenario_list::ScenarioScreen;
 use civ3_ui::screens::hall_of_fame_screen::ListAt;
 
@@ -742,6 +742,22 @@ fn test_save_play_time(harness: &mut Harness) {
 	);
 }
 
+fn set_save_messages(harness: &Harness, enabled: bool) {
+	let path = harness.overlay().join("eightyshields.ini");
+	let original = std::fs::read(&path).unwrap();
+	std::fs::write(
+		&path,
+		format!("[General]\nSaveMessages={}\n", u8::from(enabled)),
+	)
+	.unwrap();
+	assert!(civ3_io::config::load_settings(path.clone()));
+	std::fs::write(path, original).unwrap();
+}
+
+fn message_log(harness: &Harness) -> &GameInterface {
+	harness.ui.windows.part(harness.ui.game_interface())
+}
+
 /// One turn back from 1345 AD is 1340 AD. A directory in the way of
 /// today's save makes the write fail even on a writable filesystem.
 fn test_autosave(harness: &mut Harness) {
@@ -760,12 +776,18 @@ fn test_autosave(harness: &mut Harness) {
 	assert!(write_file(previous, b"previous"));
 	prefs::write_int(&mut harness.cx(), b"Max Autosaves", 1, 0);
 	civ3_io::file::make_directory(current).unwrap();
+	set_save_messages(harness, true);
+	let slot = message_log(harness).next_message;
 	autosave(&mut harness.cx());
+	let silent_failure = message_log(harness).next_message == slot;
 	let kept = read_file(previous).bytes == b"previous";
 	std::fs::remove_dir(civ3_io::vfs::resolve(current).unwrap()).unwrap();
 	civ3_io::vfs::written(current);
 	autosave(&mut harness.cx());
 	let rotated = !exists(previous) && read_file(current).bytes.starts_with(b"CIV3");
+	let confirmation = text(message_log(harness).messages[slot as usize].view());
+	let next = message_log(harness).next_message;
+	set_save_messages(harness, false);
 	// With a zero limit the file to retire is also the new save.
 	assert!(write_file(current, b"stale"));
 	prefs::write_int(&mut harness.cx(), b"Max Autosaves", 0, 0);
@@ -774,6 +796,9 @@ fn test_autosave(harness: &mut Harness) {
 		"rotation",
 		Record::new()
 			.add("kept_on_failure", kept)
+			.add("silent_failure", silent_failure)
+			.add("confirmation", confirmation)
+			.add("silent_when_off", message_log(harness).next_message == next)
 			.add("rotated", rotated)
 			.add(
 				"same_date_kept",
@@ -965,6 +990,8 @@ fn test_save_dialog(harness: &mut Harness) {
 	let path: &[u8] = br"C:\Civ3\Conquests\Saves\RuleTest\Rule Saved.SAV";
 	remove_file(path);
 	harness.ui.set_turn_waiting(true);
+	set_save_messages(harness, true);
+	let slot = message_log(harness).next_message;
 	answer_dialog(path);
 	save_game_dialog(&mut harness.cx());
 	let saved = read_file(path);
@@ -974,10 +1001,18 @@ fn test_save_dialog(harness: &mut Harness) {
 		"0x00592c50",
 		"players_turn",
 		Record::new()
+			.add(
+				"confirmation",
+				text(message_log(harness).messages[slot as usize].view()),
+			)
 			.add("size_nonzero", !saved.bytes.is_empty())
 			.add("compressed", !saved.bytes.starts_with(b"CIV3"))
 			.add("latest", text(&latest)),
 	);
+	let next = message_log(harness).next_message;
+	civ3_window::dialog::answer(None);
+	save_game_dialog(&mut harness.cx());
+	let silent_cancel = message_log(harness).next_message == next;
 	// The folder is gone by the time the game tries to save. Dismiss
 	// the failure message and check the previous choice is still current.
 	answer_dialog(br"C:\Civ3\Conquests\Saves\RuleTest\Missing\Other.SAV");
@@ -987,8 +1022,12 @@ fn test_save_dialog(harness: &mut Harness) {
 	let after = prefs::read_string(&mut harness.cx(), b"Latest Save", b"none", 0);
 	harness.check(
 		"failed",
-		Record::new().add("latest_unchanged", after == latest),
+		Record::new()
+			.add("latest_unchanged", after == latest)
+			.add("silent_cancel", silent_cancel)
+			.add("silent_failure", message_log(harness).next_message == next),
 	);
+	set_save_messages(harness, false);
 	remove_file(path);
 }
 

@@ -153,7 +153,7 @@ and defaults game resolution to `window_pixels / desktop_scale`.
 ## Settings (`eightyshields.ini`)
 
 `Science`, `Luxuries`, `Fullscreen`, `Scale`, `SkipIntro`, `MuteOnFocusLoss`,
-`MenuMusic`, `EdgeScroll`, and `conquests.ini`'s `WindowsFileBox` can also be
+`SaveMessages`, `MenuMusic`, `EdgeScroll`, and `conquests.ini`'s `WindowsFileBox` can also be
 changed in **Preferences → Remaster Settings**. On iOS, the popup omits
 Fullscreen, file dialogs, and the `Fullscreen only` edge-scroll option.
 Menu Music lists installed tracks and appears only when there are at least
@@ -164,6 +164,7 @@ the combined 100% limit lowers the other.
 |---|---|---|
 | `[General] SkipIntro` | `0` | Skip the intro movie |
 | `[General] MuteOnFocusLoss` | `0` | Silence music, sound effects, and movies while the game window is out of focus |
+| `[General] SaveMessages` | `0` | Show a message on the map after each successful manual save or autosave |
 | `[General] MenuMusic` | `conquests` | Main menu music (`conquests`, `ptw`, or `civ3`) |
 | `[General] EdgeScroll` | `always` | Map edge scrolling (`always`, `fullscreen`, or `off`) |
 | `[NewGame] Science`, `Luxuries` | `50`, `0` | Starting rates of this machine's player in a new single-player or network game, not hotseat or play by email (`0`–`100` in steps of `10`, together at most `100`; taxes take the rest; the starting government's limit holds each, science and then luxury taking what taxes cannot) |

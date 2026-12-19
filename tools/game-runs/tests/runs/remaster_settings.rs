@@ -57,7 +57,7 @@ fn save() {
 		return;
 	};
 	let script = format!(
-		"{OPEN};click 600 257;wait idle;click 580 396;wait idle;click 600 293;wait idle;click 580 415;wait idle;click 360 343;wait idle;click 685 375;wait idle;click 580 447;wait idle;click 360 407;wait idle;click 360 435;wait idle;click 360 463;wait idle;click 600 496;wait idle;click 580 540;wait idle;click 600 532;wait idle;click 580 576;wait idle;click 663 586;wait idle"
+		"{OPEN};click 600 243;wait idle;click 580 382;wait idle;click 600 279;wait idle;click 580 401;wait idle;click 360 329;wait idle;click 685 361;wait idle;click 580 433;wait idle;click 360 393;wait idle;click 360 421;wait idle;click 360 449;wait idle;click 360 477;wait idle;click 600 510;wait idle;click 580 554;wait idle;click 600 546;wait idle;click 580 590;wait idle;click 663 600;wait idle"
 	);
 	let (saved, prefs) = play(&case, "[MCP]\nPort=7304\n", &script);
 	expect_in(&prefs, "WindowsFileBox=1");
@@ -65,6 +65,7 @@ fn save() {
 		"[General]\n",
 		"\nSkipIntro=1\n",
 		"\nMuteOnFocusLoss=1\n",
+		"\nSaveMessages=1\n",
 		"\nMenuMusic=ptw\n",
 		"\nEdgeScroll=fullscreen\n",
 		"\nScience=40\nLuxuries=60\n",
@@ -98,7 +99,7 @@ fn mute_on_focus_loss() {
 			.env("CIV3R_OVERLAY", case.scratch().join(format!("overlay-{initial}-{sounds_on}")))
 			.env("CIV3R_AUDIO_DUMP", &dump)
 			.env("CIV3R_SCRIPT", format!(
-				"{OPEN};click 360 463;wait idle;click 663 586;wait idle;{sounds}wait 1000;focus lost;wait 1000;focus gained;wait 1000;quit"
+				"{OPEN};click 360 449;wait idle;click 663 600;wait idle;{sounds}wait 1000;focus lost;wait 1000;focus gained;wait 1000;quit"
 			));
 		case.run_ok("mute_on_focus_loss", command);
 		let enabled = initial == 0;
@@ -131,7 +132,7 @@ fn rates_kept_whole() {
 		return;
 	};
 	let script =
-		format!("{OPEN};click 600 257;wait idle;click 580 430;wait idle;click 663 586;wait idle");
+		format!("{OPEN};click 600 243;wait idle;click 580 416;wait idle;click 663 600;wait idle");
 	let (saved, _) = play(&case, "[NewGame]\nScience=30\nLuxuries=40\n", &script);
 	expect_in(&saved, "\nScience=90\nLuxuries=10\n");
 }
@@ -144,7 +145,7 @@ fn cancel() {
 	};
 	let initial = "[General]\nSkipIntro=0\nMenuMusic=conquests\nEdgeScroll=always\n[Display]\nFullscreen=0\nScale=1\n";
 	let script = format!(
-		"{OPEN};click 600 257;wait idle;click 580 396;wait idle;click 360 343;wait idle;click 360 407;wait idle;click 360 435;wait idle;click 360 463;wait idle;click 600 496;wait idle;click 580 540;wait idle;click 600 532;wait idle;click 580 576;wait idle;key ESCAPE;wait idle"
+		"{OPEN};click 600 243;wait idle;click 580 382;wait idle;click 360 329;wait idle;click 360 393;wait idle;click 360 421;wait idle;click 360 449;wait idle;click 360 477;wait idle;click 600 510;wait idle;click 580 554;wait idle;click 600 546;wait idle;click 580 590;wait idle;key ESCAPE;wait idle"
 	);
 	let (saved, prefs) = play(&case, initial, &script);
 	assert!(
@@ -166,7 +167,7 @@ fn fixed_scale() {
 	// The disabled Scale picker clicked, and where its list would open over
 	// its note, then SkipIntro toggled and OK.
 	let script = format!(
-		"{OPEN};click 600 366;wait idle;click 580 390;wait idle;click 360 416;wait idle;click 663 595;wait idle"
+		"{OPEN};click 600 352;wait idle;click 580 376;wait idle;click 360 402;wait idle;click 663 609;wait idle"
 	);
 	let (saved, _) = play(
 		&case,
@@ -190,7 +191,7 @@ fn menu_music_omits_missing_track() {
 		return;
 	};
 	let script =
-		format!("{OPEN};click 600 496;wait idle;click 580 540;wait idle;click 663 586;wait idle");
+		format!("{OPEN};click 600 510;wait idle;click 580 554;wait idle;click 663 600;wait idle");
 	let (saved, _) = play_with_hidden(
 		&case,
 		"[General]\nSkipIntro=0\nMenuMusic=conquests\n",
@@ -207,7 +208,7 @@ fn menu_music_hidden_when_only_one_track() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
-	let script = format!("{OPEN};click 360 425;wait idle;click 663 568;wait idle");
+	let script = format!("{OPEN};click 360 411;wait idle;click 663 582;wait idle");
 	let (saved, _) = play_with_hidden(
 		&case,
 		"[General]\nSkipIntro=0\nMenuMusic=ptw\n",
