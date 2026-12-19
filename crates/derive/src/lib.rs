@@ -223,24 +223,22 @@ fn fields(input: &DeriveInput) -> syn::Result<Tokens> {
 		}
 	});
 	let explicit_saves = fields.iter().any(|f| f.save.is_some());
-	let saves: Vec<Tokens> = fields
+	let saved: Vec<_> = fields
 		.iter()
 		.enumerate()
-		.filter_map(|(i, f)| {
-			let ty = &f.ty;
-			let index = i as u32;
-			let size = quote!(<#ty as #layout::OriginalLayout>::LAYOUT.size);
-			if !explicit_saves {
-				return Some(quote! {
-					#layout::SaveField { field: #index, at: Self::__CIV3_OFFSETS[#i], width: #size }
-				});
-			}
-			let (at, width) = f.save.as_ref()?;
-			let width = width.as_ref().map_or(size, |width| quote!(#width));
-			Some(quote!(#layout::SaveField { field: #index, at: #at, width: #width }))
-		})
+		.filter(|(_, f)| !explicit_saves || f.save.is_some())
 		.collect();
-	let save_count = saves.len();
+	let save_count = saved.len();
+	let saves = saved.iter().map(|&(i, f)| {
+		let ty = &f.ty;
+		let index = i as u32;
+		let size = quote!(<#ty as #layout::OriginalLayout>::LAYOUT.size);
+		let (at, width) = match &f.save {
+			Some((at, width)) => (quote!(#at), width.as_ref().map_or(size, |w| quote!(#w))),
+			None => (quote!(Self::__CIV3_OFFSETS[#i]), size),
+		};
+		quote!(#layout::SaveField { field: #index, at: #at, width: #width })
+	});
 
 	let names: Vec<LitStr> = fields
 		.iter()
@@ -290,14 +288,12 @@ fn fields(input: &DeriveInput) -> syn::Result<Tokens> {
 	let save = (!container.no_save).then(|| {
 		let indices: Vec<u32> = (0..count as u32).collect();
 		let idents: Vec<&Ident> = fields.iter().map(|f| &f.ident).collect();
+		let writes = saved.iter().enumerate().map(|(i, (_, f))| {
+			let ident = &f.ident;
+			quote!(Self::__CIV3_SAVES[#i].write(&self.#ident, first, end, out);)
+		});
 		quote! {
 			impl #impl_generics #layout::SavedFields for #name #type_generics #where_clause {
-				fn save_field(&self, field: u32, from: u32, to: u32, out: &mut [u8]) {
-					match field {
-						#(#indices => #layout::SaveBytes::save_bytes(&self.#idents, from, to, out),)*
-						_ => ::core::unreachable!("no field {field}"),
-					}
-				}
 				fn load_field(&mut self, field: u32, from: u32, to: u32, input: &[u8]) {
 					match field {
 						#(#indices => #layout::SaveBytes::load_bytes(&mut self.#idents, from, to, input),)*
@@ -306,8 +302,9 @@ fn fields(input: &DeriveInput) -> syn::Result<Tokens> {
 				}
 			}
 			impl #impl_generics #layout::SaveBytes for #name #type_generics #where_clause {
-				fn save_bytes(&self, from: u32, to: u32, out: &mut [u8]) {
-					#layout::save_range(self, from, to, out);
+				#[inline(always)]
+				fn save_bytes(&self, first: u32, end: u32, out: &mut [u8]) {
+					#(#writes)*
 				}
 				fn load_bytes(&mut self, from: u32, to: u32, input: &[u8]) {
 					#layout::load_range(self, from, to, input);

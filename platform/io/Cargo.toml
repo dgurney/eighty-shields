@@ -11,12 +11,10 @@ mcp = []
 [dependencies]
 civ3-core = { path = "../core" }
 getrandom = "0.4"
+tempfile = "3"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs", "use-libc"] }
 
 [target.'cfg(windows)'.dependencies]
 dunce = "1"
-
-[dev-dependencies]
-tempfile = "3"

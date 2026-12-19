@@ -215,9 +215,7 @@ fn compression_round_trips() {
 	compression(|data| !data.starts_with(b"CIV3") && data.len() < 100_000);
 }
 
-/// Every save, the rest of the compressed ones and the game's uncompressed
-/// ones, which save_game writes before it compresses them (minutes in a
-/// debug build): `cargo test -- --ignored`.
+/// Both compression paths on every save, including uncompressed autosaves.
 #[test]
 #[ignore]
 fn compression_of_every_save_matches_expected() {
@@ -265,6 +263,11 @@ fn compression(which: impl Fn(&[u8]) -> bool) {
 		drop(temp);
 		let packed = std::fs::read(dir.path().join("compressed.bin")).unwrap();
 		assert_eq!(digest(&packed), e.compressed, "{}: compressed", e.name);
+		assert!(
+			civ3_base::dcl::implode_binary(&plain) == packed,
+			"{}: in-memory compression",
+			e.name
+		);
 		if was_compressed {
 			assert!(packed == original, "{}: recompressed", e.name);
 		}

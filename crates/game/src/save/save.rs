@@ -1,16 +1,13 @@
-//! Saved games written and read (`save`), and the files compressed and
-//! decompressed with PKWARE's DCL through a temporary file.
+//! Saved games written and read (`save`) with PKWARE's DCL.
 //!
-//! A save is the mapped file made at the size the objects ask for, the
-//! header and the records written into its view, and with `compress` the
-//! file imploded into a temporary save<N>.tmp, which then takes its place;
-//! a load explodes the file into the temporary file first, which fails for
-//! an uncompressed one, so that the file itself is read. The files go
-//! through the engine's mapped file and the C runtime's streams. The play
-//! time (Game+0x270, Game+0x4ec) and the GUID stay as the original computes
-//! them, from GetTickCount and CoCreateGuid, which the saves hold: in
-//! deterministic mode the platform's virtual clock and seeded GUIDs make
-//! them the same from run to run.
+//! A save is assembled in memory at the size the objects ask for. Only
+//! the complete file, compressed or plain, replaces the previous save.
+//! A load first tries to decompress the file into a temporary file. For
+//! a plain save it reads the file itself.
+//!
+//! Play time (Game+0x270, Game+0x4ec) and the GUID use GetTickCount and
+//! CoCreateGuid as in the original. In deterministic mode the platform's
+//! virtual clock and seeded GUIDs make them the same from run to run.
 //!
 //! What the original keeps in its frames that nothing reads is not kept:
 //! the temporary file's 0x400 bytes past its name, the magic that the
@@ -36,6 +33,7 @@ use civ3_base::text::cstr;
 use civ3_base::text::until_nul;
 use civ3_engine::audio::SoundProxy;
 use civ3_engine::files::MappedFile;
+use civ3_io::file::AtomicWrite;
 
 use crate::audio_policy::{load_music, unload_build_music};
 use crate::dates::{say_current_date, say_date};
@@ -330,7 +328,6 @@ pub fn save_game(cx: &mut Cx<'_>, path: &[u8], compress: bool, guid: Option<&[u8
 	}
 	let mut name = FixedString::<0x104>::new();
 	name.assign(&with_extension);
-	let mut mapped = MappedFile::new();
 	// The play time adds the ticks since the last save or load, one less
 	// where the clock has not moved past them.
 	let now = civ3_core::timer::milliseconds();
@@ -345,7 +342,13 @@ pub fn save_game(cx: &mut Cx<'_>, path: &[u8], compress: bool, guid: Option<&[u8
 	cx.gs.save_minor = SaveHeader::CURRENT_MINOR;
 	let size = save_size(cx);
 	let mut written = 0;
-	if let Some(view) = mapped.create(name.view(), size) {
+	let mut view = Vec::new();
+	if view.try_reserve_exact(size as usize).is_ok()
+		&& let Ok(file) = AtomicWrite::new(name.view())
+	{
+		// Both save formats include the zero-filled slack after the last
+		// record. Only the return value excludes it.
+		view.resize(size as usize, 0);
 		let magic = if cx.gs.expanded_civs.is_some() {
 			EXPANDED_MAGIC
 		} else {
@@ -353,27 +356,26 @@ pub fn save_game(cx: &mut Cx<'_>, path: &[u8], compress: bool, guid: Option<&[u8
 		};
 		view[..5].copy_from_slice(magic);
 		view[5] = SaveHeader::END_OF_TEXT_MARK;
-		store(view, 6, SaveHeader::CURRENT_MAJOR);
-		store(view, 0xa, SaveHeader::CURRENT_MINOR);
+		store(&mut view, 6, SaveHeader::CURRENT_MAJOR);
+		store(&mut view, 0xa, SaveHeader::CURRENT_MINOR);
 		let id = match guid {
 			Some(guid) => *guid,
 			None => civ3_core::process::make_guid(),
 		};
 		view[0xe..0xe + GUID_SIZE].copy_from_slice(&id);
 		let records = serialize_game_data(cx, &mut view[HEADER_SIZE as usize..], true);
-		written = if records != 0 {
-			HEADER_SIZE + records
-		} else {
-			0
-		};
-		mapped.close();
-		if compress {
-			let mut temp = TempFile::new();
-			temp.compress_file(name.view(), None);
+		if records != 0 {
+			let bytes = if compress {
+				dcl::implode_binary(&view)
+			} else {
+				view
+			};
+			if file.commit(&bytes).is_ok() {
+				written = HEADER_SIZE + records;
+			}
 		}
 	}
 	civ3_window::input::set_cursor(old_cursor);
-	mapped.destruct();
 	written
 }
 
@@ -540,8 +542,8 @@ pub fn save_game_dialog(cx: &mut Cx<'_>) {
 	};
 	let mut latest = FixedString::<{ PATH_SIZE as usize }>::new();
 	latest.assign(stem);
-	prefs::write_string(cx.gs, source::STR_LATEST_SAVE, latest.view());
 	if save_game(cx, &name, true, None) != 0 {
+		prefs::write_string(cx.gs, source::STR_LATEST_SAVE, latest.view());
 		popup.release(cx);
 		return;
 	}
@@ -587,10 +589,8 @@ fn autosaving(gs: &GameState) -> bool {
 	gs.game.preferences & Game::AUTOSAVES != 0
 }
 
-/// With the game's autosave preference: the game written uncompressed to
-/// saves\auto\Conquests <label> <date>.SAV, the date the current turn's, and
-/// before it the autosave of the turn `Max Autosaves` (5) turns earlier
-/// removed, by its name, where that turn is after the first.
+/// Write an uncompressed save for the current date. Retire the autosave
+/// from `Max Autosaves` turns earlier (five by default) once this one exists.
 pub fn autosave(cx: &mut Cx<'_>) {
 	if !autosaving(cx.gs) {
 		return;
@@ -599,7 +599,7 @@ pub fn autosave(cx: &mut Cx<'_>) {
 	// The turn whose autosave goes, as the original's subtraction wraps.
 	let turn = cx.gs.game.turn as u32;
 	let oldest = turn.wrapping_sub(kept as u32) as i32;
-	if oldest > 0 {
+	let expired = (oldest > 0).then(|| {
 		autosave_prefix(cx);
 		let mut date = GameDate::new(cx.gs, BlockOwner::Frame, 0);
 		date.set_turn(cx.gs, oldest);
@@ -607,15 +607,22 @@ pub fn autosave(cx: &mut Cx<'_>) {
 		say_date(cx, out.data_mut(), &mut date);
 		*cx.es.temp_str = out;
 		add_extension(cx);
-		let _ = civ3_io::file::remove(cx.es.temp_str.view());
-	}
+		cx.es.temp_str.view().to_vec()
+	});
 	autosave_prefix(cx);
 	let mut out = *cx.es.temp_str;
 	say_current_date(cx, out.data_mut());
 	*cx.es.temp_str = out;
 	add_extension(cx);
 	let path = cx.es.temp_str.view().to_vec();
-	save_game(cx, &path, false, None);
+	// A failed autosave must leave the previous turn available. Two turns
+	// can also have the same displayed date and hence the same file.
+	if save_game(cx, &path, false, None) != 0
+		&& let Some(expired) = expired
+		&& expired != path
+	{
+		let _ = civ3_io::file::remove(&expired);
+	}
 }
 
 /// With the game's autosave preference: every file in saves\auto\ removed (a

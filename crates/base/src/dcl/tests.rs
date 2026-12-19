@@ -195,6 +195,38 @@ fn implode_and_explode_match_reference() {
 }
 
 #[test]
+fn match_at_eof_uses_the_sorted_offsets() {
+	// Both candidates cover the last three bytes and the zero after them.
+	// DCL keeps comparing into the sorted offsets. The first is 0x1204,
+	// so its low byte makes the earlier candidate win before clipping.
+	let mut input = vec![0; BLOCK - 1];
+	input[200..205].copy_from_slice(&[1, 2, 3, 0, 4]);
+	input[1000..1003].copy_from_slice(&[1, 2, 3]);
+	input[BLOCK - 5..].copy_from_slice(&[255, 1, 2, 3]);
+	assert_eq!(fnv(&implode_binary(&input)), "bd364108f1c0b20a");
+}
+
+#[test]
+fn parts_preserve_history_lookahead_and_partial_bytes() {
+	// Force cuts both on a block boundary and in the held-back lookahead,
+	// even on a machine that runs the entire encoder on one thread.
+	let mut input = generate(3, 10 * BLOCK - 1, 23);
+	let first = 4 * BLOCK - MAX_REP;
+	input[first - BLOCK - 1..first].fill(0);
+	input[first] = 1;
+	assert_eq!(split_point(&input, first - 1), Some(first));
+	assert_eq!(split_point(&[0; 2 * BLOCK], BLOCK), None);
+	let second = split_point(&input, 7 * BLOCK - 37).unwrap();
+	let mut out = encode_part(&input, 0, first);
+	assert!(!out.count.is_multiple_of(8));
+	out.append(encode_part(&input, first, second));
+	out.append(encode_part(&input, second, input.len()));
+	let bytes = out.finish();
+	assert_eq!(fnv(&bytes), "636365a62eb48cdf");
+	assert_eq!(bytes, implode_binary(&input));
+}
+
+#[test]
 fn crc_without_inversions() {
 	// The reflected table's CRC-32 of "123456789" from !0, before the usual
 	// final inversion.

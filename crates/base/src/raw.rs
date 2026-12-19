@@ -16,6 +16,7 @@ macro_rules! raw_integer {
 			fn load_le(bytes: &[u8]) -> Self {
 				<$t>::from_le_bytes(bytes[..Self::SIZE].try_into().unwrap())
 			}
+			#[inline]
 			fn store_le(self, bytes: &mut [u8]) {
 				bytes[..Self::SIZE].copy_from_slice(&self.to_le_bytes());
 			}

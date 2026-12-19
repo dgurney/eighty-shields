@@ -22,7 +22,7 @@ use crate::city::{
 	BuildingInfo, CITY_POPULATION_BLOCK, Citizen, CitizenRef, City, CityRef, PopulationData,
 };
 use crate::engine::dataio::{BlockBound, BlockOwner, DataIO, DataIOBase};
-use crate::engine::saved_fields::write_saved_record;
+use crate::engine::saved_fields::write_saved_record_in;
 use crate::game::{Game, GameDate};
 use crate::list_classes::{
 	NodeStore, PLAYER_HASH_BASE_VTABLE, TILE_UNITS_VTABLE, TRASH_ITEM_VTABLE,
@@ -81,18 +81,9 @@ pub fn player_place(player: i32) -> BlockBound {
 	)
 }
 
-/// `range` as the bytes of the object that holds its record at `at`.
-fn rebased(range: &SavedRange, at: u32) -> SavedRange {
-	SavedRange {
-		first: range.first + at,
-		last: range.last + at,
-		..*range
-	}
-}
-
 /// set_block(this, range): the block of `range` of the record at `place`.
 pub fn set_block_at(io: &mut DataIOBase, place: BlockBound, range: &SavedRange) {
-	io.set_block_of(place.owner, &rebased(range, place.offset));
+	io.set_block_in(place.owner, place.offset, range);
 }
 
 /// write_saved_record of the record at `place`: its block, then `range` of
@@ -104,9 +95,7 @@ pub fn write_record_at<V: layout::SavedFields + ?Sized>(
 	range: &SavedRange,
 	record: &mut [u8],
 ) -> u32 {
-	let n = write_saved_record(io, place.owner, object, range, record);
-	set_block_at(io, place, range);
-	n
+	write_saved_record_in(io, place.owner, place.offset, object, range, record)
 }
 
 /// read_saved_record of the record at `place`.

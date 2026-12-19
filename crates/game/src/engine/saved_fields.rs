@@ -89,6 +89,7 @@ pub fn write_saved_record<V: layout::SavedFields + ?Sized>(
 
 /// `write_saved_record` of an object at original offset `at` of `owner`
 /// (a member's record, as the game's date).
+#[inline(always)]
 pub fn write_saved_record_in<V: layout::SavedFields + ?Sized>(
 	io: &mut DataIOBase,
 	owner: BlockOwner,

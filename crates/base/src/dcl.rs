@@ -1,12 +1,9 @@
 //! PKWARE's Data Compression Library, which compresses saved games:
 //! `crc32`, `implode` and `explode`, byte for byte as the original's.
 //!
-//! The work buffers hold all of their state, as the original's do, at the
-//! original's offsets: their reads past one table land in the next, as the
-//! original's do where a match runs past the window or a repetition past
-//! the output buffer, so the buffers are their bytes, read and written at
-//! those offsets. The original's callbacks and their parameter, which the
-//! buffers also hold, are the `Io` passed alongside.
+//! The decoder keeps the original table offsets so that a read beyond
+//! one table reaches the next. The encoder reproduces the bytes DCL can
+//! compare beyond its window when choosing the last match.
 
 use civ3_core::log::fatal;
 
@@ -29,7 +26,6 @@ pub const END_OF_DATA: u32 = 0x305;
 pub const DECODE_ERROR: u32 = 0x306;
 
 const LENGTH_CODE_BASE: u32 = 0xfe;
-const MAX_REP: u32 = 0x204;
 
 /// The callbacks: the game's read and write of the files it compresses.
 pub trait Io {
@@ -267,9 +263,6 @@ impl Memory {
 	fn slice_mut(&mut self, at: u32, len: u32) -> &mut [u8] {
 		&mut self.bytes[at as usize..(at + len) as usize]
 	}
-	fn fill(&mut self, at: u32, len: u32, value: u8) {
-		self.slice_mut(at, len).fill(value);
-	}
 	// memmove, reading past the buffer's end as zero.
 	fn copy(&mut self, to: u32, from: u32, len: u32) {
 		let bytes: Vec<u8> = (from..from + len).map(|at| self.u8(at) as u8).collect();
@@ -277,31 +270,18 @@ impl Memory {
 	}
 }
 
-// implode's work buffer, 0x8dd8 bytes. The data to compress is read into
-// the window 0x1000 bytes at a time, behind the dictionary of the bytes
-// before it, and the matches are found through a hash of each pair of
-// bytes: pair_offsets holds the window offsets of the pairs, grouped by
-// hash, and pair_index the start of each hash's group.
-const I_DISTANCE: u32 = 0x0000; // of find_rep's match, less one
-const I_OUT_BYTES: u32 = 0x0004; // the whole bytes in out_buf
-const I_OUT_BITS: u32 = 0x0008; // the bits in the byte after them
-const I_DICT_BITS: u32 = 0x000c; // 4, 5 or 6: a distance's low bits
-const I_DICT_MASK: u32 = 0x0010; // 0xf, 0x1f or 0x3f
-const I_MODE: u32 = 0x0014; // BINARY or ASCII
-const I_DICT_SIZE: u32 = 0x0018; // 0x400, 0x800 or 0x1000 bytes
-const I_DIST_BITS: u32 = 0x001c; // [u8; 0x40], the distance codes' lengths
-const I_DIST_CODES: u32 = 0x005c; // [u8; 0x40]
-const I_CODE_BITS: u32 = 0x009c; // [u8; 0x306], of the literals, the lengths and the end
-const I_CODES: u32 = 0x03a2; // [u16; 0x306], with the length codes' extra bits
-const I_NEXT: u32 = 0x09bc; // [i16; 0x204], find_rep's: where a mismatch goes on in the match
-const I_PAIR_INDEX: u32 = 0x0dc8; // [u16; 0x900], by hash
-const I_OUT_BUF: u32 = 0x1fca; // [u8; 0x802]
-const I_WINDOW: u32 = 0x27cc; // [u8; 0x2204], the dictionary, then the data read
-const I_PAIR_OFFSETS: u32 = 0x49d0; // [u16; 0x2204], window offsets
+const BLOCK: usize = 0x1000;
+const MAX_REP: usize = 0x204;
+const WINDOW: usize = BLOCK + MAX_REP + BLOCK;
+const PADDED: usize = WINDOW + MAX_REP;
 
-/// implode's work buffer.
+/// The encoder's dictionary, lookahead and index of earlier byte pairs.
 pub struct ImplodeWork {
-	m: Memory,
+	window: Box<[u8; PADDED]>,
+	heads: Box<[u16; 0xa00]>,
+	previous: Box<[u16; PADDED]>,
+	run_start: Box<[u16; PADDED]>,
+	indexed: usize,
 }
 
 impl Default for ImplodeWork {
@@ -311,426 +291,445 @@ impl Default for ImplodeWork {
 }
 
 impl ImplodeWork {
+	/// Size of the original DCL work buffer.
 	pub const SIZE: usize = 0x8dd8;
 
-	/// Zeroed, as the game's allocation leaves it.
 	pub fn new() -> Self {
 		Self {
-			m: Memory::zeroed(Self::SIZE),
+			window: Box::new([0; PADDED]),
+			heads: Box::new([0; 0xa00]),
+			previous: Box::new([0; PADDED]),
+			run_start: Box::new([0; PADDED]),
+			indexed: 0,
 		}
 	}
 
-	fn get(&self, field: u32) -> u32 {
-		self.m.u32(field)
-	}
-	fn set(&mut self, field: u32, value: u32) {
-		self.m.set_u32(field, value);
-	}
-	fn window(&self, at: u32) -> u32 {
-		self.m.u8(I_WINDOW + at)
-	}
-	fn offset(&self, index: u32) -> u32 {
-		self.m.u16(I_PAIR_OFFSETS + 2 * index)
-	}
-	fn pair_index(&self, hash: u32) -> u32 {
-		self.m.u16(I_PAIR_INDEX + 2 * hash)
-	}
-	fn next(&self, at: i32) -> i32 {
-		i32::from(self.m.u16(I_NEXT.wrapping_add(2 * at as u32)) as i16)
-	}
-	fn set_next(&mut self, at: i32, value: i32) {
-		self.m
-			.set_u16(I_NEXT.wrapping_add(2 * at as u32), value as u32);
-	}
-	fn out_buf(&self, at: u32) -> u32 {
-		self.m.u8(I_OUT_BUF + at)
-	}
-	fn set_out_buf(&mut self, at: u32, value: u32) {
-		self.m.set_u8(I_OUT_BUF + at, value);
-	}
-
-	// Each pair is indexed by its hash.
-	fn hash_pair(&self, pos: u32) -> u32 {
-		self.window(pos) * 4 + self.window(pos + 1) * 5
-	}
-
-	// The counting sort leaves each bucket's offsets in ascending order so
-	// find_rep can advance past older candidates.
-	fn sort_buffer(&mut self, begin: u32, end: u32) {
-		self.m.fill(I_PAIR_INDEX, 0x900 * 2, 0);
-		let mut pos = begin;
-		loop {
-			let at = I_PAIR_INDEX + 2 * self.hash_pair(pos);
-			self.m.set_u16(at, self.m.u16(at) + 1);
-			pos += 1;
-			if pos >= end {
-				break;
-			}
+	// Slide the index with the dictionary. Zero ends a chain, since DCL
+	// never searches as far back as offset zero. The last retained byte
+	// gets its partner on the next read.
+	fn advance(&mut self, keep: usize) {
+		self.window.copy_within(BLOCK..BLOCK + keep, 0);
+		self.indexed = keep - 1;
+		for head in self.heads.iter_mut() {
+			*head = head.saturating_sub(BLOCK as u16);
 		}
-		let mut sum = 0u32;
-		for k in 0..0x900 {
-			sum = (sum + self.pair_index(k)) & 0xffff;
-			self.m.set_u16(I_PAIR_INDEX + 2 * k, sum);
-		}
-		let mut pos = end - 1;
-		loop {
-			let hash = self.hash_pair(pos);
-			let slot = self.pair_index(hash).wrapping_sub(1) & 0xffff;
-			self.m.set_u16(I_PAIR_INDEX + 2 * hash, slot);
-			self.m.set_u16(I_PAIR_OFFSETS + 2 * slot, pos);
-			let more = pos > begin;
-			pos = pos.wrapping_sub(1);
-			if !more {
-				break;
+		for table in [&mut self.previous, &mut self.run_start] {
+			for i in 0..self.indexed {
+				table[i] = table[BLOCK + i].saturating_sub(BLOCK as u16);
 			}
 		}
 	}
 
-	// The failure function of the repetition's bytes, as far as `len`.
-	fn extend(&mut self, input: u32, prefix: &mut i32, next_fill: &mut i32, len: u32) {
-		loop {
-			let equal = self.window(input.wrapping_add(*next_fill as u32))
-				== self.window(input.wrapping_add(*prefix as u32));
-			if !equal {
-				*prefix = self.next(*prefix);
+	// At EOF DCL chooses a match before shortening it to the bytes left.
+	// A nearly full final read can compare through the end of the window
+	// into the list of pair offsets, stably sorted by DCL's hash.
+	fn pad_window(&mut self, begin: usize, end: usize) {
+		let hash = |i: usize| self.window[i] as usize * 4 + self.window[i + 1] as usize * 5;
+		if end + MAX_REP > WINDOW {
+			let mut offsets: Vec<_> = (begin..=end).collect();
+			offsets.sort_by_key(|&i| hash(i));
+			let (padding, _) = self.window[WINDOW..].as_chunks_mut::<2>();
+			for (bytes, i) in padding.iter_mut().zip(offsets) {
+				*bytes = (i as u16).to_le_bytes();
 			}
-			if equal || *prefix == -1 {
-				*next_fill += 1;
-				*prefix += 1;
-				self.set_next(*next_fill, *prefix);
-			}
-			if *next_fill >= len as i32 {
-				break;
-			}
-		}
-	}
-
-	// The longest earlier match in [2, MAX_REP] (0 for none), with
-	// `distance` its distance less one. Matches longer than 10 are extended
-	// across later candidates by the failure links in `next`.
-	fn find_rep(&mut self, input: u32) -> u32 {
-		let before = input.wrapping_sub(1);
-		let mut best = 1u32;
-		let hash_at = I_PAIR_INDEX + 2 * self.hash_pair(input);
-		// Candidates older than the dictionary are skipped for good.
-		let oldest = input.wrapping_add(1).wrapping_sub(self.get(I_DICT_SIZE));
-		let mut index = self.m.u16(hash_at);
-		while self.offset(index) < oldest {
-			index += 1;
-		}
-		self.m.set_u16(hash_at, index);
-
-		let mut cand = self.offset(index);
-		if before <= cand {
-			return 0;
-		}
-		loop {
-			if self.window(cand + best - 1) == self.window(input + best - 1)
-				&& self.window(cand) == self.window(input)
-			{
-				// The second byte is taken as equal: the pair's hash is.
-				let mut len = 2u32;
-				while len < MAX_REP && self.window(cand + len) == self.window(input + len) {
-					len += 1;
+		} else if end + MAX_REP == WINDOW {
+			// The next sort's last pair may include the first byte of this one.
+			let mut first = begin;
+			for i in begin + 1..=end {
+				if hash(first) == 0 {
+					break;
 				}
-				if len >= best {
-					self.set(I_DISTANCE, input - cand - 1);
-					best = len;
-					if len > 10 {
-						break;
-					}
+				if hash(i) < hash(first) {
+					first = i;
 				}
 			}
-			index += 1;
-			cand = self.offset(index);
-			if before <= cand {
-				return if best < 2 { 0 } else { best };
+			self.window[WINDOW] = first as u8;
+		}
+	}
+
+	fn index(&mut self, begin: usize, end: usize) {
+		self.pad_window(begin, end);
+		let from = self.indexed.max(begin);
+		let mut start = from;
+		if from > begin && self.window[from] == self.window[from - 1] {
+			start = self.run_start[from - 1] as usize;
+		}
+		// Give each repeated byte a bucket of its own. All other pairs can
+		// share buckets because the match checks their bytes.
+		for i in from..end + MAX_REP - 1 {
+			let a = self.window[i] as usize;
+			let b = self.window[i + 1] as usize;
+			let key = if a == b { a } else { 256 + 4 * a + 5 * b };
+			self.previous[i] = std::mem::replace(&mut self.heads[key], i as u16);
+			self.run_start[i] = start as u16;
+			if a != b {
+				start = i + 1;
 			}
 		}
-		// (The original stores one more for the longest and takes it off here.)
-		if best == MAX_REP || self.offset(index + 1) >= before {
-			return best;
+	}
+
+	// Count each run once. A save has thousands of overlapping pairs of
+	// zeros in a single dictionary. The rightmost match in a run ends at
+	// its last byte, except that a match can overlap the input itself.
+	fn match_run(&self, pos: usize, oldest: usize, run: usize) -> (usize, usize) {
+		let mut best = (1, 0);
+		let mut last = self.previous[pos] as usize;
+		if last == pos - 1 {
+			last = self.previous[last] as usize;
 		}
-
-		let mut prefix = 0i32;
-		let mut next_fill = 1i32;
-		self.set_next(0, -1);
-		self.set_next(1, 0);
-		self.extend(input, &mut prefix, &mut next_fill, best);
-
-		// How far the bytes of the current candidate are known to match.
-		let mut matched = best as i32;
-		let mut cand_end = self.offset(index) + best;
-		loop {
-			matched = self.next(matched);
-			if matched == -1 {
-				matched = 0;
-			}
-			// The next candidate that reaches past what is known to match.
-			let mut at = loop {
-				index += 1;
-				let at = self.offset(index);
-				if at >= before {
-					return best;
-				}
-				if (matched as u32).wrapping_add(at) >= cand_end {
-					break at;
-				}
+		while last >= oldest {
+			let first = oldest.max(self.run_start[last] as usize);
+			let overlap = last == pos - 2;
+			let len = if overlap {
+				run
+			} else {
+				(last + 2 - first).min(run)
 			};
-			let last_byte = self.window(input + best - 2);
-			if self.window(best + at - 2) == last_byte {
-				if (matched as u32).wrapping_add(at) != cand_end {
-					matched = 0;
-					cand_end = at;
-				}
-			} else {
-				// One whose bytes match at the start and before the end.
-				at = loop {
-					index += 1;
-					let at = self.offset(index);
-					if at >= before {
-						return best;
-					}
-					if self.window(best + at - 2) == last_byte
-						&& self.window(input) == self.window(at)
-					{
-						break at;
-					}
-				};
-				matched = 2;
-				cand_end = at + 2;
+			if len == run && len < MAX_REP {
+				return (len, if overlap { last } else { last + 2 - len });
 			}
-			// A match that reaches MAX_REP ends the search, so where it
-			// would end is not needed.
-			while matched < MAX_REP as i32
-				&& self.window(input.wrapping_add(matched as u32)) == self.window(cand_end)
+			if len > best.0 || len == MAX_REP {
+				best = (len, first);
+			}
+			last = self.previous[first] as usize;
+		}
+		best
+	}
+
+	// A literal has length one. A repetition's distance is encoded less
+	// one. DCL skips distance one, prefers the nearest equal match, and
+	// stops at the *first* (oldest) match that reaches the length limit.
+	fn find(&self, pos: usize, oldest: usize) -> (usize, usize) {
+		let needle = &self.window[pos..pos + MAX_REP];
+		let (mut length, mut found) = (1, 0);
+		if needle[0] == needle[1] {
+			let run = common_prefix(&needle[1..], needle) + 1;
+			(length, found) = self.match_run(pos, oldest, run);
+			if length < run || length == MAX_REP {
+				return (length, pos - found - 1);
+			}
+		}
+		// To beat a run the match must also contain the pair straddling
+		// its end. For other inputs this is just the first pair.
+		let offset = length - 1;
+		let mut at = self.previous[pos + offset] as usize;
+		while at >= oldest + offset {
+			let candidate = at - offset;
+			if candidate + 1 < pos
+				&& self.window[candidate + length] == needle[length]
+				&& self.window[candidate] == needle[0]
 			{
-				matched += 1;
-				cand_end += 1;
-			}
-			if matched < best as i32 {
-				continue;
-			}
-			self.set(I_DISTANCE, input - at - 1);
-			if matched <= best as i32 {
-				continue;
-			}
-			best = matched as u32;
-			if best == MAX_REP {
-				return best;
-			}
-			self.extend(input, &mut prefix, &mut next_fill, best);
-		}
-	}
-
-	fn flush_buf(&mut self, io: &mut dyn Io) {
-		io.write(self.m.slice(I_OUT_BUF, 0x800));
-		let bytes = self.get(I_OUT_BYTES) - 0x800;
-		let first = self.out_buf(0x800);
-		let partial = self.out_buf(0x800 + bytes);
-		self.set(I_OUT_BYTES, bytes);
-		self.m.fill(I_OUT_BUF, 0x802, 0);
-		if bytes != 0 {
-			self.set_out_buf(0, first);
-		}
-		if self.get(I_OUT_BITS) != 0 {
-			self.set_out_buf(bytes, partial);
-		}
-	}
-
-	fn output_bits(&mut self, io: &mut dyn Io, mut nbits: u32, mut code: u32) {
-		if nbits > 8 {
-			self.output_bits(io, 8, code);
-			nbits -= 8;
-			code >>= 8;
-		}
-		let old_bits = self.get(I_OUT_BITS);
-		let pos = self.get(I_OUT_BYTES);
-		self.set_out_buf(pos, self.out_buf(pos) | shl(code & 0xff, old_bits));
-		let total = old_bits + nbits;
-		self.set(I_OUT_BITS, total);
-		if total > 8 {
-			let next = self.get(I_OUT_BYTES) + 1;
-			self.set(I_OUT_BYTES, next);
-			self.set_out_buf(next, shr(code, 8 - (old_bits & 0xff)));
-			self.set(I_OUT_BITS, total & 7);
-		} else {
-			self.set(I_OUT_BITS, total & 7);
-			if total.is_multiple_of(8) {
-				self.set(I_OUT_BYTES, self.get(I_OUT_BYTES) + 1);
-			}
-		}
-		if self.get(I_OUT_BYTES) >= 0x800 {
-			self.flush_buf(io);
-		}
-	}
-
-	fn output_code(&mut self, io: &mut dyn Io, code: u32) {
-		let bits = self.m.u8(I_CODE_BITS + code);
-		let value = self.m.u16(I_CODES + 2 * code);
-		self.output_bits(io, bits, value);
-	}
-
-	fn output_end(&mut self, io: &mut dyn Io) {
-		self.output_code(io, END_OF_DATA);
-		if self.get(I_OUT_BITS) != 0 {
-			self.set(I_OUT_BYTES, self.get(I_OUT_BYTES) + 1);
-		}
-		let n = self.get(I_OUT_BYTES);
-		io.write(self.m.slice(I_OUT_BUF, n));
-	}
-
-	fn write_cmp_data(&mut self, io: &mut dyn Io) {
-		let mut phase = 0;
-		let mut ended = false;
-		self.set_out_buf(0, self.get(I_MODE));
-		let mut pos = self.get(I_DICT_SIZE) + MAX_REP;
-		self.set_out_buf(1, self.get(I_DICT_BITS));
-		self.set(I_OUT_BYTES, 2);
-		self.m.fill(I_OUT_BUF + 2, 0x800, 0);
-		self.set(I_OUT_BITS, 0);
-		loop {
-			let mut remaining = 0x1000u32;
-			let mut read = 0u32;
-			loop {
-				let start = I_WINDOW + self.get(I_DICT_SIZE) + read + MAX_REP;
-				let got = io.read(self.m.slice_mut(start, remaining));
-				if got == 0 {
-					if read == 0 && phase == 0 {
-						return self.output_end(io);
-					}
-					ended = true;
-					break;
+				let n = common_prefix(needle, &self.window[candidate..]);
+				if n == MAX_REP {
+					let first = self.window[oldest..candidate + MAX_REP]
+						.windows(MAX_REP)
+						.position(|w| {
+							w[offset..offset + 2] == needle[offset..offset + 2] && w == needle
+						})
+						.unwrap();
+					return (n, pos - (oldest + first) - 1);
 				}
-				read += got;
-				remaining -= got;
-				if remaining == 0 {
-					break;
+				if n > length {
+					(length, found) = (n, candidate);
 				}
 			}
-			let dict = self.get(I_DICT_SIZE);
-			let end = read + dict + if ended { MAX_REP } else { 0 };
-			if phase == 0 {
-				self.sort_buffer(pos, end + 1);
-				phase = if dict == 0x1000 { 1 } else { 2 };
-			} else if phase == 1 {
-				self.sort_buffer(pos - dict + MAX_REP, end + 1);
-				phase += 1;
-			} else {
-				self.sort_buffer(pos - dict, end + 1);
-			}
-			while end > pos {
-				// The repetition at pos, where one is worth its bits. Where
-				// the one at the next byte is enough longer, this byte goes
-				// as a literal and that one is weighed in turn.
-				let mut len = self.find_rep(pos);
-				let rep = loop {
-					if len == 0 {
-						break None;
-					}
-					// At this distance two literals use fewer bits.
-					if len == 2 && self.get(I_DISTANCE) >= 0x100 {
-						break None;
-					}
-					if ended && pos + len > end {
-						let len = end - pos;
-						let literal = len < 2 || (len == 2 && self.get(I_DISTANCE) >= 0x100);
-						break (!literal).then_some(len);
-					}
-					if len >= 8 || pos + 1 >= end {
-						break Some(len);
-					}
-					let distance = self.get(I_DISTANCE);
-					let saved_len = len;
-					len = self.find_rep(pos + 1);
-					if saved_len >= len || (saved_len + 1 >= len && distance <= 0x80) {
-						self.set(I_DISTANCE, distance);
-						break Some(saved_len);
-					}
-					let byte = self.window(pos);
-					self.output_code(io, byte);
-					pos += 1;
-				};
-				let Some(len) = rep else {
-					let byte = self.window(pos);
-					self.output_code(io, byte);
-					pos += 1;
-					continue;
-				};
-				self.output_code(io, len + LENGTH_CODE_BASE);
-				let short = len == 2;
-				let bits = if short { 2 } else { self.get(I_DICT_BITS) };
-				let high = shr(self.get(I_DISTANCE), bits);
-				let (dist_bits, dist_code) = (
-					self.m.u8(I_DIST_BITS + high),
-					self.m.u8(I_DIST_CODES + high),
-				);
-				self.output_bits(io, dist_bits, dist_code);
-				let mask = if short { 3 } else { self.get(I_DICT_MASK) };
-				pos += len;
-				let distance = self.get(I_DISTANCE);
-				self.output_bits(io, bits, mask & distance);
-			}
-			if ended {
-				break;
-			}
-			pos -= 0x1000;
-			let keep = self.get(I_DICT_SIZE) + MAX_REP;
-			self.m.copy(I_WINDOW, I_WINDOW + 0x1000, keep);
+			at = self.previous[at] as usize;
 		}
-		self.output_end(io);
+		(length, pos - found - 1)
 	}
 }
 
-/// implode(read, write, work, param, &mode, &dict_size): the data that `io`
-/// reads, compressed, to `io`'s writes.
+// Compare a word at a time. Little endian puts the first differing byte
+// at the low end on every host.
+fn common_prefix(a: &[u8], b: &[u8]) -> usize {
+	let mut n = 0;
+	while n + 8 <= a.len() {
+		let word = |s: &[u8]| u64::from_le_bytes(s[n..n + 8].try_into().unwrap());
+		let diff = word(a) ^ word(b);
+		if diff != 0 {
+			return n + diff.trailing_zeros() as usize / 8;
+		}
+		n += 8;
+	}
+	while n < a.len() && a[n] == b[n] {
+		n += 1;
+	}
+	n
+}
+
+// Flush whole words so that parts can be joined without padding a
+// partially written byte. Only the end marker gets byte alignment.
+#[derive(Default)]
+struct Bits {
+	bytes: Vec<u8>,
+	pending: u64,
+	count: u32,
+}
+
+impl Bits {
+	fn push(&mut self, code: u32, width: u32) {
+		self.pending |= u64::from(code) << self.count;
+		self.count += width;
+		if self.count >= 32 {
+			self.bytes
+				.extend_from_slice(&(self.pending as u32).to_le_bytes());
+			self.pending >>= 32;
+			self.count -= 32;
+		}
+	}
+
+	fn append(&mut self, other: Self) {
+		self.bytes.reserve(other.bytes.len());
+		for word in other.bytes.as_chunks::<4>().0 {
+			self.push(u32::from_le_bytes(*word), 32);
+		}
+		self.push(other.pending as u32, other.count);
+	}
+
+	fn finish(mut self) -> Vec<u8> {
+		let size = self.count.div_ceil(8) as usize;
+		self.bytes
+			.extend_from_slice(&self.pending.to_le_bytes()[..size]);
+		self.bytes
+	}
+}
+
+// A leading one introduces the length code and its extra bits. The last
+// code ends the stream.
+const END_LENGTH: usize = (END_OF_DATA - LENGTH_CODE_BASE) as usize;
+const LENGTHS: [(u32, u32); END_LENGTH + 1] = {
+	let mut lengths = [(0, 0); END_LENGTH + 1];
+	let mut n = 2;
+	let mut k = 0;
+	while k < IMPLODE_LEN_BITS.len() {
+		let extra = IMPLODE_EX_LEN_BITS[k] as u32;
+		let width = IMPLODE_LEN_BITS[k] as u32 + 1;
+		let code = (IMPLODE_LEN_CODES[k] as u32) << 1 | 1;
+		let mut offset = 0;
+		while offset < 1 << extra {
+			lengths[n] = (offset << width | code, width + extra);
+			n += 1;
+			offset += 1;
+		}
+		k += 1;
+	}
+	lengths
+};
+
+struct Encoder {
+	dict: usize,
+	mode: u32,
+	pos: usize,
+	block: usize,
+	out: Bits,
+}
+
+impl Encoder {
+	fn new(mode: u32, dict: usize, start: usize) -> Self {
+		// Each full read holds back MAX_REP bytes for the next block.
+		let block = (start + MAX_REP) / BLOCK;
+		let pos = start + dict + MAX_REP - block * BLOCK;
+		let mut out = Bits::default();
+		if start == 0 {
+			out.push(mode | ((dict.trailing_zeros() - 6) << 8), 16);
+		}
+		Self {
+			mode,
+			dict,
+			block,
+			pos,
+			out,
+		}
+	}
+
+	fn literal(&mut self, byte: u8) {
+		if self.mode == BINARY {
+			self.out.push(u32::from(byte) << 1, 9);
+		} else {
+			self.out.push(
+				u32::from(IMPLODE_ASCII_CODES[byte as usize]) << 1,
+				u32::from(IMPLODE_ASCII_BITS[byte as usize]) + 1,
+			);
+		}
+	}
+
+	fn repeat(&mut self, len: usize, distance: usize) {
+		let (code, width) = LENGTHS[len];
+		let bits = if len == 2 {
+			2
+		} else {
+			self.dict.trailing_zeros() - 6
+		};
+		let high = distance >> bits;
+		let dist_code = u32::from(IMPLODE_DIST_CODES[high]);
+		let dist_width = u32::from(IMPLODE_DIST_BITS[high]);
+		let low = distance as u32 & ((1 << bits) - 1);
+		self.out.push(
+			code | ((dist_code | low << dist_width) << width),
+			width + dist_width + bits,
+		);
+	}
+
+	// The first two windows start with less than a full dictionary. The
+	// original excludes as many bytes from the second one as the last
+	// match of the first extended into the lookahead.
+	fn encode_block(&mut self, work: &mut ImplodeWork, read: usize, limit: usize) -> bool {
+		let dict = self.dict;
+		let ended = read < BLOCK;
+		let end = read + dict + if ended { MAX_REP } else { 0 };
+		let mut pos = self.pos;
+		let begin = match self.block {
+			0 => pos,
+			1 if dict == BLOCK => pos - dict + MAX_REP,
+			_ => pos - dict,
+		};
+		work.index(begin, end);
+		let find = |i: usize| work.find(i, begin.max(i + 1 - dict));
+		let limit = limit.saturating_add(dict + MAX_REP) - self.block * BLOCK;
+		while pos < end.min(limit) {
+			let (mut len, mut distance) = find(pos);
+			loop {
+				let clipped = ended && pos + len > end;
+				if clipped {
+					len = end - pos;
+				}
+				if len == 1 || (len == 2 && distance >= 0x100) {
+					self.literal(work.window[pos]);
+					pos += 1;
+					break;
+				}
+				// For short matches DCL may send a literal to reach a
+				// longer match one byte later.
+				if !clipped && len < 8 && pos + 1 < end {
+					let (next, back) = find(pos + 1);
+					if next > len + usize::from(distance <= 0x80) {
+						self.literal(work.window[pos]);
+						pos += 1;
+						(len, distance) = (next, back);
+						continue;
+					}
+				}
+				self.repeat(len, distance);
+				pos += len;
+				break;
+			}
+		}
+		if ended {
+			let (code, width) = LENGTHS[END_LENGTH];
+			self.out.push(code, width);
+			return true;
+		}
+		if pos >= limit {
+			return true;
+		}
+		self.block += 1;
+		self.pos = pos - BLOCK;
+		work.advance(dict + MAX_REP);
+		false
+	}
+}
+
+/// Compress a stream with DCL's 4 KiB input and 2 KiB output callbacks.
 pub fn implode(io: &mut dyn Io, work: &mut ImplodeWork, mode: u32, dict_size: u32) -> u32 {
-	let w = work;
-	w.set(I_DICT_SIZE, dict_size);
-	w.set(I_MODE, mode);
-	let (dict_bits, dict_mask) = match dict_size {
-		0x1000 => (6, 0x3f),
-		0x800 => (5, 0x1f),
-		0x400 => (4, 0xf),
-		_ => return INVALID_DICTSIZE,
-	};
-	w.set(I_DICT_BITS, dict_bits);
-	w.set(I_DICT_MASK, dict_mask);
-	// A 0 bit introduces a literal.
-	match mode {
-		BINARY => {
-			for byte in 0..0x100 {
-				w.m.set_u8(I_CODE_BITS + byte, 9);
-				w.m.set_u16(I_CODES + 2 * byte, 2 * byte);
-			}
-		}
-		ASCII => {
-			let codes = IMPLODE_ASCII_BITS.iter().zip(&IMPLODE_ASCII_CODES);
-			for (byte, (&bits, &code)) in (0..).zip(codes) {
-				w.m.set_u8(I_CODE_BITS + byte, u32::from(bits) + 1);
-				w.m.set_u16(I_CODES + 2 * byte, 2 * u32::from(code));
-			}
-		}
-		_ => return INVALID_MODE,
+	if !matches!(dict_size, 0x400 | 0x800 | 0x1000) {
+		return INVALID_DICTSIZE;
 	}
-	// A 1 bit introduces the group's length code and then the offset.
-	let mut i = 0x100;
-	for k in 0..16 {
-		let extra = u32::from(IMPLODE_EX_LEN_BITS[k]);
-		let bits = u32::from(IMPLODE_LEN_BITS[k]) + 1;
-		let code = u32::from(IMPLODE_LEN_CODES[k]);
-		for offset in 0..shl(1, extra) {
-			w.m.set_u8(I_CODE_BITS + i, extra + bits);
-			w.m.set_u16(I_CODES + 2 * i, shl(offset, bits & 0xff) | code << 1 | 1);
-			i += 1;
+	if !matches!(mode, BINARY | ASCII) {
+		return INVALID_MODE;
+	}
+	work.heads.fill(0);
+	work.indexed = 0;
+	let mut encoder = Encoder::new(mode, dict_size as usize, 0);
+	let start = encoder.dict + MAX_REP;
+	loop {
+		let mut read = 0;
+		while read < BLOCK {
+			let got = io.read(&mut work.window[start + read..start + BLOCK]);
+			if got == 0 {
+				break;
+			}
+			read += got as usize;
+		}
+		let done = encoder.encode_block(work, read, usize::MAX);
+		let out = &mut encoder.out;
+		let full = out.bytes.len() / 0x800 * 0x800;
+		for bytes in out.bytes[..full].chunks(0x800) {
+			io.write(bytes);
+		}
+		out.bytes.drain(..full);
+		if done {
+			io.write(&encoder.out.finish());
+			return OK;
 		}
 	}
-	w.m.slice_mut(I_DIST_CODES, 0x40)
-		.copy_from_slice(&IMPLODE_DIST_CODES);
-	w.m.slice_mut(I_DIST_BITS, 0x40)
-		.copy_from_slice(&IMPLODE_DIST_BITS);
-	w.write_cmp_data(io);
-	OK
+}
+
+fn encode_part(input: &[u8], start: usize, limit: usize) -> Bits {
+	let mut encoder = Encoder::new(BINARY, BLOCK, start);
+	let mut work = ImplodeWork::new();
+	let begin = BLOCK + MAX_REP;
+	let offset = encoder.block * BLOCK;
+	if offset != 0 {
+		work.window[..begin].copy_from_slice(&input[offset - begin..offset]);
+	}
+	loop {
+		let from = encoder.block * BLOCK;
+		let read = (input.len() - from).min(BLOCK);
+		work.window[begin..begin + read].copy_from_slice(&input[from..from + read]);
+		if encoder.encode_block(&mut work, read, limit) {
+			return encoder.out;
+		}
+	}
+}
+
+// A match crossing a cut would have to repeat the two bytes straddling
+// it. If that pair is absent from the whole dictionary, the cut is a
+// token boundary regardless of earlier choices. Keep the original block
+// alignment and history on both sides so lookahead is unchanged.
+fn split_point(input: &[u8], at: usize) -> Option<usize> {
+	let mut seen = [false; 65536];
+	let begin = at - BLOCK;
+	for (i, pair) in input[begin..at + BLOCK].windows(2).enumerate() {
+		let key = u16::from_le_bytes(pair.try_into().unwrap()) as usize;
+		if i >= BLOCK && !seen[key] {
+			return Some(begin + i + 1);
+		}
+		seen[key] = true;
+	}
+	None
+}
+
+/// A saved game uses binary literals and the 4 KiB dictionary. Large
+/// saves can be encoded in parallel without changing the token stream.
+pub fn implode_binary(input: &[u8]) -> Vec<u8> {
+	const MIN_PART: usize = 256 * 1024;
+	let parts = input.len() / MIN_PART;
+	if parts < 2 || cfg!(target_arch = "wasm32") {
+		return encode_part(input, 0, input.len()).finish();
+	}
+	let parts = parts.min(std::thread::available_parallelism().map_or(1, usize::from));
+	let chunk = input.len() / parts;
+	std::thread::scope(|scope| {
+		let mut workers = Vec::new();
+		// Work backwards so that the calling thread can start the output
+		// and append each part in order. A missed cut just makes the next
+		// part larger, including when a worker cannot be started.
+		let mut limit = input.len();
+		for i in (1..parts).rev() {
+			if let Some(start) = split_point(input, i * chunk)
+				&& let Ok(worker) = std::thread::Builder::new()
+					.spawn_scoped(scope, move || encode_part(input, start, limit))
+			{
+				workers.push(worker);
+				limit = start;
+			}
+		}
+		let mut bits = encode_part(input, 0, limit);
+		for worker in workers.into_iter().rev() {
+			bits.append(worker.join().unwrap());
+		}
+		bits.finish()
+	})
 }
 
 // explode's work buffer, 0x3134 bytes. The decoding tables take the low

@@ -313,25 +313,28 @@ pub fn tile_read(cx: &mut Cx<'_>, tile: TileRef, bytes: &[u8]) -> u32 {
 	r + offset
 }
 
-/// The tile's records written at `bytes`: the bytes written, up to a
-/// record whose write fails.
+/// The tile's four fixed-size records written at `bytes`.
 pub fn tile_write(gs: &mut GameState, tile: TileRef, bytes: &mut [u8]) -> u32 {
-	let mut written = 0u32;
-	for range in &BLOCKS {
-		let tile_data = &mut gs.tiles[tile];
-		let mut io = tile_data.io;
-		let n = write_record_at(
-			&mut io,
-			place_of(tile),
-			&*tile_data,
-			range,
-			&mut bytes[written as usize..],
-		);
-		tile_data.io = io;
-		if n == 0 {
-			return written;
+	let tile_data = &mut gs.tiles[tile];
+	let mut io = tile_data.io;
+	let mut written = 0;
+	// A constant range lets the field writer discard the other blocks at compile time.
+	let mut write = {
+		#[inline(always)]
+		|range| {
+			written += write_record_at(
+				&mut io,
+				place_of(tile),
+				tile_data,
+				range,
+				&mut bytes[written as usize..],
+			);
 		}
-		written += n;
-	}
+	};
+	write(&BLOCKS[0]);
+	write(&BLOCKS[1]);
+	write(&BLOCKS[2]);
+	write(&BLOCKS[3]);
+	tile_data.io = io;
 	written
 }

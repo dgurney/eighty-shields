@@ -538,6 +538,7 @@ pub fn not_saved() -> ! {
 macro_rules! save_integer {
 	($($t:ty),*) => {$(
 		impl SaveBytes for $t {
+			#[inline]
 			fn save_bytes(&self, from: u32, to: u32, out: &mut [u8]) {
 				out.copy_from_slice(&self.to_le_bytes()[from as usize..to as usize]);
 			}
@@ -594,8 +595,17 @@ impl<const N: usize> SaveBytes for FixedString<N> {
 }
 
 impl<T: SaveBytes, const N: usize> SaveBytes for [T; N] {
+	#[inline]
 	fn save_bytes(&self, from: u32, to: u32, out: &mut [u8]) {
 		let size = T::LAYOUT.size;
+		// Whole arrays, especially each tile's view for all players, have
+		// fixed-width elements that the compiler can copy in batches.
+		if from == 0 && to == Self::LAYOUT.size {
+			for (value, bytes) in self.iter().zip(out.chunks_exact_mut(size as usize)) {
+				value.save_bytes(0, size, bytes);
+			}
+			return;
+		}
 		for k in from / size..to.div_ceil(size) {
 			let at = k * size;
 			let (lo, hi) = (from.max(at), to.min(at + size));
@@ -652,9 +662,8 @@ impl<T: PointerLayout> SaveBytes for Option<T> {
 	}
 }
 
-/// A class's fields' transfers by their index, which the derive writes.
-pub trait SavedFields: OriginalLayout {
-	fn save_field(&self, field: u32, from: u32, to: u32, out: &mut [u8]);
+/// A class with a generated writer and a reader for each field in its layout.
+pub trait SavedFields: SaveBytes {
 	fn load_field(&mut self, field: u32, from: u32, to: u32, input: &[u8]);
 }
 
@@ -665,21 +674,27 @@ fn saves_of(layout: &Layout) -> &'static [SaveField] {
 	}
 }
 
-/// The bytes [first, end) of a class's file layout into `out`, a field at a
-/// time in its save list's order; bytes no field covers are left as they
-/// are.
-pub fn save_range<V: SavedFields + ?Sized>(object: &V, first: u32, end: u32, out: &mut [u8]) {
-	for save in saves_of(&V::LAYOUT) {
-		let (begin, stop) = (first.max(save.at), end.min(save.at + save.width));
+impl SaveField {
+	/// Transfer the intersection with the record. Whole fields have
+	/// constant widths at each call site in the generated writer.
+	#[inline]
+	pub fn write<T: SaveBytes>(&self, value: &T, first: u32, end: u32, out: &mut [u8]) {
+		let begin = first.max(self.at);
+		let stop = end.min(self.at + self.width);
 		if begin < stop {
-			object.save_field(
-				save.field,
-				begin - save.at,
-				stop - save.at,
+			value.save_bytes(
+				begin - self.at,
+				stop - self.at,
 				&mut out[(begin - first) as usize..(stop - first) as usize],
 			);
 		}
 	}
+}
+
+/// The bytes [first, end) of a class's file layout into `out`, a field at a
+/// time in its save list's order. Bytes no field covers are left as they are.
+pub fn save_range<V: SavedFields + ?Sized>(object: &V, first: u32, end: u32, out: &mut [u8]) {
+	object.save_bytes(first, end, out);
 }
 
 /// The bytes [first, end) of a class's file layout from `input`.

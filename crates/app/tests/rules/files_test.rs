@@ -16,13 +16,16 @@ use civ3_engine::regions::WindowId;
 use civ3_engine::ui::name_list::NameList;
 use civ3_game::biq::saved_scenario::remove_temp_files;
 use civ3_game::engine::dataio::{BlockBound, BlockOwner, DataIO, DataIOBase, Transfer};
+use civ3_game::game::Game;
 use civ3_game::hall_of_fame::CampaignRecord;
 use civ3_game::interface::Interface;
 use civ3_game::map::WorldCharacteristics;
 use civ3_game::player::Espionage;
 use civ3_game::prefs;
 use civ3_game::save::hall_of_fame::scores_write;
-use civ3_game::save::save::{load_game, save_game, save_game_dialog, save_present_with_guid};
+use civ3_game::save::save::{
+	autosave, load_game, save_game, save_game_dialog, save_present_with_guid,
+};
 use civ3_game::save::{SaveHeader, TempFile};
 use civ3_game::scenario::{BiqVersion, Scenario};
 use civ3_game::state::{Cx, scenario};
@@ -739,6 +742,46 @@ fn test_save_play_time(harness: &mut Harness) {
 	);
 }
 
+/// One turn back from 1345 AD is 1340 AD. A directory in the way of
+/// today's save makes the write fail even on a writable filesystem.
+fn test_autosave(harness: &mut Harness) {
+	harness.load_save("saves/idle_workers_gog.SAV");
+	harness.set_game_rng(1);
+	harness.set_crt_rng(1);
+	harness.gs.game.preferences |= Game::AUTOSAVES;
+	let _ini = KeptFile::new(&prefs_path(harness));
+	let previous = br"Saves\Auto\Conquests Autosave 1340 AD.SAV";
+	let current = br"Saves\Auto\Conquests Autosave 1345 AD.SAV";
+	if !exists(br"Saves\Auto") {
+		civ3_io::file::make_directory(br"Saves\Auto").unwrap();
+	}
+	let _previous = KeptFile::new(previous);
+	let _current = KeptFile::new(current);
+	assert!(write_file(previous, b"previous"));
+	prefs::write_int(&mut harness.cx(), b"Max Autosaves", 1, 0);
+	civ3_io::file::make_directory(current).unwrap();
+	autosave(&mut harness.cx());
+	let kept = read_file(previous).bytes == b"previous";
+	std::fs::remove_dir(civ3_io::vfs::resolve(current).unwrap()).unwrap();
+	civ3_io::vfs::written(current);
+	autosave(&mut harness.cx());
+	let rotated = !exists(previous) && read_file(current).bytes.starts_with(b"CIV3");
+	// With a zero limit the file to retire is also the new save.
+	assert!(write_file(current, b"stale"));
+	prefs::write_int(&mut harness.cx(), b"Max Autosaves", 0, 0);
+	autosave(&mut harness.cx());
+	harness.check(
+		"rotation",
+		Record::new()
+			.add("kept_on_failure", kept)
+			.add("rotated", rotated)
+			.add(
+				"same_date_kept",
+				read_file(current).bytes.starts_with(b"CIV3"),
+			),
+	);
+}
+
 // ------------------------------------------------------------ the high scores
 
 /// HighScores.cv3 written by a game's end (0x00540710) and read by the Hall
@@ -909,6 +952,8 @@ fn test_file_dialogs(harness: &mut Harness) {
 /// Windows file box gives, saved compressed, and Latest Save.
 fn test_save_dialog(harness: &mut Harness) {
 	harness.load_save("saves/rome_multiplayer.SAV");
+	harness.set_game_rng(1);
+	harness.set_crt_rng(1);
 	let ini = prefs_path(harness);
 	let _kept = KeptFile::new(&ini);
 	let mut body = INI_HEAD.to_vec();
@@ -922,10 +967,8 @@ fn test_save_dialog(harness: &mut Harness) {
 	harness.ui.set_turn_waiting(true);
 	answer_dialog(path);
 	save_game_dialog(&mut harness.cx());
-	harness.ui.set_turn_waiting(false);
 	let saved = read_file(path);
 	let latest = prefs::read_string(&mut harness.cx(), b"Latest Save", b"none", 0);
-	remove_file(path);
 	harness.check_in(
 		"save_game_dialog",
 		"0x00592c50",
@@ -935,6 +978,18 @@ fn test_save_dialog(harness: &mut Harness) {
 			.add("compressed", !saved.bytes.starts_with(b"CIV3"))
 			.add("latest", text(&latest)),
 	);
+	// The folder is gone by the time the game tries to save. Dismiss
+	// the failure message and check the previous choice is still current.
+	answer_dialog(br"C:\Civ3\Conquests\Saves\RuleTest\Missing\Other.SAV");
+	harness.queue_input("key RETURN");
+	save_game_dialog(&mut harness.cx());
+	harness.ui.set_turn_waiting(false);
+	let after = prefs::read_string(&mut harness.cx(), b"Latest Save", b"none", 0);
+	harness.check(
+		"failed",
+		Record::new().add("latest_unchanged", after == latest),
+	);
+	remove_file(path);
 }
 
 // ------------------------------------------------------------ the campaign record
@@ -1647,6 +1702,7 @@ pub const TESTS: &[TestEntry] = &[
 	rule_test!("files", "temp_file_destruct", "0x005f7820", test_temp_file),
 	rule_test!("files", "load_game", "0x005920e0", test_save_headers),
 	rule_test!("files", "save_game", "0x00591bb0", test_save_play_time),
+	rule_test!("files", "autosave", "0x00593c30", test_autosave),
 	rule_test!("files", "high_scores_read", "0x00540820", test_high_scores),
 	rule_test!("files", "file_dialog_open", "0x0062e360", test_file_dialogs),
 	rule_test!("files", "save_game_dialog", "0x00592c50", test_save_dialog),

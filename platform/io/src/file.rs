@@ -4,8 +4,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, Metadata, OpenOptions};
-use std::io::{self, ErrorKind, Seek, SeekFrom};
-use std::path::Path;
+use std::io::{self, ErrorKind, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 use civ3_core::log::{Level, fatal, log};
@@ -283,6 +283,99 @@ pub fn open(name: &[u8], access: u8, disposition: Disposition) -> Result<Handle,
 	let opening = files.next_opening;
 	files.openings.insert(handle, opening);
 	Ok(handle)
+}
+
+/// A replacement in the destination's directory. Dropping it before commit
+/// discards the temporary file without changing the visible game file.
+pub struct AtomicWrite {
+	name: Vec<u8>,
+	target: PathBuf,
+	// Close the handle before cleanup, even when a write fails. Some
+	// Windows filesystems won't remove or rename an open file.
+	file: File,
+	temp: tempfile::TempPath,
+}
+
+impl AtomicWrite {
+	pub fn new(name: &[u8]) -> Result<Self, Error> {
+		if !valid_name(name) {
+			return Err(Error::InvalidName);
+		}
+		let mut vfs = VFS.lock().unwrap();
+		let name = vfs.absolute(name);
+		if vfs.lookup(&name).is_some_and(|path| path.is_dir()) {
+			return Err(Error::IsDirectory);
+		}
+		let mut target = vfs.resolve_write(&name, false).ok_or(Error::PathNotFound)?;
+		// Follow links even when the last one points to a new save. Bound
+		// the walk so a link cycle fails like an ordinary file open.
+		let mut metadata = target.symlink_metadata();
+		let mut links = 0;
+		while metadata.as_ref().is_ok_and(Metadata::is_symlink) {
+			if links == 40 {
+				return Err(Error::Other);
+			}
+			let parent = target.parent().ok_or(Error::PathNotFound)?;
+			target = parent.join(fs::read_link(&target)?);
+			metadata = target.symlink_metadata();
+			links += 1;
+		}
+		let parent = target.parent().ok_or(Error::PathNotFound)?;
+		let temp = match metadata {
+			Ok(metadata) => {
+				// On Unix, permission to rename needn't imply permission to write.
+				if !metadata.is_file() || read_only(&target, &metadata) {
+					return Err(Error::AccessDenied);
+				}
+				let temp = tempfile::NamedTempFile::new_in(parent)?;
+				#[cfg(unix)]
+				{
+					// Creation applies the process umask, which can strip a
+					// shared save's group write bit. Restore its access bits.
+					use std::os::unix::fs::PermissionsExt;
+					let mode = metadata.permissions().mode() & 0o777;
+					temp.as_file()
+						.set_permissions(fs::Permissions::from_mode(mode))?;
+				}
+				temp
+			}
+			Err(error) if error.kind() == ErrorKind::NotFound => {
+				#[cfg(unix)]
+				{
+					use std::os::unix::fs::PermissionsExt;
+					tempfile::Builder::new()
+						.permissions(fs::Permissions::from_mode(0o644))
+						.tempfile_in(parent)?
+				}
+				#[cfg(windows)]
+				tempfile::NamedTempFile::new_in(parent)?
+			}
+			Err(error) => return Err(error.into()),
+		};
+		let (file, temp) = temp.into_parts();
+		Ok(Self {
+			name,
+			target,
+			file,
+			temp,
+		})
+	}
+
+	pub fn commit(mut self, bytes: &[u8]) -> Result<(), Error> {
+		crate::effect("file::AtomicWrite::commit");
+		self.file.write_all(bytes)?;
+		// Catch delayed write errors before replacing the old save. In the
+		// browser IDBFS persists the in-memory rename itself.
+		#[cfg(not(target_os = "emscripten"))]
+		self.file.sync_data()?;
+		drop(self.file);
+		// The game's rename refuses to overwrite and copies in an overlay.
+		// Both paths here are already in the same host directory.
+		let mut vfs = VFS.lock().unwrap();
+		self.temp.persist(self.target).map_err(|e| e.error)?;
+		vfs.written(&self.name);
+		Ok(())
+	}
 }
 
 pub fn close(handle: Handle) -> Error {
