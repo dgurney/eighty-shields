@@ -111,6 +111,20 @@ in a separate Cargo workspace and include tests against installed scenarios.
 
 ### Phone controls
 
+To play the iPhone 18 Pro layout in a desktop window, run
+
+```sh
+CIV3R_PHONE_WINDOW=874x402 ./run.sh
+```
+
+Click to tap, hold the left button for a long press, drag to pan or
+scroll, and use the wheel to zoom. The window size is in desktop
+coordinates. Resizing scales the same phone interface and leaves the
+saved desktop window size alone. At 150% desktop scaling on Wayland,
+`1748x804` presents the phone's full 2622×1206 pixels. To approximate
+physical size, multiply those pixel dimensions by the monitor's pixels
+per inch, divide by 460, then divide by the desktop scale factor.
+
 Run `civ3-game-runs` with the filter `phone` to play through the interface
 in a separate process. The cases use real saves, touch contacts, and an
 isolated overlay. They check the budget with different safe areas, a
@@ -139,8 +153,9 @@ trial=$(mktemp -d)
 
 `CIV3R_PHONE` takes landscape width and height in points, optionally followed
 by left, top, right, and bottom insets. It requires a safe area of at least
-480×280 points. It only overrides the layout in deterministic runs with an
-invisible video driver. Use `touch down 1 201 249` and `touch up 1 201 249`
+480×280 points. It overrides the default preview layout or selects a phone
+in a deterministic run with an invisible video driver. Use
+`touch down 1 201 249` and `touch up 1 201 249`
 for a tap in points. A `click` still addresses the game framebuffer.
 `shot` captures the composition at two pixels per point. With presentation
 enabled, `pshot phone.png 2622 1206` captures the scaled output.

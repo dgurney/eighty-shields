@@ -15,7 +15,7 @@ use crate::gesture::{self, Recognizer};
 use crate::keys;
 use crate::queue::{Event, Kind};
 use crate::sdl::automation;
-use crate::{Contact, display, overlay, sdl, uikit, window};
+use crate::{Contact, display, overlay, phone, sdl, uikit, window};
 use civ3_core::rounds;
 
 const HELD: u8 = 0x80;
@@ -360,6 +360,22 @@ fn on_wheel(event: SDL_MouseWheelEvent) {
 		input.wheel -= notches as f32;
 		(input.pointer.0, input.pointer.1, notches)
 	};
+	if phone::PREVIEW.is_some()
+		&& event.which.0 != SCRIPT_DEVICE
+		&& let Some(device) = display::phone_device()
+	{
+		if let Some(point) = preview_point(device, event.mouse_x, event.mouse_y) {
+			let step = if notches > 0 {
+				Contact::ZoomIn
+			} else {
+				Contact::ZoomOut
+			};
+			for _ in 0..notches.unsigned_abs() {
+				enqueue_contact(step, point);
+			}
+		}
+		return;
+	}
 	window::enqueue_input(Event {
 		x: i32::from(x as i16),
 		y: i32::from(y as i16),
@@ -387,6 +403,15 @@ struct TouchActions {
 	actions: Vec<gesture::Action>,
 }
 
+fn enqueue_contact(kind: Contact, point: gesture::Point) {
+	window::enqueue_input(Event {
+		contact: kind,
+		x: point.x as i32,
+		y: point.y as i32,
+		..Event::new(Kind::Touch)
+	});
+}
+
 impl TouchActions {
 	fn feed(self) {
 		for action in self.actions {
@@ -398,13 +423,8 @@ impl TouchActions {
 					Gesture::ZoomOut => Some(Contact::ZoomOut),
 					_ => None,
 				};
-				if let Some(contact) = contact {
-					window::enqueue_input(Event {
-						contact,
-						x: action.point.x as i32,
-						y: action.point.y as i32,
-						..Event::new(Kind::Touch)
-					});
+				if let Some(kind) = contact {
+					enqueue_contact(kind, action.point);
 					continue;
 				}
 			}
@@ -477,6 +497,56 @@ fn touch_actions(apply: impl FnOnce(&mut Touch, &mut Vec<gesture::Action>)) -> T
 		device: touch.device,
 		actions,
 	}
+}
+
+fn event_time(event: &sdl::Event) -> u64 {
+	let now = clock::now_us();
+	if clock::deterministic() || event.timestamp() == 0 {
+		now
+	} else {
+		now.saturating_sub(sdl::event_age_us(event.timestamp()))
+	}
+}
+
+fn preview_point(device: phone::Device, x: f32, y: f32) -> Option<gesture::Point> {
+	let window = display::window()?;
+	device.preview_point(window.points()?, window.pixels(), x, y)
+}
+
+// The preview uses the same tap, drag and hold recognizer as a finger.
+// Scripted clicks still address the underlying game's framebuffer.
+fn preview_mouse(event: &sdl::Event, device: phone::Device) {
+	const FINGER: u64 = u64::MAX - 1;
+	let (x, y) = if event.kind() == SDL_EVENT_MOUSE_MOTION {
+		let m = event.mouse_motion();
+		if (m.state & SDL_BUTTON_LMASK).0 == 0 {
+			return;
+		}
+		(m.x, m.y)
+	} else {
+		let b = event.mouse_button();
+		if i32::from(b.button) != SDL_BUTTON_LEFT {
+			return;
+		}
+		(b.x, b.y)
+	};
+	let point = preview_point(device, x, y);
+	let now = event_time(event);
+	touch_actions(|touch, out| {
+		let g = &mut touch.gesture;
+		g.direct(true);
+		let Some(point) = point else {
+			g.lost(FINGER, out);
+			return;
+		};
+		g.tick(now, out);
+		match event.kind() {
+			SDL_EVENT_MOUSE_BUTTON_DOWN => g.down(FINGER, point, now, false, out),
+			SDL_EVENT_MOUSE_BUTTON_UP => g.up(FINGER, point, now, out),
+			_ => g.motion(FINGER, point, out),
+		}
+	})
+	.feed();
 }
 
 fn touch_event(event: &sdl::Event, now: u64) -> TouchActions {
@@ -593,6 +663,13 @@ pub fn handle(game: &mut dyn Game, event: sdl::Event) {
 		return;
 	}
 	match event.kind() {
+		SDL_EVENT_MOUSE_MOTION | SDL_EVENT_MOUSE_BUTTON_DOWN | SDL_EVENT_MOUSE_BUTTON_UP
+			if phone::PREVIEW.is_some()
+				&& host_input(&event)
+				&& let Some(device) = display::phone_device() =>
+		{
+			preview_mouse(&event, device);
+		}
 		SDL_EVENT_KEY_DOWN | SDL_EVENT_KEY_UP => {
 			let key = event.key().unwrap();
 			if key.key == SDLK_F12 {
@@ -623,13 +700,7 @@ pub fn handle(game: &mut dyn Game, event: sdl::Event) {
 		| SDL_EVENT_FINGER_MOTION
 		| SDL_EVENT_FINGER_UP
 		| SDL_EVENT_FINGER_CANCELED => {
-			let now = clock::now_us();
-			let time = if clock::deterministic() || event.timestamp() == 0 {
-				now
-			} else {
-				now.saturating_sub(sdl::event_age_us(event.timestamp()))
-			};
-			touch_event(&event, time).feed();
+			touch_event(&event, event_time(&event)).feed();
 		}
 		_ => {}
 	}

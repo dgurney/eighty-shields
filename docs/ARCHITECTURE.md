@@ -369,8 +369,10 @@ Web Lock keeps two tabs from writing the same origin's saves concurrently.
   - `CIV3R_SCRIPT="<steps>"` or `@<file>`: scripted input in 1024×768
     coordinates (`click`, `key`, `type`, `resize`, `wait idle|change|stable`,
     `shot`, `pshot`, `hash`, `state`, `dialog`, `net wait`, `quit`, etc.).
-  - `CIV3R_PHONE=WxH[,left,top,right,bottom]` selects the phone layout in
-    deterministic offscreen tests. `touch` uses display points in these runs.
+  - `CIV3R_PHONE_WINDOW=WxH` opens an interactive desktop preview of the
+    phone interface. `CIV3R_PHONE=WxH[,left,top,right,bottom]` sets the
+    phone layout in this preview or in deterministic offscreen tests.
+    `touch` uses phone points in these runs.
     See [Phone controls](testing.md#phone-controls).
   - `CIV3R_CONTROL=<socket>`, `CIV3R_CONTROL_LOG=<file>`: interactive socket
     control via `tools/tests/tool.sh control` and replay recording (of MCP
