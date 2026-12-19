@@ -85,8 +85,13 @@ try {
 	}
 	// Two independent copies of the same writable tree can overwrite saves.
 	if (navigator.locks) {
-		await navigator.locks.request("eighty-shields", { ifAvailable: true }, lock => {
-			if (!lock) throw new Error("The game is already open in another tab.");
+		// A tab that just closed can still hold the lock briefly.
+		const controller = new AbortController();
+		const timer = setTimeout(() => {
+			controller.abort(new Error("The game is already open in another tab. Reload this page after closing the other tab."));
+		}, 3000);
+		await navigator.locks.request("eighty-shields", { signal: controller.signal }, () => {
+			clearTimeout(timer);
 			return run();
 		});
 	} else {
