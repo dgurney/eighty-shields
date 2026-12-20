@@ -59,6 +59,92 @@ fn pixels(dir: &Path, name: &str) -> impl Fn(usize, usize) -> [u8; 3] {
 	move |x, y| data.as_chunks::<3>().0[2 * (y * info.width as usize + x)]
 }
 
+// Sample during the redraw, when the native windows have changed but
+// the incoming screen may still be missing its artwork or controls.
+fn transition(name: &str, x: i32, y: i32, ms: u32) -> String {
+	format!(
+		"touch down 1 {x} {y};wait 80;shot {name}-pressed.png;\
+		 touch up 1 {x} {y};wait {ms};shot {name}-during.png;\
+		 wait idle;shot {name}-done.png;"
+	)
+}
+
+fn check_transition(dir: &Path, name: &str) {
+	let image = |stage| fs::read(dir.join(format!("{name}-{stage}.png"))).unwrap();
+	let before = image("pressed");
+	let during = image("during");
+	let after = image("done");
+	assert!(before != after, "{name} did not change the screen");
+	assert!(
+		during == before || during == after,
+		"partial frame on {name}"
+	);
+}
+
+#[test]
+fn founding_a_town_keeps_the_map_and_prompt_separate() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("founding");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	let script =
+		taps(LOAD) + &transition("found", 218, 372, 10) + &transition("accept", 512, 247, 4);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&["\ncities[0].name = \"Persepolis\"\n"],
+	);
+	check_transition(&overlay, "found");
+	check_transition(&overlay, "accept");
+}
+
+#[test]
+fn city_queue_travel_and_exit_show_complete_frames() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("city-frames");
+	// Queue a Guerilla in Texcoco. Rebuilding the list temporarily
+	// closes it. The next city then draws its terrain before its figures.
+	let script = taps(LOAD)
+		+ &taps(&[(577, 131), (674, 118), (437, 75), (775, 345)])
+		+ &transition("queue", 245, 174, 56)
+		+ &taps(&[(782, 28)])
+		+ &transition("next", 511, 27, 16)
+		+ &transition("close", 788, 27, 16);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&["\ncities[24].queue[0].id = 75\n"],
+	);
+	for name in ["queue", "next", "close"] {
+		check_transition(&overlay, name);
+	}
+}
+
+#[test]
+fn advisor_switches_keep_the_portraits_and_figures_together() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("advisor-frames");
+	let script = taps(LOAD)
+		+ &transition("domestic", 182, 27, 16)
+		+ &taps(&[(89, 98), (89, 160)])
+		+ &transition("foreign", 89, 222, 10)
+		+ &taps(&[(89, 284)])
+		+ &transition("science", 89, 346, 22);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	for name in ["domestic", "foreign", "science"] {
+		check_transition(&overlay, name);
+	}
+}
+
 #[test]
 fn new_game_and_back_keep_the_phone_layout_between_screens() {
 	let Some(case) = Case::start(LIMIT) else {

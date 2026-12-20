@@ -1522,21 +1522,15 @@ fn nation(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 // the centre of a phone's crop when switching to smaller tiles.
 pub(crate) fn toggle_zoom(cx: &mut UiCx<'_>) {
 	let phone = cx.ui.phone.as_ref().unwrap();
-	let Some(page) = &phone.layout else {
-		return;
-	};
 	let level = if phone.map.coarse() { 0 } else { -3 };
-	zoom(
-		cx,
-		level - phone.map.zoom,
-		page.device.width / 2,
-		page.device.height / 2,
-	);
+	zoom(cx, level - phone.map.zoom, None);
 }
 
-fn zoom(cx: &mut UiCx<'_>, step: i32, x: i32, y: i32) {
+fn zoom(cx: &mut UiCx<'_>, step: i32, point: Option<(i32, i32)>) {
 	let phone = cx.ui.phone.as_ref().unwrap();
-	let area = phone.layout.as_ref().unwrap().device.bounds();
+	// The map menu has already closed when its zoom command runs.
+	let area = civ3_window::display::phone_device().unwrap().bounds();
+	let (x, y) = point.unwrap_or((area.width() / 2, area.height() / 2));
 	let fit = area.width() as f32 / phone::GAME.width as f32;
 	let min = (-6..0)
 		.find(|&n| Map::scale(n) * 2. >= fit * 0.94)
@@ -1628,7 +1622,7 @@ fn pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) {
 	let Some(phone) = cx.ui.phone.as_ref() else {
 		return;
 	};
-	let area = phone.layout.as_ref().unwrap().device.bounds();
+	let area = civ3_window::display::phone_device().unwrap().bounds();
 	let r = phone.map.frame(area);
 	let base = centered(phone::GAME.rect(), r.width(), r.height());
 	let (ox, oy) = (r.left - base.left, r.top - base.top);
@@ -1795,7 +1789,7 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 			aim(cx);
 		}
 		Command::Zoom(step, x, y) => {
-			zoom(cx, step, x, y);
+			zoom(cx, step, Some((x, y)));
 			aim(cx);
 		}
 		Command::Pan(x, y) => {

@@ -719,9 +719,6 @@ pub fn pump(game: &mut dyn Game) {
 	}
 	civ3_audio::advance_virtual_time();
 	overlay::refresh(game);
-	if let Some(device) = display::phone_device() {
-		game.phone_frame(device);
-	}
 	if let Some(hooks) = automation::hooks() {
 		(hooks.tick)(game);
 	}

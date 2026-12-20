@@ -64,20 +64,15 @@ pub(crate) struct Advisors {
 }
 
 impl Advisors {
-	pub(super) fn change_focus(
-		&mut self,
-		old: Option<Focus>,
-		new: Option<Focus>,
-		offset: i32,
-	) -> i32 {
+	pub(super) fn change_focus(&mut self, old: Option<Focus>, new: Focus, offset: i32) -> i32 {
 		let advisor = |f: &Focus| index(f.class).is_some();
 		self.advice = false;
 		if let Some(f) = old.filter(advisor) {
 			self.saved = Some((f.id, offset));
 		}
-		if let Some(f) = new.filter(advisor) {
+		if advisor(&new) {
 			if let Some((id, old_offset)) = self.saved.take()
-				&& id == f.id
+				&& id == new.id
 			{
 				return old_offset;
 			}
@@ -86,7 +81,7 @@ impl Advisors {
 			self.foreign.compare = false;
 			self.culture.details = None;
 		}
-		if new.is_some_and(|f| f.class == ClassId::Console) {
+		if new.class == ClassId::Console {
 			self.saved = None;
 		}
 		0

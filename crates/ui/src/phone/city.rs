@@ -53,6 +53,7 @@ pub(super) enum Section {
 
 #[derive(Default)]
 pub(crate) struct CityScreen {
+	pub painted: Option<CityRef>,
 	pub owned: bool,
 	pub founded: String,
 	pub people: String,
@@ -78,6 +79,7 @@ pub(crate) struct CityScreen {
 
 impl CityScreen {
 	pub fn open(&mut self) {
+		self.painted = None;
 		self.section = Section::City;
 		self.detail_offset = 0;
 		self.clear_picker();
@@ -88,7 +90,7 @@ impl CityScreen {
 	pub(super) fn change_focus(
 		&mut self,
 		old: Option<Focus>,
-		new: Option<Focus>,
+		new: Focus,
 		offset: i32,
 	) -> Option<i32> {
 		if self.section == Section::City {
@@ -98,7 +100,7 @@ impl CityScreen {
 		if old.is_some_and(city) {
 			self.detail_offset = offset;
 		}
-		new.is_some_and(city).then_some(self.detail_offset)
+		city(new).then_some(self.detail_offset)
 	}
 
 	fn clear_picker(&mut self) {

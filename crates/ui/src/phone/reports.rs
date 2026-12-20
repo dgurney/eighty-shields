@@ -32,7 +32,7 @@ impl Reports {
 	pub(super) fn change_focus(
 		&mut self,
 		old: Option<Focus>,
-		new: Option<Focus>,
+		new: Focus,
 		offset: i32,
 	) -> Option<i32> {
 		let report = |f: &Focus| {
@@ -44,15 +44,15 @@ impl Reports {
 		if let Some(f) = old.filter(report) {
 			self.resume = Some((f.id, offset));
 		}
-		if let Some(f) = new.filter(report) {
+		if report(&new) {
 			if let Some((id, k)) = self.resume.take()
-				&& id == f.id
+				&& id == new.id
 			{
 				return Some(k);
 			}
 			self.city = None;
 		}
-		if new.is_some_and(|f| matches!(f.class, ClassId::GameInterface | ClassId::Console)) {
+		if matches!(new.class, ClassId::GameInterface | ClassId::Console) {
 			self.resume = None;
 		}
 		None

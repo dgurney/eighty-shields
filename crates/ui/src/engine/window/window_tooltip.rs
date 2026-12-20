@@ -147,6 +147,7 @@ fn present(cx: &mut UiCx<'_>, rect: Option<&UiRect>) {
 	if cx.es.window_graphics().is_none() {
 		return;
 	}
+	crate::phone::presenting(cx, rect);
 	let screen = cx.ui.window_screen_surface;
 	let mut lent = std::mem::take(&mut cx.es.surfaces[screen]);
 	{

@@ -459,10 +459,21 @@ pub fn post_activation(active: bool) {
 	STATE.lock().unwrap().activations.push_back(active);
 }
 
+// A pointer query or a poll for just timers or paint can run inside
+// a control's redraw, while its list of items is still being built.
+fn refresh_phone(game: &mut dyn Game) {
+	if let Some(device) = display::phone_device() {
+		game.phone_frame(device);
+	}
+}
+
 // The next event that `filter` takes, off the queue where `remove`. Each
 // peek takes in the host's events and presents what changed; one that finds
 // nothing advances the virtual clock.
 pub fn peek(game: &mut dyn Game, filter: Filter, remove: bool) -> Option<Event> {
+	if filter == Filter::ANY {
+		refresh_phone(game);
+	}
 	events::pump(game);
 	deliver_activations(game);
 	display::present(false);
@@ -493,6 +504,7 @@ pub fn peek(game: &mut dyn Game, filter: Filter, remove: bool) -> Option<Event> 
 // Waits until the queue has an event.
 pub fn wait(game: &mut dyn Game) -> bool {
 	loop {
+		refresh_phone(game);
 		events::pump(game);
 		if !STATE.lock().unwrap().activations.is_empty() {
 			deliver_activations(game);

@@ -1754,6 +1754,9 @@ impl CityManagementWindow {
 			return;
 		};
 		paint_city(cx, id, city);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.city.painted = Some(city);
+		}
 	}
 }
 

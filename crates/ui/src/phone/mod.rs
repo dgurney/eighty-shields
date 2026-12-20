@@ -40,7 +40,7 @@ pub(crate) use pieces::turns;
 use crate::classes::ClassId;
 use crate::engine::form::Window;
 use crate::state::{InterfaceState, UiCx};
-use civ3_engine::regions::WindowId;
+use civ3_engine::regions::{UiRect, WindowId};
 use civ3_window::phone::{self, Device, View};
 use civ3_window::{
 	Contact, Event, EventKind, Rect, display,
@@ -123,15 +123,29 @@ struct Focus {
 }
 
 impl Focus {
-	fn ready(self, ui: &InterfaceState) -> bool {
+	fn ready(self, cx: &UiCx<'_>) -> bool {
+		let ui = &*cx.ui;
 		// Redraws pump events with the portrait cleared or only some
 		// orders visible. Keep the last complete layout until paint ends.
-		let painting = ui.windows.window(self.id).state & Window::PAINTING != 0;
+		if ui.windows.window(self.id).state & Window::PAINTING != 0 {
+			return false;
+		}
 		match self.class {
 			// The first page is painted before the book goes modal.
-			ClassId::Civilopedia => !painting && ui.window_system.modal_window == Some(self.id),
-			// City labels move before the terrain reaches the screen.
-			ClassId::GameInterface => !painting && ui.animator().map_redraw == 0,
+			ClassId::Civilopedia => ui.window_system.modal_window == Some(self.id),
+			// Moving to another city repaints the terrain before its yields.
+			ClassId::CityManagementWindow => {
+				ui.window_system.modal_window == Some(self.id)
+					&& cx.gs.scenario.map.renderer.city.is_some_and(|city| {
+						ui.phone
+							.as_ref()
+							.is_some_and(|p| p.city.painted == Some(city))
+					})
+			}
+			// City management restores the normal map after hiding its window.
+			ClassId::GameInterface => {
+				cx.gs.scenario.map.renderer.city.is_none() && ui.animator().map_redraw == 0
+			}
 			_ => true,
 		}
 	}
@@ -411,17 +425,58 @@ pub(crate) struct Phone {
 pub(crate) fn map_drawn(cx: &mut UiCx<'_>) {
 	if let Some(phone) = &mut cx.ui.phone
 		&& phone.is_map()
-		&& let Some(device) = display::phone_device()
 	{
 		phone.next_frame = 0;
-		refresh(cx, device);
 	}
 }
 
-pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
+// Input and timers can update the controls of the current screen. Only
+// a blit can supply the artwork for a new one. Prepare its controls just
+// before the copy so the presenter sees both halves in the same frame.
+pub(crate) fn presenting(cx: &mut UiCx<'_>, area: Option<&UiRect>) {
+	let Some(device) = display::phone_device() else {
+		return;
+	};
+	let screen = phone::GAME.rect();
+	let area = area.copied().map_or(screen, Rect::from).intersect(screen);
+	let paint = civ3_window::placement().and_then(|(_, paint)| paint);
+	let next = focus(cx).filter(|f| f.ready(cx));
+	let phone = cx.ui.phone.get_or_insert_default();
+	// A synchronous control blit can occur halfway through rebuilding a
+	// list. Its owner still has a paint queued for the complete window.
+	if let Some(f) = next
+		&& (area == screen || paint.is_some())
+	{
+		update(
+			cx,
+			device,
+			f,
+			Some(paint.map_or(area, |r| area.intersect(r))),
+		);
+	} else if phone.focus != next {
+		phone.release_views();
+	}
+}
+
+pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) -> bool {
+	let Some(f) = focus(cx).filter(|f| f.ready(cx)) else {
+		return false;
+	};
+	if cx
+		.ui
+		.phone
+		.as_ref()
+		.is_none_or(|p| p.focus != Some(f) || p.layout.is_none())
+	{
+		return false;
+	}
+	update(cx, device, f, None);
+	true
+}
+
+fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 	let now = civ3_core::clock::now_us();
-	let focus = focus(cx);
-	let mut phone = cx.ui.phone.take().unwrap_or_default();
+	let mut phone = cx.ui.phone.take().unwrap();
 	if phone
 		.layout
 		.as_ref()
@@ -432,19 +487,17 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 		phone.last_activation = None;
 		phone.next_frame = 0;
 	}
-	if phone.focus != focus {
-		let offset = phone
-			.advisors
-			.change_focus(phone.focus, focus, phone.offset);
+	if phone.focus != Some(f) {
+		let offset = phone.advisors.change_focus(phone.focus, f, phone.offset);
 		let offset = phone
 			.reports
-			.change_focus(phone.focus, focus, phone.offset)
+			.change_focus(phone.focus, f, phone.offset)
 			.unwrap_or(offset);
 		let offset = phone
 			.city
-			.change_focus(phone.focus, focus, phone.offset)
+			.change_focus(phone.focus, f, phone.offset)
 			.unwrap_or(offset);
-		let entering_book = focus.is_some_and(|f| f.class == ClassId::Civilopedia);
+		let entering_book = f.class == ClassId::Civilopedia;
 		let restore = if entering_book {
 			phone.reading = phone.focus.map(|owner| Reading {
 				owner,
@@ -456,22 +509,22 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 			});
 			None
 		} else {
-			phone.reading.take().filter(|r| Some(r.owner) == focus)
+			phone.reading.take().filter(|r| r.owner == f)
 		};
 		let behind = phone.focus.is_some_and(|old| {
 			!matches!(old.class, ClassId::GameInterface | ClassId::Console)
-				&& focus.is_some_and(|f| f.id != old.id && dialog::nested(cx.ui, f))
+				&& f.id != old.id
+				&& dialog::nested(cx.ui, f)
 				&& visible(cx.ui).any(|id| id == old.id)
 		});
-		let highlight = focus
-			.filter(|f| f.class == ClassId::TutorialPopup)
-			.and_then(|f| {
-				tutorial::highlight(
-					phone.layout.as_ref()?,
-					cx.ui.windows.part::<crate::popup::BasePopup>(f.id),
-				)
+		let highlight = phone
+			.layout
+			.as_ref()
+			.filter(|_| f.class == ClassId::TutorialPopup)
+			.and_then(|layout| {
+				tutorial::highlight(layout, cx.ui.windows.part::<crate::popup::BasePopup>(f.id))
 			});
-		phone.focus = focus;
+		phone.focus = Some(f);
 		phone.layout = None;
 		phone.lens = Lens::default();
 		phone.pressed = None;
@@ -508,10 +561,7 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 		}
 		phone.next_frame = 0;
 	}
-	if let Some(f) = focus
-		&& (now >= phone.next_frame || phone.layout.is_none())
-		&& f.ready(cx.ui)
-	{
+	if now >= phone.next_frame || phone.layout.is_none() {
 		let mut page = Layout::new(device, phone.pressed.map_or(Action::None, |p| p.0));
 		let scroll = phone.offset;
 		if let Some((_, saved)) = phone.chooser {
@@ -554,6 +604,20 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 			page.clip = device.bounds();
 			kb.draw(cx, &mut page, &mut phone.assets);
 		}
+		// A control can repaint a small rectangle during its owner's
+		// first draw. The rest of the framebuffer still belongs to the
+		// previous window until the owner's own invalidation is handled.
+		if phone.layout.is_none()
+			&& let Some(area) = blit
+			&& page
+				.views
+				.iter()
+				.any(|v| area.intersect(v.source) != v.source)
+		{
+			display::release_phone_layer();
+			cx.ui.phone = Some(phone);
+			return;
+		}
 		let damage = match &phone.layout {
 			Some(old) => paint::damage(&old.elements, &page.elements),
 			None => Some(device.bounds()),
@@ -581,12 +645,18 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 
 impl Phone {
 	pub(crate) fn window_hidden(&mut self, id: WindowId) {
-		if self.focus.is_some_and(|f| f.id == id)
-			&& self.layout.as_ref().is_some_and(|p| !p.views.is_empty())
-		{
-			display::release_phone_layer();
+		if self.focus.is_some_and(|f| f.id == id) {
+			self.release_views();
+			self.focus = None;
 			self.layout = None;
 			self.pressed = None;
+		}
+	}
+
+	fn release_views(&mut self) {
+		if self.layout.as_ref().is_some_and(|p| !p.views.is_empty()) {
+			display::release_phone_layer();
+			self.layout = None;
 		}
 	}
 
@@ -890,7 +960,9 @@ pub(crate) fn contact(cx: &mut UiCx<'_>, event: &Event) {
 	let Some(device) = display::phone_device() else {
 		return;
 	};
-	refresh(cx, device);
+	if !refresh(cx, device) {
+		return;
+	}
 	let action = cx.ui.phone.as_mut().unwrap().gesture(event);
 	advisors::scroll(cx);
 	reports::scroll(cx);
