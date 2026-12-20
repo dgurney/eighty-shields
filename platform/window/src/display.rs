@@ -92,6 +92,10 @@ impl Display {
 		Mapping::new(self.layout(&config()), points, pixels)
 	}
 
+	fn phone_device(&self) -> Option<phone::Device> {
+		self.phone.filter(|_| self.size() == phone::GAME)
+	}
+
 	fn compose(&mut self) {
 		if let (Some(device), Some(layer)) = (self.phone, &self.layer) {
 			layer.compose(device, &self.pixels, &mut self.output);
@@ -99,9 +103,7 @@ impl Display {
 	}
 
 	fn frame(&self) -> Frame<'_> {
-		if let Some(device) = self.phone
-			&& self.layer.is_some()
-		{
+		if let Some(device) = self.phone_device() {
 			return Frame {
 				layout: device.layout(),
 				pixels: &self.output,
@@ -121,10 +123,24 @@ impl Display {
 		self.pixels
 			.resize(size.width as usize * size.height as usize, 0);
 		self.pixels.fill(0);
-		self.layer = None;
-		resize_presenter(size);
+		self.reset_output();
 		self.damage = Some(size.rect());
 		self.resize_cursors();
+	}
+
+	// The output size belongs to the device, even before a window
+	// opens or between phone layouts. Movies use their own display mode.
+	fn reset_output(&mut self) {
+		self.layer = None;
+		let size = if let Some(device) = self.phone_device() {
+			let size = device.output();
+			self.output.clear();
+			self.output.resize((size.width * size.height) as usize, 0);
+			size
+		} else {
+			self.size()
+		};
+		resize_presenter(size);
 	}
 
 	fn resize_cursors(&self) {
@@ -178,9 +194,7 @@ impl Display {
 			&& self.phone != Some(device)
 		{
 			self.phone = Some(device);
-			if self.layer.take().is_some() {
-				resize_presenter(self.size());
-			}
+			self.reset_output();
 			self.redraw = true;
 		}
 	}
@@ -232,8 +246,7 @@ pub fn phone_device() -> Option<phone::Device> {
 		return None;
 	}
 	let lock = DISPLAY.lock();
-	let state = lock.borrow();
-	state.phone.filter(|_| state.size() == phone::GAME)
+	lock.borrow().phone_device()
 }
 
 pub fn has_phone_layer() -> bool {
@@ -255,16 +268,19 @@ pub fn phone_backdrop(device: phone::Device) -> Option<Vec<u32>> {
 	Some(state.output.iter().map(|&p| p | 0xff000000).collect())
 }
 
+/// Stop sampling the game surface before another window can draw
+/// into the rectangles that belonged to the closing window.
+pub fn release_phone_layer() {
+	DISPLAY.lock().borrow_mut().layer = None;
+}
+
 pub fn paint_phone(views: &[phone::View], paint: impl FnOnce(&mut [u32])) {
 	let lock = DISPLAY.lock();
 	let mut state = lock.borrow_mut();
 	let size = state.phone.unwrap().output();
-	let layer = state.layer.get_or_insert_with(|| {
-		resize_presenter(size);
-		phone::Layer {
-			views: Vec::new(),
-			pixels: vec![0; (size.width * size.height) as usize],
-		}
+	let layer = state.layer.get_or_insert_with(|| phone::Layer {
+		views: Vec::new(),
+		pixels: vec![0; (size.width * size.height) as usize],
 	});
 	layer.views.clear();
 	layer.views.extend_from_slice(views);
@@ -576,6 +592,7 @@ pub fn present(force: bool) {
 		}
 		if !state.ready
 			|| !state.shown
+			|| (state.layer.is_none() && state.phone_device().is_some())
 			|| (state.damage.is_none() && !state.redraw)
 			|| !sdl::is_main_thread()
 		{

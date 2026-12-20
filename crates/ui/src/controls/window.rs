@@ -183,6 +183,9 @@ pub fn window_hide(cx: &mut UiCx<'_>, id: WindowId) {
 		return;
 	}
 	w.style &= !Window::OPEN_STYLE;
+	if let Some(phone) = &mut cx.ui.phone {
+		phone.window_hidden(id);
+	}
 	if cx.ui.window_system.modal_window == Some(id) {
 		dispatch::release_modal(cx, id);
 	}
