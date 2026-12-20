@@ -123,6 +123,21 @@ struct Focus {
 	title: bool,
 }
 
+impl Focus {
+	fn ready(self, ui: &InterfaceState) -> bool {
+		// Redraws pump events with the portrait cleared or only some
+		// orders visible. Keep the last complete layout until paint ends.
+		let painting = ui.windows.window(self.id).state & Window::PAINTING != 0;
+		match self.class {
+			// The first page is painted before the book goes modal.
+			ClassId::Civilopedia => !painting && ui.window_system.modal_window == Some(self.id),
+			// City labels move before the terrain reaches the screen.
+			ClassId::GameInterface => !painting && ui.animator().map_redraw == 0,
+			_ => true,
+		}
+	}
+}
+
 // These have phone-sized replacements over live terrain or artwork.
 // Keep their native surfaces for the pictures and links, but don't
 // stamp them into the underlying image as a second set of controls.
@@ -396,6 +411,18 @@ pub(crate) struct Phone {
 	last_activation: Option<(u64, i32, i32, Action)>,
 }
 
+// Publish city labels and the minimap with the terrain, even when the
+// last touch or timer refreshed the controls less than a frame ago.
+pub(crate) fn map_drawn(cx: &mut UiCx<'_>) {
+	if let Some(phone) = &mut cx.ui.phone
+		&& phone.is_map()
+		&& let Some(device) = display::phone_device()
+	{
+		phone.next_frame = 0;
+		refresh(cx, device);
+	}
+}
+
 pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 	let now = civ3_core::clock::now_us();
 	let focus = focus(cx);
@@ -490,6 +517,7 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 	}
 	if let Some(f) = focus
 		&& (now >= phone.next_frame || phone.layout.is_none())
+		&& f.ready(cx.ui)
 	{
 		let mut page = Layout::new(device, phone.pressed.map_or(Action::None, |p| p.0));
 		let scroll = phone.offset;

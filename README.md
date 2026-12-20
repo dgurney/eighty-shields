@@ -181,7 +181,7 @@ device or `./run.sh --ios-sim` in the simulator. Both run in landscape.
 
 **On iPhone**, choose **Touch controls** on the title screen for an
 illustrated guide. On smaller screens the button says **Controls**.
-During play, tap **?** on the map. In multiplayer, tap the date, then **?**.
+During play, open the menu at the top left of the map and choose **Touch controls**.
 
 - Drag to pan the map. Pinch or spread two fingers to zoom. Hold a tile to
   inspect it. Hold the minimap to hide or restore city names.

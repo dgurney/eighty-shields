@@ -5,7 +5,7 @@ use civ3_window::{Rect, input::key};
 
 use super::paint::{Align, Art, INK, Paint, Picture, UMBER};
 use super::pieces::inset;
-use super::{Action, Focus, Layout, Phone, keyboard, title};
+use super::{Action, Focus, Layout, Panel, Phone, guide, keyboard, title};
 use crate::check_box::CheckBoxState;
 use crate::classes::ClassId;
 use crate::context_menu::{MenuItem, PullDown};
@@ -634,6 +634,11 @@ fn prompt(
 	phone: &mut Phone,
 	page: &mut Layout,
 ) {
+	if let Panel::Guide(chapter) = phone.panel {
+		backdrop(cx, phone, page);
+		guide::draw(cx, phone, page, chapter);
+		return;
+	}
 	let controls = popup.choices_id();
 	let mut title = popup
 		.title
@@ -711,7 +716,9 @@ fn prompt(
 	} else {
 		0
 	};
-	let split_menu = is_menu && choices.len() as i32 * 44 > safe.height() - 66;
+	let main_menu = popup.script_key.as_deref() == Some(b"GMENU_MAIN");
+	let row_count = choices.len() + usize::from(main_menu);
+	let split_menu = is_menu && row_count as i32 * 44 > safe.height() - 66;
 	let width = (safe.width() - 10).min(if split_menu {
 		564
 	} else if is_menu {
@@ -817,9 +824,9 @@ fn prompt(
 	};
 	let row_height = if immediate { 44 } else { 46 };
 	let per_column = if split_menu {
-		choices.len().div_ceil(2)
+		row_count.div_ceil(2)
 	} else {
-		choices.len()
+		row_count
 	} as i32;
 	let make_prose = |assets: &mut super::paint::Assets, w: i32| {
 		let mut link_index = 0;
@@ -1026,15 +1033,28 @@ fn prompt(
 	};
 	let r = if pin_choices { body } else { r };
 	page.clip = r;
-	for (i, (choice, _)) in choices.iter().enumerate() {
-		let i = i as i32;
+	let row_at = |i: i32| {
 		let w = if split_menu { r.width() / 2 } else { r.width() };
-		let row = Rect::sized(
+		Rect::sized(
 			r.left + i / per_column * w,
 			top + i % per_column * row_height,
 			w,
 			row_height,
+		)
+	};
+	// Insert the guide after Preferences without renumbering the game's commands.
+	const AFTER_PREFERENCES: i32 = 4;
+	if main_menu {
+		page.row(
+			row_at(AFTER_PREFERENCES),
+			"Touch controls",
+			false,
+			Action::Panel(Panel::Guide(guide::Chapter::Map)),
 		);
+	}
+	for (i, (choice, _)) in choices.iter().enumerate() {
+		let i = i as i32;
+		let row = row_at(i + i32::from(main_menu && i >= AFTER_PREFERENCES));
 		if row.intersect(r).empty() {
 			continue;
 		}

@@ -16,7 +16,7 @@ pub(super) fn paragraphs<'a>(
 			"To move by touch, tap {Go to}, tap a destination, then tap {Confirm order}."
 		}
 		b"GCON_Hotkeys_Controls" => {
-			"On the map, tap the {date} for empire actions and {?} for touch controls."
+			"On the map, tap the {date} for empire actions. Open the menu at the top left for {Touch controls}."
 		}
 		_ => "",
 	};

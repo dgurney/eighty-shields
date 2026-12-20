@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
 use crate::geometry::Rect;
+use crate::gesture::Contact;
 
 // The window's events, in the order of their bits in a Filter.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -141,7 +142,7 @@ impl Filter {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Event {
 	pub kind: Kind,
-	pub contact: crate::Contact,
+	pub contact: Contact,
 	pub key: u32,
 	pub system: bool,
 	pub character: u32,
@@ -197,20 +198,31 @@ pub struct Queue {
 
 impl Queue {
 	pub fn push_input(&mut self, event: Event) {
-		if event.kind == Kind::MouseMove
-			&& let Some(last) = self.input.back_mut()
-			&& last.kind == Kind::MouseMove
+		if let Some(last) = self.input.back_mut()
+			&& last.kind == event.kind
 		{
-			*last = event;
-		} else if event.kind == Kind::MapPan
-			&& let Some(last) = self.input.back_mut()
-			&& last.kind == Kind::MapPan
-		{
-			last.x = last.x.saturating_add(event.x);
-			last.y = last.y.saturating_add(event.y);
-		} else {
-			self.input.push_back(event);
+			// A drag gives the latest position. For a two-finger pan
+			// keep the first midpoint too, so no distance is lost.
+			match (event.kind, last.contact, event.contact) {
+				(Kind::MouseMove, ..) | (Kind::Touch, Contact::Drag, Contact::Drag) => {
+					*last = event;
+					return;
+				}
+				(Kind::MapPan, ..) => {
+					last.x = last.x.saturating_add(event.x);
+					last.y = last.y.saturating_add(event.y);
+					return;
+				}
+				(Kind::Touch, Contact::Pan { .. }, Contact::Pan { from_x, from_y })
+					if (last.x, last.y) == (from_x, from_y) =>
+				{
+					(last.x, last.y) = (event.x, event.y);
+					return;
+				}
+				_ => {}
+			}
 		}
+		self.input.push_back(event);
 	}
 
 	pub fn post_once(&mut self, kind: Kind) -> bool {
@@ -364,6 +376,48 @@ mod tests {
 		assert_eq!(next(&mut queue, Some(paint)).kind, Kind::Paint);
 		assert_eq!(next(&mut queue, None).kind, Kind::Scheduled);
 		assert_eq!(queue.next_due(), 15);
+	}
+
+	#[test]
+	fn phone_motion_keeps_the_endpoint_and_gesture_boundaries() {
+		use Contact::{Cancel, Drag, End, Pan, Start, ZoomIn};
+		let mut queue = Queue::default();
+		let pan = |from_x, from_y| Pan { from_x, from_y };
+		for (contact, x, y) in [
+			(Start, 10, 0),
+			(Drag, 30, 25),
+			(Drag, 15, 5),
+			(End, 15, 5),
+			(Start, 20, 10),
+			(Cancel, 20, 10),
+			(pan(25, 20), 30, 40),
+			(pan(30, 40), 45, 50),
+			(pan(80, 90), 78, 89),
+			(ZoomIn, 78, 89),
+			(ZoomIn, 78, 89),
+		] {
+			queue.push_input(Event {
+				contact,
+				x,
+				y,
+				..Event::new(Kind::Touch)
+			});
+		}
+		let contacts: Vec<_> = queue.input.iter().map(|e| (e.contact, e.x, e.y)).collect();
+		assert_eq!(
+			contacts,
+			[
+				(Start, 10, 0),
+				(Drag, 15, 5),
+				(End, 15, 5),
+				(Start, 20, 10),
+				(Cancel, 20, 10),
+				(pan(25, 20), 45, 50),
+				(pan(80, 90), 78, 89),
+				(ZoomIn, 78, 89),
+				(ZoomIn, 78, 89),
+			]
+		);
 	}
 
 	#[test]
