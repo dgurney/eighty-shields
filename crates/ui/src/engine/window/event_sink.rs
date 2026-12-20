@@ -791,8 +791,17 @@ pub(crate) fn can_pan_map(cx: &mut UiCx<'_>) -> bool {
 }
 
 pub fn map_pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) -> u32 {
+	if scroll_map(cx, dx, dy) {
+		ConsoleRender::update_states(cx);
+	}
+	0
+}
+
+/// Whether the caller should draw the new position immediately. The phone
+/// adjusts its crop at a map edge before presenting the frame.
+pub(crate) fn scroll_map(cx: &mut UiCx<'_>, dx: i32, dy: i32) -> bool {
 	if (dx == 0 && dy == 0) || !can_pan_map(cx) {
-		return 0;
+		return false;
 	}
 	let screen = cx.ui.console.id;
 	let (old_x, old_y) = {
@@ -800,17 +809,10 @@ pub fn map_pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) -> u32 {
 		(console.scroll_x, console.scroll_y)
 	};
 	Console::set_scroll_position(cx, screen, old_x + dx, old_y + dy, 0);
-	let (moved, idle_animator) = {
-		let console = cx.ui.windows.part::<Console>(screen);
-		(
-			console.scroll_x != old_x || console.scroll_y != old_y,
-			console.render.moving_count <= 0 && console.render.animating == 0,
-		)
-	};
-	if moved && idle_animator {
-		ConsoleRender::update_states(cx);
-	}
-	0
+	let console = cx.ui.windows.part::<Console>(screen);
+	(console.scroll_x != old_x || console.scroll_y != old_y)
+		&& console.render.moving_count <= 0
+		&& console.render.animating == 0
 }
 
 pub fn map_zoom(cx: &mut UiCx<'_>, zoom_in: bool) -> u32 {

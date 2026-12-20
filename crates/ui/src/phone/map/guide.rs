@@ -9,7 +9,7 @@ use super::super::paint::{Align, Art, INK, UMBER};
 use super::super::pieces::{ACCEPT, centered, inset};
 use super::super::prose::Paragraphs;
 use super::super::{Phone, city};
-use super::{Action, Layout, MENU, ORDER, PUSHED, Panel, SHELL, console, hud, snapshot};
+use super::{Action, Layout, MENU, ORDER, Panel, SHELL, console, hud, snapshot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Chapter {
@@ -29,13 +29,6 @@ enum Icon {
 	Label,
 	Confirm,
 	End,
-}
-
-pub(super) fn button(page: &mut Layout, r: Rect) {
-	let down = page.hit(r, Action::Panel(Panel::Guide(Chapter::Map)));
-	let circle = centered(r, 38, 38);
-	page.image(circle, if down { PUSHED } else { ORDER }, 224, 224, 32, 32);
-	page.center(circle, "?", 22, INK);
 }
 
 fn illustration(cx: &UiCx<'_>, page: &mut Layout, area: Rect, symbol: Icon) {
@@ -213,7 +206,7 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::Menu(0),
 				"Main Menu",
-				"Save, load, or change preferences.",
+				"Save, load, change preferences, or open Touch controls.",
 			),
 			(
 				Icon::Menu(1),

@@ -344,6 +344,9 @@ impl ConsoleRender {
 			if shaking != 0 {
 				screen_shake(cx);
 			}
+			if drawn {
+				crate::phone::map_drawn(cx);
+			}
 			GraphicWindow::present_window(cx, id);
 			animator_mut(cx.ui).present_all = 0;
 		} else {

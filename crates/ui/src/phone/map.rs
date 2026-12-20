@@ -13,9 +13,10 @@ use civ3_window::{
 	phone::{self, View},
 };
 
+use crate::animator_state::ConsoleRender;
 use crate::controls::BaseButton;
 use crate::engine::form::{GraphicWindow, Window};
-use crate::engine::window::event_sink::{can_pan_map, map_pan, map_zoom};
+use crate::engine::window::event_sink::{can_pan_map, map_zoom, scroll_map};
 use crate::labels::text;
 use crate::main_screen::{CommandButton, Console, GameInterface};
 use crate::map::map_renderer::{tile_height, tile_width};
@@ -678,7 +679,7 @@ pub(super) fn empire_width(cx: &UiCx<'_>, safe: Rect) -> i32 {
 	} else {
 		0
 	};
-	(286 + warming).min(safe.width() - if mp { 264 } else { 196 })
+	(286 + warming).min(safe.width() - if mp { 264 } else { 148 })
 }
 
 fn empire(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
@@ -1106,9 +1107,6 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		}
 		empire(cx, phone, page);
 		let strip = super::players::status(cx, phone, page, g);
-		if !civ3_game::net::multiplayer::is_multiplayer(cx.gs) && cx.gs.game.is_offline_mp == 0 {
-			guide::button(page, Rect::sized(safe.left + 144, safe.top + 3, 48, 48));
-		}
 		if labels {
 			super::banners::draw(cx, page, &mut phone.assets, &phone.banners, view);
 		}
@@ -1263,8 +1261,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		}
 	}
 	match phone.panel {
-		Panel::Closed => (),
-		Panel::Guide(chapter) => guide::draw(cx, phone, page, chapter),
+		Panel::Closed | Panel::Guide(_) => (),
 		Panel::Players | Panel::Messages => super::players::draw(cx, phone, page, g),
 		Panel::Orders => order_list(cx, phone, page, &orders),
 		Panel::World => world(cx, phone, page),
@@ -1450,7 +1447,6 @@ fn nation(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	let summary = lines * step + 4;
 	let h = ((available - summary) / rows).clamp(44, 49);
 	let r = page.dialog("Empire", 677, summary + rows * h + 114);
-	guide::button(page, Rect::sized(r.left - 8, r.top - 48, 48, 46));
 	let (list, y) = page.list(
 		Rect::sized(r.left, r.top, r.width(), r.height() - 52),
 		phone.offset,
@@ -1637,7 +1633,7 @@ fn pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) {
 	let base = centered(phone::GAME.rect(), r.width(), r.height());
 	let (ox, oy) = (r.left - base.left, r.top - base.top);
 	let (x, y) = (console(cx).scroll_x, console(cx).scroll_y);
-	map_pan(cx, ox + dx, oy + dy);
+	let redraw = scroll_map(cx, ox + dx, oy + dy);
 	let map = &cx.gs.scenario.map;
 	let adjust = |wrap, delta: i32, offset: i32| if wrap { 0 } else { offset - delta };
 	let offset = (
@@ -1653,6 +1649,9 @@ fn pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) {
 		),
 	);
 	cx.ui.phone.as_mut().unwrap().map.offset = offset;
+	if redraw {
+		ConsoleRender::update_states(cx);
+	}
 }
 
 // A step onto a transport or into combat goes through move_unit, even

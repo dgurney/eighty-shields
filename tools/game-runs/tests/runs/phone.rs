@@ -254,7 +254,7 @@ fn found_name_save_and_reload_from_a_fresh_process() {
 		(723, 309),
 	]);
 	let settle = taps(&[(218, 372), (606, 176)]);
-	let save = taps(&[(788, 27), (86, 27), (455, 299), (376, 344)]);
+	let save = taps(&[(788, 27), (86, 27), (525, 233), (376, 344)]);
 	let script = format!(
 		"{}{settle}{name}touch down 1 512 247;touch up 1 512 247;wait 3600;wait idle;{save}{name}{}",
 		taps(LOAD),
@@ -319,6 +319,44 @@ fn found_name_save_and_reload_from_a_fresh_process() {
 			"\nplayers[1].research = 5\n",
 		],
 	);
+}
+
+#[test]
+fn civilopedia_turns_between_complete_pages() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("tribes");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// Visit Japan first so that on the return trip its text is already
+	// available while the portrait is being loaded again.
+	let script = format!(
+		"{}{}touch down 1 773 344;wait 50;shot pressed.png;\
+		touch up 1 773 344;wait 1;shot first.png;wait 15;shot turning.png;\
+		wait idle;shot complete.png;",
+		taps(LOAD),
+		taps(&[
+			(134, 27),
+			(135, 80),
+			(732, 222),
+			(211, 210),
+			(415, 81),
+			(703, 342),
+		])
+	);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	let iroquois = shot("pressed.png");
+	let japan = shot("complete.png");
+	let portrait = |name| pixels(&overlay, name)(739, 120);
+	assert_ne!(portrait("pressed.png"), portrait("complete.png"));
+	for name in ["first.png", "turning.png"] {
+		let frame = shot(name);
+		assert!(
+			frame == iroquois || frame == japan,
+			"partial page in {name}"
+		);
+	}
 }
 
 #[test]
@@ -413,6 +451,86 @@ fn reassign_one_of_two_entertainers_in_a_crowded_city() {
 }
 
 #[test]
+fn map_drag_keeps_up_with_the_finger_and_stops_on_release() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("drag");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// Found Persepolis and let the notices fade. Queue a swipe faster
+	// than the map can draw, pause with the finger down, then lift.
+	let mut script = format!(
+		"{}{}touch down 1 512 247;touch up 1 512 247;wait 3600;wait idle;{}\
+		wait 8000;touch down 1 270 177;wait 50;shot press.png;",
+		taps(LOAD),
+		taps(&[(218, 372)]),
+		taps(&[(788, 27)])
+	);
+	for x in (282..=490).step_by(4) {
+		write!(script, "touch move 1 {x} 177;").unwrap();
+	}
+	script.push_str(
+		"wait 1;shot moving.png;wait 50;shot held.png;\
+		touch up 1 490 177;wait idle;shot stopped.png;\
+		touch down 1 490 177;touch up 1 270 177;wait idle;shot back.png;",
+	);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+
+	// The seven order icons stay put. Sample the land and the city
+	// banner away from the animated worker and its selection ring.
+	let frame = |name| {
+		let pixel = pixels(&overlay, name);
+		let orders = [214, 266, 319, 399, 480, 536, 592].map(|x| pixel(x, 341));
+		let map = [240, 314, 366, 437, 520, 534, 690].map(|x| [pixel(x, 136), pixel(x, 242)]);
+		(orders, map)
+	};
+	let (orders, start) = frame("press.png");
+	let (moving_orders, moving) = frame("moving.png");
+	let (held_orders, held) = frame("held.png");
+	assert_eq!(moving_orders, orders);
+	assert_eq!(held_orders, orders);
+	assert_ne!(start, held, "the swipe did not move the map");
+	assert!(moving == start || moving == held, "partial map during drag");
+	assert_eq!(
+		frame("stopped.png"),
+		(orders, held),
+		"map drifted after lift"
+	);
+	assert_eq!(
+		frame("back.png"),
+		(orders, start),
+		"reverse drag missed the start"
+	);
+}
+
+#[test]
+fn touch_controls_opens_from_and_returns_to_the_game_menu() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("guide");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	let script = format!(
+		"{}{}shot menu.png;{}shot guide.png;{}shot empire.png;{}shot returned.png;",
+		taps(LOAD_COMPACT),
+		taps(&[(24, 27)]),
+		taps(&[(315, 94)]),
+		taps(&[(416, 74)]),
+		taps(&[(450, 28)]),
+	);
+	play(&case, &overlay, COMPACT, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	let menu = shot("menu.png");
+	let guide = shot("guide.png");
+	assert!(guide != menu, "Touch controls did not open");
+	assert!(shot("empire.png") != guide, "Empire tab did not open");
+	assert!(
+		shot("returned.png") == menu,
+		"guide did not return to the menu"
+	);
+}
+
+#[test]
 fn map_corner_survives_travel_and_zoom() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -432,7 +550,7 @@ fn map_corner_survives_travel_and_zoom() {
 	// changes the image. No golden copy of game art is needed.
 	let southeast = taps(&[(124, 347), (556, 310)]);
 	let northeast = taps(&[(124, 347), (556, 63)]);
-	let zoom = taps(&[(86, 27), (455, 79), (455, 321)]);
+	let zoom = taps(&[(86, 27), (240, 145), (455, 321)]);
 	write!(script, "{southeast}shot coast.png;{northeast}shot north.png;{southeast}shot back.png;{zoom}shot wide.png;{zoom}shot close.png;quit").unwrap();
 	let mut cmd = case.command();
 	cmd.current_dir(&overlay)
