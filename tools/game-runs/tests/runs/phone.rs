@@ -252,6 +252,20 @@ fn clearing_go_to_orders_keeps_the_camera_on_the_action() {
 }
 
 #[test]
+fn teleport_opens_orders_for_the_next_unit() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("teleport");
+	replace_save(&overlay, "aztecs_telepads.SAV");
+	let script = taps(LOAD)
+		+ &taps(&[(590, 345), (162, 219), (505, 76), (437, 345), (437, 203)])
+		+ &transition("teleport", 437, 255, 14);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_transition(&overlay, "teleport");
+}
+
+#[test]
 fn watch_a_missile_descend_over_its_target() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

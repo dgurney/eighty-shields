@@ -486,6 +486,9 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) -> bool {
 	let Some(f) = focus(cx).filter(|f| f.ready(cx)) else {
 		return false;
 	};
+	if f.class == ClassId::GameInterface && !map::commands_ready(cx) {
+		return false;
+	}
 	if cx
 		.ui
 		.phone

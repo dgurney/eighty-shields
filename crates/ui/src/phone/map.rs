@@ -430,6 +430,17 @@ pub(crate) fn with_map_update(cx: &mut UiCx<'_>, update: MapUpdate, draw: fn(&mu
 	}
 }
 
+// The turn loop pumps messages once after the selected unit runs out
+// of moves. Wait for the next selection before publishing its commands.
+pub(super) fn commands_ready(cx: &UiCx<'_>) -> bool {
+	let screen = console(cx);
+	screen.turn_waiting == 0
+		|| screen
+			.current_unit_holder
+			.current_unit
+			.is_none_or(|unit| Unit::can_move(cx.gs, unit))
+}
+
 pub(super) fn can_present(cx: &UiCx<'_>, queued: bool) -> bool {
 	let phone = cx.ui.phone.as_deref();
 	let update = phone.and_then(|p| p.map_update);
@@ -448,7 +459,7 @@ pub(super) fn can_present(cx: &UiCx<'_>, queued: bool) -> bool {
 	// dialog follows. Only restore the map from a queued paint if
 	// it is taking input. The animator presents its own frames.
 	if queued {
-		return cx.ui.engine_pump_mask == 0 && console(cx).turn_waiting != 0;
+		return cx.ui.engine_pump_mask == 0 && console(cx).turn_waiting != 0 && commands_ready(cx);
 	}
 	// A move can reach its destination in the first update after a
 	// modal wait. Updating a unit at rest doesn't start a new scene.

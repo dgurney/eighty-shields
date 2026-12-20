@@ -1316,7 +1316,7 @@ impl Unit {
 				cx.ui.show_tile(cx.gs, cx.es, ux, uy);
 			}
 			cx.ui.set_animating(true);
-			cx.ui.run_animations(cx.gs, cx.es);
+			cx.ui.refresh_unit_poses(cx.gs, cx.es);
 			cx.ui.set_animating(false);
 		}
 		if Unit::can_perform_action(cx, unit, UnitPrototype::BUILD_CITY_ACTION)
