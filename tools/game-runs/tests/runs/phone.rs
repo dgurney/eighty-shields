@@ -636,8 +636,14 @@ fn map_corner_survives_travel_and_zoom() {
 	// changes the image. No golden copy of game art is needed.
 	let southeast = taps(&[(124, 347), (556, 310)]);
 	let northeast = taps(&[(124, 347), (556, 63)]);
-	let zoom = taps(&[(86, 27), (240, 145), (455, 321)]);
-	write!(script, "{southeast}shot coast.png;{northeast}shot north.png;{southeast}shot back.png;{zoom}shot wide.png;{zoom}shot close.png;quit").unwrap();
+	let menu = taps(&[(86, 27), (240, 145)]);
+	write!(
+		script,
+		"{southeast}shot coast.png;{northeast}shot north.png;{southeast}shot back.png;{menu}{}{menu}{}quit",
+		transition("out", 455, 321, 16),
+		transition("in", 455, 321, 16),
+	)
+	.unwrap();
 	let mut cmd = case.command();
 	cmd.current_dir(&overlay)
 		.env("CIV3R_OVERLAY", &overlay)
@@ -658,8 +664,10 @@ fn map_corner_survives_travel_and_zoom() {
 		coast == image("back.png"),
 		"different terrain after travelling back"
 	);
-	assert!(coast != image("wide.png"), "map did not zoom out");
-	assert!(coast == image("close.png"), "edge moved during zoom");
+	assert!(coast != image("out-done.png"), "map did not zoom out");
+	assert!(coast == image("in-done.png"), "edge moved during zoom");
+	check_transition(&overlay, "out");
+	check_transition(&overlay, "in");
 }
 #[test]
 fn keep_the_stack_order_after_targeting_unreachable_water() {

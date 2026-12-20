@@ -16,7 +16,7 @@ use civ3_window::{
 use crate::animator_state::ConsoleRender;
 use crate::controls::BaseButton;
 use crate::engine::form::{GraphicWindow, Window};
-use crate::engine::window::event_sink::{can_pan_map, map_zoom, scroll_map};
+use crate::engine::window::event_sink::{can_pan_map, scroll_map, set_map_zoom};
 use crate::labels::text;
 use crate::main_screen::{CommandButton, Console, GameInterface};
 use crate::map::map_renderer::{tile_height, tile_width};
@@ -488,7 +488,7 @@ impl Map {
 	// At a non-wrapping edge the native camera stops with half of
 	// the last tile visible. Let the player pull it out from under
 	// the controls without scrolling the renderer off its map.
-	fn margins(&mut self, cx: &UiCx<'_>, device: phone::Device) {
+	fn margins(cx: &UiCx<'_>, device: phone::Device) -> Rect {
 		let map = &cx.gs.scenario.map;
 		let screen = console(cx);
 		let safe = device.safe;
@@ -512,7 +512,7 @@ impl Map {
 				r.bottom = safe.bottom - 104;
 			}
 		}
-		self.edges = r;
+		r
 	}
 
 	fn frame(&self, area: Rect) -> Rect {
@@ -1038,7 +1038,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let d = page.device;
 	let safe = d.safe;
 	let state = &mut phone.map;
-	state.margins(cx, d);
+	state.edges = Map::margins(cx, d);
 	state.follow(cx, d.bounds());
 	let view = state.view(d.bounds());
 	border(page, view.target);
@@ -1529,7 +1529,8 @@ pub(crate) fn toggle_zoom(cx: &mut UiCx<'_>) {
 fn zoom(cx: &mut UiCx<'_>, step: i32, point: Option<(i32, i32)>) {
 	let phone = cx.ui.phone.as_ref().unwrap();
 	// The map menu has already closed when its zoom command runs.
-	let area = civ3_window::display::phone_device().unwrap().bounds();
+	let device = civ3_window::display::phone_device().unwrap();
+	let area = device.bounds();
 	let (x, y) = point.unwrap_or((area.width() / 2, area.height() / 2));
 	let fit = area.width() as f32 / phone::GAME.width as f32;
 	let min = (-6..0)
@@ -1585,15 +1586,15 @@ fn zoom(cx: &mut UiCx<'_>, step: i32, point: Option<(i32, i32)>) {
 		(at.1 + console(cx).scroll_y) * factor,
 	);
 	let coarse = next < -1;
-	if phone.map.coarse() != coarse {
-		map_zoom(cx, !coarse);
-		if coarse != (cx.gs.scenario.map_zoomed != 0) {
-			return;
-		}
+	let resized = phone.map.coarse() != coarse;
+	if resized && !set_map_zoom(cx, !coarse) {
+		return;
 	}
+	let edges = Map::margins(cx, device);
 	let state = &mut cx.ui.phone.as_mut().unwrap().map;
 	state.following = false;
 	state.zoom = next;
+	state.edges = edges;
 	state.offset = (0, 0);
 	let here = anchor(state);
 	let scale = if coarse { 2 } else { 1 };
@@ -1615,13 +1616,13 @@ fn zoom(cx: &mut UiCx<'_>, step: i32, point: Option<(i32, i32)>) {
 		map.wrap_flags & Civ3World::WRAPS_Y != 0,
 		map.height * tile_height(cx.gs) / 2,
 	);
-	pan(cx, dx, dy);
+	if pan(cx, dx, dy) || resized {
+		ConsoleRender::update_states(cx);
+	}
 }
 
-fn pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) {
-	let Some(phone) = cx.ui.phone.as_ref() else {
-		return;
-	};
+fn pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) -> bool {
+	let phone = cx.ui.phone.as_ref().unwrap();
 	let area = civ3_window::display::phone_device().unwrap().bounds();
 	let r = phone.map.frame(area);
 	let base = centered(phone::GAME.rect(), r.width(), r.height());
@@ -1643,9 +1644,7 @@ fn pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) {
 		),
 	);
 	cx.ui.phone.as_mut().unwrap().map.offset = offset;
-	if redraw {
-		ConsoleRender::update_states(cx);
-	}
+	redraw
 }
 
 // A step onto a transport or into combat goes through move_unit, even
@@ -1794,7 +1793,9 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 		}
 		Command::Pan(x, y) => {
 			phone.map.following = false;
-			pan(cx, x, y);
+			if pan(cx, x, y) {
+				ConsoleRender::update_states(cx);
+			}
 			aim(cx);
 		}
 		Command::Cancel => {

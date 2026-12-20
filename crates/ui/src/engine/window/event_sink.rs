@@ -816,24 +816,27 @@ pub(crate) fn scroll_map(cx: &mut UiCx<'_>, dx: i32, dy: i32) -> bool {
 }
 
 pub fn map_zoom(cx: &mut UiCx<'_>, zoom_in: bool) -> u32 {
+	if set_map_zoom(cx, zoom_in) {
+		ConsoleRender::update_states(cx);
+	}
+	0
+}
+
+// Like scrolling, the phone needs to place its crop before drawing.
+pub(crate) fn set_map_zoom(cx: &mut UiCx<'_>, zoom_in: bool) -> bool {
 	if !can_pan_map(cx) {
-		return 0;
+		return false;
 	}
 	let screen = cx.ui.console.id;
 	let idle_animator = {
 		let console = cx.ui.windows.part::<Console>(screen);
 		console.render.moving_count <= 0 && console.render.animating == 0
 	};
-	if !idle_animator {
-		return 0;
-	}
-	let want_zoomed = u8::from(!zoom_in);
-	if cx.gs.scenario.map_zoomed == want_zoomed {
-		return 0;
+	if !idle_animator || cx.gs.scenario.map_zoomed == u8::from(!zoom_in) {
+		return false;
 	}
 	Console::toggle_zoom(cx, screen);
-	ConsoleRender::update_states(cx);
-	0
+	true
 }
 
 pub fn middle_down(cx: &mut UiCx<'_>, x: i32, y: i32) -> u32 {
