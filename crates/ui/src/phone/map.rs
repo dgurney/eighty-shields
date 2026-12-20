@@ -459,12 +459,14 @@ fn hud<'a>(cx: &'a UiCx<'_>) -> &'a GameInterface {
 	cx.ui.windows.part(cx.ui.game_interface())
 }
 
-fn active_unit(cx: &UiCx<'_>) -> Option<(i32, i32, i32)> {
-	let unit = cx
-		.gs
+fn selected_unit<'a>(cx: &'a UiCx<'_>) -> Option<&'a Unit> {
+	cx.gs
 		.units
-		.get(console(cx).current_unit_holder.current_unit?)?;
-	Some((unit.id, unit.x, unit.y))
+		.get(console(cx).current_unit_holder.current_unit?)
+}
+
+fn active_unit(cx: &UiCx<'_>) -> Option<(i32, i32, i32)> {
+	selected_unit(cx).map(|u| (u.id, u.x, u.y))
 }
 
 pub(super) fn project(cx: &UiCx<'_>, x: i32, y: i32) -> (i32, i32) {
@@ -603,10 +605,16 @@ impl Map {
 	}
 
 	fn follow(&mut self, cx: &UiCx<'_>, area: Rect) {
-		let unit = active_unit(cx);
 		if self.coarse() != (cx.gs.scenario.map_zoomed != 0) {
 			self.zoom = if self.coarse() { 0 } else { -3 };
 		}
+		// During a strike the unit's coordinates are the start of
+		// its flight, which can be outside the visible map. Keep
+		// the action in view as its sprite flies over the target.
+		if selected_unit(cx).is_some_and(|u| u.in_battle_animation != 0) {
+			return;
+		}
+		let unit = active_unit(cx);
 		if self.unit != unit {
 			self.unit = unit;
 			self.target = None;

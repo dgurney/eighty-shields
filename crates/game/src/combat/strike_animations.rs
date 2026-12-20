@@ -39,6 +39,12 @@ fn show(cx: &mut Cx<'_>, x: i32, y: i32) {
 		cx.ui.show_tile(cx.gs, cx.es, x, y);
 	}
 }
+// The unit is back at its base. This restores the original map state
+// even when the next part of the attack is still at the target.
+fn restore_view(cx: &mut Cx<'_>, x: i32, y: i32) {
+	show(cx, x, y);
+	cx.ui.refresh_unit_poses(cx.gs, cx.es);
+}
 fn wait(cx: &mut Cx<'_>, ms: i32) {
 	if !is_multiplayer(cx.gs) {
 		cx.ui.wait(cx.gs, cx.es, ms, false);
@@ -451,8 +457,7 @@ impl Unit {
 			cx.ui.clear_battle_units();
 			cx.gs.units[unit].in_battle_animation = 0;
 			cx.ui.show_battle(false);
-			show(cx, center_x, center_y);
-			run_animations(cx);
+			restore_view(cx, center_x, center_y);
 			running(cx, false);
 			Unit::fog_air_mission(cx, unit, x, y);
 			cx.ui.clear_battle_effects();
@@ -738,8 +743,7 @@ impl Unit {
 		running(cx, true);
 		wait(cx, 250);
 		if cx.gs.units[unit].owner == cx.ui.screen_player() {
-			show(cx, centre_x, centre_y);
-			run_animations(cx);
+			restore_view(cx, centre_x, centre_y);
 		}
 		running(cx, false);
 		Unit::fog_air_mission(cx, unit, x, y);
@@ -885,8 +889,7 @@ impl Unit {
 		cx.ui.clear_battle_units();
 		cx.gs.units[unit].in_battle_animation = 0;
 		cx.ui.show_battle(false);
-		show(cx, centre_x, centre_y);
-		run_animations(cx);
+		restore_view(cx, centre_x, centre_y);
 		running(cx, false);
 		Unit::fog_air_mission(cx, unit, x, y);
 	}
@@ -979,8 +982,7 @@ impl Unit {
 		}
 		running(cx, true);
 		wait(cx, 250);
-		show(cx, centre_x, centre_y);
-		run_animations(cx);
+		restore_view(cx, centre_x, centre_y);
 		running(cx, false);
 		Unit::fog_air_mission(cx, unit, x, y);
 		cx.ui.clear_battle_effects();
@@ -1175,8 +1177,7 @@ impl Unit {
 		running(cx, true);
 		cx.ui.collect_units(cx.gs, cx.es);
 		wait(cx, 250);
-		show(cx, centre_x, centre_y);
-		run_animations(cx);
+		restore_view(cx, centre_x, centre_y);
 		running(cx, false);
 		Unit::fog_air_mission(cx, unit, x, y);
 	}

@@ -251,6 +251,32 @@ fn clearing_go_to_orders_keeps_the_camera_on_the_action() {
 	assert!(coast != fs::read(overlay.join("ship.png")).unwrap());
 }
 
+#[test]
+fn watch_a_missile_descend_over_its_target() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("interception");
+	replace_save(&overlay, "rome_nuclear_sdi.SAV");
+	// Pick an ICBM from the stack and target Washington.
+	let script = taps(LOAD)
+		+ "touch down 1 437 201;wait 670;touch up 1 437 201;wait idle;"
+		+ &taps(&[(300, 210), (272, 344), (580, 272), (437, 345), (319, 191)])
+		+ "touch down 1 512 291;touch up 1 512 291;wait 1600;shot launch.png;\
+		   wait 2300;shot descent.png;wait idle;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let launch = pixels(&overlay, "launch.png");
+	let descent = pixels(&overlay, "descent.png");
+	// The coastline west of the launch site stays fixed. The missile
+	// enters the space above the target before it is intercepted.
+	for y in 116..218 {
+		for x in 108..270 {
+			assert_eq!(launch(x, y), descent(x, y), "camera moved at {x},{y}");
+		}
+	}
+	assert!((110..190).any(|y| (560..595).any(|x| launch(x, y) != descent(x, y))));
+}
+
 fn check_progress_bar(overlay: &Path, name: &str) {
 	let pressed = pixels(overlay, format!("{name}-pressed.png"));
 	let loading = pixels(overlay, format!("{name}-during.png"));
