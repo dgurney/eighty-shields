@@ -252,6 +252,24 @@ fn clearing_go_to_orders_keeps_the_camera_on_the_action() {
 }
 
 #[test]
+fn committing_a_move_goes_straight_to_the_war_prompt() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("confirm-war");
+	replace_save(&overlay, "rome_golden_ages.SAV");
+	// Navigate to Rome and select the legionary. An input tick is
+	// due as the game constructs the confirmation dialog.
+	let script = taps(LOAD)
+		+ "key z;wait idle;click 141 688;wait idle;key z;wait idle;click 704 471;wait idle;"
+		+ &taps(&[(213, 345), (366, 156)])
+		+ "touch down 1 437 345;wait 66;shot war-pressed.png;touch up 1 437 345;\
+		   wait 2;shot war-during.png;wait idle;shot war-done.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_transition(&overlay, "war");
+}
+
+#[test]
 fn teleport_opens_orders_for_the_next_unit() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

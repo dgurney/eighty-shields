@@ -423,7 +423,9 @@ impl EventSink for UiCx<'_> {
 impl TimerSink for UiCx<'_> {
 	/// The ticks already posted handled through the context.
 	fn flush_timer_messages(&mut self, graphics: Option<JglSystemRef>) {
-		timer_flush_messages(graphics, self);
+		crate::phone::with_map_update(self, crate::phone::MapUpdate::TimerFlush, |cx| {
+			timer_flush_messages(graphics, cx);
+		});
 	}
 }
 
@@ -1110,7 +1112,7 @@ fn stop_timer(cx: &mut UiCx<'_>, at: TimerAt, graphics: Option<JglSystemRef>) {
 	let timer = at.timer_mut(cx).expect("the timer just found");
 	timer.stop(graphics, &mut held);
 	for graphics in held.0 {
-		timer_flush_messages(graphics, cx);
+		cx.flush_timer_messages(graphics);
 	}
 }
 

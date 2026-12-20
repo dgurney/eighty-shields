@@ -144,7 +144,7 @@ impl<'a> UiCx<'a> {
 			(result, calls.flushes)
 		};
 		for graphics in flushes {
-			civ3_engine::window::message_pump::timer_flush_messages(graphics, self);
+			self.flush_timer_messages(graphics);
 		}
 		result
 	}
