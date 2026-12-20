@@ -167,7 +167,8 @@ fn visible(ui: &InterfaceState) -> impl Iterator<Item = WindowId> + '_ {
 		})
 }
 
-fn focus(ui: &InterfaceState) -> Option<Focus> {
+fn focus(cx: &UiCx<'_>) -> Option<Focus> {
+	let ui = &*cx.ui;
 	for id in visible(ui) {
 		let class = ui.windows.get(id)?.class.id();
 		let replay = ui.replay_screen.id;
@@ -186,12 +187,17 @@ fn focus(ui: &InterfaceState) -> Option<Focus> {
 			});
 		}
 		if !class.is_control() {
-			return Some(Focus {
-				id,
-				class,
-				title: ui.main_menu_shown != 0
-					&& matches!(class, ClassId::Console | ClassId::GraphicWindow),
-			});
+			let title = ui.main_menu_shown != 0
+				&& matches!(class, ClassId::Console | ClassId::GraphicWindow);
+			// Between front-end windows the console still contains the
+			// outgoing desktop screen. It has no phone content or controls.
+			if !title
+				&& cx.gs.no_game_running != 0
+				&& (id == ui.console.id || id == ui.turn_window())
+			{
+				return None;
+			}
+			return Some(Focus { id, class, title });
 		}
 	}
 	None
@@ -392,9 +398,13 @@ pub(crate) struct Phone {
 
 pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 	let now = civ3_core::clock::now_us();
-	let focus = focus(cx.ui);
+	let focus = focus(cx);
 	let mut phone = cx.ui.phone.take().unwrap_or_default();
-	if !display::has_phone_layer() || phone.layout.as_ref().is_some_and(|p| p.device != device) {
+	if phone
+		.layout
+		.as_ref()
+		.is_some_and(|p| p.device != device || !display::has_phone_layer())
+	{
 		phone.layout = None;
 		phone.pressed = None;
 		phone.last_activation = None;
@@ -478,66 +488,47 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 		}
 		phone.next_frame = 0;
 	}
-	if now >= phone.next_frame || phone.layout.as_ref().is_none_or(|old| old.device != device) {
+	if let Some(f) = focus
+		&& (now >= phone.next_frame || phone.layout.is_none())
+	{
 		let mut page = Layout::new(device, phone.pressed.map_or(Action::None, |p| p.0));
 		let scroll = phone.offset;
 		if let Some((_, saved)) = phone.chooser {
 			phone.offset = saved;
 		}
-		match focus {
-			Some(f) if f.title => {
+		match f.class {
+			_ if f.title => {
 				title::draw(cx, &mut page);
 				if let Panel::Guide(chapter) = phone.panel {
 					guide::draw(cx, &mut phone, &mut page, chapter);
 				}
 			}
-			Some(f) if f.class == ClassId::GameInterface && cx.gs.no_game_running == 0 => {
+			ClassId::GameInterface if cx.gs.no_game_running == 0 => {
 				map::draw(cx, &mut phone, &mut page)
 			}
-			Some(f) if f.class == ClassId::TileStatsWindow => {
-				map::info(cx, f.id, &mut phone, &mut page)
-			}
-			Some(f) if f.class == ClassId::DiplomacyWindow => {
-				diplomacy::draw(cx, f.id, &mut phone, &mut page)
-			}
-			Some(f) if f.class == ClassId::Civilopedia => book::draw(cx, &mut phone, &mut page),
-			Some(f) if preferences::draw(cx, f, &mut phone, &mut page) => (),
-			Some(f) if advisors::draw(cx, f, &mut phone, &mut page) => (),
-			Some(f) if reports::draw(cx, f, &mut phone, &mut page) => (),
-			Some(f) if end::draw(cx, f, &mut phone, &mut page) => (),
-			Some(f) if f.class == ClassId::HistographView => {
-				victory::draw(cx, f.id, &mut phone, &mut page)
-			}
-			Some(f) if f.class == ClassId::EspionageWindow => {
-				espionage::draw(cx, f.id, &phone, &mut page)
-			}
-			Some(f) if f.class == ClassId::ScenarioScreen => {
-				scenarios::draw(cx, f.id, &mut phone, &mut page)
-			}
-			Some(f) if splash::draw(cx, f, &mut phone, &mut page) => (),
-			Some(f) if multiplayer::draw(cx, f, &mut phone, &mut page) => (),
-			Some(f) if setup::draw(cx, f, &mut phone, &mut page) => (),
-			Some(f) if city::draw(cx, f, &mut phone, &mut page) => (),
-			Some(f) if dialog::draw(cx, f, &mut phone, &mut page) => (),
-			Some(f) if f.class == ClassId::PalaceView => palace::draw(cx, f.id, &phone, &mut page),
-			Some(f) if f.class == ClassId::CityView => phone.aerial_view(&mut page),
-			Some(f) if f.id == cx.ui.console.id || f.id == cx.ui.turn_window() => {
-				// The turn window also fills gaps between screens and
-				// shows movies. It has no buttons of its own.
-				let view = if cx.gs.no_game_running != 0 {
-					Lens::default().view(phone::GAME.rect(), device.bounds())
-				} else {
-					phone.map.view(device.bounds())
-				};
+			ClassId::TileStatsWindow => map::info(cx, f.id, &mut phone, &mut page),
+			ClassId::DiplomacyWindow => diplomacy::draw(cx, f.id, &mut phone, &mut page),
+			ClassId::Civilopedia => book::draw(cx, &mut phone, &mut page),
+			_ if preferences::draw(cx, f, &mut phone, &mut page) => (),
+			_ if advisors::draw(cx, f, &mut phone, &mut page) => (),
+			_ if reports::draw(cx, f, &mut phone, &mut page) => (),
+			_ if end::draw(cx, f, &mut phone, &mut page) => (),
+			ClassId::HistographView => victory::draw(cx, f.id, &mut phone, &mut page),
+			ClassId::EspionageWindow => espionage::draw(cx, f.id, &phone, &mut page),
+			ClassId::ScenarioScreen => scenarios::draw(cx, f.id, &mut phone, &mut page),
+			_ if splash::draw(cx, f, &mut phone, &mut page) => (),
+			_ if multiplayer::draw(cx, f, &mut phone, &mut page) => (),
+			_ if setup::draw(cx, f, &mut phone, &mut page) => (),
+			_ if city::draw(cx, f, &mut phone, &mut page) => (),
+			_ if dialog::draw(cx, f, &mut phone, &mut page) => (),
+			ClassId::PalaceView => palace::draw(cx, f.id, &phone, &mut page),
+			ClassId::CityView => phone.aerial_view(&mut page),
+			_ if f.id == cx.ui.console.id || f.id == cx.ui.turn_window() => {
+				let view = phone.map.view(device.bounds());
 				page.views.push(view);
 				page.hit(view.target, Action::Original);
 			}
-			Some(_) => phone.original(&mut page),
-			None => {
-				let view = Lens::default().view(phone::GAME.rect(), device.bounds());
-				page.views.push(view);
-				page.hit(view.target, Action::Original);
-			}
+			_ => phone.original(&mut page),
 		}
 		// Nested controls must never inherit the list's clipping rectangle.
 		page.clip = device.bounds();
@@ -575,6 +566,16 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 }
 
 impl Phone {
+	pub(crate) fn window_hidden(&mut self, id: WindowId) {
+		if self.focus.is_some_and(|f| f.id == id)
+			&& self.layout.as_ref().is_some_and(|p| !p.views.is_empty())
+		{
+			display::release_phone_layer();
+			self.layout = None;
+			self.pressed = None;
+		}
+	}
+
 	fn first_row(&self) -> i32 {
 		let Some(page) = &self.layout else {
 			return 0;

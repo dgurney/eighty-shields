@@ -242,9 +242,7 @@ pub(crate) struct Layer {
 }
 
 impl Layer {
-	pub(crate) fn compose(&self, device: Device, input: &[u32], output: &mut Vec<u32>) {
-		let size = device.output();
-		output.resize((size.width * size.height) as usize, 0);
+	pub(crate) fn compose(&self, device: Device, input: &[u32], output: &mut [u32]) {
 		if !self
 			.views
 			.first()
@@ -362,9 +360,8 @@ mod tests {
 			views: vec![v],
 			pixels,
 		};
-		let mut output = Vec::new();
+		let mut output = [0; 24];
 		layer.compose(p, &buf, &mut output);
-		assert_eq!(output.len(), 24);
 		assert_eq!(output[0], 1211);
 		assert_eq!(output[1], 0xffff0000);
 		assert_eq!(output[2], mix(1213, 0, 128));

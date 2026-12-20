@@ -60,6 +60,58 @@ fn pixels(dir: &Path, name: &str) -> impl Fn(usize, usize) -> [u8; 3] {
 }
 
 #[test]
+fn new_game_and_back_keep_the_phone_layout_between_screens() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("setup");
+	// Sample the first millisecond after each release. Back closes the
+	// window while the button is still highlighted.
+	let script = "shot title.png;\
+		touch down 1 201 145;touch up 1 201 145;wait 1;shot opening.png;\
+		wait idle;touch down 1 146 356;wait idle;shot world.png;\
+		touch up 1 146 356;wait 1;shot closing.png;\
+		wait idle;shot returned.png;";
+	play(&case, &overlay, NOTCHED, script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	let title = shot("title.png");
+	let world = shot("world.png");
+	assert!(title != world, "New Game did not open world setup");
+	assert!(shot("opening.png") == title, "title flashed on New Game");
+	assert!(shot("closing.png") == world, "world setup flashed on Back");
+	assert!(
+		shot("returned.png") == title,
+		"Back did not return to the title"
+	);
+}
+
+#[test]
+fn closing_player_setup_stops_sampling_the_leader_portrait() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("portrait");
+	// The desktop draws the title logo over the leader's source rectangle
+	// as soon as the player setup window closes.
+	let script = format!(
+		"{}touch down 1 360 356;wait idle;shot leader.png;\
+		touch up 1 360 356;wait 1;shot closing.png;wait idle;shot world.png;",
+		taps(&[(201, 145), (731, 357)])
+	);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	let leader = shot("leader.png");
+	assert!(
+		shot("closing.png") == leader,
+		"leader portrait changed on Back"
+	);
+	assert!(
+		shot("world.png") != leader,
+		"Back did not leave player setup"
+	);
+}
+
+#[test]
 fn end_turn_flashes_inside_the_scroll_and_accepts_a_tap() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
