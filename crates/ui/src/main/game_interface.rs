@@ -1140,6 +1140,14 @@ impl Interface for InterfaceState {
 		ConsoleRender::update_states(&mut UiCx::new(gs, es, self));
 	}
 
+	fn refresh_unit_poses(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		crate::phone::with_map_update(
+			&mut UiCx::new(gs, es, self),
+			crate::phone::MapUpdate::Refresh,
+			ConsoleRender::update_states,
+		);
+	}
+
 	fn wait(&mut self, gs: &mut GameState, es: &mut EngineState, ms: i32, pump: bool) {
 		ConsoleRender::wait_draw(&mut UiCx::new(gs, es, self), ms, u8::from(pump));
 	}
@@ -1205,6 +1213,14 @@ impl Interface for InterfaceState {
 
 	fn update_animations(&mut self, gs: &mut GameState, es: &mut EngineState) {
 		ConsoleRender::update_frame(&mut UiCx::new(gs, es, self));
+	}
+
+	fn follow_move(&mut self, gs: &mut GameState, es: &mut EngineState, unit: UnitRef) {
+		crate::phone::with_map_update(
+			&mut UiCx::new(gs, es, self),
+			crate::phone::MapUpdate::Follow(unit),
+			ConsoleRender::update_frame,
+		);
 	}
 
 	fn end_moves(&mut self, gs: &mut GameState, es: &mut EngineState) {

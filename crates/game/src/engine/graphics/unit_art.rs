@@ -381,7 +381,7 @@ pub fn clear_ai_fortification(cx: &mut Cx<'_>, player: i32) {
 		return;
 	}
 	cx.ui.set_animating(true);
-	cx.ui.run_animations(cx.gs, cx.es);
+	cx.ui.refresh_unit_poses(cx.gs, cx.es);
 	cx.ui.set_animating(false);
 }
 

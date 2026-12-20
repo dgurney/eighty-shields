@@ -723,6 +723,11 @@ pub trait Interface: Network + Any {
 		pump: bool,
 	);
 	fn run_animations(&mut self, gs: &mut GameState, es: &mut EngineState);
+	/// An animator update for a change of pose or a completed move.
+	/// A covered map can stay behind the current screen.
+	fn refresh_unit_poses(&mut self, gs: &mut GameState, es: &mut EngineState) {
+		self.run_animations(gs, es);
+	}
 	fn wait(&mut self, gs: &mut GameState, es: &mut EngineState, ms: i32, pump: bool);
 	fn collect_units(&mut self, gs: &mut GameState, es: &mut EngineState);
 	fn add_moving(&mut self, unit: UnitRef) -> i32;
@@ -744,6 +749,11 @@ pub trait Interface: Network + Any {
 	/// arrived ended.
 	fn moving_count(&self) -> i32;
 	fn update_animations(&mut self, gs: &mut GameState, es: &mut EngineState);
+	/// Unlike a slide, a followed move lets the animator advance the
+	/// unit towards its target during this call.
+	fn follow_move(&mut self, gs: &mut GameState, es: &mut EngineState, _unit: UnitRef) {
+		self.update_animations(gs, es);
+	}
 	fn end_moves(&mut self, gs: &mut GameState, es: &mut EngineState);
 	/// The map's shaking switched, as an explosion does before and after.
 	fn toggle_shaking(&mut self);

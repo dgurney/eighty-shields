@@ -1378,7 +1378,7 @@ fn animate_arrival(cx: &mut Cx<'_>, unit: UnitRef, nx: i32, ny: i32, free: bool)
 		}
 	}
 	if run {
-		cx.ui.run_animations(cx.gs, cx.es);
+		cx.ui.refresh_unit_poses(cx.gs, cx.es);
 		cx.ui.set_animating(false);
 	}
 }

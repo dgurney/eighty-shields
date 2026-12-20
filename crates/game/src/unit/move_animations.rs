@@ -182,7 +182,7 @@ impl Unit {
 				}
 				cx.ui.end_moves(cx.gs, cx.es);
 				if !cx.gs.units[unit].animation.status.is_done() {
-					cx.ui.update_animations(cx.gs, cx.es);
+					cx.ui.follow_move(cx.gs, cx.es, unit);
 					if is_multiplayer(cx.gs) {
 						cx.ui.pump_mouse_step(cx.gs, cx.es);
 						cx.ui.pump_keyboard(cx.gs, cx.es);

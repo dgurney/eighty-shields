@@ -34,7 +34,7 @@ mod victory;
 pub(crate) use banners::Banner;
 pub(crate) use city::population_note;
 pub(crate) use end::seek as seek_replay;
-pub(crate) use map::{centered_on, toggle_zoom};
+pub(crate) use map::{MapUpdate, centered_on, toggle_zoom, with_map_update};
 pub(crate) use pieces::turns;
 
 use crate::classes::ClassId;
@@ -418,6 +418,7 @@ pub(crate) struct Phone {
 	pub players: players::Players,
 	pub scenarios: scenarios::Scenarios,
 	map: map::Map,
+	map_update: Option<MapUpdate>,
 	book: book::Book,
 	reading: Option<Reading>,
 	portrait: Option<Arc<Picture>>,
@@ -458,17 +459,7 @@ pub(crate) fn presenting(cx: &mut UiCx<'_>, area: Option<&UiRect>) {
 	let area = area.copied().map_or(screen, Rect::from).intersect(screen);
 	let paint = civ3_window::placement().and_then(|(_, paint)| paint);
 	let next = focus(cx).filter(|f| {
-		if !f.ready(cx) {
-			return false;
-		}
-		// Closing a dialog invalidates the desktop even when another
-		// dialog follows. Only restore the map from a queued paint if
-		// it is taking input. The animator presents its own frames.
-		f.class != ClassId::GameInterface
-			|| paint.is_none()
-			|| cx.ui.phone.as_deref().is_some_and(Phone::is_map)
-			|| (cx.ui.engine_pump_mask == 0
-				&& cx.ui.windows.part::<Console>(cx.ui.console.id).turn_waiting != 0)
+		f.ready(cx) && (f.class != ClassId::GameInterface || map::can_resume(cx, paint.is_some()))
 	});
 	let phone = cx.ui.phone.get_or_insert_default();
 	// A synchronous control blit can occur halfway through rebuilding a

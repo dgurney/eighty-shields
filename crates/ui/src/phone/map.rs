@@ -7,7 +7,7 @@ use civ3_engine::regions::WindowId;
 use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::map::Civ3World;
 use civ3_game::state::scenario;
-use civ3_game::unit::Unit;
+use civ3_game::unit::{Unit, UnitRef};
 use civ3_window::{
 	Rect,
 	phone::{self, View},
@@ -407,6 +407,46 @@ fn quick_bar(
 
 fn console<'a>(cx: &'a UiCx<'_>) -> &'a Console {
 	cx.ui.windows.part(cx.ui.console.id)
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum MapUpdate {
+	Refresh,
+	Follow(UnitRef),
+}
+
+// A synchronous animation call can pump more events, including another
+// animation. Its reason for drawing belongs to this call only.
+pub(crate) fn with_map_update(cx: &mut UiCx<'_>, update: MapUpdate, draw: fn(&mut UiCx<'_>)) {
+	let previous = cx
+		.ui
+		.phone
+		.as_mut()
+		.and_then(|p| p.map_update.replace(update));
+	draw(cx);
+	if let Some(phone) = &mut cx.ui.phone {
+		phone.map_update = previous;
+	}
+}
+
+pub(super) fn can_resume(cx: &UiCx<'_>, queued: bool) -> bool {
+	let phone = cx.ui.phone.as_deref();
+	if phone.is_some_and(Phone::is_map) {
+		return true;
+	}
+	// Closing a dialog invalidates the desktop even when another
+	// dialog follows. Only restore the map from a queued paint if
+	// it is taking input. The animator presents its own frames.
+	if queued {
+		return cx.ui.engine_pump_mask == 0 && console(cx).turn_waiting != 0;
+	}
+	// A move can reach its destination in the first update after a
+	// modal wait. Updating a unit at rest doesn't start a new scene.
+	match phone.and_then(|p| p.map_update) {
+		Some(MapUpdate::Refresh) => false,
+		Some(MapUpdate::Follow(unit)) => !cx.gs.units[unit].animation.status.is_done(),
+		None => true,
+	}
 }
 
 fn hud<'a>(cx: &'a UiCx<'_>) -> &'a GameInterface {

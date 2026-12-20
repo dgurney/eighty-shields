@@ -206,6 +206,32 @@ fn new_game_and_back_keep_the_phone_layout_between_screens() {
 }
 
 #[test]
+fn completed_moves_do_not_interrupt_back_to_back_reports() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("barbarian-reports");
+	replace_save(&overlay, "rome_city_wonders.SAV");
+	let next = "key shift+RETURN;wait idle;";
+	let mut script = taps(LOAD) + next + &"key RETURN;wait idle;".repeat(12) + next;
+	// With the prompt dismissed immediately, the next raider reaches
+	// its destination in the first animation update. A longer press
+	// starts an ordinary movement sequence between these reports.
+	for name in ["neapolis", "pisae"] {
+		write!(
+			script,
+			"touch down 1 512 247;wait 1;shot {name}-pressed.png;\
+			 touch up 1 512 247;wait 4;shot {name}-during.png;\
+			 wait idle;shot {name}-done.png;"
+		)
+		.unwrap();
+	}
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_transition(&overlay, "neapolis");
+	check_transition(&overlay, "pisae");
+}
+
+#[test]
 fn scenario_loading_only_changes_the_progress_bar() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
