@@ -52,6 +52,7 @@ struct Display {
 	phone: Option<phone::Device>,
 	layer: Option<phone::Layer>,
 	output: Vec<u32>,
+	has_phone_frame: bool,
 	damage: Option<Rect>,
 	redraw: bool,
 	last_present: Option<Instant>,
@@ -99,6 +100,15 @@ impl Display {
 	fn compose(&mut self) {
 		if let (Some(device), Some(layer)) = (self.phone, &self.layer) {
 			layer.compose(device, &self.pixels, &mut self.output);
+			self.has_phone_frame = true;
+		}
+	}
+
+	fn finish_phone_frame(&mut self) {
+		if self.layer.is_some() && self.redraw {
+			let size = self.size();
+			render2d::convert_waiting(&mut self.pixels, size.width as usize, size.height as usize);
+			self.compose();
 		}
 	}
 
@@ -132,6 +142,7 @@ impl Display {
 	// opens or between phone layouts. Movies use their own display mode.
 	fn reset_output(&mut self) {
 		self.layer = None;
+		self.has_phone_frame = false;
 		let size = if let Some(device) = self.phone_device() {
 			let size = device.output();
 			self.output.clear();
@@ -259,19 +270,22 @@ pub fn has_phone_layer() -> bool {
 pub fn phone_backdrop(device: phone::Device) -> Option<Vec<u32>> {
 	let lock = DISPLAY.lock();
 	let mut state = lock.borrow_mut();
-	if state.phone != Some(device) || state.layer.is_none() {
+	if state.phone_device() != Some(device) {
 		return None;
 	}
-	if state.redraw {
-		state.compose();
-	}
-	Some(state.output.iter().map(|&p| p | 0xff000000).collect())
+	state.finish_phone_frame();
+	state
+		.has_phone_frame
+		.then(|| state.output.iter().map(|&p| p | 0xff000000).collect())
 }
 
 /// Stop sampling the game surface before another window can draw
 /// into the rectangles that belonged to the closing window.
 pub fn release_phone_layer() {
-	DISPLAY.lock().borrow_mut().layer = None;
+	let lock = DISPLAY.lock();
+	let mut state = lock.borrow_mut();
+	state.finish_phone_frame();
+	state.layer = None;
 }
 
 pub fn paint_phone(views: &[phone::View], paint: impl FnOnce(&mut [u32])) {

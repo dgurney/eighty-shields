@@ -206,6 +206,29 @@ fn new_game_and_back_keep_the_phone_layout_between_screens() {
 }
 
 #[test]
+fn scenario_loading_only_changes_the_progress_bar() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("scenario-load");
+	let script = taps(&[(201, 301)]) + &transition("scenario", 705, 345, 32);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let pressed = pixels(&overlay, "scenario-pressed.png");
+	let loading = pixels(&overlay, "scenario-during.png");
+	let mut changed = false;
+	for y in 0..402 {
+		for x in 0..874 {
+			if (226..648).contains(&x) && (148..238).contains(&y) {
+				changed |= pressed(x, y) != loading(x, y);
+			} else {
+				assert_eq!(pressed(x, y), loading(x, y), "background at {x},{y}");
+			}
+		}
+	}
+	assert!(changed, "did not reach the progress bar");
+}
+
+#[test]
 fn choosing_a_civilization_updates_the_name_and_portrait_together() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

@@ -559,7 +559,9 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 		phone.pressed = None;
 		phone.last_click = None;
 		phone.keyboard = None;
-		phone.backdrop = if behind || highlight.is_some() {
+		// Loading can outlive the scenario browser, player setup, or
+		// lobby that started it. Keep the same background across stages.
+		phone.backdrop = if f.class == ClassId::ProgressBar || behind || highlight.is_some() {
 			Picture::backdrop(device).map(|p| Backdrop {
 				area: device.bounds(),
 				image: Arc::new(p),
