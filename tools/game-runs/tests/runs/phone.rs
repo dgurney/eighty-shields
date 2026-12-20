@@ -146,6 +146,40 @@ fn advisor_switches_keep_the_portraits_and_figures_together() {
 }
 
 #[test]
+fn closing_replay_goes_straight_to_demographics() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("retirement");
+	replace_save(&overlay, "hiewatha_close_to_score_win.SAV");
+	let script = taps(LOAD)
+		+ &taps(&[
+			(86, 27),
+			(572, 189),
+			(437, 226),
+			(437, 273),
+			(437, 245),
+			(788, 26),
+		])
+		+ &transition("replay", 788, 26, 8);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_transition(&overlay, "replay");
+}
+
+#[test]
+fn reloading_a_game_keeps_the_old_map_covered() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("reload");
+	let script = taps(LOAD)
+		+ &taps(&[(86, 27), (302, 189), (665, 344)])
+		+ &transition("loaded", 437, 255, 8);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_transition(&overlay, "loaded");
+}
+
+#[test]
 fn new_game_and_back_keep_the_phone_layout_between_screens() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

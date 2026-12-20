@@ -39,6 +39,7 @@ pub(crate) use pieces::turns;
 
 use crate::classes::ClassId;
 use crate::engine::form::Window;
+use crate::main_screen::Console;
 use crate::state::{InterfaceState, UiCx};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_window::phone::{self, Device, View};
@@ -142,9 +143,13 @@ impl Focus {
 							.is_some_and(|p| p.city.painted == Some(city))
 					})
 			}
-			// City management restores the normal map after hiding its window.
+			// The console outlives the game, and city management restores
+			// the normal map after hiding its window.
 			ClassId::GameInterface => {
-				cx.gs.scenario.map.renderer.city.is_none() && ui.animator().map_redraw == 0
+				cx.gs.quit_game == 0
+					&& ui.windows.part::<Console>(ui.console.id).loading == 0
+					&& cx.gs.scenario.map.renderer.city.is_none()
+					&& ui.animator().map_redraw == 0
 			}
 			_ => true,
 		}
@@ -440,7 +445,19 @@ pub(crate) fn presenting(cx: &mut UiCx<'_>, area: Option<&UiRect>) {
 	let screen = phone::GAME.rect();
 	let area = area.copied().map_or(screen, Rect::from).intersect(screen);
 	let paint = civ3_window::placement().and_then(|(_, paint)| paint);
-	let next = focus(cx).filter(|f| f.ready(cx));
+	let next = focus(cx).filter(|f| {
+		if !f.ready(cx) {
+			return false;
+		}
+		// Closing a dialog invalidates the desktop even when another
+		// dialog follows. Only restore the map from a queued paint if
+		// it is taking input. The animator presents its own frames.
+		f.class != ClassId::GameInterface
+			|| paint.is_none()
+			|| cx.ui.phone.as_deref().is_some_and(Phone::is_map)
+			|| (cx.ui.engine_pump_mask == 0
+				&& cx.ui.windows.part::<Console>(cx.ui.console.id).turn_waiting != 0)
+	});
 	let phone = cx.ui.phone.get_or_insert_default();
 	// A synchronous control blit can occur halfway through rebuilding a
 	// list. Its owner still has a paint queued for the complete window.
