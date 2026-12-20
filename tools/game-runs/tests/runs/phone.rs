@@ -50,7 +50,7 @@ fn play(case: &Case, overlay: &Path, layout: &str, script: &str, expected: &[&st
 
 // Sample in touch coordinates. Animations elsewhere in the frame (the
 // leader, units, and terrain) can change between shots of the same control.
-fn pixels(dir: &Path, name: &str) -> impl Fn(usize, usize) -> [u8; 3] {
+fn pixels(dir: &Path, name: impl AsRef<Path>) -> impl Fn(usize, usize) -> [u8; 3] {
 	let file = BufReader::new(fs::File::open(dir.join(name)).unwrap());
 	let mut reader = png::Decoder::new(file).read_info().unwrap();
 	let mut data = vec![0; reader.output_buffer_size().unwrap()];
@@ -231,16 +231,9 @@ fn completed_moves_do_not_interrupt_back_to_back_reports() {
 	check_transition(&overlay, "pisae");
 }
 
-#[test]
-fn scenario_loading_only_changes_the_progress_bar() {
-	let Some(case) = Case::start(LIMIT) else {
-		return;
-	};
-	let overlay = case.bench_overlay("scenario-load");
-	let script = taps(&[(201, 301)]) + &transition("scenario", 705, 345, 32);
-	play(&case, &overlay, NOTCHED, &script, &[]);
-	let pressed = pixels(&overlay, "scenario-pressed.png");
-	let loading = pixels(&overlay, "scenario-during.png");
+fn check_progress_bar(overlay: &Path, name: &str) {
+	let pressed = pixels(overlay, format!("{name}-pressed.png"));
+	let loading = pixels(overlay, format!("{name}-during.png"));
 	let mut changed = false;
 	for y in 0..402 {
 		for x in 0..874 {
@@ -252,6 +245,44 @@ fn scenario_loading_only_changes_the_progress_bar() {
 		}
 	}
 	assert!(changed, "did not reach the progress bar");
+}
+
+#[test]
+fn scenario_loading_only_changes_the_progress_bar() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("scenario-load");
+	let script = taps(&[(201, 301)]) + &transition("scenario", 705, 345, 32);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_progress_bar(&overlay, "scenario");
+}
+
+#[test]
+fn multiplayer_load_returns_to_the_loaded_settings() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("hotseat-load");
+	replace_save(&overlay, "hotseat_vikings_3400bc.SAV");
+	let script = taps(&[
+		(673, 249),
+		(437, 226),
+		(437, 319),
+		(345, 75),
+		(643, 121),
+		(300, 232),
+	]) + "touch down 1 665 344;wait 80;shot load-pressed.png;\
+	      touch up 1 665 344;wait 18;shot load-during.png;\
+	      wait 40;shot returning.png;wait idle;shot loaded.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_progress_bar(&overlay, "load");
+	let returning = fs::read(overlay.join("returning.png")).unwrap();
+	assert!(
+		returning == fs::read(overlay.join("load-during.png")).unwrap()
+			|| returning == fs::read(overlay.join("loaded.png")).unwrap(),
+		"previous settings shown before the saved game settings"
+	);
 }
 
 #[test]

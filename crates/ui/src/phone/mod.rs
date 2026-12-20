@@ -146,6 +146,10 @@ impl Focus {
 					.previewed
 					!= 1
 			}
+			// Loading flushes paints twice with the previous roster,
+			// when the file picker closes and when progress ends. The
+			// host applies the new settings after the load returns.
+			ClassId::NetSetupWindow => ui.alpha_save.is_none(),
 			// Moving to another city repaints the terrain before its yields.
 			ClassId::CityManagementWindow => {
 				ui.window_system.modal_window == Some(self.id)
