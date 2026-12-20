@@ -193,7 +193,11 @@ impl PlayerSetup {
 			setup_mut(cx, id).civilization = -1;
 		}
 		let civilization = setup(cx, id).civilization;
-		if civilization == -1 || civilization == count {
+		let random = civilization == -1 || civilization == count;
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.player_setup_redrawn(id, random);
+		}
+		if random {
 			let frame = setup(cx, id).leader_frame.0;
 			draw(cx, id, frame, 0x19e, 0x19);
 		}

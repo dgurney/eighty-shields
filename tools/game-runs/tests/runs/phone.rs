@@ -206,6 +206,29 @@ fn new_game_and_back_keep_the_phone_layout_between_screens() {
 }
 
 #[test]
+fn choosing_a_civilization_updates_the_name_and_portrait_together() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("choose-civ");
+	// The leader starts animating after the first frame. Compare before
+	// that happens so a moving portrait cannot mask a stale one.
+	let mut script = taps(&[(201, 145), (731, 357)]);
+	for (name, x) in [("babylon", 487), ("germany", 695)] {
+		write!(
+			script,
+			"touch down 1 {x} 117;wait 80;shot {name}-pressed.png;\
+			 touch up 1 {x} 117;wait 1;shot {name}-during.png;\
+			 wait 23;shot {name}-done.png;wait idle;"
+		)
+		.unwrap();
+	}
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_transition(&overlay, "babylon");
+	check_transition(&overlay, "germany");
+}
+
+#[test]
 fn closing_player_setup_stops_sampling_the_leader_portrait() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

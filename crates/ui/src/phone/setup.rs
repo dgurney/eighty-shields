@@ -47,8 +47,20 @@ pub(super) enum Setting {
 #[derive(Default)]
 pub(crate) struct Setup {
 	pub leader: String,
+	pub waiting_for_portrait: bool,
 	tab: Tab,
 	setting: Option<Setting>,
+}
+
+impl Phone {
+	pub(crate) fn player_setup_redrawn(&mut self, id: WindowId, random: bool) {
+		// Redrawing the form replaces the portrait with the background.
+		// Only Random has its picture before the next animation poll.
+		self.setup.waiting_for_portrait = !random;
+		if self.focus.is_some_and(|f| f.id == id) {
+			self.release_views();
+		}
+	}
 }
 
 impl Setup {

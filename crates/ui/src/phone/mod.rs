@@ -134,6 +134,18 @@ impl Focus {
 		match self.class {
 			// The first page is painted before the book goes modal.
 			ClassId::Civilopedia => ui.window_system.modal_window == Some(self.id),
+			ClassId::PlayerSetup => ui
+				.phone
+				.as_ref()
+				.is_none_or(|p| !p.setup.waiting_for_portrait),
+			// Choosing a scenario paints its description once before
+			// generating the preview, then paints both together.
+			ClassId::ScenarioScreen => {
+				ui.windows
+					.part::<crate::scenario_list::ScenarioScreen>(self.id)
+					.previewed
+					!= 1
+			}
 			// Moving to another city repaints the terrain before its yields.
 			ClassId::CityManagementWindow => {
 				ui.window_system.modal_window == Some(self.id)

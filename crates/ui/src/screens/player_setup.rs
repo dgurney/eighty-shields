@@ -703,6 +703,9 @@ pub fn player_setup_animate(cx: &mut UiCx<'_>) -> u32 {
 				from.draw(calls.es(), Some(to), 0x19e, 0x19);
 			},
 		);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.setup.waiting_for_portrait = false;
+		}
 	}
 	do_all_tasks(cx);
 	dispatch::update(cx, id);
