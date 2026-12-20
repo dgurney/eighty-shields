@@ -86,7 +86,7 @@ impl Advisors {
 			self.foreign.compare = false;
 			self.culture.details = None;
 		}
-		if new.is_some_and(|f| f.title) {
+		if new.is_some_and(|f| f.class == ClassId::Console) {
 			self.saved = None;
 		}
 		0

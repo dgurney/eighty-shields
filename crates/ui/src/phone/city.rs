@@ -247,7 +247,7 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 	}
 	let id = cx.ui.city_management.id;
 	let form = cx.ui.windows.part::<Form>(id);
-	if f.id != id && f.id != form.queue_window.id {
+	if f.id != id {
 		return false;
 	}
 	let Some(city) = form.city else {

@@ -52,7 +52,7 @@ impl Reports {
 			}
 			self.city = None;
 		}
-		if new.is_some_and(|f| f.class == ClassId::GameInterface || f.title) {
+		if new.is_some_and(|f| matches!(f.class, ClassId::GameInterface | ClassId::Console)) {
 			self.resume = None;
 		}
 		None

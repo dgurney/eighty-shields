@@ -120,7 +120,6 @@ enum Action {
 struct Focus {
 	id: WindowId,
 	class: ClassId,
-	title: bool,
 }
 
 impl Focus {
@@ -142,16 +141,12 @@ impl Focus {
 // Keep their native surfaces for the pictures and links, but don't
 // stamp them into the underlying image as a second set of controls.
 pub(crate) fn replaced_control(ui: &InterfaceState, id: WindowId) -> bool {
-	use crate::popup::GamePopup;
-	use crate::windows::Part;
 	let window = &ui.windows[id];
 	let class = window.class.id();
-	if class == ClassId::GraphicWindow
-		&& let Some(popup) = ui.windows.get(ui.tutorial_screen.lesson_popup.id)
-		&& let Some(tutorial) = GamePopup::of(&popup.class)
-		&& tutorial.head.id == id
-	{
-		return true;
+	if class == ClassId::GraphicWindow {
+		// The turn window carries unit animations. The other plain
+		// surfaces (popup portraits and the queue) belong to controls.
+		return id != ui.turn_window();
 	}
 	matches!(class, ClassId::GameInterface | ClassId::TutorialPopup)
 		|| window
@@ -186,6 +181,19 @@ fn focus(cx: &UiCx<'_>) -> Option<Focus> {
 	let ui = &*cx.ui;
 	for id in visible(ui) {
 		let class = ui.windows.get(id)?.class.id();
+		// A popup opens its portrait before the dialog. Neither it nor
+		// the production queue or turn animation owns a phone screen.
+		if class.is_control() || class == ClassId::GraphicWindow {
+			continue;
+		}
+		// The advisor frame is exposed between tabs, and the console
+		// still holds the desktop title while a game starts.
+		if class == ClassId::AdvisorWindow
+			|| (class == ClassId::Console && ui.main_menu_shown == 0)
+			|| (class == ClassId::GameInterface && cx.gs.no_game_running != 0)
+		{
+			return None;
+		}
 		let replay = ui.replay_screen.id;
 		if matches!(class, ClassId::GamePopup | ClassId::BasePopup)
 			&& ui
@@ -198,22 +206,9 @@ fn focus(cx: &UiCx<'_>) -> Option<Focus> {
 			return Some(Focus {
 				id: replay,
 				class: ClassId::ReplayScreen,
-				title: false,
 			});
 		}
-		if !class.is_control() {
-			let title = ui.main_menu_shown != 0
-				&& matches!(class, ClassId::Console | ClassId::GraphicWindow);
-			// Between front-end windows the console still contains the
-			// outgoing desktop screen. It has no phone content or controls.
-			if !title
-				&& cx.gs.no_game_running != 0
-				&& (id == ui.console.id || id == ui.turn_window())
-			{
-				return None;
-			}
-			return Some(Focus { id, class, title });
-		}
+		return Some(Focus { id, class });
 	}
 	None
 }
@@ -464,10 +459,8 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 			phone.reading.take().filter(|r| Some(r.owner) == focus)
 		};
 		let behind = phone.focus.is_some_and(|old| {
-			!matches!(
-				old.class,
-				ClassId::GameInterface | ClassId::Console | ClassId::GraphicWindow
-			) && focus.is_some_and(|f| f.id != old.id && dialog::nested(cx.ui, f))
+			!matches!(old.class, ClassId::GameInterface | ClassId::Console)
+				&& focus.is_some_and(|f| f.id != old.id && dialog::nested(cx.ui, f))
 				&& visible(cx.ui).any(|id| id == old.id)
 		});
 		let highlight = focus
@@ -525,15 +518,13 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 			phone.offset = saved;
 		}
 		match f.class {
-			_ if f.title => {
+			ClassId::Console => {
 				title::draw(cx, &mut page);
 				if let Panel::Guide(chapter) = phone.panel {
 					guide::draw(cx, &mut phone, &mut page, chapter);
 				}
 			}
-			ClassId::GameInterface if cx.gs.no_game_running == 0 => {
-				map::draw(cx, &mut phone, &mut page)
-			}
+			ClassId::GameInterface => map::draw(cx, &mut phone, &mut page),
 			ClassId::TileStatsWindow => map::info(cx, f.id, &mut phone, &mut page),
 			ClassId::DiplomacyWindow => diplomacy::draw(cx, f.id, &mut phone, &mut page),
 			ClassId::Civilopedia => book::draw(cx, &mut phone, &mut page),
@@ -551,11 +542,6 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) {
 			_ if dialog::draw(cx, f, &mut phone, &mut page) => (),
 			ClassId::PalaceView => palace::draw(cx, f.id, &phone, &mut page),
 			ClassId::CityView => phone.aerial_view(&mut page),
-			_ if f.id == cx.ui.console.id || f.id == cx.ui.turn_window() => {
-				let view = phone.map.view(device.bounds());
-				page.views.push(view);
-				page.hit(view.target, Action::Original);
-			}
 			_ => phone.original(&mut page),
 		}
 		// Nested controls must never inherit the list's clipping rectangle.
@@ -974,4 +960,57 @@ fn click(x: i32, y: i32, right: bool, double: bool) {
 		y,
 	);
 	phone::pointer(EventKind::ButtonUp, button, x, y);
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::city_form::CityManagementWindow;
+	use crate::popup::GamePopup;
+	use civ3_engine::state::EngineState;
+	use civ3_game::state::GameState;
+
+	#[test]
+	fn only_the_screen_owning_a_surface_can_take_focus() {
+		let mut es = Box::new(EngineState::new());
+		let mut gs = GameState::new(&mut es);
+		let mut ui = Box::new(InterfaceState::new(&mut es));
+		let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
+		let console = cx.ui.console.id;
+		let turn = cx.ui.turn_window();
+		let map = cx.ui.game_interface();
+		let popup = cx.ui.popup.id;
+		let portrait = cx.ui.windows.part::<GamePopup>(popup).head.id;
+		let city = cx.ui.city_management.id;
+		let queue = cx
+			.ui
+			.windows
+			.part::<CityManagementWindow>(city)
+			.queue_window
+			.id;
+		let advisors = cx.ui.advisors.id;
+		let domestic = cx.ui.domestic_advisor.id;
+		let top = |cx: &mut UiCx<'_>, windows: &[WindowId]| {
+			cx.ui.num_windows = windows.len() as u32;
+			for (i, &id) in windows.iter().enumerate() {
+				cx.ui.z_order[i] = Some(id);
+				cx.ui.windows.window_mut(id).style |= Window::OPEN_STYLE;
+			}
+			focus(cx).map(|f| f.id)
+		};
+
+		cx.ui.main_menu_shown = 1;
+		assert_eq!(top(cx, &[turn, console]), Some(console));
+		cx.ui.main_menu_shown = 0;
+		cx.gs.no_game_running = 0;
+		assert_eq!(top(cx, &[turn, console]), None);
+		assert_eq!(top(cx, &[portrait, map, turn, console]), Some(map));
+		assert_eq!(top(cx, &[portrait, popup, map]), Some(popup));
+		assert_eq!(top(cx, &[queue, city, map]), Some(city));
+		assert_eq!(top(cx, &[advisors, map]), None);
+		assert_eq!(top(cx, &[domestic, advisors, map]), Some(domestic));
+		assert!(replaced_control(cx.ui, portrait));
+		assert!(replaced_control(cx.ui, queue));
+		assert!(!replaced_control(cx.ui, turn));
+	}
 }
