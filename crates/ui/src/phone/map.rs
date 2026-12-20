@@ -63,6 +63,7 @@ impl Status {
 #[derive(Default)]
 pub(super) struct Map {
 	zoom: i32,
+	scroll: (i32, i32),
 	offset: (i32, i32),
 	edges: Rect,
 	unit: Option<(i32, i32, i32)>,
@@ -429,9 +430,18 @@ pub(crate) fn with_map_update(cx: &mut UiCx<'_>, update: MapUpdate, draw: fn(&mu
 	}
 }
 
-pub(super) fn can_resume(cx: &UiCx<'_>, queued: bool) -> bool {
+pub(super) fn can_present(cx: &UiCx<'_>, queued: bool) -> bool {
 	let phone = cx.ui.phone.as_deref();
-	if phone.is_some_and(Phone::is_map) {
+	let update = phone.and_then(|p| p.map_update);
+	let active = phone.filter(|p| p.is_map() && p.layout.is_some());
+	// Clearing a stack's orders can visit a different tile for each
+	// unit. Refresh poses in the current view without moving the camera
+	// until the next action or the return to player control.
+	if matches!(update, Some(MapUpdate::Refresh)) {
+		let c = console(cx);
+		return active.is_some_and(|p| p.map.scroll == (c.scroll_x, c.scroll_y));
+	}
+	if active.is_some() {
 		return true;
 	}
 	// Closing a dialog invalidates the desktop even when another
@@ -442,11 +452,7 @@ pub(super) fn can_resume(cx: &UiCx<'_>, queued: bool) -> bool {
 	}
 	// A move can reach its destination in the first update after a
 	// modal wait. Updating a unit at rest doesn't start a new scene.
-	match phone.and_then(|p| p.map_update) {
-		Some(MapUpdate::Refresh) => false,
-		Some(MapUpdate::Follow(unit)) => !cx.gs.units[unit].animation.status.is_done(),
-		None => true,
-	}
+	!matches!(update, Some(MapUpdate::Follow(unit)) if cx.gs.units[unit].animation.status.is_done())
 }
 
 fn hud<'a>(cx: &'a UiCx<'_>) -> &'a GameInterface {
@@ -1078,6 +1084,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let d = page.device;
 	let safe = d.safe;
 	let state = &mut phone.map;
+	state.scroll = (console(cx).scroll_x, console(cx).scroll_y);
 	state.edges = Map::margins(cx, d);
 	state.follow(cx, d.bounds());
 	let view = state.view(d.bounds());

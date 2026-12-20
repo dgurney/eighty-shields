@@ -463,7 +463,7 @@ pub(crate) fn presenting(cx: &mut UiCx<'_>, area: Option<&UiRect>) {
 	let area = area.copied().map_or(screen, Rect::from).intersect(screen);
 	let paint = civ3_window::placement().and_then(|(_, paint)| paint);
 	let next = focus(cx).filter(|f| {
-		f.ready(cx) && (f.class != ClassId::GameInterface || map::can_resume(cx, paint.is_some()))
+		f.ready(cx) && (f.class != ClassId::GameInterface || map::can_present(cx, paint.is_some()))
 	});
 	let phone = cx.ui.phone.get_or_insert_default();
 	// A synchronous control blit can occur halfway through rebuilding a

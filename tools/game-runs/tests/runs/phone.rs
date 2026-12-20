@@ -231,6 +231,26 @@ fn completed_moves_do_not_interrupt_back_to_back_reports() {
 	check_transition(&overlay, "pisae");
 }
 
+#[test]
+fn clearing_go_to_orders_keeps_the_camera_on_the_action() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("orders");
+	replace_save(&overlay, "xerxes_rich_rivals_spies_propaganda.SAV");
+	// On the third turn several stacks finish their orders between
+	// two naval actions. Neither of the stacks is moving.
+	let turn = "key shift+RETURN;wait idle;".to_owned() + &"key RETURN;wait idle;".repeat(8);
+	let script = taps(LOAD)
+		+ &turn.repeat(2)
+		+ "key shift+RETURN;wait 12000;shot coast.png;wait 65;shot orders.png;\
+		   wait 280;shot ship.png;wait idle;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let coast = fs::read(overlay.join("coast.png")).unwrap();
+	assert!(coast == fs::read(overlay.join("orders.png")).unwrap());
+	assert!(coast != fs::read(overlay.join("ship.png")).unwrap());
+}
+
 fn check_progress_bar(overlay: &Path, name: &str) {
 	let pressed = pixels(overlay, format!("{name}-pressed.png"));
 	let loading = pixels(overlay, format!("{name}-during.png"));

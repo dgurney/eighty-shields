@@ -493,7 +493,7 @@ impl Unit {
 					let (x, y) = (cx.gs.units[unit].x, cx.gs.units[unit].y);
 					cx.ui.show_tile(cx.gs, cx.es, x, y);
 				}
-				cx.ui.run_animations(cx.gs, cx.es);
+				cx.ui.refresh_unit_poses(cx.gs, cx.es);
 				cx.ui.set_animating(false);
 				let unit_data = &mut cx.gs.units[unit];
 				unit_data.job = -1;
