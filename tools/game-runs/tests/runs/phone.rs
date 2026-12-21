@@ -310,9 +310,14 @@ fn teleport_opens_orders_for_the_next_unit() {
 	replace_save(&overlay, "aztecs_telepads.SAV");
 	let script = taps(LOAD)
 		+ &taps(&[(590, 345), (162, 219), (505, 76), (437, 345), (437, 203)])
-		+ &transition("teleport", 437, 255, 14);
+		+ &transition("teleport", 437, 255, 14)
+		// The second destination has only one telepad. There is no
+		// picker to cover the spent spearman before the scout is ready.
+		+ &taps(&[(590, 345), (162, 219), (368, 27)])
+		+ &transition("direct", 437, 345, 15);
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	check_transition(&overlay, "teleport");
+	check_transition(&overlay, "direct");
 }
 
 #[test]

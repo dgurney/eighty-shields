@@ -440,15 +440,22 @@ pub(crate) fn with_map_update<R>(
 	result
 }
 
-// The turn loop pumps messages once after the selected unit runs out
-// of moves. Wait for the next selection before publishing its commands.
+// The turn loop pumps messages after a unit runs out of moves and
+// between clearing and replacing the selection. Only a game frame
+// can confirm that no unit is left and show the end-turn button.
 pub(super) fn commands_ready(cx: &UiCx<'_>) -> bool {
 	let screen = console(cx);
-	screen.turn_waiting == 0
-		|| screen
-			.current_unit_holder
-			.current_unit
-			.is_none_or(|unit| Unit::can_move(cx.gs, unit))
+	if screen.turn_waiting == 0 {
+		return true;
+	}
+	match screen.current_unit_holder.current_unit {
+		Some(unit) => Unit::can_move(cx.gs, unit),
+		None => cx
+			.ui
+			.phone
+			.as_ref()
+			.is_none_or(|p| !p.is_map() || p.map.unit.is_none()),
+	}
 }
 
 pub(super) fn ready(cx: &UiCx<'_>) -> bool {
@@ -481,10 +488,11 @@ pub(super) fn can_present(cx: &UiCx<'_>, queued: bool) -> bool {
 	// until the next action or the return to player control.
 	if matches!(update, Some(MapUpdate::Refresh)) {
 		let c = console(cx);
-		return active.is_some_and(|p| p.map.scroll == (c.scroll_x, c.scroll_y));
+		return active.is_some_and(|p| p.map.scroll == (c.scroll_x, c.scroll_y))
+			&& commands_ready(cx);
 	}
 	if active.is_some() {
-		return true;
+		return !queued || commands_ready(cx);
 	}
 	// Closing a dialog invalidates the desktop even when another
 	// dialog follows. Only restore the map from a queued paint if
