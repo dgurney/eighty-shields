@@ -937,13 +937,7 @@ fn empire(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 
 // The animator owns the messages and their lifetimes. Anchor them
 // over the same tiles, clamped to the smaller portion actually shown.
-fn notices(
-	cx: &UiCx<'_>,
-	page: &mut Layout,
-	phone: &mut Phone,
-	view: View,
-	strip: Option<(Rect, String)>,
-) {
+fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, strip: Option<Rect>) {
 	let screen = console(cx);
 	let render = &screen.render;
 	let safe = page.device.safe;
@@ -971,9 +965,8 @@ fn notices(
 			towns.push(Rect::sized(x - tile, y - tile * 3 / 4, tile * 2, tile));
 		}
 	}
-	if let Some((area, _)) = &strip {
-		occupied.push(*area);
-	}
+	occupied.extend(strip);
+	let log = is_multiplayer(cx.gs).then(|| hud(cx));
 	let messages = &render.messages[..render.message_count as usize];
 	// Reserve the places of other live notices before making room for
 	// a new one. A reused slot or a moving camera needs a new position.
@@ -1000,13 +993,14 @@ fn notices(
 		if m.shown == 0 || m.on_screen == 0 || m.text.is_empty() {
 			continue;
 		}
-		let (x, y) = point(project(cx, m.x, m.y));
-		let message = text(m.text.view());
-		// In multiplayer the same event can appear both in the
-		// message list and above its tile. Keep the tappable copy.
-		if strip.as_ref().is_some_and(|(_, shown)| *shown == message) {
+		// A report that has reached Messages stays there when new
+		// results arrive. Bringing it back over the map would show
+		// the same event again each time the preview changes.
+		if log.is_some_and(|g| super::players::has_report(g, m.text.view())) {
 			continue;
 		}
+		let (x, y) = point(project(cx, m.x, m.y));
+		let message = text(m.text.view());
 		let width = (assets.measure(&message, 15, true) + 24).min(safe.width());
 		let lines = assets.wrap(&message, width - 22, 15, true);
 		let height = lines.len() as i32 * 18 + 10;

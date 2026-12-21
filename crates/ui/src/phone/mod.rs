@@ -1212,6 +1212,41 @@ mod tests {
 	}
 
 	#[test]
+	fn alternating_raids_keep_both_results_in_the_message_strip() {
+		use crate::main_screen::GameInterface;
+		phone_map(|cx, _| {
+			let id = cx.ui.game_interface();
+			let preview = |cx: &UiCx<'_>| {
+				players::preview(
+					&cx.ui.phone.as_ref().unwrap().players,
+					cx.ui.windows.part(id),
+				)
+			};
+			let settler = "Our Settler has been destroyed!";
+			let worker = "Our Worker has been destroyed!";
+			GameInterface::add_message(cx, id, settler.as_bytes(), 39, 65);
+			GameInterface::add_message(cx, id, worker.as_bytes(), 52, 40);
+			assert_eq!(preview(cx), [settler, worker]);
+			let log = cx.ui.windows.part(id);
+			assert!(players::has_report(log, settler.as_bytes()));
+			assert!(players::has_report(log, worker.as_bytes()));
+			GameInterface::add_message(cx, id, settler.as_bytes(), 39, 65);
+			GameInterface::add_message(cx, id, worker.as_bytes(), 52, 40);
+			assert_eq!(
+				preview(cx),
+				[format!("{settler}  ×2"), format!("{worker}  ×2")]
+			);
+			let messages: Vec<_> = players::messages(
+				&cx.ui.phone.as_ref().unwrap().players,
+				cx.ui.windows.part(id),
+				None,
+			)
+			.collect();
+			assert_eq!(messages, [settler, worker, settler, worker]);
+		});
+	}
+
+	#[test]
 	fn clearing_the_hosts_acknowledgements_does_not_start_a_turn() {
 		use crate::net::{mp_setup, poll, resynch};
 		use civ3_game::net::multiplayer::LayerState;

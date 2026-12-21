@@ -25,7 +25,7 @@ pub(crate) struct Players {
 	pub clock: String,
 	pub progress: i32,
 	pub awaiting_upkeep: bool,
-	message_side: Option<(i32, bool)>,
+	messages_on_right: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,13 +112,46 @@ pub(super) fn messages<'a>(
 	})
 }
 
+pub(super) fn has_report(g: &GameInterface, text: &[u8]) -> bool {
+	// Game reports carry a colour in place of a player number.
+	g.message_from
+		.iter()
+		.zip(&g.messages)
+		.any(|(&from, msg)| from < -1 && msg.view() == text)
+}
+
+pub(super) fn preview(players: &Players, g: &GameInterface) -> Vec<String> {
+	// Several reports can arrive in one network step. Keep repeated
+	// results on the same line, with the full sequence in Messages.
+	let mut rows = Vec::<(String, usize)>::new();
+	for message in messages(players, g, None).rev() {
+		let count = if let Some(i) = rows.iter().position(|(text, _)| *text == message) {
+			rows.remove(i).1 + 1
+		} else if rows.len() == 3 {
+			break;
+		} else {
+			1
+		};
+		rows.insert(0, (message, count));
+	}
+	rows.into_iter()
+		.map(|(message, n)| {
+			if n == 1 {
+				message
+			} else {
+				format!("{message}  ×{n}")
+			}
+		})
+		.collect()
+}
+
 pub fn status(
 	cx: &UiCx<'_>,
 	phone: &mut Phone,
 	page: &mut Layout,
 	g: &GameInterface,
 	view: View,
-) -> Option<(Rect, String)> {
+) -> Option<Rect> {
 	let online = is_multiplayer(cx.gs);
 	if !online && cx.gs.game.is_offline_mp == 0 {
 		return None;
@@ -164,37 +197,45 @@ pub fn status(
 			0xff308897,
 		);
 		if phone.panel == Panel::Closed {
-			let Some(message) = messages(&phone.players, g, None).next_back() else {
-				phone.players.message_side = None;
+			let lines = preview(&phone.players, g);
+			let Some(longest) = lines
+				.iter()
+				.map(|line| phone.assets.measure(line, 16, true))
+				.max()
+			else {
+				phone.players.messages_on_right = None;
 				return None;
 			};
-			let width = (phone.assets.measure(&message, 16, true) + 24)
-				.clamp(44, (safe.width() * 2 / 3).min(410));
+			let width = (longest + 24).clamp(44, (safe.width() * 2 / 3).min(410));
+			let height = 18 * lines.len() as i32 + 18;
 			let top = safe.top + 57;
-			// Choose the clearer corner when a message arrives. Moving
-			// the map must not move the button out from under a finger.
-			let right = match phone.players.message_side {
-				Some((index, right)) if index == g.next_message => right,
-				_ => {
-					let covered = |left| {
-						let (x0, y0) = view.point(left, top);
-						let (x1, y1) = view.point(left + width, top + 44);
-						phone
-							.banners
-							.iter()
-							.filter(|b| (x0..x1).contains(&b.x) && b.y < y1 && b.top >= y0)
-							.count()
-					};
-					covered(safe.right - width) < covered(safe.left)
-				}
-			};
-			phone.players.message_side = Some((g.next_message, right));
+			// Choose a corner for the first line. Moving the map or
+			// adding a line must not move the button under a finger.
+			let right = *phone.players.messages_on_right.get_or_insert_with(|| {
+				let covered = |left| {
+					let (x0, y0) = view.point(left, top);
+					let (x1, y1) = view.point(left + width, top + height.max(44));
+					phone
+						.banners
+						.iter()
+						.filter(|b| (x0..x1).contains(&b.x) && b.y < y1 && b.top >= y0)
+						.count()
+				};
+				covered(safe.right - width) < covered(safe.left)
+			});
 			let left = if right { safe.right - width } else { safe.left };
-			let area = Rect::sized(left, top, width, 44);
-			page.fill(inset(area, 0, 4), 0xc5211509);
-			page.shadow(inset(area, 12, 3), &message, 16, IVORY, Align::Left);
-			page.hit(area, Action::Panel(Panel::Messages));
-			return Some((area, message));
+			let area = Rect::sized(left, top, width, height.max(44));
+			let pressed = page.hit(area, Action::Panel(Panel::Messages));
+			page.fill(
+				Rect::sized(left, top + 4, width, height - 8),
+				if pressed { 0xde654722 } else { 0xc5211509 },
+			);
+			let align = if right { Align::Right } else { Align::Left };
+			for (i, line) in lines.iter().enumerate() {
+				let row = Rect::sized(left + 12, top + 9 + i as i32 * 18, width - 24, 18);
+				page.shadow(row, line, 16, IVORY, align);
+			}
+			return Some(area);
 		}
 	}
 	None
