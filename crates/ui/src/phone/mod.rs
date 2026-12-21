@@ -645,6 +645,17 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 			page.clip = device.bounds();
 			kb.draw(cx, &mut page, &mut phone.assets);
 		}
+		// An input poll can see the new era and camera before the tech
+		// tree has been copied. Publish changes to a live view with
+		// the paint that supplies its new pixels.
+		if blit.is_none()
+			&& !page.views.is_empty()
+			&& let Some(area) = civ3_window::pending_paint()
+			&& page.views.iter().any(|v| !area.intersect(v.source).empty())
+		{
+			cx.ui.phone = Some(phone);
+			return;
+		}
 		// A control can repaint a small rectangle during its owner's
 		// first draw. The rest of the framebuffer still belongs to the
 		// previous window until the owner's own invalidation is handled.

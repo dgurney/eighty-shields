@@ -47,8 +47,8 @@ pub use sdl::{automation, start};
 #[cfg(not(test))]
 pub use window::{
 	Opened, apply_focus_mute, bounds, cancel_queued_timer, close, dispatch, has_focus, invalidate,
-	open, peek, placement, pointer, post_key_down, post_timer_tick, request_close, set_bounds,
-	show, start_queued_timer, wait,
+	open, peek, pending_paint, placement, pointer, post_key_down, post_timer_tick, request_close,
+	set_bounds, show, start_queued_timer, wait,
 };
 
 // A key down's character posted (TranslateMessage's).

@@ -296,6 +296,18 @@ pub fn placement() -> Option<(Rect, Option<Rect>)> {
 		.then_some((state.window.frame, state.window.painting))
 }
 
+// The game surface in these rectangles still belongs to the previous
+// frame until the paint event has made its copy to the display.
+pub fn pending_paint() -> Option<Rect> {
+	let state = STATE.lock().unwrap();
+	let window = &state.window;
+	window
+		.update
+		.into_iter()
+		.chain(window.painting)
+		.reduce(Rect::union)
+}
+
 // Its place on the screen; none where there is no window.
 pub fn bounds() -> Option<Rect> {
 	placement().map(|(frame, _)| frame)

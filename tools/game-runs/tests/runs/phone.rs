@@ -162,6 +162,19 @@ fn advisor_switches_keep_the_portraits_and_figures_together() {
 }
 
 #[test]
+fn changing_eras_updates_the_chart_and_heading_together() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("tech-tree");
+	let script = taps(LOAD)
+		+ &taps(&[(182, 27), (89, 346), (737, 77)])
+		+ &recorded_transition("era", 147, 77);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_recorded_transition(&overlay, "era");
+}
+
+#[test]
 fn closing_replay_goes_straight_to_demographics() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
