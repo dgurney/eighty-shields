@@ -33,6 +33,7 @@ mod victory;
 
 pub(crate) use banners::Banner;
 pub(crate) use city::population_note;
+pub(crate) use diplomacy::prepare_gold_prompt;
 pub(crate) use end::seek as seek_replay;
 pub(crate) use map::{MapUpdate, centered_on, toggle_zoom, with_map_update};
 pub(crate) use pieces::turns;

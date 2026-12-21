@@ -67,15 +67,18 @@ pub fn handle(cx: &mut UiCx<'_>, command: Command) {
 		Command::Category(k) => d.category = k,
 		Command::Select(ours, category, row) => {
 			d.close();
-			// A gold amount or a counteroffer can open synchronously.
-			// Its background is the table with the goods picker closed.
-			if category.is_some()
-				&& let Some(device) = civ3_window::display::phone_device()
-			{
-				super::refresh(cx, device);
-			}
 			TalkWindow::select_trade_row(cx, id, ours, category, row);
 		}
+	}
+}
+
+// The amount prompt replaces the goods picker. Compose the uncovered
+// trade table for its backdrop without presenting it as a separate frame.
+pub(crate) fn prepare_gold_prompt(cx: &mut UiCx<'_>) {
+	if let Some(device) = civ3_window::display::phone_device()
+		&& super::refresh(cx, device)
+	{
+		cx.ui.phone.as_mut().unwrap().release_views();
 	}
 }
 

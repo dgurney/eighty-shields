@@ -162,6 +162,21 @@ fn advisor_switches_keep_the_portraits_and_figures_together() {
 }
 
 #[test]
+fn choosing_gold_opens_the_amount_prompt_directly() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("trade-gold");
+	replace_save(&overlay, "xerxes_espionage.SAV");
+	let script = taps(LOAD)
+		+ "key shift+D;wait idle;"
+		+ &taps(&[(437, 210), (437, 303), (535, 218), (403, 104), (580, 237)])
+		+ &recorded_transition("gold", 437, 236);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_recorded_transition(&overlay, "gold");
+}
+
+#[test]
 fn changing_eras_updates_the_chart_and_heading_together() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
