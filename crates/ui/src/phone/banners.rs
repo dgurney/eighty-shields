@@ -25,6 +25,29 @@ pub(crate) struct Banner {
 
 const SIZE: i32 = 32;
 
+// A diagonal step only sweeps part of its width through a given
+// row. The empty corners can still hold a city name.
+fn swept(start: Rect, end: Rect, row: Rect) -> Rect {
+	if start == end {
+		return start;
+	}
+	let (a, b) = if start.top <= end.top {
+		(start, end)
+	} else {
+		(end, start)
+	};
+	let mut span = a.union(b);
+	let dx = b.left - a.left;
+	let dy = b.top - a.top;
+	if dx != 0 && dy != 0 && row.top < b.bottom && row.bottom > a.top {
+		let first = dx * (row.top - a.bottom).max(0);
+		let last = dx * (row.bottom - a.top).min(dy);
+		span.left = a.left + first.min(last).div_euclid(dy);
+		span.right = a.right + (first.max(last) + dy - 1).div_euclid(dy);
+	}
+	span
+}
+
 // Find the free interval that contains the city's centre. A caption
 // may shift within it, but never cross a unit and point at another city.
 fn fit(
@@ -89,19 +112,35 @@ pub(super) fn draw(
 			continue;
 		};
 		let (x, y) = super::map::project(cx, u.x, u.y);
-		let (x, y) = (screen_x(x), screen_y(y));
-		let selected = Some(*unit) == screen.current_unit_holder.current_unit;
+		let selected =
+			render.battle_shown & 1 == 0 && Some(*unit) == screen.current_unit_holder.current_unit;
 		// Include the selection ring and flag, which scale with the
 		// underlying terrain even though the labels stay legible.
 		let radius = if selected { tile * 5 / 9 } else { tile / 3 };
 		let above = tile * 7 / 12;
 		let below = if selected { tile * 2 / 9 } else { tile / 11 };
-		figures.push(Rect::sized(
-			x - radius,
-			y - above,
-			radius * 2,
-			above + below,
-		));
+		let bounds = |x, y| {
+			Rect::sized(
+				screen_x(x) - radius,
+				screen_y(y) - above,
+				radius * 2,
+				above + below,
+			)
+		};
+		let start = bounds(x, y);
+		let end = if u.moving != 0 {
+			// A move keeps the old tile until the last frame. Reserve
+			// the step up front, including a step across the map seam.
+			// Animation coordinates stay at full scale on the overview.
+			let a = &u.animation.status;
+			let scale = if cx.gs.scenario.map_zoomed != 0 { 2 } else { 1 };
+			let dx = (a.requested_x - (u.x + 1) * 64) / scale;
+			let dy = (a.requested_y - (u.y + 1) * 32) / scale;
+			bounds(x + dx, y + dy)
+		} else {
+			start
+		};
+		figures.push((start, end));
 	}
 	// The controls reserve their real touch bounds, including the
 	// optional multiplayer clock and chat, before labels are placed.
@@ -157,12 +196,16 @@ pub(super) fn draw(
 				44,
 			)
 		};
-		let clear = |r: Rect| {
-			r.intersect(safe) == r
-				&& occupied
+		let obstacles = |row| {
+			occupied.iter().copied().chain(
+				figures
 					.iter()
-					.chain(&figures)
-					.all(|p| target(r).intersect(*p).empty())
+					.map(move |&(start, end)| swept(start, end, row)),
+			)
+		};
+		let clear = |r: Rect| {
+			let row = target(r);
+			r.intersect(safe) == r && obstacles(row).all(|p| row.intersect(p).empty())
 		};
 		// A gap between two units crossing the same tile can last a
 		// single frame. Keep the existing position while it fits.
@@ -189,14 +232,8 @@ pub(super) fn draw(
 					return Some(near);
 				}
 				if near.intersect(safe) == near
-					&& let Some(room) = fit(
-						x,
-						safe,
-						near,
-						target(near),
-						min,
-						occupied.iter().chain(&figures).copied(),
-					)
+					&& let Some(room) =
+						fit(x, safe, near, target(near), min, obstacles(target(near)))
 					&& best.is_none_or(|r: Rect| room.width() > r.width())
 				{
 					best = Some(room);
@@ -350,6 +387,19 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn diagonal_steps_leave_room_beside_the_path_in_either_direction() {
+		let a = Rect::sized(0, 0, 10, 10);
+		let b = Rect::sized(100, 50, 10, 10);
+		let row = Rect::sized(0, 15, 110, 10);
+		let path = Rect::sized(10, 15, 50, 10);
+		assert_eq!(swept(a, b, row).intersect(row), path);
+		assert_eq!(swept(b, a, row).intersect(row), path);
+		let c = Rect::sized(100, 0, 10, 10);
+		let d = Rect::sized(0, 50, 10, 10);
+		assert_eq!(swept(c, d, row).intersect(row), Rect::sized(50, 15, 50, 10));
+	}
 
 	#[test]
 	fn fit_the_name_and_population_between_units() {
