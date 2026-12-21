@@ -325,6 +325,24 @@ fn city_label_stays_put_between_passing_units() {
 }
 
 #[test]
+fn tapping_a_label_beside_a_city_opens_that_city() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	// Select the worker near Washington. Units and the order bar
+	// leave space for Veii's name to the right of the buildings.
+	let open = |name, x| {
+		let overlay = case.bench_overlay(name);
+		replace_save(&overlay, "rome_borders_buildings.SAV");
+		let script = taps(LOAD) + &taps(&[(672, 272), (x, 272)]) + "shot city.png;";
+		play(&case, &overlay, NOTCHED, &script, &[]);
+		fs::read(overlay.join("city.png")).unwrap()
+	};
+	let city = open("buildings", 437);
+	assert!(open("label", 551) == city);
+}
+
+#[test]
 fn completed_moves_do_not_interrupt_back_to_back_reports() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

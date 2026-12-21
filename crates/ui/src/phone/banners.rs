@@ -80,7 +80,7 @@ fn fit(
 }
 
 fn pointer(page: &mut Layout, area: Rect, x: i32, y: i32, border: u32, color: u32) {
-	let across = (area.top..=area.bottom).contains(&y);
+	let across = (area.left - x).max(x - area.right) > (area.top - y).max(y - area.bottom);
 	let tip = if across {
 		y.clamp(area.top + 9, area.bottom - 10)
 	} else {
@@ -185,8 +185,8 @@ pub(super) fn draw(
 		.filter(|(_, a)| !matches!(a, Action::Terrain(_)))
 		.map(|(r, _)| *r)
 		.collect();
-	let mut safe = page.device.safe;
-	safe.bottom -= 74;
+	let field = page.device.safe;
+	let orders = field.bottom - 74;
 	// Locate City and the advisor screens bring a city to the centre.
 	// Give that city the first choice of space in a crowded region.
 	let mut cities: Vec<_> = banners.iter().collect();
@@ -195,10 +195,8 @@ pub(super) fn draw(
 		let dy = screen_y(b.y) - page.device.height / 2;
 		dx * dx + dy * dy
 	});
-	// A city can still be visible between the minimap and End Turn.
-	let bottom = page.device.safe.bottom;
 	let in_view = |x: i32, y: i32| {
-		y >= safe.top - 8 && y < bottom && x >= safe.left - 45 && x <= safe.right + 45
+		y >= field.top - 8 && y < field.bottom && x >= field.left - 45 && x <= field.right + 45
 	};
 	for b in cities {
 		let x = screen_x(b.x);
@@ -206,6 +204,12 @@ pub(super) fn draw(
 		let top = screen_y(b.top);
 		if !in_view(x, y) {
 			continue;
+		}
+		// During other players' turns the bottom row between the
+		// minimap and the hourglass is free for cities along that edge.
+		let mut safe = field;
+		if y < orders || screen.current_unit_holder.current_unit.is_some() {
+			safe.bottom = orders;
 		}
 		let name = &b.name;
 		let order = &b.order;
@@ -225,9 +229,14 @@ pub(super) fn draw(
 		// A one-line label has the same touch height as a full one,
 		// including when it sits flush against the edge of the safe area.
 		let target = |r: Rect| {
+			let bottom = if r.bottom <= orders {
+				orders
+			} else {
+				safe.bottom
+			};
 			Rect::sized(
 				r.left,
-				((r.top + r.bottom) / 2 - 22).clamp(safe.top, safe.bottom - 44),
+				((r.top + r.bottom) / 2 - 22).clamp(safe.top, bottom - 44),
 				r.width(),
 				44,
 			)
@@ -257,7 +266,7 @@ pub(super) fn draw(
 			if clear(r) {
 				return Some(r);
 			}
-			if x < r.left || x > r.right {
+			if x < r.left || x > r.right || r.intersect(safe) != r {
 				return None;
 			}
 			let row = target(r);
@@ -265,23 +274,25 @@ pub(super) fn draw(
 		});
 		let retain =
 			|w, h, min| prior.filter(|r| (min..=w).contains(&r.width()) && r.height() == h);
-		// Keep the city above or below its caption. Try a nudge to
-		// either side of an obstacle, then fall back to the name only.
+		// Moving diagonally leaves a different gap on every row.
+		// Prefer a centred name, then the widest space still close
+		// enough to identify this tile.
 		let place = |at, h, width: i32, min| {
 			let left = (x - width / 2).clamp(safe.left, safe.right - width);
 			let mut best = None;
-			// A one-pixel overlap with a unit shouldn't send the name
-			// half a tile sideways. Try a short vertical shift first.
-			for gap in [0, 4, 8] {
+			for gap in 0..=tile / 3 {
 				let y = if at >= y { at + gap } else { at - gap };
 				let near = Rect::sized(left, y, width, h);
+				if near.intersect(safe) != near {
+					break;
+				}
 				if clear(near) {
 					return Some(near);
 				}
-				if near.intersect(safe) == near
-					&& let Some(room) =
-						fit(x, safe, near, target(near), min, obstacles(target(near)))
-					&& best.is_none_or(|r: Rect| room.width() > r.width())
+				let row = target(near);
+				if best.is_none_or(|r: Rect| r.width() < width)
+					&& let Some(room) = fit(x, safe, near, row, min, obstacles(row))
+					&& best.is_none_or(|r| room.width() > r.width())
 				{
 					best = Some(room);
 				}
@@ -291,7 +302,7 @@ pub(super) fn draw(
 		// On a short display a unit stationed in the city can leave
 		// just one row of space above the orders. Keep its city's tap
 		// target available even when the normal gap does not fit.
-		let snug = (safe.bottom - height - 2).clamp(y + 19, y + 30);
+		let snug = (orders - height - 2).clamp(y + 19, y + 30);
 		// In a north-south pair the lower city may have space only
 		// above it. Let it have that space if both can fit above.
 		let lower = banners.iter().any(|other| {
@@ -302,7 +313,7 @@ pub(super) fn draw(
 				&& (ox - x).abs() < width
 				&& in_view(ox, oy)
 		});
-		let edge = (y - roof).min(safe.bottom - 2);
+		let edge = (y - roof).min(orders - 2);
 		let above = || place(edge - height, height, width, minimum);
 		let below =
 			|| place(top, height, width, minimum).or_else(|| place(snug, height, width, minimum));
@@ -326,26 +337,36 @@ pub(super) fn draw(
 		let short = (label.max(56) + 12 + SIZE + icon).min(width);
 		// A column of units can fill both rows. Keep the pointer
 		// alongside the city and clear of its selection ring.
-		let beside = |width, h, min| {
+		let beside = |width: i32, h: i32, min: i32| {
 			let gap = tile * 5 / 9 + 8;
 			let mut left = safe;
 			let mut right = safe;
 			left.right = safe.right.min(x - gap);
 			right.left = safe.left.max(x + gap);
 			let sides = [(left.right, left), (right.left, right)];
-			[y - h / 2, y, y - h].into_iter().find_map(|at| {
-				if at < safe.top || at + h > safe.bottom {
-					return None;
+			let middle = y - h / 2;
+			for gap in 0..=tile / 2 {
+				let mut best = None;
+				for at in [middle + gap, middle - gap] {
+					if at < safe.top || at + h > safe.bottom {
+						continue;
+					}
+					let area = Rect::sized(x, at, width, h);
+					let row = target(area);
+					for (anchor, space) in sides {
+						if space.width() >= min
+							&& let Some(room) = fit(anchor, space, area, row, min, obstacles(row))
+							&& best.is_none_or(|r: Rect| room.width() > r.width())
+						{
+							best = Some(room);
+						}
+					}
 				}
-				let area = Rect::sized(x, at, width, h);
-				let row = target(area);
-				sides
-					.iter()
-					.filter_map(|&(anchor, space)| {
-						fit(anchor, space, area, row, min, obstacles(row))
-					})
-					.max_by_key(|r| r.width())
-			})
+				if best.is_some() {
+					return best;
+				}
+			}
+			None
 		};
 		// Expand a shortened label once the player gets control.
 		// Otherwise a brief gap between attacks can flash the full name.
