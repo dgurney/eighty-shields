@@ -383,13 +383,13 @@ impl Lens {
 struct Backdrop {
 	area: Rect,
 	image: Arc<Picture>,
-	highlight: Option<Rect>,
 }
 
-// Looking up a term can hide the calling window and its advisor's
-// portrait. Keep the reader's place until the book is put away.
-struct Reading {
+// A chain of dialogs can share one parent. Keep its controls for
+// tutorial pointers and its place for when it takes focus again.
+struct CoveredScreen {
 	owner: Focus,
+	hits: Vec<(Rect, Action)>,
 	panel: Panel,
 	offset: i32,
 	lens: Lens,
@@ -417,7 +417,7 @@ pub(crate) struct Phone {
 	map: map::Map,
 	map_update: Option<MapUpdate>,
 	book: book::Book,
-	reading: Option<Reading>,
+	covered: Vec<CoveredScreen>,
 	portrait: Option<Arc<Picture>>,
 	panel: Panel,
 	settings_tab: i32,
@@ -518,50 +518,13 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 			.city
 			.change_focus(phone.focus, f, phone.offset)
 			.unwrap_or(offset);
-		let entering_book = f.class == ClassId::Civilopedia;
-		let restore = if entering_book {
-			phone.reading = phone.focus.map(|owner| Reading {
-				owner,
-				panel: phone.panel,
-				offset: phone.offset,
-				lens: phone.lens,
-				backdrop: phone.backdrop.take(),
-				portrait: phone.portrait.take(),
-			});
-			None
-		} else {
-			phone.reading.take().filter(|r| r.owner == f)
-		};
-		let behind = phone.focus.is_some_and(|old| {
-			!matches!(old.class, ClassId::GameInterface | ClassId::Console)
-				&& f.id != old.id
-				&& dialog::nested(cx.ui, f)
-				&& visible(cx.ui).any(|id| id == old.id)
-		});
-		let highlight = phone
-			.layout
-			.as_ref()
-			.filter(|_| f.class == ClassId::TutorialPopup)
-			.and_then(|layout| {
-				tutorial::highlight(layout, cx.ui.windows.part::<crate::popup::BasePopup>(f.id))
-			});
+		let restore = phone.change_layer(cx.ui, device, f);
 		phone.focus = Some(f);
 		phone.layout = None;
 		phone.lens = Lens::default();
 		phone.pressed = None;
 		phone.last_click = None;
 		phone.keyboard = None;
-		// Loading can outlive the scenario browser, player setup, or
-		// lobby that started it. Keep the same background across stages.
-		phone.backdrop = if f.class == ClassId::ProgressBar || behind || highlight.is_some() {
-			Picture::backdrop(device).map(|p| Backdrop {
-				area: device.bounds(),
-				image: Arc::new(p),
-				highlight,
-			})
-		} else {
-			None
-		};
 		phone.chooser = None;
 		phone.letters = false;
 		phone.panel = Panel::Closed;
@@ -575,7 +538,7 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 			phone.portrait = saved.portrait;
 			phone.lens = saved.lens;
 			phone.offset = saved.offset;
-		} else if !entering_book {
+		} else if phone.covered.is_empty() {
 			phone.settings_tab = 0;
 			phone.setup.reset();
 			phone.scenarios.reset();
@@ -667,7 +630,70 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 }
 
 impl Phone {
+	fn change_layer(
+		&mut self,
+		ui: &InterfaceState,
+		device: Device,
+		next: Focus,
+	) -> Option<CoveredScreen> {
+		let snapshot = || {
+			Picture::backdrop(device).map(|image| Backdrop {
+				area: device.bounds(),
+				image: Arc::new(image),
+			})
+		};
+		while let Some(parent) = self.covered.last() {
+			if parent.owner == next {
+				return self.covered.pop();
+			}
+			if visible(ui).any(|id| id == parent.owner.id) {
+				break;
+			}
+			self.covered.pop();
+			self.backdrop = None;
+		}
+		let book = next.class == ClassId::Civilopedia;
+		if !book && !dialog::nested(ui, next) {
+			// Loading can outlive the browser, setup, or lobby that started it.
+			self.covered.clear();
+			self.backdrop = (next.class == ClassId::ProgressBar)
+				.then(snapshot)
+				.flatten();
+			return None;
+		}
+		// Looking up a term can temporarily hide the calling window.
+		// Ordinary map dialogs use the terrain alone. Lessons point at
+		// the controls, so keep the complete map for those.
+		if let Some(owner) = self.focus.filter(|old| {
+			book || (old.id != next.id
+				&& old.class != ClassId::Console
+				&& (old.class != ClassId::GameInterface || next.class == ClassId::TutorialPopup)
+				&& visible(ui).any(|id| id == old.id))
+		}) {
+			self.covered.push(CoveredScreen {
+				owner,
+				hits: self.layout.take().map(|p| p.hits).unwrap_or_default(),
+				panel: self.panel,
+				offset: self.offset,
+				lens: self.lens,
+				backdrop: self.backdrop.take(),
+				portrait: self.portrait.take(),
+			});
+			if !book {
+				self.backdrop = snapshot();
+			}
+		} else if self.covered.is_empty() {
+			self.backdrop = None;
+		}
+		None
+	}
+
 	pub(crate) fn window_hidden(&mut self, id: WindowId) {
+		// Network notices can close under another dialog and reopen
+		// with new text and a different portrait in the same window.
+		if !self.focus.is_some_and(|f| f.class == ClassId::Civilopedia) {
+			self.covered.retain(|screen| screen.owner.id != id);
+		}
 		if self.focus.is_some_and(|f| f.id == id) {
 			self.release_views();
 			self.focus = None;

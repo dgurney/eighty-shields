@@ -11,9 +11,9 @@ use super::paint::{GOLD, INK};
 use super::pieces::inset;
 use super::{Action, Layout, Panel, city, map};
 
-pub(super) fn highlight(layout: &Layout, popup: &BasePopup) -> Option<Rect> {
+pub(super) fn highlight(hits: &[(Rect, Action)], popup: &BasePopup) -> Option<Rect> {
 	let key = popup.script_key.as_deref()?;
-	let find = |a| layout.hits.iter().find(|(_, cmd)| *cmd == a).map(|p| p.0);
+	let find = |a| hits.iter().find(|(_, cmd)| *cmd == a).map(|p| p.0);
 	match key {
 		b"TUT_PRODUCTION_BUTTON" | b"TUT_SHIELDS" => {
 			let mut rect = find(Action::City(city::Command::Button(
@@ -29,7 +29,7 @@ pub(super) fn highlight(layout: &Layout, popup: &BasePopup) -> Option<Rect> {
 		))),
 		_ => {
 			let mut r = find(Action::Panel(Panel::Orders))?;
-			for &(area, action) in &layout.hits {
+			for &(area, action) in hits {
 				if matches!(action, Action::Map(map::Command::Order(..))) {
 					r.left = r.left.min(area.left);
 				}

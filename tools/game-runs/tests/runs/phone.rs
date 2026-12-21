@@ -525,6 +525,63 @@ fn end_turn_flashes_inside_the_scroll_and_accepts_a_tap() {
 }
 
 #[test]
+fn game_limits_keep_the_setup_screen_behind_each_prompt() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("limits");
+	// Scroll to the last rules before opening and editing the turn limit.
+	let script = taps(&[(201, 145), (731, 357), (605, 29), (780, 253), (780, 253)])
+		+ "shot rules.png;"
+		+ &taps(&[(675, 304)])
+		+ "shot limits.png;"
+		+ &taps(&[(414, 109)])
+		+ "shot turns.png;"
+		+ &taps(&[(437, 234)])
+		+ "shot back.png;"
+		+ &taps(&[(707, 28)])
+		+ "shot returned.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(
+		shot("rules.png") == shot("returned.png"),
+		"lost the scrolled rules"
+	);
+	let limits = pixels(&overlay, "limits.png");
+	let turns = pixels(&overlay, "turns.png");
+	let back = pixels(&overlay, "back.png");
+	assert!((150..231).any(|y| (200..620).any(|x| limits(x, y) != turns(x, y))));
+	for y in 35..252 {
+		for x in 79..138 {
+			assert_eq!(limits(x, y), turns(x, y), "portrait lost at {x},{y}");
+			assert_eq!(limits(x, y), back(x, y), "portrait lost at {x},{y}");
+		}
+	}
+}
+
+#[test]
+fn garrison_orders_keep_the_city_behind_the_confirmation() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("garrison");
+	let script = taps(LOAD)
+		+ &taps(&[(577, 131), (345, 357), (274, 183)])
+		+ "shot actions.png;"
+		+ &taps(&[(436, 259)])
+		+ "shot upgrade.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let actions = pixels(&overlay, "actions.png");
+	let upgrade = pixels(&overlay, "upgrade.png");
+	assert!((150..231).any(|y| (200..620).any(|x| actions(x, y) != upgrade(x, y))));
+	for y in 0..53 {
+		for x in 62..812 {
+			assert_eq!(actions(x, y), upgrade(x, y), "city lost at {x},{y}");
+		}
+	}
+}
+
+#[test]
 fn rule_checkboxes_restore_defaults_and_respect_locked_rules() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

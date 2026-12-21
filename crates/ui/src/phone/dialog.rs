@@ -146,6 +146,10 @@ pub fn nested(ui: &crate::state::InterfaceState, focus: Focus) -> bool {
 	PullDown::of(c).is_some()
 		|| AlphaSave::of(c).is_some()
 		|| BasePopup::of(c).is_some()
+		|| matches!(
+			focus.class,
+			ClassId::ConnectionWindow | ClassId::GameSpyWindow | ClassId::LinkLossWindow
+		)
 		|| focus.id == ui.governor.id
 }
 
@@ -202,7 +206,6 @@ pub(super) fn backdrop(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			phone.backdrop = Some(super::Backdrop {
 				area: view.target,
 				image,
-				highlight: None,
 			});
 		}
 	}
@@ -698,7 +701,11 @@ fn prompt(
 		.as_deref()
 		.is_some_and(|s| s.starts_with(b"DAWN_OF_"));
 	let palace = popup.script_key.as_deref() == Some(b"PALACE_INSTRUCTIONS");
-	let highlight = phone.backdrop.as_ref().and_then(|b| b.highlight);
+	let highlight = phone
+		.covered
+		.last()
+		.filter(|_| f.class == ClassId::TutorialPopup)
+		.and_then(|parent| super::tutorial::highlight(&parent.hits, popup));
 	let safe = if dawn {
 		super::splash::dawn(cx, page)
 	} else if palace {
