@@ -1302,6 +1302,25 @@ fn escape_returns_to_the_city_from_each_panel() {
 }
 
 #[test]
+fn dismissing_the_guide_does_not_repeat_the_last_game_key() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("guide-key");
+	// Closing the advisor posts Escape. The same key on the guide
+	// must leave the game menu open, including its selected action.
+	let script = taps(LOAD)
+		+ &taps(&[(182, 27), (786, 24), (86, 27)])
+		+ "shot menu.png;"
+		+ &taps(&[(572, 145)])
+		+ "shot guide.png;key ESCAPE;wait idle;shot returned.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let menu = fs::read(overlay.join("menu.png")).unwrap();
+	assert!(menu != fs::read(overlay.join("guide.png")).unwrap());
+	assert!(menu == fs::read(overlay.join("returned.png")).unwrap());
+}
+
+#[test]
 fn touch_controls_opens_from_and_returns_to_the_game_menu() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

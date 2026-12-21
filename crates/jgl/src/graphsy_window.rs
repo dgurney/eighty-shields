@@ -25,7 +25,12 @@ pub fn window_proc(sink: &mut dyn EventSink, e: &Event) {
 		// window is only ever activated (1) or not (0), never by a click (2).
 		EventKind::Activate => on_activate(sink, u32::from(e.active)),
 		EventKind::Paint => on_paint(sink, e.area),
-		EventKind::KeyDown => on_key(sink, e.key, true),
+		EventKind::KeyDown => {
+			// Only keys that reach the game produce a character. A phone
+			// panel can consume the press before this window sees it.
+			civ3_window::translate(e);
+			on_key(sink, e.key, true);
+		}
 		EventKind::KeyUp => on_key(sink, e.key, false),
 		EventKind::Character => {
 			sink.character(e.character);

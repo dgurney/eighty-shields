@@ -24,7 +24,7 @@ use civ3_jgl::rect::Rect;
 use civ3_jgl::state::JglState;
 use civ3_jgl::surface::EngineBufferId;
 use civ3_window::input::{self, key};
-use civ3_window::{Event, Game, OverlayInfo, Query, ValueHash};
+use civ3_window::{Event, EventKind, Game, OverlayInfo, Query, ValueHash};
 use std::path::Path;
 
 use crate::animator_state::ConsoleRender;
@@ -233,10 +233,14 @@ fn call_timer_method(cx: &mut UiCx<'_>, method: TimerMethod, first: Word, second
 impl Game for UiCx<'_> {
 	/// The window's procedure: jgl's, which gives the events to this sink.
 	fn window_event(&mut self, event: &Event) {
-		if event.kind == civ3_window::EventKind::Touch {
-			crate::phone::contact(self, event);
-		} else {
-			civ3_jgl::graphsy_window::window_proc(self, event);
+		match event.kind {
+			EventKind::Touch => crate::phone::contact(self, event),
+			EventKind::KeyDown
+				if event.key == key::ESCAPE && crate::phone::dismiss_overlay(self) =>
+			{
+				press_hooks(self);
+			}
+			_ => civ3_jgl::graphsy_window::window_proc(self, event),
 		}
 	}
 
@@ -974,9 +978,6 @@ pub fn set_size(cx: &mut UiCx<'_>, width: i32, height: i32) {
 /// key(vk, down): the key with the modifiers held to the window that takes
 /// input, then the after-key hook.
 pub fn key(cx: &mut UiCx<'_>, mut key: u32, down: u32) -> u32 {
-	if key == key::ESCAPE && down != 0 && crate::phone::dismiss_overlay(cx) {
-		return press_hooks(cx);
-	}
 	if input::was_key_down(key::SHIFT) {
 		key |= SHIFT_BIT;
 	}

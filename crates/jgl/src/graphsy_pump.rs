@@ -6,16 +6,9 @@
 //! (`graphsy_window::window_proc`, which the game's window handler calls).
 
 use civ3_autotest::WaitSite;
-use civ3_window::{Event, EventKind, Filter};
+use civ3_window::{EventKind, Filter};
 
 use crate::graphsy::{EventSink, JglSystem};
-
-/// The event handled as Windows' loops handle a message: its character
-/// posted for a key down, then it dispatched.
-fn handle(sink: &mut dyn EventSink, m: &Event) {
-	civ3_window::translate(m);
-	civ3_window::dispatch(sink, m);
-}
 
 /// One event of the kinds `filter` takes off the queue and handled: whether
 /// there was one.
@@ -23,7 +16,7 @@ fn pump_one(sink: &mut dyn EventSink, filter: Filter) -> bool {
 	let Some(m) = civ3_window::peek(sink, filter, true) else {
 		return false;
 	};
-	handle(sink, &m);
+	civ3_window::dispatch(sink, &m);
 	true
 }
 
@@ -54,7 +47,7 @@ impl JglSystem {
 		let Some(m) = civ3_window::peek(sink, Filter::ANY, true) else {
 			return 0;
 		};
-		handle(sink, &m);
+		civ3_window::dispatch(sink, &m);
 		1
 	}
 
@@ -85,7 +78,7 @@ impl JglSystem {
 		// off the queue between, and the host's events that this one takes
 		// in add events after it.
 		let m = civ3_window::peek(sink, Filter::only(found.kind), true).unwrap_or(found); // its own number, both ends
-		handle(sink, &m);
+		civ3_window::dispatch(sink, &m);
 		1
 	}
 
@@ -134,7 +127,7 @@ impl JglSystem {
 		let _site = WaitSite::enter(0x1003_d8a0 /* graphsy_pump_timers */);
 		// 0x401..0x401
 		while let Some(m) = civ3_window::peek(sink, Filter::TIMER_TICK, true) {
-			handle(sink, &m);
+			civ3_window::dispatch(sink, &m);
 		}
 	}
 }
