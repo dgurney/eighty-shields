@@ -39,7 +39,6 @@ pub(crate) use pieces::turns;
 
 use crate::classes::ClassId;
 use crate::engine::form::Window;
-use crate::main_screen::Console;
 use crate::state::{InterfaceState, UiCx};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_window::phone::{self, Device, View};
@@ -159,18 +158,7 @@ impl Focus {
 							.is_some_and(|p| p.city.painted == Some(city))
 					})
 			}
-			// The console outlives the game, and city management restores
-			// the normal map after hiding its window.
-			ClassId::GameInterface => {
-				cx.gs.quit_game == 0
-					&& ui.windows.part::<Console>(ui.console.id).loading == 0
-					&& cx.gs.scenario.map.renderer.city.is_none()
-					&& ui.animator().map_redraw == 0
-					&& !matches!(
-						ui.phone.as_ref().and_then(|p| p.map_update),
-						Some(MapUpdate::Deferred)
-					)
-			}
+			ClassId::GameInterface => map::ready(cx),
 			_ => true,
 		}
 	}
@@ -1071,12 +1059,12 @@ fn click(x: i32, y: i32, right: bool, double: bool) {
 mod tests {
 	use super::*;
 	use crate::city_form::CityManagementWindow;
+	use crate::main_screen::Console;
 	use crate::popup::GamePopup;
 	use civ3_engine::state::EngineState;
 	use civ3_game::state::GameState;
 
-	#[test]
-	fn nested_paints_wait_for_the_whole_map_frame() {
+	fn phone_map(test: impl FnOnce(&mut UiCx<'_>, Focus)) {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
 		let mut ui = Box::new(InterfaceState::new(&mut es));
@@ -1086,13 +1074,38 @@ mod tests {
 			id: cx.ui.game_interface(),
 			class: ClassId::GameInterface,
 		};
-		assert!(map.ready(cx));
-		with_map_update(cx, MapUpdate::Deferred, |cx| {
-			assert!(!map.ready(cx));
-			with_map_update(cx, MapUpdate::Deferred, |cx| assert!(!map.ready(cx)));
-			assert!(!map.ready(cx));
+		test(cx, map);
+	}
+
+	#[test]
+	fn nested_paints_wait_for_the_whole_map_frame() {
+		phone_map(|cx, map| {
+			assert!(map.ready(cx));
+			with_map_update(cx, MapUpdate::Deferred, |cx| {
+				assert!(!map.ready(cx));
+				with_map_update(cx, MapUpdate::Deferred, |cx| assert!(!map.ready(cx)));
+				assert!(!map.ready(cx));
+			});
+			assert!(map.ready(cx));
 		});
-		assert!(map.ready(cx));
+	}
+
+	#[test]
+	fn new_and_loaded_network_games_wait_for_session_start() {
+		use civ3_game::net::{civ3_peer::Civ3Peer, multiplayer::LayerState};
+		phone_map(|cx, map| {
+			let console = cx.ui.console.id;
+			for state in [LayerState::LayerHost, LayerState::LayerJoined] {
+				cx.gs.multiplayer_state = state;
+				for loading in [0, 1] {
+					cx.ui.windows.part_mut::<Console>(console).loading = loading;
+					cx.gs.mp_peer.turn_slices_since_reset = Civ3Peer::START_STEPS;
+					assert!(!map.ready(cx));
+					cx.gs.mp_peer.turn_slices_since_reset += 1;
+					assert!(map.ready(cx));
+				}
+			}
+		});
 	}
 
 	#[test]

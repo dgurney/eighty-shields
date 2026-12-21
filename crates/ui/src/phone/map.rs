@@ -6,6 +6,7 @@ pub(super) mod guide;
 use civ3_engine::regions::WindowId;
 use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::map::Civ3World;
+use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::state::scenario;
 use civ3_game::unit::{Unit, UnitRef};
 use civ3_window::{
@@ -450,6 +451,27 @@ pub(super) fn commands_ready(cx: &UiCx<'_>) -> bool {
 			.is_none_or(|unit| Unit::can_move(cx.gs, unit))
 }
 
+pub(super) fn ready(cx: &UiCx<'_>) -> bool {
+	// Only the offline turn loop clears the loading flag. In a
+	// network game the opening steps synchronize the players before
+	// the first selection, including when resuming a saved game.
+	let started = if is_multiplayer(cx.gs) {
+		cx.gs.mp_peer.started()
+	} else {
+		console(cx).loading == 0
+	};
+	// The console outlives the game, and city management restores
+	// the normal map after hiding its window.
+	started
+		&& cx.gs.quit_game == 0
+		&& cx.gs.scenario.map.renderer.city.is_none()
+		&& cx.ui.animator().map_redraw == 0
+		&& !matches!(
+			cx.ui.phone.as_ref().and_then(|p| p.map_update),
+			Some(MapUpdate::Deferred)
+		)
+}
+
 pub(super) fn can_present(cx: &UiCx<'_>, queued: bool) -> bool {
 	let phone = cx.ui.phone.as_deref();
 	let update = phone.and_then(|p| p.map_update);
@@ -747,7 +769,7 @@ fn minimap(cx: &UiCx<'_>, page: &mut Layout, area: Rect, large: bool) {
 }
 
 pub(super) fn empire_width(cx: &UiCx<'_>, safe: Rect) -> i32 {
-	let mp = civ3_game::net::multiplayer::is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0;
+	let mp = is_multiplayer(cx.gs) || cx.gs.game.is_offline_mp != 0;
 	let warming = if (1..=3).contains(&cx.gs.game.warming_level) {
 		34
 	} else {
@@ -1168,7 +1190,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			room - widths.iter().sum::<i32>(),
 		);
 		let span = room - uw;
-		if civ3_game::net::multiplayer::is_multiplayer(cx.gs) && cx.gs.mp_peer.paused != 0 {
+		if is_multiplayer(cx.gs) && cx.gs.mp_peer.paused != 0 {
 			let paused = Rect::sized(safe.left + mw, top + 14, span, 51);
 			page.button(paused, "Game paused", Action::Panel(Panel::Players));
 		} else if !orders.is_empty() && active_unit(cx).is_some() {
