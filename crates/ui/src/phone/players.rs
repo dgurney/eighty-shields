@@ -8,7 +8,7 @@ use crate::main_screen::GameInterface;
 use crate::net::{mp_keys, mp_setup};
 use crate::state::UiCx;
 use civ3_game::net::multiplayer::is_multiplayer;
-use civ3_window::Rect;
+use civ3_window::{Rect, phone::View};
 
 #[derive(Default)]
 pub(crate) struct Row {
@@ -24,6 +24,7 @@ pub(crate) struct Players {
 	pub rows: [Row; 9],
 	pub clock: String,
 	pub progress: i32,
+	message_side: Option<(i32, bool)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,9 +107,10 @@ pub(super) fn messages<'a>(
 
 pub fn status(
 	cx: &UiCx<'_>,
-	phone: &Phone,
+	phone: &mut Phone,
 	page: &mut Layout,
 	g: &GameInterface,
+	view: View,
 ) -> Option<(Rect, String)> {
 	let online = is_multiplayer(cx.gs);
 	if !online && cx.gs.game.is_offline_mp == 0 {
@@ -154,15 +156,34 @@ pub fn status(
 			Rect::sized(bar.left, bar.top, w * players.progress / 48, 3),
 			0xff308897,
 		);
-		if phone.panel == Panel::Closed
-			&& let Some(message) = messages(&phone.players, g, None).next_back()
-		{
-			let area = Rect::sized(
-				safe.left,
-				safe.top + 57,
-				(safe.width() * 2 / 3).min(410),
-				44,
-			);
+		if phone.panel == Panel::Closed {
+			let Some(message) = messages(&phone.players, g, None).next_back() else {
+				phone.players.message_side = None;
+				return None;
+			};
+			let width = (phone.assets.measure(&message, 16, true) + 24)
+				.clamp(44, (safe.width() * 2 / 3).min(410));
+			let top = safe.top + 57;
+			// Choose the clearer corner when a message arrives. Moving
+			// the map must not move the button out from under a finger.
+			let right = match phone.players.message_side {
+				Some((index, right)) if index == g.next_message => right,
+				_ => {
+					let covered = |left| {
+						let (x0, y0) = view.point(left, top);
+						let (x1, y1) = view.point(left + width, top + 44);
+						phone
+							.banners
+							.iter()
+							.filter(|b| (x0..x1).contains(&b.x) && b.y < y1 && b.top >= y0)
+							.count()
+					};
+					covered(safe.right - width) < covered(safe.left)
+				}
+			};
+			phone.players.message_side = Some((g.next_message, right));
+			let left = if right { safe.right - width } else { safe.left };
+			let area = Rect::sized(left, top, width, 44);
 			page.fill(inset(area, 0, 4), 0xc5211509);
 			page.shadow(inset(area, 12, 3), &message, 16, IVORY, Align::Left);
 			page.hit(area, Action::Panel(Panel::Messages));

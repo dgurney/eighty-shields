@@ -1251,7 +1251,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			);
 		}
 		empire(cx, phone, page);
-		let strip = super::players::status(cx, phone, page, g);
+		let strip = super::players::status(cx, phone, page, g, view);
 		if labels {
 			let previous = phone.layout.as_ref().filter(|old| {
 				old.map_scroll == page.map_scroll
