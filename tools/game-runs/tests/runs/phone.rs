@@ -59,8 +59,8 @@ fn pixels(dir: &Path, name: impl AsRef<Path>) -> impl Fn(usize, usize) -> [u8; 3
 	move |x, y| data.as_chunks::<3>().0[2 * (y * info.width as usize + x)]
 }
 
-// Sample during the redraw, when the native windows have changed but
-// the incoming screen may still be missing its artwork or controls.
+// On animated screens, sample the handoff before the first movement
+// so the comparison doesn't count the animation itself as a flash.
 fn transition(name: &str, x: i32, y: i32, ms: u32) -> String {
 	format!(
 		"touch down 1 {x} {y};wait 80;shot {name}-pressed.png;\
@@ -127,7 +127,7 @@ fn city_queue_travel_and_exit_show_complete_frames() {
 	// closes it. The next city then draws its terrain before its figures.
 	let script = taps(LOAD)
 		+ &taps(&[(577, 131), (674, 118), (437, 75), (775, 345)])
-		+ &transition("queue", 245, 174, 56)
+		+ &recorded_transition("queue", 245, 174)
 		+ &taps(&[(782, 28)])
 		+ &transition("next", 511, 27, 16)
 		+ &transition("close", 788, 27, 16);
@@ -138,7 +138,8 @@ fn city_queue_travel_and_exit_show_complete_frames() {
 		&script,
 		&["\ncities[24].queue[0].id = 75\n"],
 	);
-	for name in ["queue", "next", "close"] {
+	check_recorded_transition(&overlay, "queue");
+	for name in ["next", "close"] {
 		check_transition(&overlay, name);
 	}
 }
@@ -150,14 +151,14 @@ fn advisor_switches_keep_the_portraits_and_figures_together() {
 	};
 	let overlay = case.bench_overlay("advisor-frames");
 	let script = taps(LOAD)
-		+ &transition("domestic", 182, 27, 16)
+		+ &recorded_transition("domestic", 182, 27)
 		+ &taps(&[(89, 98), (89, 160)])
-		+ &transition("foreign", 89, 222, 10)
+		+ &recorded_transition("foreign", 89, 222)
 		+ &taps(&[(89, 284)])
-		+ &transition("science", 89, 346, 22);
+		+ &recorded_transition("science", 89, 346);
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	for name in ["domestic", "foreign", "science"] {
-		check_transition(&overlay, name);
+		check_recorded_transition(&overlay, name);
 	}
 }
 
@@ -231,9 +232,9 @@ fn closing_replay_goes_straight_to_demographics() {
 			(437, 245),
 			(788, 26),
 		])
-		+ &transition("replay", 788, 26, 8);
+		+ &recorded_transition("replay", 788, 26);
 	play(&case, &overlay, NOTCHED, &script, &[]);
-	check_transition(&overlay, "replay");
+	check_recorded_transition(&overlay, "replay");
 }
 
 #[test]
@@ -400,10 +401,10 @@ fn committing_a_move_goes_straight_to_the_war_prompt() {
 	let script = taps(LOAD)
 		+ "key z;wait idle;click 141 688;wait idle;key z;wait idle;click 704 471;wait idle;"
 		+ &taps(&[(213, 345), (366, 156)])
-		+ "touch down 1 437 345;wait 66;shot war-pressed.png;touch up 1 437 345;\
-		   wait 2;shot war-during.png;wait idle;shot war-done.png;";
+		+ "touch down 1 437 345;wait 66;frames start war;touch up 1 437 345;\
+		   wait idle;frames stop;";
 	play(&case, &overlay, NOTCHED, &script, &[]);
-	check_transition(&overlay, "war");
+	check_recorded_transition(&overlay, "war");
 }
 
 #[test]
