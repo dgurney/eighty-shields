@@ -422,15 +422,16 @@ fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		);
 	}
 	let body = inset(left, 5, 5);
-	let h = ((body.height() - 6) / (s.titles.iter().filter(|v| !v.is_empty()).count() as i32 + 1))
-		.clamp(18, 30);
+	// Reserve the final rows so each title appears above the previous one
+	// without moving the titles already on screen.
+	let count = RankView::result_bulb(cx) + 1;
+	let h = ((body.height() - 6) / (count + 1)).clamp(18, 30);
 	page.center(
 		Rect::sized(body.left, body.top, body.width(), h + 6),
 		super::label(cx, l::RANK_VIEW_HEADING),
 		16,
 		UMBER,
 	);
-	let count = s.titles.iter().filter(|v| !v.is_empty()).count() as i32;
 	let rows = Rect::sized(
 		body.left,
 		body.top + h + 6,
@@ -439,11 +440,11 @@ fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	);
 	let (r, y, h) = page.rows(rows, phone.offset, count, h);
 	page.clip = r;
-	let mut top = r.top - y;
 	for (k, title) in s.titles.iter().enumerate().rev() {
 		if title.is_empty() {
 			continue;
 		}
+		let top = r.top - y + (count - 1 - k as i32) * h;
 		let line = Rect::sized(r.left, top, r.width(), h);
 		let lit = Some(k) == s.lit;
 		if lit {
@@ -457,7 +458,6 @@ fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 			if lit { INK } else { UMBER },
 			Align::Center,
 		);
-		top += h;
 	}
 	page.clip = page.device.bounds();
 }

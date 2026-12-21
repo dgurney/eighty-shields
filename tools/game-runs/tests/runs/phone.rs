@@ -290,6 +290,45 @@ fn closing_replay_goes_straight_to_demographics() {
 }
 
 #[test]
+fn each_rank_stays_visible_as_the_marker_rises() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("rank-titles");
+	replace_save(&overlay, "idle_workers_gog.SAV");
+	let script = taps(LOAD)
+		+ &taps(&[
+			(86, 27),
+			(572, 189),
+			(437, 226),
+			(437, 273),
+			(437, 245),
+			(788, 26),
+			(788, 26),
+			(788, 26),
+		])
+		+ "touch down 1 788 26;wait 80;touch up 1 788 26;\
+		   wait 4000;frames start rank;wait 650;frames stop;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let empty = pixels(&overlay, "rank-0000.png");
+	let mut seen = [false; 4];
+	for i in 1.. {
+		let file = overlay.join(format!("rank-{i:04}.png"));
+		if !file.exists() {
+			break;
+		}
+		let frame = pixels(&overlay, file);
+		for (row, shown) in seen.iter_mut().enumerate() {
+			let top = 100 + 35 * row;
+			let visible = (top..top + 15).any(|y| (240..412).any(|x| frame(x, y) != empty(x, y)));
+			assert!(!*shown || visible, "rank {row} disappeared in frame {i}");
+			*shown = visible;
+		}
+	}
+	assert!(seen.into_iter().all(|v| v));
+}
+
+#[test]
 fn reloading_a_game_keeps_the_old_map_covered() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

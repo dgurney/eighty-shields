@@ -441,6 +441,14 @@ impl RankView {
 	pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
 		let invocation = civ3_window::begin_round_loop();
 		RankView::init(cx, id);
+		// The rising banner passes the final row before settling on it.
+		// The phone lists each title from the moment it is revealed.
+		if let Some(p) = &mut cx.ui.phone {
+			p.end.lit = None;
+			for title in &mut p.end.titles {
+				title.clear();
+			}
+		}
 		Window::set_default_focus(cx, id);
 		let v = rank_mut(cx, id);
 		v.bulb_sounded = -1;
@@ -507,12 +515,6 @@ impl RankView {
 	/// Its paint (slot 0x58): the background and the title, the phase's
 	/// draw, and the close box, lit under the mouse.
 	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
-		if let Some(p) = &mut cx.ui.phone {
-			p.end.lit = None;
-			for title in &mut p.end.titles {
-				title.clear();
-			}
-		}
 		let background = rank(cx, id).background.0;
 		draw_at(cx, Some(background), id, 0, 0);
 		let title = label_text(cx, labels::RANK_VIEW_TITLE);
@@ -689,13 +691,17 @@ impl RankView {
 		}
 	}
 
+	pub(crate) fn result_bulb(cx: &UiCx<'_>) -> i32 {
+		let none = score_bulbs(cx).floor() <= 0.0;
+		ftol(if none { 0.0 } else { bulbs_held(cx) })
+	}
+
 	/// The result's phase: the bulbs up to the rank, the rank's bulb and
 	/// banner blinking (fading as they go off), its title, and the
 	/// warrior's fall, scratch or cheer by the rank, its sound once.
 	pub fn draw_result(cx: &mut UiCx<'_>, id: WindowId, elapsed: i32) {
 		set_font(cx, id, HEADING_FONT);
-		let none = score_bulbs(cx).floor() <= 0.0;
-		let lit = ftol(if none { 0.0 } else { bulbs_held(cx) });
+		let lit = Self::result_bulb(cx);
 		if let Some(p) = &mut cx.ui.phone {
 			p.end.lit = Some(lit as usize);
 		}
