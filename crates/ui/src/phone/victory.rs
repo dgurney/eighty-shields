@@ -56,7 +56,7 @@ pub(crate) struct Victory {
 	origin: Option<(i32, i32)>,
 	nation: String,
 	conditions: Vec<Condition>,
-	pub dates: Vec<(i32, String)>,
+	dates: Vec<(i32, String)>,
 	pub legend: Vec<(i32, u16, String)>,
 	pub ranks: Vec<(i32, String, String)>,
 	pub total: i32,
@@ -65,6 +65,16 @@ pub(crate) struct Victory {
 }
 
 impl Victory {
+	pub fn date(&mut self, y: i32, value: &[u8]) {
+		let mut label = text(value);
+		if (label.ends_with("BC") || label.ends_with("AD"))
+			&& label[..label.len() - 2].ends_with(|c: char| c.is_ascii_digit())
+		{
+			label.insert(label.len() - 2, ' ');
+		}
+		self.dates.push((y, label));
+	}
+
 	pub fn begin(&mut self, left: i32, first: i32, nation: &[u8]) {
 		self.origin = Some((left, first));
 		self.nation = text(nation);
@@ -181,7 +191,19 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	page.paper(a);
 	page.paper(b);
 	let v = &phone.victory;
-	let graph = Rect::sized(a.left + 77, a.top + 8, a.width() - 84, a.height() - 16);
+	// Scenarios can include the month or day in the first and last dates.
+	let date_width = v
+		.dates
+		.iter()
+		.map(|(_, label)| phone.assets.measure(label, 13, false))
+		.fold(70, i32::max)
+		.min(a.width() / 2);
+	let graph = Rect::sized(
+		a.left + date_width + 7,
+		a.top + 8,
+		a.width() - date_width - 14,
+		a.height() - 16,
+	);
 	let source = Rect::sized(142, 95, 603, 571);
 	page.paint(graph, Paint::Cutout);
 	page.views.push(View {
@@ -198,14 +220,8 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 			continue;
 		}
 		last = Some(top);
-		let mut label = label.clone();
-		if (label.ends_with("BC") || label.ends_with("AD"))
-			&& label[..label.len() - 2].ends_with(|c: char| c.is_ascii_digit())
-		{
-			label.insert(label.len() - 2, ' ');
-		}
 		page.label(
-			Rect::sized(a.left + 3, top, 70, 20),
+			Rect::sized(a.left + 3, top, date_width, 20),
 			label,
 			13,
 			false,

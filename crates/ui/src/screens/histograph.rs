@@ -375,7 +375,7 @@ impl HistographView {
 		if !plain {
 			let text = temp(cx);
 			if let Some(p) = &mut cx.ui.phone {
-				p.victory.dates.push((0, crate::labels::text(&text)));
+				p.victory.date(0, &text);
 			}
 			Buffer::draw_text_right(
 				cx,
@@ -495,7 +495,7 @@ impl HistographView {
 				let mid = graph_font.map_or(0, |f| cx.es.fonts[f].baseline_height) / 2;
 				let text = temp(cx);
 				if let Some(p) = &mut cx.ui.phone {
-					p.victory.dates.push((k, crate::labels::text(&text)));
+					p.victory.date(k, &text);
 				}
 				Buffer::draw_text_right(
 					cx,
@@ -527,7 +527,7 @@ impl HistographView {
 			let h = graph_font.map_or(0, |f| cx.es.fonts[f].baseline_height);
 			let text = temp(cx);
 			if let Some(p) = &mut cx.ui.phone {
-				p.victory.dates.push((0x23b, crate::labels::text(&text)));
+				p.victory.date(0x23b, &text);
 			}
 			Buffer::draw_text_right(
 				cx,
