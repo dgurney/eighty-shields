@@ -594,6 +594,11 @@ pub fn erase(area: Rect) {
 // frame that cannot go out yet stays pending for a later call. Cheap when
 // idle. Only the main thread presents.
 pub fn present(force: bool) {
+	// A headless replay can expose two different images at the same
+	// clock tick. Sample before the host's refresh rate limits output.
+	if let Some(observe) = crate::automation::FRAME_OBSERVER.get() {
+		observe();
+	}
 	let _measured = profile::Span::new(profile::Phase::Present);
 	let lock = DISPLAY.lock();
 	let start = {

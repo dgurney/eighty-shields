@@ -8,6 +8,7 @@ use sdl3_sys::{
 	video::SDL_WindowID,
 };
 
+use std::cell::Cell;
 use std::sync::OnceLock;
 
 use crate::events::SCRIPT_DEVICE;
@@ -49,6 +50,16 @@ pub fn set_hooks(hooks: Hooks) {
 
 pub(crate) fn hooks() -> Option<&'static Hooks> {
 	HOOKS.get()
+}
+
+thread_local! {
+	pub(crate) static FRAME_OBSERVER: Cell<Option<fn()>> = const { Cell::new(None) };
+}
+
+/// Observe presentation attempts on the game thread, including those
+/// between two polls of the scripted device.
+pub fn observe_frames(observer: Option<fn()>) {
+	FRAME_OBSERVER.set(observer);
 }
 
 pub fn focus(gained: bool) {

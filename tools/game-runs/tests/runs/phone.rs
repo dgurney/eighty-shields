@@ -81,6 +81,22 @@ fn check_transition(dir: &Path, name: &str) {
 	);
 }
 
+// On static screens any third image is a flash. Record on presentation
+// so even an intermediate image within the same clock tick is checked.
+fn recorded_transition(name: &str, x: i32, y: i32) -> String {
+	format!(
+		"touch down 1 {x} {y};wait 80;frames start {name};\
+		 touch up 1 {x} {y};wait idle;frames stop;"
+	)
+}
+
+fn check_recorded_transition(dir: &Path, name: &str) {
+	let frame = |i| dir.join(format!("{name}-{i:04}.png"));
+	assert!(frame(0).exists(), "no initial frame for {name}");
+	assert!(frame(1).exists(), "{name} did not change the screen");
+	assert!(!frame(2).exists(), "intermediate frame on {name}");
+}
+
 #[test]
 fn founding_a_town_keeps_the_map_and_prompt_separate() {
 	let Some(case) = Case::start(LIMIT) else {
@@ -89,7 +105,7 @@ fn founding_a_town_keeps_the_map_and_prompt_separate() {
 	let overlay = case.bench_overlay("founding");
 	replace_save(&overlay, "persia_before_first_city.SAV");
 	let script =
-		taps(LOAD) + &transition("found", 218, 372, 10) + &transition("accept", 512, 247, 4);
+		taps(LOAD) + &recorded_transition("found", 218, 372) + &transition("accept", 512, 247, 4);
 	play(
 		&case,
 		&overlay,
@@ -97,7 +113,7 @@ fn founding_a_town_keeps_the_map_and_prompt_separate() {
 		&script,
 		&["\ncities[0].name = \"Persepolis\"\n"],
 	);
-	check_transition(&overlay, "found");
+	check_recorded_transition(&overlay, "found");
 	check_transition(&overlay, "accept");
 }
 

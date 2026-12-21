@@ -72,6 +72,8 @@ pub(crate) enum Command {
 	#[cfg_attr(test, allow(dead_code))]
 	Query(civ3_window::Query),
 	Shot(String),
+	StartFrames(String),
+	StopFrames,
 	PresentedShot(String, i32, i32),
 	Wait(Wait),
 	Hash,
@@ -194,6 +196,13 @@ fn command(
 			return match args {
 				[path] => Ok(Shot((*path).to_owned())),
 				_ => Err(String::from("usage: shot <file.png>")),
+			};
+		}
+		"frames" => {
+			return match args {
+				["start", prefix] => Ok(Command::StartFrames((*prefix).to_owned())),
+				["stop"] => Ok(Command::StopFrames),
+				_ => Err(String::from("usage: frames start <prefix> | frames stop")),
 			};
 		}
 		"pshot" => {
@@ -437,6 +446,8 @@ mod tests {
 		let key = |name| resolve(name).unwrap();
 		let cases: &[(&str, Command)] = &[
 			("shot /tmp/a.png", Shot(String::from("/tmp/a.png"))),
+			("frames start era", StartFrames(String::from("era"))),
+			("frames stop", StopFrames),
 			("pshot a.png", PresentedShot(String::from("a.png"), 0, 0)),
 			(
 				"pshot a.png 1024 768",
@@ -556,6 +567,7 @@ mod tests {
 			("0x10 state", "expected \"[<ms>] <command> [args]\""),
 			("99", "expected \"[<ms>] <command> [args]\""),
 			("shot", "usage: shot <file.png>"),
+			("frames start", "usage: frames start <prefix> | frames stop"),
 			("pshot a.png 3", "usage: pshot <file.png> [width height]"),
 			(
 				"pshot a.png 3 0",

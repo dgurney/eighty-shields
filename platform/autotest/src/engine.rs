@@ -32,6 +32,7 @@ struct Engine {
 	completed: usize,
 	active: Option<Active>,
 	last_shot: Frame,
+	recording: Option<Recording>,
 	idle: Idle,
 	dump_id: u32,
 	// The MCP calls whose steps are queued or running, by number.
@@ -39,6 +40,13 @@ struct Engine {
 	calls: std::collections::BTreeMap<u64, Pending>,
 	#[cfg(feature = "mcp")]
 	next_call: u64,
+}
+
+struct Recording {
+	prefix: String,
+	last: Frame,
+	count: usize,
+	error: Option<String>,
 }
 
 // An MCP call, its steps not all done: how many are left, and what those
@@ -615,6 +623,23 @@ fn save_frame(frame: &Frame, path: &Path) -> bool {
 	}
 }
 
+fn record_frame() {
+	ENGINE.with_borrow_mut(|engine| {
+		let recording = engine.recording.as_mut().unwrap();
+		let next =
+			with_screen(|screen| (!screen.matches(&recording.last)).then(|| screen.snapshot()));
+		let Some(frame) = next else { return };
+		let path = format!("{}-{:04}.png", recording.prefix, recording.count);
+		if save_frame(&frame, Path::new(&path)) {
+			recording.last = frame;
+			recording.count += 1;
+		} else {
+			recording.error = Some(format!("cannot save {path}"));
+			automation::observe_frames(None);
+		}
+	});
+}
+
 fn hash(game: &mut dyn Game) -> String {
 	let id = ENGINE.with_borrow_mut(|engine| {
 		let id = engine.dump_id;
@@ -662,6 +687,31 @@ fn run(game: &mut dyn Game, command: &Command) -> Result<Output, String> {
 			}
 			ENGINE.with_borrow_mut(|engine| engine.last_shot = frame);
 			return Ok(Output::Text(path.clone()));
+		}
+		Command::StartFrames(prefix) => {
+			if ENGINE.with_borrow(|engine| engine.recording.is_some()) {
+				return Err("already recording frames".to_owned());
+			}
+			ENGINE.with_borrow_mut(|engine| {
+				engine.recording = Some(Recording {
+					prefix: prefix.clone(),
+					last: Frame::default(),
+					count: 0,
+					error: None,
+				});
+			});
+			automation::observe_frames(Some(record_frame));
+			record_frame();
+		}
+		Command::StopFrames => {
+			automation::observe_frames(None);
+			let recording = ENGINE
+				.with_borrow_mut(|engine| engine.recording.take())
+				.ok_or("not recording frames")?;
+			if let Some(error) = recording.error {
+				return Err(error);
+			}
+			return Ok(Output::Text(recording.count.to_string()));
 		}
 		Command::PresentedShot(path, w, h) => {
 			if !automation::presented_shot(Path::new(path), *w, *h) {

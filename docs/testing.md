@@ -163,6 +163,12 @@ for a tap in points. A `click` still addresses the game framebuffer.
 `shot` captures the composition at two pixels per point. With presentation
 enabled, `pshot phone.png 2622 1206` captures the scaled output.
 
+To check a transition, put `frames start era` before the input and
+`frames stop` after the next `wait idle`. This writes the initial frame
+to `era-0000.png` and each subsequent change to a numbered PNG, even
+when two frames share a clock tick. Use a fresh prefix and a short
+interval. Recording saves the whole screen on every change.
+
 ### Rule tests
 
 Rule tests check game functions against committed expected outputs in
