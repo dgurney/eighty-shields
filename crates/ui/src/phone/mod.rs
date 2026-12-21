@@ -44,10 +44,7 @@ use crate::engine::form::Window;
 use crate::state::{InterfaceState, UiCx};
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_window::phone::{self, Device, View};
-use civ3_window::{
-	Contact, Event, EventKind, Rect, display,
-	input::{button, key},
-};
+use civ3_window::{Contact, Event, Rect, display, input::key};
 use map::guide;
 use paint::{Assets, Element, Picture};
 use std::sync::Arc;
@@ -1012,7 +1009,7 @@ impl Phone {
 								now - then < 500_000 && x.abs_diff(px) < 12 && y.abs_diff(py) < 12
 							});
 						self.last_click = (!right && !double).then_some((now, x, y));
-						click(x, y, right, double);
+						phone::click_from_touch(x, y, right, double);
 					}
 					Action::Zoom(step) if self.is_map() => {
 						return Action::Map(map::Command::Zoom(
@@ -1191,26 +1188,10 @@ fn activate(cx: &mut UiCx<'_>, action: Action, x: i32) {
 			{
 				phone.offset = 0;
 			}
-			click(x, y, false, false);
+			phone::click_from_touch(x, y, false, false);
 		}
 		_ => (),
 	}
-}
-
-fn click(x: i32, y: i32, right: bool, double: bool) {
-	let button = if right { button::RIGHT } else { button::LEFT };
-	phone::pointer(EventKind::MouseMove, 0, x, y);
-	phone::pointer(
-		if double {
-			EventKind::DoubleClick
-		} else {
-			EventKind::ButtonDown
-		},
-		button,
-		x,
-		y,
-	);
-	phone::pointer(EventKind::ButtonUp, button, x, y);
 }
 
 #[cfg(test)]

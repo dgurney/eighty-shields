@@ -2,6 +2,8 @@
 //! of touch controls. The game still owns its original surfaces and clock.
 #[cfg(not(test))]
 pub use crate::uikit::long_press;
+#[cfg(not(test))]
+pub use crate::window::click_from_touch;
 use crate::{Rect, Size, geometry::Layout, gesture::Point};
 
 pub const GAME: Size = Size {
@@ -263,18 +265,6 @@ impl Layer {
 	}
 }
 
-// Deliver translated gestures to the game's regular queue. A down can
-// open a nested modal loop, which must be able to receive the up.
-#[cfg(not(test))]
-pub fn pointer(kind: crate::EventKind, button: u32, x: i32, y: i32) {
-	crate::events::point_from_touch(x, y);
-	crate::window::enqueue_input(crate::Event {
-		x,
-		y,
-		button,
-		..crate::Event::new(kind)
-	});
-}
 #[cfg(test)]
 mod tests {
 	use super::*;

@@ -411,6 +411,27 @@ fn a_second_tap_cannot_replace_the_chosen_title_action() {
 }
 
 #[test]
+fn tapping_remaster_settings_finishes_before_the_next_touch() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	// Remaster Settings uses a native click. The following tap on the
+	// old Close button must not run ahead of that click.
+	let overlay = case.bench_overlay("settings-click");
+	let script = taps(&[(673, 198)])
+		+ "touch down 1 711 79;wait 80;touch up 1 711 79;\
+		   touch down 1 87 27;touch up 1 87 27;wait idle;shot paired.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let single = case.bench_overlay("settings-alone");
+	let script = taps(&[(673, 198), (711, 79)]) + "shot alone.png;";
+	play(&case, &single, NOTCHED, &script, &[]);
+	assert!(
+		fs::read(overlay.join("paired.png")).unwrap()
+			== fs::read(single.join("alone.png")).unwrap()
+	);
+}
+
+#[test]
 fn new_game_and_back_keep_the_phone_layout_between_screens() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

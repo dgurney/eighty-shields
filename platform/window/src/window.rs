@@ -274,6 +274,17 @@ pub fn enqueue_input(event: Event) {
 	}
 }
 
+pub fn click_from_touch(x: i32, y: i32, right: bool, double: bool) {
+	use crate::input::button;
+	events::point_from_touch(x, y);
+	let mut state = STATE.lock().unwrap();
+	if state.window.open {
+		let button = if right { button::RIGHT } else { button::LEFT };
+		state.queue.prepend_click(x, y, button, double);
+		sdl::wake();
+	}
+}
+
 pub fn post_character(event: Event) {
 	// TranslateMessage posts the character without updating key state.
 	STATE.lock().unwrap().queue.posted.push_back(event);

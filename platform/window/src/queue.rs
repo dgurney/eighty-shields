@@ -197,6 +197,32 @@ pub struct Queue {
 }
 
 impl Queue {
+	// A translated tap has just left the input queue. Its pointer
+	// events take that same place, ahead of any later gestures. A
+	// button down can open a modal loop that needs to find the up.
+	pub fn prepend_click(&mut self, x: i32, y: i32, button: u32, double: bool) {
+		let motion = Event {
+			x,
+			y,
+			..Event::new(Kind::MouseMove)
+		};
+		let press = Event {
+			kind: if double {
+				Kind::DoubleClick
+			} else {
+				Kind::ButtonDown
+			},
+			button,
+			..motion
+		};
+		self.input.push_front(Event {
+			kind: Kind::ButtonUp,
+			..press
+		});
+		self.input.push_front(press);
+		self.input.push_front(motion);
+	}
+
 	pub fn push_input(&mut self, event: Event) {
 		if let Some(last) = self.input.back_mut()
 			&& last.kind == event.kind
@@ -376,6 +402,29 @@ mod tests {
 		assert_eq!(next(&mut queue, Some(paint)).kind, Kind::Paint);
 		assert_eq!(next(&mut queue, None).kind, Kind::Scheduled);
 		assert_eq!(queue.next_due(), 15);
+	}
+
+	#[test]
+	fn a_translated_tap_keeps_its_place_in_the_input_queue() {
+		let mut queue = Queue::default();
+		queue.push_input(Event::new(Kind::Touch));
+		queue.posted.push_back(Event::new(Kind::TimerTick));
+		queue.prepend_click(713, 45, 1, true);
+		let mut next = || queue.find(Filter::ANY, true, None, || 0).unwrap();
+		assert_eq!(next().0.kind, Kind::TimerTick);
+		for (kind, button) in [
+			(Kind::MouseMove, 0),
+			(Kind::DoubleClick, 1),
+			(Kind::ButtonUp, 1),
+		] {
+			let (event, update_state) = next();
+			assert!(update_state);
+			assert_eq!(
+				(event.kind, event.button, event.x, event.y),
+				(kind, button, 713, 45)
+			);
+		}
+		assert_eq!(next().0.kind, Kind::Touch);
 	}
 
 	#[test]
