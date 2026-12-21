@@ -343,14 +343,8 @@ fn slots_stop_at_their_buffers_ends() {
 	assert_eq!(out[..3], [250, 5, 125]);
 	assert_eq!(out[18..], [0; 12]);
 	palette.set_entries(&[1; 30], 250, 10);
-	assert_eq!(
-		JglPalette::entry_colour(&mut objects.jgl, p, 255),
-		[1, 1, 1]
-	);
-	assert_eq!(
-		JglPalette::entry_colour(&mut objects.jgl, p, 300),
-		[0, 0, 0]
-	);
+	assert_eq!(JglPalette::entry_colour(&objects.jgl, p, 255), [1, 1, 1]);
+	assert_eq!(JglPalette::entry_colour(&objects.jgl, p, 300), [0, 0, 0]);
 	// A buffer shorter than its count.
 	objects
 		.jgl

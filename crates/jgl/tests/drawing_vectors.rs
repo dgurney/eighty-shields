@@ -268,7 +268,7 @@ impl Run {
 			}
 			"palette_entry" => {
 				let [red, green, blue] =
-					JglPalette::entry_colour(&mut self.jgl, self.palettes[args[1]], num(args[2]));
+					JglPalette::entry_colour(&self.jgl, self.palettes[args[1]], num(args[2]));
 				format!(" {red},{green},{blue}")
 			}
 			"palette_tables" => {
