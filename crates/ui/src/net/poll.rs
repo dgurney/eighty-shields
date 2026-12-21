@@ -875,6 +875,7 @@ pub fn do_peer_tasks(cx: &mut UiCx<'_>) {
 		hold_meetings(cx);
 		do_ai_diplomacy(cx);
 	}
+	crate::phone::show_upkeep_notice(cx);
 	let gui = cx.ui.game_interface();
 	if cx.ui.windows.part::<GameInterface>(gui).open != 0 {
 		GameInterface::draw_players_panel(cx, gui);

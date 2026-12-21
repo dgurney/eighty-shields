@@ -123,6 +123,21 @@ struct Focus {
 }
 
 impl Focus {
+	fn upkeep_notice(self, cx: &UiCx<'_>) -> bool {
+		use crate::popup::BasePopup;
+		matches!(
+			self.class,
+			ClassId::GamePopup | ClassId::AdvisorMessagePopup
+		) && (cx.gs.mp_peer.waiting != 0
+			|| cx
+				.ui
+				.phone
+				.as_ref()
+				.is_some_and(|p| p.pending_notice == Some(self)))
+			&& cx.ui.windows.part::<BasePopup>(self.id).flags & BasePopup::NONBLOCKING != 0
+			&& cx.ui.window_system.modal_window != Some(self.id)
+	}
+
 	fn ready(self, cx: &UiCx<'_>, owner: Option<WindowId>) -> bool {
 		let ui = &*cx.ui;
 		// A screen can present its finished work inside its own paint
@@ -418,6 +433,7 @@ pub(crate) struct Phone {
 	map_update: Option<MapUpdate>,
 	book: book::Book,
 	covered: Vec<CoveredScreen>,
+	pending_notice: Option<Focus>,
 	portrait: Option<Arc<Picture>>,
 	panel: Panel,
 	settings_tab: i32,
@@ -459,12 +475,20 @@ pub(crate) fn presenting(cx: &mut UiCx<'_>, owner: Option<WindowId>, area: Optio
 		f.ready(cx, owner)
 			&& (f.class != ClassId::GameInterface || map::can_present(cx, paint.is_some()))
 	});
+	let notice = next.filter(|f| f.upkeep_notice(cx));
 	let phone = cx.ui.phone.get_or_insert_default();
 	// A synchronous control blit can occur halfway through rebuilding a
 	// list. Its owner still has a paint queued for the complete window.
 	if let Some(f) = next
 		&& (area == screen || paint.is_some())
 	{
+		// During network upkeep the game opens notices one by one,
+		// then puts urgent questions and meetings ahead of them.
+		if notice.is_some() && phone.focus != Some(f) {
+			phone.pending_notice = notice;
+			phone.release_views();
+			return;
+		}
 		update(
 			cx,
 			device,
@@ -473,6 +497,19 @@ pub(crate) fn presenting(cx: &mut UiCx<'_>, owner: Option<WindowId>, area: Optio
 		);
 	} else if phone.focus != next {
 		phone.release_views();
+	}
+}
+
+// A covered notice gets its own repaint when the player dismisses
+// the question above it. Only publish an uncovered notice here.
+pub(crate) fn show_upkeep_notice(cx: &mut UiCx<'_>) {
+	if cx.gs.mp_peer.waiting == 0
+		&& let Some(f) = cx.ui.phone.as_mut().and_then(|p| p.pending_notice.take())
+		&& focus(cx) == Some(f)
+		&& f.ready(cx, None)
+		&& let Some(device) = display::phone_device()
+	{
+		update(cx, device, f, None);
 	}
 }
 
@@ -689,6 +726,9 @@ impl Phone {
 	}
 
 	pub(crate) fn window_hidden(&mut self, id: WindowId) {
+		if self.pending_notice.is_some_and(|f| f.id == id) {
+			self.pending_notice = None;
+		}
 		// Network notices can close under another dialog and reopen
 		// with new text and a different portrait in the same window.
 		if !self.focus.is_some_and(|f| f.class == ClassId::Civilopedia) {
@@ -1115,6 +1155,33 @@ mod tests {
 				assert!(!map.ready(cx, None));
 			});
 			assert!(map.ready(cx, None));
+		});
+	}
+
+	#[test]
+	fn upkeep_notices_yield_to_questions_until_the_peer_finishes() {
+		use crate::popup::BasePopup;
+		phone_map(|cx, _| {
+			let notice = Focus {
+				id: cx.ui.advisor_message_popup.id,
+				class: ClassId::AdvisorMessagePopup,
+			};
+			let question = Focus {
+				id: cx.ui.popup.id,
+				class: ClassId::GamePopup,
+			};
+			cx.ui.windows.part_mut::<BasePopup>(notice.id).flags = BasePopup::NONBLOCKING;
+			cx.gs.mp_peer.waiting = 1;
+			assert!(notice.upkeep_notice(cx));
+			assert!(!question.upkeep_notice(cx));
+			cx.ui.phone.as_mut().unwrap().pending_notice = Some(notice);
+			cx.gs.mp_peer.waiting = 0;
+			assert!(notice.upkeep_notice(cx));
+			cx.ui.window_system.modal_window = Some(notice.id);
+			assert!(!notice.upkeep_notice(cx));
+			cx.ui.window_system.modal_window = None;
+			cx.ui.phone.as_mut().unwrap().window_hidden(notice.id);
+			assert!(!notice.upkeep_notice(cx));
 		});
 	}
 
