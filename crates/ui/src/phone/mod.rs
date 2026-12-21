@@ -345,7 +345,7 @@ fn contains(area: Rect, x: i32, y: i32) -> bool {
 enum Drag {
 	Control,
 	Scroll,
-	Destination { go_to: Option<i32> },
+	Destination { go_to: Option<i32>, moved: bool },
 }
 
 #[derive(Clone, Copy)]
@@ -660,15 +660,17 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) -> bool {
 	if f.class == ClassId::GameInterface && !map::commands_ready(cx) {
 		return false;
 	}
-	if cx
+	let Some(phone) = cx
 		.ui
 		.phone
 		.as_ref()
-		.is_none_or(|p| p.focus != Some(f) || p.layout.is_none())
-	{
+		.filter(|p| p.focus == Some(f) && p.layout.is_some())
+	else {
 		return false;
+	};
+	if f.class != ClassId::GameInterface || !phone.awaiting_path(cx) {
+		update(cx, device, f, None);
 	}
-	update(cx, device, f, None);
 	true
 }
 
@@ -1163,12 +1165,16 @@ impl Phone {
 				self.offset = (self.offset.min(page.max_offset) + py - y).clamp(0, page.max_offset);
 				Action::None
 			}
-			Drag::Destination { go_to } => {
+			Drag::Destination {
+				go_to,
+				ref mut moved,
+			} => {
 				let (x, y) = match page.action(x, y) {
 					Action::Terrain(view) if contains(view.target, x, y) => view.point(x, y),
 					Action::CityLabel(x, y, _) => (x, y),
 					_ => return Action::None,
 				};
+				*moved = true;
 				Action::Map(map::Command::Destination { x, y, go_to })
 			}
 			Drag::Control => match press.action {
@@ -1204,7 +1210,7 @@ impl Phone {
 		self.last_activation = None;
 		match press {
 			Some(Press {
-				drag: Drag::Destination { go_to: Some(_) },
+				drag: Drag::Destination { go_to: Some(_), .. },
 				..
 			}) => self.map.drop_unit(cancel),
 			// The last motion already placed the camera. Lifting over a

@@ -113,6 +113,7 @@ pub(super) struct Map {
 	notices: Vec<NoticePosition>,
 	following: bool,
 	target: Option<(i32, i32)>,
+	controls_on_top: bool,
 	route: Route,
 	order: String,
 }
@@ -993,13 +994,42 @@ fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, stri
 	};
 	let mut occupied = Vec::new();
 	let mut labels = Vec::new();
-	let mut towns = Vec::new();
+	let mut pieces = Vec::new();
 	let tile = tile_height(cx.gs) * d.height() / s.height();
+	// An ambush is announced over the attacker's starting tile.
+	// Reserve both tiles and the approach between them throughout combat.
+	let battle = &cx.gs.scenario.battle_manager;
+	let fight = (render.battle_shown & 1 != 0
+		&& battle.attacker.is_some()
+		&& battle.defender.is_some())
+	.then(|| {
+		let unit = |x, y| {
+			let (x, y) = point(project(cx, x, y));
+			Rect::sized(x - tile, y - tile, 2 * tile, tile + tile / 3)
+		};
+		unit(battle.attacker_x, battle.attacker_y).union(unit(battle.defender_x, battle.defender_y))
+	});
+	// A raid on a civilian or a passing shot can happen outside a
+	// battle. Use the animator's visible units and stable tile positions
+	// so a changing pose doesn't move the notice.
+	for &k in render.timers[..render.timer_count as usize]
+		.iter()
+		.flatten()
+	{
+		let u = &cx.gs.units[k];
+		if u.animation.visible != 0 {
+			let (x, y) = point(project(cx, u.x, u.y));
+			let area = Rect::sized(x - tile / 2, y - tile * 3 / 4, tile, tile);
+			if !area.intersect(safe).empty() {
+				pieces.push(area);
+			}
+		}
+	}
 	for &(r, action) in &page.hits {
 		if let Action::CityLabel(x, y, _) = action {
 			labels.push(r);
 			let (x, y) = point((x, y));
-			towns.push(Rect::sized(x - tile, y - tile * 3 / 4, tile * 2, tile));
+			pieces.push(Rect::sized(x - tile, y - tile * 3 / 4, tile * 2, tile));
 		}
 	}
 	occupied.extend(strip);
@@ -1046,8 +1076,8 @@ fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, stri
 		let high = safe.bottom - 77 - height;
 		let above = y - height - 50;
 		let below = y + 22;
-		// The game lowers a second message when both occupy the
-		// same tile. Keep it below the action after the first expires.
+		// Prefer a lower position for the second message on a tile.
+		// Keep its chosen position when the first expires.
 		let preferred = if let Some(position) = prior {
 			position.area.top
 		} else if m.lowered == 0 && y >= low + height + 23 {
@@ -1061,7 +1091,12 @@ fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, stri
 			.iter()
 			.chain(previous.iter().map(|p| &p.area))
 			.chain(&labels)
-			.chain(&towns)
+			.chain(
+				pieces
+					.iter()
+					.filter(|r| r.right > left && r.left < left + width),
+			)
+			.chain(&fight)
 			.flat_map(|r| [r.top - 3 - height, r.bottom + 3]);
 		let Some(rect) = [preferred, below, above, low, high]
 			.into_iter()
@@ -1078,10 +1113,11 @@ fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, stri
 					})
 					.sum();
 				(
+					fight.map_or(0, |area| r.intersect(area).height()),
 					overlap,
 					previous.iter().any(|p| !r.intersect(p.area).empty()),
 					r.bottom > y - 40 && r.top < y + 16,
-					towns.iter().any(|city| !r.intersect(*city).empty()),
+					pieces.iter().any(|piece| !r.intersect(*piece).empty()),
 					r.top.abs_diff(preferred),
 				)
 			})
@@ -1273,6 +1309,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	if console(cx).mode == 0 {
 		state.selection.update(cx, &phone.status);
 		state.target = None;
+		state.controls_on_top = false;
 		state.order.clear();
 		if !phone.hide_city_labels {
 			for label in &phone.city_labels {
@@ -1337,23 +1374,32 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		let target = state.target;
 		let point = target.map(|(x, y)| project(cx, x, y));
 		let visible = point.is_some_and(|(x, y)| super::contains(view.source, x, y));
-		// Moving the camera can bring the destination under the controls.
-		// Keep the minimap under the finger until the drag ends.
-		let controls_on_top = match page.pressed.map(|p| p.action) {
-			Some(Action::Navigator(map)) if phone.panel == Panel::Closed => {
-				map.target.top < safe.top + safe.height() / 2
+		// Stay on the new edge until the destination reaches it, even
+		// when the finger crosses the same tile boundary repeatedly.
+		// Never move the minimap out from under a navigator drag.
+		let navigating = phone.panel == Panel::Closed
+			&& matches!(page.pressed.map(|p| p.action), Some(Action::Navigator(_)));
+		if !navigating && let Some((_, y)) = point.filter(|_| visible) {
+			if y >= view.point(safe.left, safe.bottom - 82).1 {
+				state.controls_on_top = true;
+			} else if y <= view.point(safe.left, safe.top + 82).1 {
+				state.controls_on_top = false;
 			}
-			_ => {
-				visible
-					&& point.is_some_and(|(_, y)| y >= view.point(safe.left, safe.bottom - 82).1)
-			}
-		};
+		}
+		let controls_on_top = state.controls_on_top;
+		// The live path already marks the turn count. Wait until lift
+		// to offer confirmation or report an unreachable destination.
+		let dragging = matches!(console(cx).mode, 1 | 0x12)
+			&& matches!(
+				page.pressed.map(|p| p.drag),
+				Some(Drag::Destination { moved: true, .. })
+			);
 		let w = (safe.width() - 2 * (mw + 4))
 			.clamp(290, 408)
 			.max(phone.assets.measure(&state.order, 13, false) + 132)
 			.min(safe.width() - mw - 4);
 		let mut order = state.order.clone();
-		if let Some((x, y)) = point {
+		if !dragging && let Some((x, y)) = point {
 			if let Some(city) = phone.city_labels.iter().find(|c| (c.x, c.y) == (x, y)) {
 				if !order.is_empty() {
 					order.push_str(" · ");
@@ -1408,11 +1454,14 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			false,
 		);
 		page.scroll(area);
-		let valid = visible
+		let valid = !dragging
+			&& visible
 			&& state.route.can_commit()
 			&& console(cx).goto_shown != 0
 			&& console(cx).invalid_target_cursor == 0;
-		let mut hint = if target.is_none() {
+		let mut hint = if dragging {
+			"Release to review"
+		} else if target.is_none() {
 			"Tap a destination"
 		} else if state.route == Route::Blocked {
 			"No route"
@@ -1921,6 +1970,15 @@ fn route(cx: &mut UiCx<'_>, x: i32, y: i32) -> Route {
 }
 
 impl Phone {
+	// Input can change the destination again before the animator draws
+	// it. Keep the current controls paired with the path still on screen.
+	pub(super) fn awaiting_path(&self, cx: &UiCx<'_>) -> bool {
+		let c = console(cx);
+		self.map.route == Route::Checking
+			&& c.dragging != 0
+			&& self.map.target == Some((c.drag[2], c.drag[3]))
+	}
+
 	// Consume the search that draws the path. A second search here
 	// would disturb the game's cached paths.
 	pub(crate) fn route_drawn(&mut self, x: i32, y: i32, turns: Option<i32>) {
@@ -1992,7 +2050,10 @@ pub(super) fn drag(cx: &mut UiCx<'_>, action: Action, x: i32, y: i32) -> Drag {
 		}
 		_ => return Drag::Control,
 	}
-	Drag::Destination { go_to }
+	Drag::Destination {
+		go_to,
+		moved: false,
+	}
 }
 
 fn start_order(cx: &mut UiCx<'_>, slot: i32, expected: u32) {

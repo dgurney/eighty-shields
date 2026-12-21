@@ -721,6 +721,33 @@ fn naval_actions(case: &Case, overlay: &Path, watch: &str) {
 }
 
 #[test]
+fn ambush_notice_leaves_the_firing_unit_intact() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("ambush");
+	replace_save(&overlay, "rome_unit_actions.SAV");
+	// Move Modern Armor south beside the settler. The Gepids raid
+	// the settler and come under fire while the notice is still up.
+	let script = taps(LOAD)
+		+ "touch down 1 124 346;touch move 1 110 354;wait 100;touch up 1 110 354;wait idle;"
+		+ &taps(&[(642, 150)])
+		+ "touch down 1 437 201;touch up 1 437 272;wait idle;"
+		+ &taps(&[(437, 353)])
+		+ "wait 2000;wait idle;key shift+RETURN;wait 2500;shot raid.png;wait 2000;shot fire.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	for name in ["raid.png", "fire.png"] {
+		let image = pixels(&overlay, name);
+		// The message sits above the tank. The desktop message rectangle
+		// used to cut through the bottom segment of its health bar.
+		assert!((290..580).all(|x| image(x, 86).into_iter().all(|c| c < 100)));
+		for y in [144, 150, 155] {
+			assert_eq!(image(480, y), [0, 255, 0], "{name} at {y}");
+		}
+	}
+}
+
+#[test]
 fn each_bombing_notice_keeps_its_place_until_it_expires() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -731,11 +758,11 @@ fn each_bombing_notice_keeps_its_place_until_it_expires() {
 		&overlay,
 		"wait 5950;shot first.png;wait 90;shot both.png;wait 800;shot second.png;",
 	);
-	// Both runs hit the same tile. Look for each notice's dark strip
-	// above the text while the planes and water animate beneath it.
+	// Both runs hit the same tile. The second notice fits above the
+	// first because the ship below the target occupies the lower gap.
 	let notices = |name| {
 		let image = pixels(&overlay, name);
-		[125, 225].map(|y| (254..621).all(|x| image(x, y).into_iter().all(|c| c < 100)))
+		[125, 92].map(|y| (254..621).all(|x| image(x, y).into_iter().all(|c| c < 100)))
 	};
 	assert_eq!(notices("first.png"), [true, false]);
 	assert_eq!(notices("both.png"), [true, true]);
@@ -1432,6 +1459,46 @@ fn reassign_one_of_two_entertainers_in_a_crowded_city() {
 			],
 		);
 	}
+}
+
+#[test]
+fn go_to_drag_keeps_one_prompt_until_the_final_path() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("drag-prompt");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// Cross the lower edge of the controls several times, then
+	// change the destination again on the same tick as the release.
+	let script = taps(LOAD)
+		+ "touch down 1 437 201;touch move 1 507 306;wait 160;frames start drag;\
+		   touch move 1 577 270;wait 150;touch move 1 437 272;wait 110;\
+		   touch move 1 507 306;wait 120;touch up 1 577 131;wait idle;frames stop;shot done.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let controls = |name: &str| {
+		let image = pixels(&overlay, name);
+		(6..50)
+			.flat_map(|y| (254..620).map(move |x| (x, y)))
+			.map(|(x, y)| image(x, y))
+			.collect::<Vec<_>>()
+	};
+	let dragging = controls("drag-0000.png");
+	let done = controls("done.png");
+	assert!(dragging != done);
+	let mut released = false;
+	for i in 1.. {
+		let name = format!("drag-{i:04}.png");
+		if !overlay.join(&name).exists() {
+			break;
+		}
+		let frame = controls(&name);
+		if frame == done {
+			released = true;
+		} else {
+			assert!(!released && frame == dragging, "{name}");
+		}
+	}
+	assert!(released);
 }
 
 #[test]
