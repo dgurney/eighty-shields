@@ -80,8 +80,7 @@ pub fn receive_faction_upkeep(cx: &mut UiCx<'_>) {
 		crate::net::poll::send_message_to_all(cx, &mut m);
 	}
 	send_faction_upkeep(cx, 0);
-	// The turns done of the players' machines, nine bytes.
-	cx.gs.mp_peer.turn_done = [0; 9];
+	crate::net::civ3_peer::reset_turn_status(cx);
 	let count = civ3_game::net::civ3_peer::MpAbandons::COUNT as usize;
 	for k in 0..count {
 		let id = cx.ui.net.mp_abandons.city[k];

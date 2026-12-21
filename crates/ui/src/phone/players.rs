@@ -24,6 +24,7 @@ pub(crate) struct Players {
 	pub rows: [Row; 9],
 	pub clock: String,
 	pub progress: i32,
+	pub awaiting_upkeep: bool,
 	message_side: Option<(i32, bool)>,
 }
 
@@ -53,18 +54,24 @@ pub fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 	}
 }
 
-pub fn can_end(cx: &UiCx<'_>, local: bool) -> bool {
-	if !is_multiplayer(cx.gs) {
-		return local;
+impl Players {
+	fn turn_ended(&self, cx: &UiCx<'_>, player: usize) -> bool {
+		self.awaiting_upkeep || cx.gs.mp_peer.turn_done[player] != 0
 	}
-	let mp = &cx.gs.mp_peer;
-	if mp.waiting != 0 || mp.paused != 0 {
-		return false;
-	}
-	match civ3_game::interface::Network::game_type(cx.ui) {
-		mp_setup::TURN_BASED => mp.turn_player == cx.ui.screen_player() && mp.turn_begun != 0,
-		mp_setup::SIMULTANEOUS_MOVES => mp.turn_done[cx.ui.screen_player() as usize] == 0,
-		_ => false,
+
+	pub fn can_end(&self, cx: &UiCx<'_>, local: bool) -> bool {
+		if !is_multiplayer(cx.gs) {
+			return local;
+		}
+		let mp = &cx.gs.mp_peer;
+		if mp.waiting != 0 || mp.paused != 0 {
+			return false;
+		}
+		match civ3_game::interface::Network::game_type(cx.ui) {
+			mp_setup::TURN_BASED => mp.turn_player == cx.ui.screen_player() && mp.turn_begun != 0,
+			mp_setup::SIMULTANEOUS_MOVES => !self.turn_ended(cx, cx.ui.screen_player() as usize),
+			_ => false,
+		}
 	}
 }
 
@@ -126,7 +133,7 @@ pub fn status(
 	);
 	let players = &phone.players;
 	let clock = if online { &*players.clock } else { "" };
-	let status = if online && !can_end(cx, true) {
+	let status = if online && !players.can_end(cx, true) {
 		"Waiting".to_owned()
 	} else {
 		super::label(cx, 0x3cc)
@@ -261,19 +268,24 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, g: &GameInterfa
 			let caption = format!("{} ({})", p.name, p.civ);
 			let human = cx.gs.game.human_players & (1u32 << (cx.gs.players[k].id as u32 & 31)) != 0;
 			let done = online
+				&& human
 				&& civ3_game::interface::Network::game_type(cx.ui) == mp_setup::SIMULTANEOUS_MOVES
-				&& cx.gs.mp_peer.turn_done[k] != 0;
+				&& phone.players.turn_ended(cx, k);
 			// A hotseat save can carry simultaneous readiness flags.
 			// Only the player who has the device can move.
-			let playing = if online { p.moving } else { local };
+			let playing = if online {
+				p.moving && (!human || cx.gs.mp_peer.waiting == 0)
+			} else {
+				local
+			};
 			let status = if online && cx.gs.mp_peer.dropped[k] != 0 {
 				"Left the game"
+			} else if done {
+				"Turn ended"
 			} else if playing {
 				"Playing"
 			} else if !human {
 				&computer
-			} else if done {
-				"Turn ended"
 			} else {
 				"Waiting"
 			};

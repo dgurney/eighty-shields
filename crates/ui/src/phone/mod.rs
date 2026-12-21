@@ -1212,6 +1212,34 @@ mod tests {
 	}
 
 	#[test]
+	fn clearing_the_hosts_acknowledgements_does_not_start_a_turn() {
+		use crate::net::{mp_setup, poll, resynch};
+		use civ3_game::net::multiplayer::LayerState;
+		phone_map(|cx, _| {
+			let can_end = |cx: &UiCx<'_>| cx.ui.phone.as_ref().unwrap().players.can_end(cx, true);
+			cx.gs.multiplayer_state = LayerState::LayerHost;
+			cx.ui.net.mp_setup.game_type = mp_setup::SIMULTANEOUS_MOVES;
+			cx.ui.net.mp_setup.machine_count = 2;
+			cx.ui
+				.windows
+				.part_mut::<Console>(cx.ui.console.id)
+				.screen_player = 1;
+			cx.gs.mp_peer.running = 1;
+			assert!(can_end(cx));
+			cx.gs.mp_peer.turn_done[1] = 1;
+			cx.ui.net.host.turn_ended[1] = 1;
+			poll::do_host_tasks(cx);
+			assert!(!can_end(cx));
+			cx.ui.net.host.turn_ended[2] = 1;
+			poll::do_host_tasks(cx);
+			assert_eq!(cx.gs.mp_peer.turn_done, [0; 9]);
+			assert!(!can_end(cx));
+			resynch::mp_restart(cx);
+			assert!(can_end(cx));
+		});
+	}
+
+	#[test]
 	fn upkeep_notices_yield_to_questions_until_the_peer_finishes() {
 		use crate::popup::BasePopup;
 		phone_map(|cx, _| {

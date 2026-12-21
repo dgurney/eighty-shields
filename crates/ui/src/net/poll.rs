@@ -1220,6 +1220,11 @@ pub fn do_host_tasks(cx: &mut UiCx<'_>) {
 		return;
 	}
 	send_faction_upkeep_to_all(cx);
+	// The host clears the acknowledgements as it sends upkeep. The
+	// next turn cannot be played until that message takes effect.
+	if let Some(phone) = &mut cx.ui.phone {
+		phone.players.awaiting_upkeep = true;
+	}
 	for k in 0..9 {
 		cx.ui.net.host.turn_ended[k] = 0;
 		cx.gs.mp_peer.turn_done[k] = 0;

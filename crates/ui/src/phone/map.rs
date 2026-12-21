@@ -1050,7 +1050,7 @@ fn unit(
 		const GAP: i32 = 10;
 		let paper = page.scroll(area);
 		let waiting = g.end_turn_prompt_active != 0
-			&& super::players::can_end(cx, console(cx).turn_waiting != 0);
+			&& phone.players.can_end(cx, console(cx).turn_waiting != 0);
 		// The game's prompt alternates orange and blue independently of touch.
 		let (label, state, action) = if waiting {
 			(
@@ -1651,7 +1651,7 @@ fn nation(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 			Action::Players(super::players::Command::Event),
 		);
 	}
-	let can_end = super::players::can_end(
+	let can_end = phone.players.can_end(
 		cx,
 		console(cx).turn_waiting != 0 || active_unit(cx).is_some(),
 	);

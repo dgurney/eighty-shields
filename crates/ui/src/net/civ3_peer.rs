@@ -9,6 +9,13 @@ use crate::net::resynch::clear_list;
 use crate::net::senders::{game_type, setup_timer};
 use crate::state::UiCx;
 
+pub(super) fn reset_turn_status(cx: &mut UiCx<'_>) {
+	cx.gs.mp_peer.turn_done.fill(0);
+	if let Some(phone) = &mut cx.ui.phone {
+		phone.players.awaiting_upkeep = false;
+	}
+}
+
 /// (0x00468330, mp_reset) A new game's network object: its queue emptied,
 /// its steps, latency, pauses, deals, replies and flags as a game starts with
 /// them, and the network popup forgotten.
@@ -112,11 +119,11 @@ pub fn initialize(cx: &mut UiCx<'_>) {
 	cx.ui.net.mp_tech_flags = [0; 0x200];
 	cx.gs.mp_peer.city_flags.fill(1);
 	mp::reset_queues(cx.gs);
+	reset_turn_status(cx);
 	let peer = &mut cx.gs.mp_peer;
 	for p in 0..PLAYERS {
 		peer.meetings.asked[p] = 0;
 		peer.meetings.kinds[p] = -1;
-		peer.turn_done[p] = 0;
 		peer.player_marks[p] = 1;
 		peer.dropped[p] = 0;
 	}

@@ -102,6 +102,7 @@ pub fn mp_restart(cx: &mut UiCx<'_>) {
 		peer.checked_in_at[k] = 0;
 	}
 	cx.ui.net.mp_tech_flags = [0; 0x200];
+	crate::net::civ3_peer::reset_turn_status(cx);
 	let peer = &mut cx.gs.mp_peer;
 	peer.city_flags.fill(1);
 	peer.animation_queues.moves_changed = 0;
@@ -111,7 +112,6 @@ pub fn mp_restart(cx: &mut UiCx<'_>) {
 	for k in 0..civ3_game::net::mp_player::RECORDS as usize {
 		peer.meetings.asked[k] = 0;
 		peer.meetings.kinds[k] = -1;
-		peer.turn_done[k] = 0;
 		peer.player_marks[k] = 1;
 		peer.dropped[k] = 0;
 	}
