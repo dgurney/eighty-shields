@@ -467,10 +467,12 @@ pub(super) fn ready(cx: &UiCx<'_>) -> bool {
 	} else {
 		console(cx).loading == 0
 	};
-	// The console outlives the game, and city management restores
-	// the normal map after hiding its window.
+	// The console outlives the game. A closing menu can pump a
+	// repaint before handing its choice to the caller, and city
+	// management restores the normal map after hiding its window.
 	started
 		&& cx.gs.quit_game == 0
+		&& cx.ui.menu_open.is_none()
 		&& cx.gs.scenario.map.renderer.city.is_none()
 		&& cx.ui.animator().map_redraw == 0
 		&& !matches!(
