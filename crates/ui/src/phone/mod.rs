@@ -1242,9 +1242,9 @@ mod tests {
 		use crate::main_screen::GameInterface;
 		phone_map(|cx, _| {
 			let id = cx.ui.game_interface();
-			let preview = |cx: &UiCx<'_>| {
+			let preview = |cx: &mut UiCx<'_>| {
 				players::preview(
-					&cx.ui.phone.as_ref().unwrap().players,
+					&mut cx.ui.phone.as_mut().unwrap().players,
 					cx.ui.windows.part(id),
 				)
 			};
@@ -1252,7 +1252,8 @@ mod tests {
 			let worker = "Our Worker has been destroyed!";
 			GameInterface::add_message(cx, id, settler.as_bytes(), 39, 65);
 			GameInterface::add_message(cx, id, worker.as_bytes(), 52, 40);
-			assert_eq!(preview(cx), [settler, worker]);
+			let both = [(0, settler.to_owned()), (1, worker.to_owned())];
+			assert_eq!(preview(cx), both);
 			let log = cx.ui.windows.part(id);
 			assert!(players::has_report(log, settler.as_bytes()));
 			assert!(players::has_report(log, worker.as_bytes()));
@@ -1260,7 +1261,7 @@ mod tests {
 			GameInterface::add_message(cx, id, worker.as_bytes(), 52, 40);
 			assert_eq!(
 				preview(cx),
-				[format!("{settler}  ×2"), format!("{worker}  ×2")]
+				[(0, format!("{settler}  ×2")), (1, format!("{worker}  ×2"))]
 			);
 			let messages: Vec<_> = players::messages(
 				&cx.ui.phone.as_ref().unwrap().players,
@@ -1269,6 +1270,39 @@ mod tests {
 			)
 			.collect();
 			assert_eq!(messages, [settler, worker, settler, worker]);
+			// The first settler report expires one frame before the
+			// first worker report. The two remaining rows stay put.
+			let log = cx.ui.windows.part_mut::<GameInterface>(id);
+			log.message_from[0] = -1;
+			assert_eq!(
+				preview(cx),
+				[(0, settler.to_owned()), (1, format!("{worker}  ×2"))]
+			);
+			cx.ui.windows.part_mut::<GameInterface>(id).message_from[1] = -1;
+			assert_eq!(preview(cx), both);
+			cx.ui.windows.part_mut::<GameInterface>(id).message_from[2] = -1;
+			assert_eq!(preview(cx), [(1, worker.to_owned())]);
+		});
+	}
+
+	#[test]
+	fn an_expired_message_does_not_return_when_the_log_wraps() {
+		use crate::main_screen::GameInterface;
+		phone_map(|cx, _| {
+			let id = cx.ui.game_interface();
+			GameInterface::add_message(cx, id, b"First", 39, 65);
+			for i in 1..12 {
+				GameInterface::add_chat(cx, id, format!("Line {i}").as_bytes(), 1);
+			}
+			let players = &cx.ui.phone.as_ref().unwrap().players;
+			let g = cx.ui.windows.part_mut::<GameInterface>(id);
+			assert_eq!(g.next_message, 0);
+			assert_eq!(players::messages(players, g, None).count(), 12);
+			// The game clears old entries up to the next write slot.
+			g.message_time[0] = civ3_core::timer::tick_count().wrapping_sub(14_001);
+			g.message_from[1..].fill(-1);
+			assert_eq!(players::messages(players, g, None).next(), None);
+			assert!(!players::has_report(g, b"First"));
 		});
 	}
 

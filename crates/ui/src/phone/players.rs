@@ -26,6 +26,7 @@ pub(crate) struct Players {
 	pub progress: i32,
 	pub awaiting_upkeep: bool,
 	messages_on_right: Option<bool>,
+	preview_order: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,22 +85,33 @@ fn current<'a>(cx: &'a UiCx<'_>) -> impl Iterator<Item = usize> + 'a {
 		.filter(|&k| cx.gs.game.active_players & (1u32 << (cx.gs.players[k].id as u32 & 31)) != 0)
 }
 
+// The game's chat renderer skips the next write slot when it clears
+// expired lines. Once the log wraps, that slot still contains text.
+fn recent(g: &GameInterface) -> impl DoubleEndedIterator<Item = (i32, &[u8])> {
+	let now = civ3_core::timer::tick_count();
+	let n = g.message_time.len();
+	(0..n).filter_map(move |i| {
+		let k = (g.next_message as usize + i) % n;
+		(g.message_from[k] != -1
+			&& !g.messages[k].is_empty()
+			&& !GameInterface::log_line_expired(
+				g.message_from[k],
+				now.wrapping_sub(g.message_time[k]),
+			))
+		.then(|| (g.message_from[k], g.messages[k].view()))
+	})
+}
+
 pub(super) fn messages<'a>(
 	players: &'a Players,
 	g: &'a GameInterface,
 	participants: Option<[i32; 2]>,
 ) -> impl DoubleEndedIterator<Item = String> + 'a {
-	let n = g.message_time.len();
-	(0..n).filter_map(move |i| {
-		let k = (g.next_message as usize + i) % n;
-		let from = g.message_from[k];
-		if from == -1
-			|| g.messages[k].is_empty()
-			|| participants.is_some_and(|pair| !pair.contains(&from))
-		{
+	recent(g).filter_map(move |(from, line)| {
+		if participants.is_some_and(|pair| !pair.contains(&from)) {
 			return None;
 		}
-		let msg = text(g.messages[k].view());
+		let msg = text(line);
 		Some(
 			if let Some(p) = players.rows.get(from as usize)
 				&& !p.name.is_empty()
@@ -114,13 +126,10 @@ pub(super) fn messages<'a>(
 
 pub(super) fn has_report(g: &GameInterface, text: &[u8]) -> bool {
 	// Game reports carry a colour in place of a player number.
-	g.message_from
-		.iter()
-		.zip(&g.messages)
-		.any(|(&from, msg)| from < -1 && msg.view() == text)
+	recent(g).any(|(from, msg)| from < -1 && msg == text)
 }
 
-pub(super) fn preview(players: &Players, g: &GameInterface) -> Vec<String> {
+pub(super) fn preview(players: &mut Players, g: &GameInterface) -> Vec<(usize, String)> {
 	// Several reports can arrive in one network step. Keep repeated
 	// results on the same line, with the full sequence in Messages.
 	let mut rows = Vec::<(String, usize)>::new();
@@ -134,13 +143,30 @@ pub(super) fn preview(players: &Players, g: &GameInterface) -> Vec<String> {
 		};
 		rows.insert(0, (message, count));
 	}
-	rows.into_iter()
-		.map(|(message, n)| {
-			if n == 1 {
-				message
-			} else {
-				format!("{message}  ×{n}")
+	// Only arriving lines can move an existing one. Otherwise two
+	// alternating reports can swap places on every expiry.
+	let order = &mut players.preview_order;
+	if rows.is_empty() || rows.iter().any(|(line, _)| !order.contains(line)) {
+		order.retain(|old| rows.iter().any(|(line, _)| line == old));
+		for (line, _) in &rows {
+			if !order.contains(line) {
+				order.push(line.clone());
 			}
+		}
+	}
+	order
+		.iter()
+		.enumerate()
+		.filter_map(|(i, line)| {
+			let (_, n) = rows.iter().find(|(text, _)| text == line)?;
+			Some((
+				i,
+				if *n == 1 {
+					line.clone()
+				} else {
+					format!("{line}  ×{n}")
+				},
+			))
 		})
 		.collect()
 }
@@ -197,18 +223,19 @@ pub fn status(
 			0xff308897,
 		);
 		if phone.panel == Panel::Closed {
-			let lines = preview(&phone.players, g);
+			let lines = preview(&mut phone.players, g);
 			let Some(longest) = lines
 				.iter()
-				.map(|line| phone.assets.measure(line, 16, true))
+				.map(|(_, line)| phone.assets.measure(line, 16, true))
 				.max()
 			else {
 				phone.players.messages_on_right = None;
 				return None;
 			};
 			let width = (longest + 24).clamp(44, (safe.width() * 2 / 3).min(410));
-			let height = 18 * lines.len() as i32 + 18;
-			let top = safe.top + 57;
+			let first = lines[0].0;
+			let height = 18 * (lines.last().unwrap().0 - first + 1) as i32 + 18;
+			let top = safe.top + 57 + 18 * first as i32;
 			// Choose a corner for the first line. Moving the map or
 			// adding a line must not move the button under a finger.
 			let right = *phone.players.messages_on_right.get_or_insert_with(|| {
@@ -231,8 +258,8 @@ pub fn status(
 				if pressed { 0xde654722 } else { 0xc5211509 },
 			);
 			let align = if right { Align::Right } else { Align::Left };
-			for (i, line) in lines.iter().enumerate() {
-				let row = Rect::sized(left + 12, top + 9 + i as i32 * 18, width - 24, 18);
+			for (i, line) in &lines {
+				let row = Rect::sized(left + 12, top + 9 + (i - first) as i32 * 18, width - 24, 18);
 				page.shadow(row, line, 16, IVORY, align);
 			}
 			return Some(area);
