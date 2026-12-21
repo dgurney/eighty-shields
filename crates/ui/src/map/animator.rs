@@ -130,13 +130,6 @@ impl ConsoleRender {
 	/// animations, units, deaths and messages drawn; and the screen or the
 	/// turn window presented, shaken where the map shakes.
 	pub fn update_frame(cx: &mut UiCx<'_>) {
-		let id = cx.ui.console.id;
-		let (map_form, gui) = {
-			let screen_data = screen(cx.ui);
-			(screen_data.turn_window.id, screen_data.game_interface.id)
-		};
-		let map_canvas = SurfaceAt::Form(map_form);
-		let screen_surface = SurfaceAt::Form(id);
 		let now = civ3_core::timer::counter();
 		animator_mut(cx.ui).now = now;
 		// The time since the last frame, in seconds, as a float.
@@ -151,6 +144,40 @@ impl ConsoleRender {
 		{
 			return;
 		}
+		let (drawn, changed_rect) =
+			crate::phone::with_map_update(cx, crate::phone::MapUpdate::Deferred, |cx| {
+				Self::draw_frame(cx, elapsed)
+			});
+		let id = cx.ui.console.id;
+		let map_form = cx.ui.turn_window();
+		let a = animator_mut(cx.ui);
+		a.dirty = corners(rect(a.dirty).united(changed_rect));
+		let (present_all, shaking) = (a.present_all, a.shaking);
+		if drawn || present_all != 0 || shaking != 0 {
+			if shaking != 0 {
+				screen_shake(cx);
+			}
+			if drawn {
+				crate::phone::map_drawn(cx);
+			}
+			GraphicWindow::present_window(cx, id);
+			animator_mut(cx.ui).present_all = 0;
+		} else {
+			GraphicWindow::present_window(cx, map_form);
+		}
+		let frames = &mut cx.ui.animator_frames;
+		*frames = if *frames == 7 { 0 } else { *frames + 1 };
+		let a = animator_mut(cx.ui);
+		a.last = a.now;
+		a.dirty = corners(changed_rect);
+	}
+
+	fn draw_frame(cx: &mut UiCx<'_>, elapsed: f32) -> (bool, UiRect) {
+		let id = cx.ui.console.id;
+		let screen_data = screen(cx.ui);
+		let (map_form, gui) = (screen_data.turn_window.id, screen_data.game_interface.id);
+		let map_canvas = SurfaceAt::Form(map_form);
+		let screen_surface = SurfaceAt::Form(id);
 		// Whether the middle tile is past the map's end, where it wraps, by
 		// the renderer's offsets of its view.
 		let (x_wrap, y_wrap) = {
@@ -337,26 +364,7 @@ impl ConsoleRender {
 			}
 			k += 1;
 		}
-		let a = animator_mut(cx.ui);
-		a.dirty = corners(rect(a.dirty).united(changed_rect));
-		let (present_all, shaking) = (a.present_all, a.shaking);
-		if drawn || present_all != 0 || shaking != 0 {
-			if shaking != 0 {
-				screen_shake(cx);
-			}
-			if drawn {
-				crate::phone::map_drawn(cx);
-			}
-			GraphicWindow::present_window(cx, id);
-			animator_mut(cx.ui).present_all = 0;
-		} else {
-			GraphicWindow::present_window(cx, map_form);
-		}
-		let frames = &mut cx.ui.animator_frames;
-		*frames = if *frames == 7 { 0 } else { *frames + 1 };
-		let a = animator_mut(cx.ui);
-		a.last = a.now;
-		a.dirty = corners(changed_rect);
+		(drawn, changed_rect)
 	}
 
 	/// (0x004eea00) Its animations, units and messages cleared on a load.

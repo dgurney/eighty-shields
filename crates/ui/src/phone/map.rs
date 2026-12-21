@@ -412,27 +412,31 @@ fn console<'a>(cx: &'a UiCx<'_>) -> &'a Console {
 
 #[derive(Clone, Copy)]
 pub(crate) enum MapUpdate {
-	TimerFlush,
+	// A cursor change can drain paints between terrain and units.
+	// Stopping timers during dialog construction can likewise
+	// repaint the map between an order and its confirmation.
+	Deferred,
 	Refresh,
 	Follow(UnitRef),
 }
 
 // A synchronous animation call can pump more events, including another
 // animation. Its reason for drawing belongs to this call only.
-pub(crate) fn with_map_update(
+pub(crate) fn with_map_update<R>(
 	cx: &mut UiCx<'_>,
 	update: MapUpdate,
-	draw: impl FnOnce(&mut UiCx<'_>),
-) {
+	draw: impl FnOnce(&mut UiCx<'_>) -> R,
+) -> R {
 	let previous = cx
 		.ui
 		.phone
 		.as_mut()
 		.and_then(|p| p.map_update.replace(update));
-	draw(cx);
+	let result = draw(cx);
 	if let Some(phone) = &mut cx.ui.phone {
 		phone.map_update = previous;
 	}
+	result
 }
 
 // The turn loop pumps messages once after the selected unit runs out
@@ -449,12 +453,6 @@ pub(super) fn commands_ready(cx: &UiCx<'_>) -> bool {
 pub(super) fn can_present(cx: &UiCx<'_>, queued: bool) -> bool {
 	let phone = cx.ui.phone.as_deref();
 	let update = phone.and_then(|p| p.map_update);
-	// Constructing a window stops timers and drains posted ticks.
-	// An input tick can repaint the map after an order has closed
-	// its controls but before the confirmation dialog exists.
-	if matches!(update, Some(MapUpdate::TimerFlush)) {
-		return false;
-	}
 	let active = phone.filter(|p| p.is_map() && p.layout.is_some());
 	// Clearing a stack's orders can visit a different tile for each
 	// unit. Refresh poses in the current view without moving the camera

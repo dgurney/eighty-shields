@@ -423,7 +423,7 @@ impl EventSink for UiCx<'_> {
 impl TimerSink for UiCx<'_> {
 	/// The ticks already posted handled through the context.
 	fn flush_timer_messages(&mut self, graphics: Option<JglSystemRef>) {
-		crate::phone::with_map_update(self, crate::phone::MapUpdate::TimerFlush, |cx| {
+		crate::phone::with_map_update(self, crate::phone::MapUpdate::Deferred, |cx| {
 			timer_flush_messages(graphics, cx);
 		});
 	}

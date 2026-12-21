@@ -166,6 +166,10 @@ impl Focus {
 					&& ui.windows.part::<Console>(ui.console.id).loading == 0
 					&& cx.gs.scenario.map.renderer.city.is_none()
 					&& ui.animator().map_redraw == 0
+					&& !matches!(
+						ui.phone.as_ref().and_then(|p| p.map_update),
+						Some(MapUpdate::Deferred)
+					)
 			}
 			_ => true,
 		}
@@ -1070,6 +1074,26 @@ mod tests {
 	use crate::popup::GamePopup;
 	use civ3_engine::state::EngineState;
 	use civ3_game::state::GameState;
+
+	#[test]
+	fn nested_paints_wait_for_the_whole_map_frame() {
+		let mut es = Box::new(EngineState::new());
+		let mut gs = GameState::new(&mut es);
+		let mut ui = Box::new(InterfaceState::new(&mut es));
+		let cx = &mut UiCx::new(&mut gs, &mut es, &mut ui);
+		cx.ui.phone = Some(Box::default());
+		let map = Focus {
+			id: cx.ui.game_interface(),
+			class: ClassId::GameInterface,
+		};
+		assert!(map.ready(cx));
+		with_map_update(cx, MapUpdate::Deferred, |cx| {
+			assert!(!map.ready(cx));
+			with_map_update(cx, MapUpdate::Deferred, |cx| assert!(!map.ready(cx)));
+			assert!(!map.ready(cx));
+		});
+		assert!(map.ready(cx));
+	}
 
 	#[test]
 	fn only_the_screen_owning_a_surface_can_take_focus() {
