@@ -51,6 +51,20 @@ pub(super) enum Section {
 	Ledger,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum ProductionTab {
+	#[default]
+	Change,
+	Add,
+	Queue,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Picker {
+	tab: ProductionTab,
+	filter: Option<i32>,
+}
+
 #[derive(Default)]
 pub(crate) struct CityScreen {
 	pub painted: Option<CityRef>,
@@ -72,9 +86,7 @@ pub(crate) struct CityScreen {
 	section: Section,
 	detail_offset: i32,
 	available: Vec<i32>,
-	queue: bool,
-	show_queue: bool,
-	filter: Option<i32>,
+	picker: Option<Picker>,
 }
 
 impl CityScreen {
@@ -82,7 +94,7 @@ impl CityScreen {
 		self.painted = None;
 		self.section = Section::City;
 		self.detail_offset = 0;
-		self.clear_picker();
+		self.picker = None;
 	}
 
 	// Selling an improvement can open a menu, a confirmation and
@@ -99,12 +111,6 @@ impl CityScreen {
 			&& new.class == crate::classes::ClassId::CityManagementWindow)
 			.then_some(self.detail_offset)
 	}
-
-	fn clear_picker(&mut self) {
-		self.queue = false;
-		self.show_queue = false;
-		self.filter = None;
-	}
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,8 +125,7 @@ pub(super) enum Command {
 	Order(i32, bool),
 	QueueRow(i32),
 	Remove(i32),
-	Queue(bool),
-	ShowQueue,
+	Tab(ProductionTab),
 	Filter(Option<i32>),
 }
 
@@ -155,8 +160,8 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 	}
 	match cmd {
 		Command::Button(b) => {
-			if b == Form::PRODUCTION_ID && form.list_shown == 0 {
-				phone.city.clear_picker();
+			if b == Form::PRODUCTION_ID {
+				phone.city.picker = (form.list_shown == 0).then(Picker::default);
 			}
 			Form::button(cx, id, b);
 		}
@@ -180,12 +185,8 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 			Form::left_up(cx, id, x, form.citizens_box[1] + 20);
 			crate::engine::window::window_tooltip::tooltip_hide(cx);
 		}
-		Command::Filter(kind) => phone.city.filter = kind,
-		Command::Queue(on) => {
-			phone.city.queue = on;
-			phone.city.show_queue = false;
-		}
-		Command::ShowQueue => phone.city.show_queue = true,
+		Command::Filter(kind) => phone.city.picker.get_or_insert_default().filter = kind,
+		Command::Tab(tab) => phone.city.picker.get_or_insert_default().tab = tab,
 		_ if !controls_inline(cx, city) => (),
 		Command::Rename => {
 			crate::main::main_screen_map_actions::rename_city(cx, id, city);
@@ -196,8 +197,7 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 		Command::QueueRow(row) => {
 			ListBox::set_selected_pos(cx, queue, row, 1);
 			let screen = &mut cx.ui.phone.as_mut().unwrap().city;
-			screen.queue = true;
-			screen.show_queue = false;
+			screen.picker.get_or_insert_default().tab = ProductionTab::Add;
 		}
 		Command::Remove(row) => {
 			if row >= 0 && row < cx.gs.cities[city].queue_count {
@@ -215,11 +215,14 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 			ListBox::set_selected_pos(cx, list, row, 1);
 			if adding && cx.gs.cities[city].queue_count == City::QUEUE_CAPACITY {
 				let phone = cx.ui.phone.as_mut().unwrap();
-				phone.city.show_queue = true;
+				phone.city.picker.get_or_insert_default().tab = ProductionTab::Queue;
 				phone.offset = 0;
 			}
-			if !adding && cx.ui.windows.part::<Form>(id).list_shown != 0 {
-				Form::button(cx, id, Form::PRODUCTION_ID);
+			if !adding {
+				cx.ui.phone.as_mut().unwrap().city.picker = None;
+				if cx.ui.windows.part::<Form>(id).list_shown != 0 {
+					Form::button(cx, id, Form::PRODUCTION_ID);
+				}
 			}
 			redraw(cx, id);
 		}
@@ -818,7 +821,15 @@ fn production(
 ) {
 	let c = &cx.gs.cities[city];
 	let title = format!("{}  ·  {}", text(c.name.view()), state.production);
-	let body = page.overlay(&title, 842, 520, button(Form::PRODUCTION_ID));
+	// The game can open the list itself. Only the touch picker
+	// takes Escape away from the city window.
+	let close = button(Form::PRODUCTION_ID);
+	let body = if state.picker.is_some() {
+		page.overlay(&title, 842, 520, close)
+	} else {
+		page.window(&title, 842, 520, close)
+	};
+	let picker = state.picker.unwrap_or_default();
 	let mut rect = body;
 	let count = c.queue_count;
 	let queue_row = cx
@@ -829,25 +840,17 @@ fn production(
 		.clamp(0, count);
 	let label = if count == City::QUEUE_CAPACITY {
 		"Queue full".into()
-	} else if state.queue && !state.show_queue {
+	} else if picker.tab == ProductionTab::Add {
 		format!("Add to Production Queue (slot {})", queue_row + 2)
 	} else {
 		"Add to Production Queue".into()
 	};
 	let show = format!("Queue  {count}/{}", City::QUEUE_CAPACITY);
 	let change = super::label(cx, l::CHANGE_PRODUCTION);
-	for (i, (caption, active, cmd)) in [
-		(
-			change.as_str(),
-			!state.show_queue && !state.queue,
-			Command::Queue(false),
-		),
-		(
-			label.as_str(),
-			!state.show_queue && state.queue,
-			Command::Queue(true),
-		),
-		(show.as_str(), state.show_queue, Command::ShowQueue),
+	for (i, (caption, tab)) in [
+		(change.as_str(), ProductionTab::Change),
+		(label.as_str(), ProductionTab::Add),
+		(show.as_str(), ProductionTab::Queue),
 	]
 	.into_iter()
 	.enumerate()
@@ -861,17 +864,17 @@ fn production(
 		page.tab(
 			area,
 			caption,
-			active,
-			if i == 1 && count == City::QUEUE_CAPACITY {
+			picker.tab == tab,
+			if tab == ProductionTab::Add && count == City::QUEUE_CAPACITY {
 				Action::None
 			} else {
-				action(cmd)
+				action(Command::Tab(tab))
 			},
 		);
 	}
 	rect.top += 47;
 	let clip = page.clip;
-	if state.show_queue {
+	if picker.tab == ProductionTab::Queue {
 		let list = items(cx, form.queue_list.id);
 		let (r, y, h) = page.rows(rect, offset, list.len() as i32, 48);
 		page.clip = r;
@@ -910,7 +913,7 @@ fn production(
 			node = n.next;
 			let item = cx.es.name_items.get(n.item?)?;
 			let kind = item.metadata as i32;
-			if state.filter.is_some_and(|k| k != kind) {
+			if picker.filter.is_some_and(|k| k != kind) {
 				return None;
 			}
 			Some((row, kind, n.id, text(item.name.as_deref()?)))
@@ -937,7 +940,7 @@ fn production(
 			page.tab(
 				area,
 				&name,
-				state.filter == filter,
+				picker.filter == filter,
 				action(Command::Filter(filter)),
 			);
 		}
@@ -959,7 +962,7 @@ fn production(
 		if area.intersect(r).empty() {
 			continue;
 		}
-		let adding = state.queue;
+		let adding = picker.tab == ProductionTab::Add;
 		let usable = available(cx, list, *row, adding)
 			&& (*kind != City::IMPROVEMENT
 				|| !crate::city::city_form_methods::queued_or_built(cx, city, *id));

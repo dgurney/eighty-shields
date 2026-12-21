@@ -1261,7 +1261,7 @@ fn escape_returns_to_the_city_from_each_panel() {
 		return;
 	};
 	let overlay = case.bench_overlay("city-panels");
-	let mut script = taps(LOAD) + &taps(&[(577, 131)]) + "shot city.png;";
+	let mut script = taps(LOAD) + "shot map.png;" + &taps(&[(577, 131)]) + "shot city.png;";
 	let panels = [
 		("production", 674, 118),
 		("tiles", 110, 307),
@@ -1275,6 +1275,9 @@ fn escape_returns_to_the_city_from_each_panel() {
 		)
 		.unwrap();
 	}
+	// Opening the game's own production list leaves Escape with
+	// city management, which closes the whole city.
+	script += "click 960 555;wait idle;shot list.png;key ESCAPE;wait idle;shot back.png;";
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	let city = pixels(&overlay, "city.png");
 	for (name, _, _) in panels {
@@ -1285,6 +1288,16 @@ fn escape_returns_to_the_city_from_each_panel() {
 		for x in 70..800 {
 			assert_eq!(city(x, 25), closed(x, 25), "{name} at {x}");
 		}
+	}
+	let list = pixels(&overlay, "list.png");
+	let production = pixels(&overlay, "production.png");
+	let map = pixels(&overlay, "map.png");
+	let back = pixels(&overlay, "back.png");
+	// Returning centres the terrain on Texcoco. Compare the header
+	// and the map's treasury instead of the land behind the buttons.
+	for x in 560..770 {
+		assert_eq!(list(x, 18), production(x, 18));
+		assert_eq!(map(x, 18), back(x, 18));
 	}
 }
 
