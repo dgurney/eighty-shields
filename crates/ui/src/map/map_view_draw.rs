@@ -225,7 +225,7 @@ fn draw_surfaces(cx: &mut UiCx<'_>, view: MiniMapHolder, dirty: bool) {
 
 impl MiniMap {
 	/// The margin its map's shape leaves in its box, halved: across or down.
-	fn margin(&self) -> (i32, i32) {
+	pub(crate) fn margin(&self) -> (i32, i32) {
 		if self.aspect > 1 {
 			(0, (self.box_height - self.height) / 2)
 		} else if self.aspect < 1 {
@@ -343,9 +343,9 @@ impl MiniMap {
 		}
 	}
 
-	/// (0x0057af90) The tile at the view's pixel (x, y): where there is one,
-	/// the click's sound and the main screen centred on it.
-	pub fn click(cx: &mut UiCx<'_>, view: MiniMapHolder, x: i32, y: i32) {
+	/// (0x0057af90) Centre the main screen on the tile under the pointer.
+	/// A continuous touch drag needn't play a click at every sample.
+	pub(crate) fn navigate(cx: &mut UiCx<'_>, view: MiniMapHolder, x: i32, y: i32, sound: bool) {
 		let (width, height) = {
 			let v = MiniMap::of(cx.ui, view);
 			(v.width, v.height)
@@ -354,7 +354,9 @@ impl MiniMap {
 		if minimap_pixel_to_tile(cx.gs, x, y, &mut tx, &mut ty, width, height, None, None) {
 			return;
 		}
-		civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 2);
+		if sound {
+			civ3_game::audio_policy::play_civ_sound(&mut cx.rules(), 2);
+		}
 		let id = cx.ui.console.id;
 		Console::center_on(cx, id, tx, ty, 0, 0);
 	}

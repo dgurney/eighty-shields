@@ -215,6 +215,30 @@ fn visiting_a_city_keeps_the_advisors_list_and_scroll_position() {
 }
 
 #[test]
+fn list_swipes_belong_to_the_list_where_they_start() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("list-drag");
+	// Cross the column headings before lifting. The list should travel
+	// just as far as with a single motion, even after leaving its bounds.
+	let script = taps(LOAD)
+		+ &taps(&[(182, 27), (464, 77)])
+		+ "shot start.png;touch down 1 350 330;touch move 1 350 132;wait 80;\
+		   touch up 1 350 42;wait idle;shot split.png;"
+		+ &taps(&[(210, 78), (464, 77)])
+		+ "touch down 1 350 124;touch move 1 350 310;touch up 1 350 175;wait idle;shot outside.png;\
+		   touch down 1 350 330;touch up 1 350 42;wait idle;shot single.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	let start = shot("start.png");
+	assert!(shot("outside.png") == start, "the list took over a drag");
+	let single = shot("single.png");
+	assert!(single != start);
+	assert!(shot("split.png") == single, "scrolling stopped at the edge");
+}
+
+#[test]
 fn proposing_a_deal_replaces_the_replies_together() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -272,6 +296,25 @@ fn choosing_gold_opens_the_amount_prompt_directly() {
 }
 
 #[test]
+fn holding_an_advance_reads_about_it_without_changing_research() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("advance");
+	let script = taps(LOAD)
+		+ &taps(&[(182, 27), (89, 346)])
+		+ "shot before.png;touch down 1 530 132;wait 650;touch up 1 530 132;wait idle;\
+		   shot held.png;key ESCAPE;wait idle;shot back.png;"
+		+ &taps(&[(472, 132)])
+		+ "shot icon.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("before.png") == shot("back.png"));
+	assert!(shot("held.png") != shot("before.png"));
+	assert!(shot("held.png") == shot("icon.png"));
+}
+
+#[test]
 fn changing_eras_updates_the_chart_and_heading_together() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -297,7 +340,9 @@ fn palace_highlights_only_the_arrow_under_the_finger() {
 		+ &"key RETURN;wait idle;".repeat(6)
 		+ "shot palace.png;"
 		+ &recorded_transition("previous", 717, 235)
-		+ &recorded_transition("next", 771, 235);
+		+ &recorded_transition("next", 771, 235)
+		+ "touch down 1 620 158;touch move 1 310 213;wait idle;shot preview.png;\
+		   touch up 1 310 213;wait idle;shot released.png;";
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	check_recorded_transition(&overlay, "previous");
 	check_recorded_transition(&overlay, "next");
@@ -308,6 +353,10 @@ fn palace_highlights_only_the_arrow_under_the_finger() {
 		assert_ne!(down(pressed, 235), plain(pressed, 235));
 		assert_eq!(down(other, 235), plain(other, 235));
 	}
+	// Both the drag and the first arrow preview the other site.
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("preview.png") == shot("previous-0001.png"));
+	assert!(shot("released.png") == shot("preview.png"));
 }
 
 #[test]
@@ -1022,13 +1071,23 @@ fn garrison_orders_keep_the_city_behind_the_confirmation() {
 		return;
 	};
 	let overlay = case.bench_overlay("garrison");
-	let script = taps(LOAD)
-		+ &taps(&[(577, 131), (345, 357), (274, 183)])
-		+ "shot actions.png;"
-		+ &taps(&[(436, 259)])
-		+ "shot upgrade.png;";
+	let garrison = taps(LOAD) + &taps(&[(577, 131), (345, 357), (274, 183)]);
+	let tap = garrison.clone() + &taps(&[(436, 259)]) + "shot tap.png;";
+	play(&case, &overlay, NOTCHED, &tap, &[]);
+	// Slide from Activate to Upgrade. Lifting outside the menu first
+	// should cancel the choice, even over another control.
+	let script = garrison
+		+ "shot actions.png;touch down 1 436 162;touch move 1 436 259;wait 80;shot held.png;\
+		   touch up 1 686 114;wait idle;shot canceled.png;\
+		   touch down 1 436 162;touch up 1 436 259;wait idle;shot upgrade.png;";
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	let actions = pixels(&overlay, "actions.png");
+	let held = pixels(&overlay, "held.png");
+	assert_eq!(actions(579, 162), held(579, 162));
+	assert_ne!(actions(579, 259), held(579, 259));
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("actions.png") == shot("canceled.png"));
+	assert!(shot("tap.png") == shot("upgrade.png"));
 	let upgrade = pixels(&overlay, "upgrade.png");
 	assert!((150..231).any(|y| (200..620).any(|x| actions(x, y) != upgrade(x, y))));
 	for y in 0..53 {
@@ -1036,6 +1095,22 @@ fn garrison_orders_keep_the_city_behind_the_confirmation() {
 			assert_eq!(actions(x, y), upgrade(x, y), "city lost at {x},{y}");
 		}
 	}
+}
+
+#[test]
+fn swiping_a_long_actions_menu_scrolls_without_choosing_an_order() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("scroll-menu");
+	let script = taps(LOAD_COMPACT)
+		+ "touch down 1 380 70;wait 650;touch up 1 380 70;wait idle;shot menu.png;\
+		   touch down 1 204 232;touch up 1 204 78;wait idle;shot scrolled.png;\
+		   touch down 1 204 78;touch up 1 204 232;wait idle;shot back.png;";
+	play(&case, &overlay, COMPACT, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("menu.png") != shot("scrolled.png"));
+	assert!(shot("menu.png") == shot("back.png"));
 }
 
 #[test]
@@ -1117,6 +1192,28 @@ fn budget_with_symmetric_asymmetric_and_no_insets() {
 			],
 		);
 	}
+}
+
+#[test]
+fn holding_and_dragging_in_a_name_replaces_only_the_selection() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("selection");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// Select the suffix of Persepolis from right to left and type "ia".
+	let script = taps(LOAD)
+		+ &taps(&[(218, 372), (606, 176)])
+		+ "touch down 1 173 66;wait 650;touch move 1 145 66;wait 80;touch up 1 119 66;wait idle;"
+		+ &taps(&[(617, 129), (148, 187), (723, 309), (512, 247)])
+		+ "wait 3600;wait idle;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[r#"cities[0].name = "Persia""#],
+	);
 }
 
 #[test]
@@ -1338,6 +1435,79 @@ fn reassign_one_of_two_entertainers_in_a_crowded_city() {
 }
 
 #[test]
+fn dragging_a_settler_and_its_destination_only_previews_the_move() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	// Lift over Confirm after turning northeast. The settler's placement
+	// overlay repaints between motions. Grab the new destination and
+	// redirect it southeast, then confirm only the second route.
+	let script = taps(LOAD)
+		+ "touch down 1 437 201;touch move 1 571 201;wait 80;touch move 1 501 166;wait 80;\
+		   touch up 1 437 353;wait idle;touch down 1 501 166;touch move 1 290 201;wait 150;\
+		   touch up 1 501 235;wait idle;";
+	for (name, confirm, position) in [
+		("preview", "", "\nunits[0].x = 84\nunits[0].y = 62\n"),
+		(
+			"move",
+			"touch down 1 437 353;touch up 1 437 353;wait 2700;wait idle;",
+			"\nunits[0].x = 85\nunits[0].y = 63\n",
+		),
+	] {
+		let overlay = case.bench_overlay(name);
+		replace_save(&overlay, "persia_before_first_city.SAV");
+		play(
+			&case,
+			&overlay,
+			NOTCHED,
+			&format!("{script}{confirm}"),
+			&[position, "\nunits[1].x = 84\nunits[1].y = 62\n"],
+		);
+	}
+}
+
+#[test]
+fn dropping_a_settler_on_its_own_tile_leaves_build_city_available() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("return-unit");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// First move within the tile, then drag away and back.
+	let script = taps(LOAD)
+		+ "touch down 1 437 201;touch up 1 451 201;wait idle;\
+		   touch down 1 437 201;touch move 1 501 166;wait 125;touch up 1 437 201;wait idle;"
+		+ &taps(&[(218, 372), (512, 247)]);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[r#"cities[0].name = "Persepolis""#],
+	);
+}
+
+#[test]
+fn a_second_finger_turns_a_unit_drag_into_a_pinch() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let pinch = |name, first: &str| {
+		let overlay = case.bench_overlay(name);
+		replace_save(&overlay, "persia_before_first_city.SAV");
+		let script = taps(LOAD)
+			+ first
+			+ "wait 150;touch down 2 300 160;touch move 2 265 160;touch move 2 150 160;\
+			   touch up 2 150 160;touch up 1 501 166;wait idle;shot zoom.png;";
+		play(&case, &overlay, NOTCHED, &script, &[]);
+		fs::read(overlay.join("zoom.png")).unwrap()
+	};
+	let terrain = pinch("terrain", "touch down 1 501 166;");
+	let unit = pinch("unit", "touch down 1 437 201;touch move 1 501 166;");
+	assert!(terrain == unit, "the route preview survived the pinch");
+}
+
+#[test]
 fn map_drag_keeps_up_with_the_finger_and_stops_on_release() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -1496,7 +1666,8 @@ fn touch_controls_opens_from_and_returns_to_the_game_menu() {
 	let overlay = case.bench_overlay("guide");
 	replace_save(&overlay, "persia_before_first_city.SAV");
 	let script = format!(
-		"{}{}shot menu.png;{}shot guide.png;{}shot empire.png;{}shot returned.png;",
+		"{}{}shot menu.png;{}shot guide.png;{}shot empire.png;{}shot returned.png;\
+		 touch down 1 124 94;touch move 1 280 94;wait 90;touch up 1 315 94;wait idle;shot slide.png;",
 		taps(LOAD_COMPACT),
 		taps(&[(24, 27)]),
 		taps(&[(315, 94)]),
@@ -1508,11 +1679,78 @@ fn touch_controls_opens_from_and_returns_to_the_game_menu() {
 	let menu = shot("menu.png");
 	let guide = shot("guide.png");
 	assert!(guide != menu, "Touch controls did not open");
+	assert!(shot("slide.png") == guide, "missed a slide across the menu");
 	assert!(shot("empire.png") != guide, "Empire tab did not open");
 	assert!(
 		shot("returned.png") == menu,
 		"guide did not return to the menu"
 	);
+}
+
+#[test]
+fn world_map_tracks_a_drag_and_closes_at_the_release_point() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("world-map");
+	replace_save(&overlay, "pacific_kamikaze.SAV");
+	let open = taps(&[(124, 347)]);
+	let north = taps(&[(556, 63)]);
+	let south = taps(&[(556, 310)]);
+	// Compare against tapping the same places, both with the World Map
+	// open and with only the terrain and the small minimap visible.
+	let script = format!(
+		"{}{open}{north}shot north.png;{open}shot north-open.png;\
+		 {south}shot south.png;{open}shot south-open.png;\
+		 touch down 1 540 289;wait 650;touch move 1 556 63;wait idle;shot held.png;\
+		 touch move 1 556 310;wait idle;shot back.png;\
+		 touch up 1 556 63;wait idle;shot released.png;\
+		 {open}touch down 1 556 63;touch up 1 556 310;wait idle;shot fast.png;",
+		taps(LOAD),
+	);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("north-open.png") != shot("south-open.png"));
+	assert!(
+		shot("held.png") == shot("north-open.png"),
+		"drag did not follow the finger"
+	);
+	assert!(
+		shot("back.png") == shot("south-open.png"),
+		"drag stopped early"
+	);
+	assert!(
+		shot("released.png") == shot("north.png"),
+		"missed the final motion on release"
+	);
+	assert!(shot("fast.png") == shot("south.png"), "missed a fast swipe");
+}
+
+#[test]
+fn minimap_drags_stay_with_the_map_that_was_touched() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("minimap");
+	replace_save(&overlay, "pacific_kamikaze.SAV");
+	// A second finger cancels the drag without dismissing the World Map.
+	// The same water is at (243,67) there and (87,220) on the small map.
+	let script = taps(LOAD_COMPACT)
+		+ &taps(&[(55, 245)])
+		+ "touch down 1 101 109;touch move 1 243 67;wait idle;shot held.png;\
+		   touch down 2 153 89;touch up 2 153 89;touch up 1 161 204;wait idle;shot canceled.png;"
+		+ &taps(&[(243, 67)])
+		+ "shot tap.png;touch down 1 43 255;touch move 1 87 259;wait idle;shot south.png;\
+		   touch move 1 87 220;wait idle;shot north.png;\
+		   touch up 1 132 240;wait idle;shot over-go-to.png;";
+	play(&case, &overlay, COMPACT, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("held.png") == shot("canceled.png"));
+	let north = shot("tap.png");
+	assert!(north != shot("held.png"));
+	assert!(north != shot("south.png"));
+	assert!(north == shot("north.png"));
+	assert!(north == shot("over-go-to.png"));
 }
 
 #[test]
@@ -1637,6 +1875,67 @@ fn double_tap(x: i32, y: i32) -> String {
 	format!(
 		"touch down 1 {x} {y};wait 45;touch up 1 {x} {y};wait 70;touch down 1 {a} {b};wait 45;touch up 1 {a} {b};wait idle;"
 	)
+}
+
+#[test]
+fn double_taps_open_the_selected_save_scenario_and_foreign_leader() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	// Compare each shortcut with selecting the row or portrait and
+	// pressing its button. The Maya aren't the initial contact.
+	let scenarios = taps(&[(201, 301)]);
+	let foreign = taps(&[(182, 27), (89, 222)]);
+	for (name, buttons, shortcuts) in [
+		(
+			"scenario",
+			scenarios.clone() + &taps(&[(260, 80), (705, 345)]),
+			scenarios + &double_tap(260, 80),
+		),
+		(
+			"diplomacy",
+			taps(LOAD) + &foreign + &taps(&[(349, 137), (751, 72)]),
+			taps(&[(201, 249)])
+				+ &double_tap(300, 127)
+				+ &taps(&[(437, 255)])
+				+ &foreign
+				+ &double_tap(349, 137),
+		),
+	] {
+		let run = |suffix: &str, script: String| {
+			let overlay = case.bench_overlay(&format!("{name}-{suffix}"));
+			play(
+				&case,
+				&overlay,
+				NOTCHED,
+				&(script + "shot result.png;"),
+				&[],
+			);
+			fs::read(overlay.join("result.png")).unwrap()
+		};
+		assert!(
+			run("buttons", buttons) == run("double", shortcuts),
+			"{name}"
+		);
+	}
+}
+
+#[test]
+fn double_tapping_a_foreign_unit_follows_it_after_the_map_recenters() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	// The first tap moves the American destroyer away from the finger.
+	// Compare its contact prompt with a mouse double-click on the same tile.
+	let run = |name, input: &str| {
+		let overlay = case.bench_overlay(name);
+		replace_save(&overlay, "pacific_kamikaze.SAV");
+		let script = taps(LOAD_COMPACT) + input + "shot contact.png;";
+		play(&case, &overlay, COMPACT, &script, &[]);
+		fs::read(overlay.join("contact.png")).unwrap()
+	};
+	let mouse = run("mouse", "click 639 437;wait 70;click 639 437;wait idle;");
+	assert!(mouse == run("touch", &double_tap(380, 198)));
 }
 
 #[test]

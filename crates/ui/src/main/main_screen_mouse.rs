@@ -23,7 +23,7 @@ use crate::source_literals::{STR_GCON_EMBASSIES, STR_GCON_ESPIONAGE};
 use crate::state::UiCx;
 
 /// The go-to command for a dragged unit.
-const COMMAND_GO_TO: u32 = 0x10;
+pub(crate) const COMMAND_GO_TO: u32 = 0x10;
 /// Commands that take a target tile.
 const GO_TO: i32 = 1;
 const LIKE_GO_TO: i32 = 0x12;

@@ -2946,25 +2946,20 @@ impl GameInterface {
 		}
 	}
 
+	/// The map's aspect ratio can leave margins inside the navigator.
+	pub(crate) fn minimap_point(&self, x: i32, y: i32) -> Option<(i32, i32)> {
+		let (dx, dy) = self.navigator.margin();
+		let [l, t, r, b] = self.navigator_rect;
+		within(&[l + dx, t + dy, r - dx, b - dy], x, y).then_some((x - l - dx, y - t - dy))
+	}
+
 	/// Only a click inside the map starts a navigator drag (0x00555ed0).
-	/// Subtract the margins left by the map's aspect ratio before passing
-	/// the point to MiniMap::click.
 	pub fn clicked_on_minimap(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let g = gui(cx, id);
-		let view = &g.navigator;
-		let (mut dx, mut dy) = (0, 0);
-		if view.aspect > 1 {
-			dy = (view.box_height - view.height) / 2;
-		} else if view.aspect < 1 {
-			dx = (view.box_width - view.width) / 2;
-		}
-		let r = g.navigator_rect;
-		let (left, top, right, bottom) = (r[0] + dx, r[1] + dy, r[2] - dx, r[3] - dy);
-		if x < left || x > right || y > bottom || y < top {
+		let Some((x, y)) = gui(cx, id).minimap_point(x, y) else {
 			return;
-		}
+		};
 		gui_mut(cx, id).dragging_navigator = 1;
-		MiniMap::click(cx, id, x - left, y - top);
+		MiniMap::navigate(cx, id, x, y, true);
 	}
 
 	/// Its slot 0x78 (0x00557fe0), the left button pressed at (x, y): the

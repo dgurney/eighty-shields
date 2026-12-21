@@ -13,7 +13,7 @@ pub(super) fn paragraphs<'a>(
 			"Select a unit and tap {Orders} to see its available commands. Shortcuts are for a keyboard."
 		}
 		b"GCON_Keypad" => {
-			"To move by touch, tap {Go to}, tap a destination, then tap {Confirm order}."
+			"Drag the selected unit to a tile, or tap {Go to} and then a destination. Tap {Confirm order} to move."
 		}
 		b"GCON_Hotkeys_Controls" => {
 			"On the map, tap the {date} for empire actions. Open the menu at the top left for {Touch controls}."

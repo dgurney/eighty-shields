@@ -91,7 +91,7 @@ fn adapt(key: &[u8], lines: &mut Vec<String>) {
 	let (suffix, action) = match key {
 		b"PALACE_INSTRUCTIONS" => (
 			"Move your mouse around",
-			"Choose a style on the left. Tap the palace or use the arrows to preview a section. Tap {Build} to add it.",
+			"Choose a style on the left. Drag across the palace or use the arrows to preview a section. Tap {Build} to add it.",
 		),
 		b"TUT_FIRST_MESSAGE" => (
 			"To move your settler,",

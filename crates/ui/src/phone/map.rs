@@ -21,14 +21,16 @@ use crate::controls::BaseButton;
 use crate::engine::form::{GraphicWindow, Window};
 use crate::engine::window::event_sink::{can_pan_map, scroll_map, set_map_zoom};
 use crate::labels::text;
+use crate::main::main_screen_mouse::COMMAND_GO_TO;
 use crate::main_screen::{CommandButton, Console, GameInterface};
 use crate::map::map_renderer::{tile_height, tile_width};
+use crate::map_view::MiniMap;
 use crate::state::{InterfaceState, UiCx};
 use crate::windows::Part;
 
 use super::paint::{Align, Art, Assets, GOLD, INK, IVORY, Paint, Picture, UMBER, WHITE};
 use super::pieces::{centered, inset};
-use super::{Action, Layout, Panel, Phone};
+use super::{Action, Drag, Layout, Panel, Phone};
 
 const MENU: Art = Art(
 	"Art/interface/menuButtons.pcx",
@@ -182,12 +184,14 @@ pub(super) enum Command {
 	Button(i32),
 	Order(i32, u32),
 	Select(i32, i32, bool),
+	DoubleTap,
+	Destination { x: i32, y: i32, go_to: Option<i32> },
 	Icon(i32, bool),
 	Activate(civ3_game::unit::UnitRef),
 	Labels,
 	Center,
 	FindTarget,
-	Locate(i32, i32),
+	Locate { x: i32, y: i32, dragging: bool },
 	EndTurn,
 	Cancel,
 	Commit,
@@ -852,11 +856,7 @@ fn minimap(cx: &UiCx<'_>, page: &mut Layout, area: Rect, large: bool) {
 		sight(cx, page, source, target);
 		page.hit(
 			if large { target } else { area },
-			if large {
-				Action::Navigator(View { source, target })
-			} else {
-				Action::Panel(Panel::World)
-			},
+			Action::Navigator(View { source, target }),
 		);
 	}
 }
@@ -1337,8 +1337,17 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		let target = state.target;
 		let point = target.map(|(x, y)| project(cx, x, y));
 		let visible = point.is_some_and(|(x, y)| super::contains(view.source, x, y));
-		let near_bottom =
-			visible && point.is_some_and(|(_, y)| y >= view.point(safe.left, safe.bottom - 82).1);
+		// Moving the camera can bring the destination under the controls.
+		// Keep the minimap under the finger until the drag ends.
+		let controls_on_top = match page.pressed.map(|p| p.action) {
+			Some(Action::Navigator(map)) if phone.panel == Panel::Closed => {
+				map.target.top < safe.top + safe.height() / 2
+			}
+			_ => {
+				visible
+					&& point.is_some_and(|(_, y)| y >= view.point(safe.left, safe.bottom - 82).1)
+			}
+		};
 		let w = (safe.width() - 2 * (mw + 4))
 			.clamp(290, 408)
 			.max(phone.assets.measure(&state.order, 13, false) + 132)
@@ -1375,7 +1384,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		let left = (safe.left + (safe.width() - w) / 2).max(safe.left + mw + 2);
 		let area = Rect::sized(
 			left,
-			if near_bottom {
+			if controls_on_top {
 				safe.top + 1
 			} else {
 				safe.bottom - height - 1
@@ -1388,7 +1397,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			page,
 			Rect::sized(
 				safe.left,
-				if near_bottom {
+				if controls_on_top {
 					safe.top + 2
 				} else {
 					safe.bottom - 63
@@ -1939,6 +1948,110 @@ fn aim(cx: &mut UiCx<'_>) {
 	}
 }
 
+// A camera move or a settler's placement overlay can leave the terrain
+// dirty between two inputs. Finish that frame before the readiness check
+// so the last motion and release aren't dropped.
+pub(super) fn finish_drag_frame(cx: &mut UiCx<'_>) {
+	if cx.ui.animator().map_redraw != 0
+		&& cx
+			.ui
+			.phone
+			.as_ref()
+			.is_some_and(|p| p.is_map() && p.pressed.is_some() && p.map_update.is_none())
+		&& can_pan_map(cx)
+	{
+		ConsoleRender::update_states(cx);
+	}
+}
+
+// A drag on the active unit or its destination moves the route. Decide
+// this at touch-down so panning across either one never starts an order.
+pub(super) fn drag(cx: &mut UiCx<'_>, action: Action, x: i32, y: i32) -> Drag {
+	let map = &cx.ui.phone.as_ref().unwrap().map;
+	let (origin, go_to) = if console(cx).mode == 0 {
+		let Some(order) = map
+			.selection
+			.orders
+			.iter()
+			.find(|o| o.command == COMMAND_GO_TO)
+		else {
+			return Drag::Control;
+		};
+		(active_unit(cx).map(|(_, x, y)| (x, y)), Some(order.slot))
+	} else {
+		(map.target, None)
+	};
+	match action {
+		Action::Map(Command::Order(_, COMMAND_GO_TO)) | Action::Panel(Panel::Stack) => (),
+		Action::Terrain(view) if super::contains(view.target, x, y) => {
+			let (x, y) = view.point(x, y);
+			let (tx, ty, inside) = Console::pixel_to_tile(cx, cx.ui.console.id, x, y);
+			if !inside || origin != Some((tx, ty)) {
+				return Drag::Control;
+			}
+		}
+		_ => return Drag::Control,
+	}
+	Drag::Destination { go_to }
+}
+
+fn start_order(cx: &mut UiCx<'_>, slot: i32, expected: u32) {
+	let id = hud(cx).command_buttons[slot as usize].id;
+	if cx.ui.windows.window(id).style & Window::OPEN_STYLE != 0
+		&& cx.ui.windows.part::<CommandButton>(id).command == expected
+		&& active_unit(cx).is_some()
+	{
+		let label = orders(cx.ui, hud(cx))
+			.into_iter()
+			.find(|o| o.slot == slot)
+			.map(|o| o.action().to_owned())
+			.unwrap_or_default();
+		GameInterface::button_press(cx, cx.ui.game_interface(), slot);
+		if console(cx).mode != 0 {
+			cx.ui.phone.as_mut().unwrap().map.order = label;
+		}
+	}
+}
+
+fn destination(cx: &mut UiCx<'_>, x: i32, y: i32, go_to: Option<i32>) {
+	let (tx, ty, on_map) = Console::pixel_to_tile(cx, cx.ui.console.id, x, y);
+	if !on_map {
+		return;
+	}
+	if console(cx).mode == 0 {
+		let Some(slot) = go_to else { return };
+		// Moving a few points on the same tile isn't a move order.
+		if selected_unit(cx).is_some_and(|u| (u.x, u.y) == (tx, ty)) {
+			return;
+		}
+		start_order(cx, slot, COMMAND_GO_TO);
+		if console(cx).mode == 0 {
+			return;
+		}
+	}
+	if cx.ui.phone.as_ref().unwrap().map.target == Some((tx, ty)) {
+		return;
+	}
+	let route = route(cx, tx, ty);
+	let map = &mut cx.ui.phone.as_mut().unwrap().map;
+	map.route = route;
+	map.target = Some((tx, ty));
+	aim(cx);
+}
+
+impl Map {
+	// Dropping the unit back on its own tile or switching to a pinch
+	// cancels the preview that this gesture started.
+	pub(super) fn drop_unit(&self, cancel: bool) -> Action {
+		if let Some(tile) = self.target
+			&& (cancel || self.unit.is_some_and(|(_, x, y)| (x, y) == tile))
+		{
+			return Action::Map(Command::Cancel);
+		}
+		Action::None
+	}
+}
+
 pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 	if !can_pan_map(cx) {
 		return;
@@ -1946,7 +2059,11 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 	let screen = cx.ui.console.id;
 	let gui = cx.ui.game_interface();
 	let phone = cx.ui.phone.as_mut().unwrap();
-	phone.panel = Panel::Closed;
+	phone.panel = match command {
+		Command::Locate { dragging: true, .. } => phone.panel,
+		Command::Button(0 | 11 | 14) => Panel::World,
+		_ => Panel::Closed,
+	};
 	phone.offset = 0;
 	match command {
 		Command::Activate(k) => super::stack::activate(cx, k),
@@ -1955,27 +2072,8 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 			cx.ui.animator_mut().map_redraw = 1;
 			ConsoleRender::update_states(cx);
 		}
-		Command::Order(slot, expected) => {
-			let id = hud(cx).command_buttons[slot as usize].id;
-			if cx.ui.windows.window(id).style & Window::OPEN_STYLE != 0
-				&& cx.ui.windows.part::<CommandButton>(id).command == expected
-				&& active_unit(cx).is_some()
-			{
-				let label = orders(cx.ui, hud(cx))
-					.into_iter()
-					.find(|o| o.slot == slot)
-					.map(|o| o.action().to_owned())
-					.unwrap_or_default();
-				GameInterface::button_press(cx, gui, slot);
-				if console(cx).mode != 0 {
-					cx.ui.phone.as_mut().unwrap().map.order = label;
-				}
-			}
-		}
+		Command::Order(slot, expected) => start_order(cx, slot, expected),
 		Command::Button(n) => {
-			if matches!(n, 0 | 11 | 14) {
-				phone.panel = Panel::World;
-			}
 			if matches!(n, 10 | 12 | 13 | 15) {
 				phone.map.following = false;
 				phone.map.offset = (0, 0);
@@ -2006,11 +2104,11 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 				(g.status_top + g.status_bottom) / 2 + 12,
 			);
 		}
-		Command::Locate(x, y) => {
-			phone.map.following = false;
-			phone.map.offset = (0, 0);
-			GameInterface::clicked_on_minimap(cx, gui, x, y);
-			GameInterface::on_right_click(cx, gui);
+		Command::Locate { x, y, dragging } => {
+			let Some((x, y)) = hud(cx).minimap_point(x, y) else {
+				return;
+			};
+			MiniMap::navigate(cx, gui, x, y, !dragging);
 			aim(cx);
 		}
 		Command::Zoom(step, x, y) => {
@@ -2056,6 +2154,17 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 				crate::advisor_espionage::EspionageWindow::open_on(cx, id, -1);
 			}
 		}
+		Command::Destination { x, y, go_to } => destination(cx, x, y, go_to),
+		Command::DoubleTap => {
+			// The first tap centred the camera. Use the unit it picked,
+			// even though a different tile is now under the finger.
+			if console(cx).mode == 0
+				&& let Some(unit) = console(cx).clicked_unit.and_then(|k| cx.gs.units.get(k))
+			{
+				let (x, y) = project(cx, unit.x, unit.y);
+				Console::double_click(cx, screen, x, y);
+			}
+		}
 		Command::Select(x, y, hold) => {
 			let c = cx.ui.windows.part_mut::<Console>(screen);
 			c.mouse_x = x;
@@ -2063,15 +2172,7 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 			if hold {
 				Console::handle_right_click(cx, screen, x, y);
 			} else if console(cx).mode != 0 {
-				let (tx, ty, on_map) = Console::pixel_to_tile(cx, screen, x, y);
-				if !on_map {
-					return;
-				}
-				let route = route(cx, tx, ty);
-				let map = &mut cx.ui.phone.as_mut().unwrap().map;
-				map.route = route;
-				map.target = Some((tx, ty));
-				aim(cx);
+				destination(cx, x, y, None);
 			} else {
 				let map = &mut cx.ui.phone.as_mut().unwrap().map;
 				map.following = false;

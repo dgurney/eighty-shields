@@ -183,23 +183,31 @@ device or `./run.sh --ios-sim` in the simulator. Both run in landscape.
 illustrated guide. On smaller screens the button says **Controls**.
 During play, open the menu at the top left of the map and choose **Touch controls**.
 
-- Drag to pan the map. Pinch or spread two fingers to zoom. Hold a tile to
-  inspect it. Hold the minimap to hide or restore city names.
+- Drag the terrain to pan. Pinch or spread two fingers to zoom. Hold a tile
+  to inspect it.
+- Drag the minimap to move the view, or tap it to open the **World Map**.
+  Tap a location there, or drag and lift your finger to return to the map
+  at that location. Hold the small minimap to hide or restore city names.
+- In a short menu, slide to a choice and lift your finger to select it.
+  In a longer menu, drag to scroll and tap to choose.
 - Tap a unit to select it. Tap its name to center the map on it, or tap
   its portrait to choose from the stack. **Orders** lists every available
   action, including those that don't fit on the map.
-- To move, tap **Go to**, tap a destination, and check the route. Tap
-  **Confirm order** or the circle to move, another tile to change the
-  destination, or **X** to cancel.
+- To preview a route, drag from the selected unit, its portrait, or
+  **Go to** onto a tile. You can also tap **Go to**, then tap a destination.
+  Drag the destination or tap another tile to change it. Tap **Confirm order**
+  or the circle to move, or **X** to cancel.
 - Tap a city name to open the city. Tap **Work tiles** or spread two
   fingers to enlarge its working area. Tap the faces to assign specialists.
   Tap the project to change production or add to the queue. Tap food,
   commerce, or culture for the city's figures.
-- Hold a project, building, citizen, or unit in a list to read about it
-  in the Civilopedia. Tap a resource or an output figure for its entry.
+- Hold a project, building, citizen, unit, or advance in a list to read about
+  it in the Civilopedia. Tap a resource or an output figure for its entry.
   Close the book to return to the same place.
-- Tap a text field for the keyboard. Tap or drag in the text to move the
-  cursor. Use **äé** for accented letters and **123** for numbers.
+- Tap a text field for the keyboard. Tap or drag to move the cursor, or
+  hold and drag to select text. Use **äé** for accents and **123** for numbers.
+- Double-tap a save or scenario to open it. To make contact, double-tap
+  a foreign unit on the map or a leader in the Foreign Advisor.
 - Tap the date for reports and **End Turn**. Use **Aa** for the Civilopedia
   and the speech bubble for your advisors.
 

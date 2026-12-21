@@ -20,6 +20,7 @@ pub(super) enum Key {
 	Accent,
 	More,
 	Position,
+	Select,
 	Back,
 	Left,
 	Right,
@@ -81,7 +82,7 @@ pub fn press(cx: &mut UiCx<'_>, key: Key, x: i32) {
 			kb.more = false;
 		}
 		Key::More => kb.more = !kb.more,
-		Key::Position => {
+		Key::Position | Key::Select => {
 			let f = cx.ui.windows.part_mut::<EditBox>(id);
 			let n = f.text_len();
 			let at = kb.stops.partition_point(|&p| p < x);
@@ -97,8 +98,10 @@ pub fn press(cx: &mut UiCx<'_>, key: Key, x: i32) {
 				kb.first + at - usize::from(x - kb.stops[at - 1] < kb.stops[at] - x)
 			};
 			f.caret = pos.min(n) as i32;
-			f.selection = f.caret;
-			kb.shift = f.caret == 0;
+			if key == Key::Position {
+				f.selection = f.caret;
+			}
+			kb.shift = f.caret.min(f.selection) == 0;
 			crate::dispatch::redraw(cx, id);
 		}
 		Key::Char(ch) => {
@@ -146,9 +149,13 @@ impl Keyboard {
 		} else {
 			area.width() - 32
 		};
-		// Keep the caret on screen and leave the text still under a
-		// finger dragging across it. Show the start of a selected name.
-		let follow = caret.min(anchor);
+		// Open a selected name at the beginning. When extending the
+		// selection, keep its moving end visible even past the first page.
+		let follow = if anchor == 0 && caret == n && self.first == 0 {
+			0
+		} else {
+			caret
+		};
 		self.first = self.first.min(follow);
 		while positions[follow] - positions[self.first] > window {
 			self.first += 1;
@@ -179,7 +186,7 @@ impl Keyboard {
 				INK,
 			);
 		}
-		let start = pos(follow);
+		let start = pos(caret.min(anchor).max(self.first));
 		let end = pos(caret.max(anchor).min(last));
 		let middle = (input.top + input.bottom) / 2;
 		if caret == anchor {

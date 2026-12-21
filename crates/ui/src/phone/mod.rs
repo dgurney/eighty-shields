@@ -341,6 +341,42 @@ fn contains(area: Rect, x: i32, y: i32) -> bool {
 	(area.left..area.right).contains(&x) && (area.top..area.bottom).contains(&y)
 }
 
+#[derive(Clone, Copy)]
+enum Drag {
+	Control,
+	Scroll,
+	Destination { go_to: Option<i32> },
+}
+
+#[derive(Clone, Copy)]
+struct Press {
+	action: Action,
+	x: i32,
+	y: i32,
+	drag: Drag,
+}
+
+impl Press {
+	// A short menu can follow the finger to another row. In a long
+	// menu the same motion scrolls and must never choose a command.
+	fn slides_to(self, target: Action) -> bool {
+		use dialog::Choice::{Menu, Pick, Radio};
+		if !matches!(self.drag, Drag::Control) {
+			return false;
+		}
+		match (self.action, target) {
+			(Action::Dialog(Menu(a, _)), Action::Dialog(Menu(b, _)))
+			| (Action::Dialog(Radio(a, ..)), Action::Dialog(Radio(b, ..))) => a == b,
+			(Action::Dialog(Pick(a, _)), Action::Dialog(Pick(b, _))) => a == b,
+			// Touch controls sits among the game's own main menu entries.
+			(Action::Panel(Panel::Guide(_)), Action::Dialog(Radio(_, _, true)))
+			| (Action::Dialog(Radio(_, _, true)), Action::Panel(Panel::Guide(_)))
+			| (Action::Panel(Panel::Guide(_)), Action::Panel(Panel::Guide(_))) => true,
+			_ => false,
+		}
+	}
+}
+
 struct Layout {
 	device: Device,
 	clip: Rect,
@@ -351,7 +387,7 @@ struct Layout {
 	hits: Vec<(Rect, Action)>,
 	dismiss: Action,
 	references: Vec<(Rect, book::Command)>,
-	pressed: Option<(Action, i32, i32)>,
+	pressed: Option<Press>,
 	scroll_area: Rect,
 	row_height: i32,
 	chat: bool,
@@ -359,7 +395,7 @@ struct Layout {
 }
 
 impl Layout {
-	fn new(device: Device, pressed: Option<(Action, i32, i32)>) -> Self {
+	fn new(device: Device, pressed: Option<Press>) -> Self {
 		Self {
 			device,
 			clip: device.bounds(),
@@ -384,9 +420,9 @@ impl Layout {
 			self.hits.push((area, action));
 		}
 		action != Action::None
-			&& self
-				.pressed
-				.is_some_and(|(pressed, x, y)| pressed == action && contains(area, x, y))
+			&& self.pressed.is_some_and(|p| {
+				contains(area, p.x, p.y) && (p.action == action || p.slides_to(action))
+			})
 	}
 
 	// Even a disabled project or a unit that has moved can be
@@ -537,7 +573,7 @@ pub(crate) struct Phone {
 	offset: i32,
 	focus: Option<Focus>,
 	layout: Option<Layout>,
-	pressed: Option<(Action, i32, i32)>,
+	pressed: Option<Press>,
 	lens: Lens,
 	next_frame: u64,
 	last_click: Option<(u64, i32, i32)>,
@@ -905,222 +941,280 @@ impl Phone {
 		}
 	}
 
-	fn gesture(&mut self, e: &Event) -> Action {
-		let Some(page) = &self.layout else {
+	// A second tap can land on a different control revealed by the first,
+	// even across a window change. Keep rapid repeats of the same command
+	// and allow keys to change case between taps.
+	fn tap_action(&mut self, action: Action, x: i32, y: i32, now: u64) -> Action {
+		let mut double = false;
+		if let Some((then, px, py, previous)) = self.last_activation
+			&& x.abs_diff(px) < 18
+			&& y.abs_diff(py) < 18
+		{
+			// Centering the map can change its source rectangle between taps.
+			let same = action == previous
+				|| matches!((previous, action), (Action::Terrain(_), Action::Terrain(_)));
+			if now - then < 250_000
+				&& !same
+				&& !matches!((previous, action), (Action::Type(_), Action::Type(_)))
+			{
+				return Action::None;
+			}
+			double = same && now - then < 500_000;
+		}
+		self.last_activation = Some((now, x, y, action));
+		if !double {
+			return action;
+		}
+		match action {
+			Action::Terrain(_) => Action::Map(map::Command::DoubleTap),
+			Action::Dialog(dialog::Choice::File(id, _, false)) => {
+				Action::Dialog(dialog::Choice::AcceptFile(id))
+			}
+			Action::Dialog(dialog::Choice::List(id, _)) => {
+				Action::Dialog(dialog::Choice::AcceptList(id))
+			}
+			Action::Foreign(foreign::Command::Leader(i))
+				if i > 0 && !self.advisors.foreign.compare =>
+			{
+				Action::Foreign(foreign::Command::Contact(i))
+			}
+			_ => action,
+		}
+	}
+
+	fn tap(&mut self, x: i32, y: i32, hold: bool) -> Action {
+		let page = self.layout.as_ref().unwrap();
+		let palace = self.focus.is_some_and(|f| f.class == ClassId::PalaceView);
+		let Some(press) = &mut self.pressed else {
 			return Action::None;
 		};
-		let (x, y) = (e.x, e.y);
-		self.next_frame = 0;
-		match e.contact {
-			Contact::Start => self.pressed = Some((page.action(x, y), x, y)),
-			Contact::End | Contact::Cancel => {
+		let action = press.action;
+		if action != page.action(x, y) {
+			self.pressed = None;
+			return Action::None;
+		}
+		if hold {
+			if let Some(&(_, topic)) = page
+				.references
+				.iter()
+				.rev()
+				.find(|(r, _)| contains(*r, x, y))
+			{
 				self.pressed = None;
-				self.last_activation = None;
-				if e.contact == Contact::End {
-					self.offset = page.snap(self.offset);
-				}
+				phone::long_press();
+				return Action::Book(topic);
 			}
-			Contact::Tap | Contact::Hold => {
-				let Some((action, _, _)) = self.pressed else {
-					return Action::None;
-				};
-				if action != page.action(x, y) {
-					self.pressed = None;
-					return Action::None;
-				}
-				if e.contact == Contact::Hold {
-					if let Some(&(_, topic)) = page
-						.references
-						.iter()
-						.rev()
-						.find(|(r, _)| contains(*r, x, y))
-					{
-						self.pressed = None;
-						phone::long_press();
-						return Action::Book(topic);
-					}
-					// Taking time to lift a finger must still operate a button.
-					// Consume the press early only for context actions.
-					if !matches!(
-						action,
-						Action::Terrain(_)
-							| Action::CityLabel(..)
-							| Action::CityIcon(_)
-							| Action::CityTiles(_)
-							| Action::Culture(culture::Command::Select(_))
-							| Action::Foreign(foreign::Command::Leader(_))
-							| Action::Panel(Panel::World)
-							| Action::Sheet
-					) {
-						return Action::None;
-					}
+			// Taking time to lift a finger must still operate a button.
+			// Consume the press early only for context actions.
+			match action {
+				Action::Type(keyboard::Key::Position) => {
 					phone::long_press();
+					press.action = Action::Type(keyboard::Key::Select);
+					return action;
 				}
-				self.pressed = None;
-				// A second tap can land on a different control revealed by
-				// the first, even across a window change. Keep rapid repeats
-				// on the same command and on keys that change case.
-				let now = civ3_core::clock::now_us();
-				if e.contact == Contact::Tap && action != Action::None {
-					if self
-						.last_activation
-						.is_some_and(|(then, px, py, previous)| {
-							now - then < 250_000
-								&& x.abs_diff(px) < 18
-								&& y.abs_diff(py) < 18
-								&& action != previous
-								&& !matches!((previous, action), (Action::Type(_), Action::Type(_)))
-						}) {
-						return Action::None;
-					}
-					self.last_activation = Some((now, x, y, action));
-				}
-				match action {
-					Action::Terrain(view) => {
-						if !contains(view.target, x, y) {
-							return Action::None;
-						}
-						let (x, y) = view.point(x, y);
-						return Action::Map(map::Command::Select(x, y, e.contact == Contact::Hold));
-					}
-					Action::CityLabel(x, y, own) => {
-						return Action::Map(map::Command::Select(
-							x,
-							y,
-							e.contact == Contact::Hold || !own,
-						));
-					}
-					Action::CityIcon(icon) => {
-						return Action::Map(map::Command::Icon(icon, e.contact == Contact::Hold));
-					}
-					Action::CityTiles(view) => {
-						let (x, y) = view.point(x, y);
-						return Action::City(city::Command::Tile(x, y, e.contact == Contact::Hold));
-					}
-					Action::Navigator(view) => {
-						let (x, y) = view.point(x, y);
-						return Action::Map(map::Command::Locate(x, y));
-					}
-					Action::Culture(culture::Command::Select(k)) if e.contact == Contact::Hold => {
-						return Action::Advisors(advisors::Command::Open(k));
-					}
-					Action::Foreign(foreign::Command::Leader(i)) if e.contact == Contact::Hold => {
-						return Action::Foreign(foreign::Command::Read(i));
-					}
-					Action::Panel(Panel::World) if e.contact == Contact::Hold => {
-						return Action::Map(map::Command::Labels);
-					}
-					Action::Jump(offset) => {
-						self.letters = false;
-						self.offset = offset;
-					}
-					Action::Track(track) => {
-						self.offset = page.snap(
-							(y - track.top).clamp(0, track.height()) * page.max_offset
-								/ track.height(),
-						);
-					}
-					Action::Scroll(by) => {
-						self.offset =
-							(self.offset.min(page.max_offset) + by).clamp(0, page.max_offset);
-					}
-					Action::Sheet => {
-						let (x, y) = page.views[0].point(x, y);
-						if self.focus.is_some_and(|f| f.class == ClassId::PalaceView) {
-							return Action::Palace(palace::Command::Preview(x, y));
-						}
-						let right = e.contact == Contact::Hold;
-						let double = !right
-							&& self.last_click.is_some_and(|(then, px, py)| {
-								now - then < 500_000 && x.abs_diff(px) < 12 && y.abs_diff(py) < 12
-							});
-						self.last_click = (!right && !double).then_some((now, x, y));
-						phone::click_from_touch(x, y, right, double);
-					}
-					Action::Zoom(step) if self.is_map() => {
-						return Action::Map(map::Command::Zoom(
-							step,
-							page.device.width / 2,
-							page.device.height / 2,
-						));
-					}
-					Action::Zoom(step) => self.zoom(
-						step,
-						page.device.safe.left + page.device.safe.width() / 2,
-						page.device.height / 2,
-					),
-					_ => return action,
-				}
+				Action::Terrain(_)
+				| Action::CityLabel(..)
+				| Action::CityIcon(_)
+				| Action::CityTiles(_)
+				| Action::Culture(culture::Command::Select(_))
+				| Action::Foreign(foreign::Command::Leader(_)) => (),
+				Action::Navigator(_) if self.panel == Panel::Closed => (),
+				Action::Sheet if !palace => (),
+				_ => return Action::None,
 			}
-			Contact::Drag | Contact::Pan { .. } => {
-				let (px, py) = if let Contact::Pan { from_x, from_y } = e.contact {
-					(from_x, from_y)
-				} else if let Some((action, px, py)) = self.pressed {
-					self.pressed = Some((action, x, y));
-					if let Action::Track(track) = action {
-						self.offset = (y - track.top).clamp(0, track.height()) * page.max_offset
-							/ track.height();
-						return Action::None;
-					}
-					if matches!(
-						action,
-						Action::Slider(..)
-							| Action::Rate(..)
-							| Action::Type(keyboard::Key::Position)
-					) {
-						return action;
-					}
-					if contains(page.scroll_area, px, py) {
-						self.offset =
-							(self.offset.min(page.max_offset) + py - y).clamp(0, page.max_offset);
-						return Action::None;
-					}
-					if !matches!(
-						action,
-						Action::Sheet
-							| Action::Terrain(_)
-							| Action::CityLabel(..)
-							| Action::CityIcon(_)
-					) {
-						return Action::None;
-					}
-					(px, py)
-				} else {
+			phone::long_press();
+		}
+		self.pressed = None;
+		let now = civ3_core::clock::now_us();
+		let action = if hold || action == Action::None {
+			action
+		} else {
+			self.tap_action(action, x, y, now)
+		};
+		let page = self.layout.as_ref().unwrap();
+		match action {
+			Action::Terrain(view) => {
+				if !contains(view.target, x, y) {
 					return Action::None;
-				};
-				if let Some(&view) = page.views.first() {
-					let (ax, ay) = view.point(x, y);
-					let (bx, by) = view.point(px, py);
-					if self.is_map() && self.panel == Panel::Closed {
-						return Action::Map(map::Command::Pan(bx - ax, by - ay));
-					}
-					if let Some(viewport) = page.viewport {
-						self.lens
-							.pan(viewport.bounds, view.source, bx - ax, by - ay);
-					}
 				}
+				let (x, y) = view.point(x, y);
+				return Action::Map(map::Command::Select(x, y, hold));
 			}
-			Contact::ZoomIn | Contact::ZoomOut => {
-				let step = if e.contact == Contact::ZoomIn { 1 } else { -1 };
-				if page
-					.hits
-					.iter()
-					.any(|(_, a)| matches!(a, Action::CityTiles(_)))
-				{
-					let section = if step > 0 {
-						city::Section::Fields
-					} else {
-						city::Section::City
-					};
-					return Action::City(city::Command::Section(section));
+			Action::CityLabel(x, y, own) => {
+				return Action::Map(map::Command::Select(x, y, hold || !own));
+			}
+			Action::CityIcon(icon) => {
+				return Action::Map(map::Command::Icon(icon, hold));
+			}
+			Action::CityTiles(view) => {
+				let (x, y) = view.point(x, y);
+				return Action::City(city::Command::Tile(x, y, hold));
+			}
+			Action::Navigator(_) if self.panel == Panel::Closed => {
+				return if hold {
+					Action::Map(map::Command::Labels)
+				} else {
+					Action::Panel(Panel::World)
+				};
+			}
+			Action::Navigator(view) => {
+				let (x, y) = view.point(x, y);
+				return Action::Map(map::Command::Locate {
+					x,
+					y,
+					dragging: false,
+				});
+			}
+			Action::Culture(culture::Command::Select(k)) if hold => {
+				return Action::Advisors(advisors::Command::Open(k));
+			}
+			Action::Foreign(foreign::Command::Leader(i)) if hold => {
+				return Action::Foreign(foreign::Command::Read(i));
+			}
+			Action::Jump(offset) => {
+				self.letters = false;
+				self.offset = offset;
+			}
+			Action::Track(track) => {
+				self.offset = page.snap(
+					(y - track.top).clamp(0, track.height()) * page.max_offset / track.height(),
+				);
+			}
+			Action::Scroll(by) => {
+				self.offset = (self.offset.min(page.max_offset) + by).clamp(0, page.max_offset);
+			}
+			Action::Sheet => {
+				let (x, y) = page.views[0].point(x, y);
+				if palace {
+					return Action::Palace(palace::Command::Preview(x, y));
 				}
-				if self.is_map() && self.panel == Panel::Closed {
-					return Action::Map(map::Command::Zoom(step, x, y));
-				}
-				self.zoom(step, x, y);
+				let double = !hold
+					&& self.last_click.is_some_and(|(then, px, py)| {
+						now - then < 500_000 && x.abs_diff(px) < 12 && y.abs_diff(py) < 12
+					});
+				self.last_click = (!hold && !double).then_some((now, x, y));
+				phone::click_from_touch(x, y, hold, double);
+			}
+			Action::Zoom(step) if self.is_map() => {
+				return Action::Map(map::Command::Zoom(
+					step,
+					page.device.width / 2,
+					page.device.height / 2,
+				));
+			}
+			Action::Zoom(step) => self.zoom(
+				step,
+				page.device.safe.left + page.device.safe.width() / 2,
+				page.device.height / 2,
+			),
+			_ => return action,
+		}
+		Action::None
+	}
+
+	fn pan(&mut self, px: i32, py: i32, x: i32, y: i32) -> Action {
+		let page = self.layout.as_ref().unwrap();
+		if let Some(&view) = page.views.first() {
+			let (ax, ay) = view.point(x, y);
+			let (bx, by) = view.point(px, py);
+			if self.is_map() && self.panel == Panel::Closed {
+				return Action::Map(map::Command::Pan(bx - ax, by - ay));
+			}
+			if let Some(viewport) = page.viewport {
+				self.lens
+					.pan(viewport.bounds, view.source, bx - ax, by - ay);
 			}
 		}
 		Action::None
+	}
+
+	fn drag(&mut self, x: i32, y: i32) -> Action {
+		let Some(press) = &mut self.pressed else {
+			return Action::None;
+		};
+		let page = self.layout.as_ref().unwrap();
+		let (px, py) = (press.x, press.y);
+		(press.x, press.y) = (x, y);
+		match press.action {
+			Action::Navigator(view) => {
+				if !contains(view.target, x, y) {
+					return Action::None;
+				}
+				let (x, y) = view.point(x, y);
+				return Action::Map(map::Command::Locate {
+					x,
+					y,
+					dragging: true,
+				});
+			}
+			Action::Track(track) => {
+				self.offset =
+					(y - track.top).clamp(0, track.height()) * page.max_offset / track.height();
+				return Action::None;
+			}
+			Action::Slider(..)
+			| Action::Rate(..)
+			| Action::Type(keyboard::Key::Position | keyboard::Key::Select) => return press.action,
+			_ => (),
+		}
+		match press.drag {
+			Drag::Scroll => {
+				press.action = Action::None;
+				self.offset = (self.offset.min(page.max_offset) + py - y).clamp(0, page.max_offset);
+				Action::None
+			}
+			Drag::Destination { go_to } => {
+				let (x, y) = match page.action(x, y) {
+					Action::Terrain(view) if contains(view.target, x, y) => view.point(x, y),
+					Action::CityLabel(x, y, _) => (x, y),
+					_ => return Action::None,
+				};
+				Action::Map(map::Command::Destination { x, y, go_to })
+			}
+			Drag::Control => match press.action {
+				Action::Sheet
+					if self.lens.zoom == 0
+						&& self.focus.is_some_and(|f| f.class == ClassId::PalaceView) =>
+				{
+					if page.action(x, y) != Action::Sheet {
+						return Action::None;
+					}
+					let (x, y) = page.views[0].point(x, y);
+					Action::Palace(palace::Command::Preview(x, y))
+				}
+				Action::Sheet
+				| Action::Terrain(_)
+				| Action::CityLabel(..)
+				| Action::CityIcon(_) => self.pan(px, py, x, y),
+				_ => Action::None,
+			},
+		}
+	}
+
+	fn release(&mut self, x: i32, y: i32, cancel: bool) -> Action {
+		let press = self.pressed.take();
+		if !cancel {
+			let page = self.layout.as_ref().unwrap();
+			self.offset = page.snap(self.offset);
+			let target = page.action(x, y);
+			if press.is_some_and(|p| p.slides_to(target)) {
+				return self.tap_action(target, x, y, civ3_core::clock::now_us());
+			}
+		}
+		self.last_activation = None;
+		match press {
+			Some(Press {
+				drag: Drag::Destination { go_to: Some(_) },
+				..
+			}) => self.map.drop_unit(cancel),
+			// The last motion already placed the camera. Lifting over a
+			// neighbouring button must not press it.
+			Some(Press {
+				action: Action::Navigator(_),
+				..
+			}) if !cancel && self.panel == Panel::World => Action::Panel(Panel::Closed),
+			_ => Action::None,
+		}
 	}
 }
 
@@ -1128,15 +1222,68 @@ pub(crate) fn contact(cx: &mut UiCx<'_>, event: &Event) {
 	let Some(device) = display::phone_device() else {
 		return;
 	};
+	if matches!(
+		event.contact,
+		Contact::Drag | Contact::End | Contact::Cancel
+	) {
+		map::finish_drag_frame(cx);
+	}
 	if !refresh(cx, device) {
 		return;
 	}
-	let action = cx.ui.phone.as_mut().unwrap().gesture(event);
+	let phone = cx.ui.phone.as_mut().unwrap();
+	let Some(page) = &phone.layout else {
+		return;
+	};
+	let (x, y) = (event.x, event.y);
+	phone.next_frame = 0;
+	let action = match event.contact {
+		Contact::Start => {
+			let action = page.action(x, y);
+			let drag = if contains(page.scroll_area, x, y) {
+				Drag::Scroll
+			} else if phone.is_map() && phone.panel == Panel::Closed {
+				map::drag(cx, action, x, y)
+			} else {
+				Drag::Control
+			};
+			cx.ui.phone.as_mut().unwrap().pressed = Some(Press { action, x, y, drag });
+			Action::None
+		}
+		Contact::End | Contact::Cancel => phone.release(x, y, event.contact == Contact::Cancel),
+		Contact::Tap | Contact::Hold => phone.tap(x, y, event.contact == Contact::Hold),
+		Contact::Drag => phone.drag(x, y),
+		Contact::Pan { from_x, from_y } => phone.pan(from_x, from_y, x, y),
+		Contact::ZoomIn | Contact::ZoomOut => {
+			let step = if event.contact == Contact::ZoomIn {
+				1
+			} else {
+				-1
+			};
+			if page
+				.hits
+				.iter()
+				.any(|(_, a)| matches!(a, Action::CityTiles(_)))
+			{
+				let section = if step > 0 {
+					city::Section::Fields
+				} else {
+					city::Section::City
+				};
+				Action::City(city::Command::Section(section))
+			} else if phone.is_map() && phone.panel == Panel::Closed {
+				Action::Map(map::Command::Zoom(step, x, y))
+			} else {
+				phone.zoom(step, x, y);
+				Action::None
+			}
+		}
+	};
 	advisors::scroll(cx);
 	reports::scroll(cx);
 	victory::scroll(cx);
 	espionage::scroll(cx);
-	activate(cx, action, event.x);
+	activate(cx, action, x);
 }
 
 pub(crate) fn dismiss_overlay(cx: &mut UiCx<'_>) -> bool {

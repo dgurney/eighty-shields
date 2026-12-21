@@ -94,9 +94,11 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
 - **iPhone controls.** Landscape play uses the original art in larger controls
   laid out inside the safe area. The map can move and zoom behind them.
   At a non-wrapping edge, the renderer fills exposed tile edges with their
-  base terrain and lets the last tile move clear of the controls. Orders
-  that need a target wait for a separate confirmation. The movement
-  preview shows travel time or **No route** for unreachable destinations.
+  base terrain and lets the last tile move clear of the controls. Dragging
+  the selected unit previews a route. Dragging the destination changes it,
+  and dragging other terrain pans the map. Orders that need a target wait
+  for a separate confirmation. The movement preview shows travel time or
+  **No route** for unreachable destinations.
   Double-tapping a button can repeat its action, but the second tap cannot
   activate a different command that just appeared under the finger.
   The phone omits the desktop controls for fullscreen, UI scale, and edge

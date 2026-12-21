@@ -199,6 +199,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, area:
 			info
 		};
 		let pressed = page.hit(r, choice);
+		page.explain(r, info);
 		let tint = match kind {
 			0 => 0x85e3da34,
 			1 => 0x88fae88c,

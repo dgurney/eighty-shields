@@ -136,8 +136,11 @@ One case covers founding, naming, saving, and reloading a city, moving a
 worker, and choosing research. Movement tests compare a map corner before
 and after travel and zoom, redirect a stack after picking impassable
 terrain, land an infantry unit, and board a transport with an explorer.
-Double taps must open a menu without choosing an order and still let the
-player queue two copies of the same unit.
+The phone cases compare minimap drags against taps at the same locations
+and check that dragging a unit or its destination only previews a move.
+Double taps must open saves, scenarios, and diplomatic contacts, avoid
+choosing an order through a new menu, and still let the player queue two
+copies of the same unit.
 
 To capture a phone title screen with a local release build, run this from
 the repository root. The temporary directory holds the capture and settings.

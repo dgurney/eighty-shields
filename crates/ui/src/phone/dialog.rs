@@ -33,10 +33,12 @@ pub(super) enum Choice {
 	Link(WindowId, u32),
 	Menu(WindowId, i32),
 	List(WindowId, i32),
+	AcceptList(WindowId),
 	Grid(WindowId, i32, i32),
 	Radio(WindowId, i32, bool),
 	Check(WindowId, i32),
 	File(WindowId, i32, bool),
+	AcceptFile(WindowId),
 	Choose(Option<Picker>),
 	Pick(Picker, i32),
 }
@@ -110,6 +112,9 @@ pub fn handle(cx: &mut UiCx<'_>, choice: Choice) {
 			crate::controls::choice_grid_input::choice_grid_select_at(cx, id, x, y);
 		}
 		Choice::List(id, k) => ListBox::set_selected_pos(cx, id, k, 1),
+		Choice::AcceptList(id) => {
+			crate::dispatch::on_left_double_click(cx, id, 0, 0);
+		}
 		Choice::Check(id, k) => {
 			cx.ui.window_system.event_window = cx.ui.windows.window(id).parent;
 			check_box_form::check_box_toggle(cx, id, k);
@@ -122,6 +127,7 @@ pub fn handle(cx: &mut UiCx<'_>, choice: Choice) {
 				crate::controls::radio_list::radio_list_chosen(cx, id);
 			}
 		}
+		Choice::AcceptFile(id) => AlphaSave::ok(cx, id),
 		Choice::File(id, k, folder) => {
 			let b = &cx.ui.windows.part::<AlphaSave>(id).browser;
 			let (list, field) = (b.list.id, b.field.id);

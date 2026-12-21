@@ -150,7 +150,7 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::Map,
 				"World Map",
-				"Tap the minimap to find cities and units. Hold it to hide or show city labels.",
+				"Tap to enlarge. Drag and release to pan. Hold the small map to toggle city labels.",
 			),
 			(
 				Icon::Label,
@@ -172,12 +172,12 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::Order(4),
 				"Go to",
-				"Tap Go to, then a tile. Pan or zoom to check the route.",
+				"Drag the selected unit to a tile, or tap Go to and then a tile.",
 			),
 			(
 				Icon::Confirm,
 				"Move",
-				"Tap Confirm order to move, another tile to change course, or X to cancel.",
+				"Drag the destination to change it. Tap Confirm order to move or X to cancel.",
 			),
 		],
 		Cities => [
