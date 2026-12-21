@@ -16,7 +16,7 @@ use civ3_window::{
 	phone::{self, View},
 };
 
-use crate::animator_state::ConsoleRender;
+use crate::animator_state::{ConsoleMessageAt, ConsoleRender};
 use crate::controls::BaseButton;
 use crate::engine::form::{GraphicWindow, Window};
 use crate::engine::window::event_sink::{can_pan_map, scroll_map, set_map_zoom};
@@ -70,11 +70,19 @@ pub(super) struct Map {
 	edges: Rect,
 	unit: Option<(i32, i32, i32)>,
 	selection: Selection,
+	notices: Vec<NoticePosition>,
 	following: bool,
 	target: Option<(i32, i32)>,
 	route: Route,
 	order: String,
 	hide_labels: bool,
+}
+
+struct NoticePosition {
+	slot: ConsoleMessageAt,
+	shown_at: u32,
+	anchor: (i32, i32),
+	area: Rect,
 }
 
 #[derive(Default)]
@@ -932,7 +940,7 @@ fn empire(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 fn notices(
 	cx: &UiCx<'_>,
 	page: &mut Layout,
-	assets: &mut super::paint::Assets,
+	phone: &mut Phone,
 	view: View,
 	strip: Option<(Rect, String)>,
 ) {
@@ -941,6 +949,8 @@ fn notices(
 	let safe = page.device.safe;
 	let s = view.source;
 	let d = view.target;
+	let assets = &mut phone.assets;
+	let mut previous = std::mem::take(&mut phone.map.notices);
 	if render.message_count == 0 {
 		return;
 	}
@@ -965,6 +975,16 @@ fn notices(
 		occupied.push(*area);
 	}
 	let messages = &render.messages[..render.message_count as usize];
+	// Reserve the places of other live notices before making room for
+	// a new one. A reused slot or a moving camera needs a new position.
+	previous.retain(|p| {
+		let m = &screen.console_messages[p.slot.0 as usize];
+		m.shown != 0
+			&& m.on_screen != 0
+			&& m.shown_at == p.shown_at
+			&& messages.contains(&Some(p.slot))
+			&& point(project(cx, m.x, m.y)) == p.anchor
+	});
 	for (index, entry) in messages.iter().enumerate().rev() {
 		let Some(k) = entry else { continue };
 		// Expiring a message shifts the queue but leaves the later
@@ -973,6 +993,10 @@ fn notices(
 			continue;
 		}
 		let m = &screen.console_messages[k.0 as usize];
+		let prior = previous
+			.iter()
+			.position(|p| p.slot == *k)
+			.map(|i| previous.swap_remove(i));
 		if m.shown == 0 || m.on_screen == 0 || m.text.is_empty() {
 			continue;
 		}
@@ -993,7 +1017,9 @@ fn notices(
 		let below = y + 22;
 		// The game lowers a second message when both occupy the
 		// same tile. Keep it below the action after the first expires.
-		let preferred = if m.lowered == 0 && y >= low + height + 23 {
+		let preferred = if let Some(position) = prior {
+			position.area.top
+		} else if m.lowered == 0 && y >= low + height + 23 {
 			above
 		} else {
 			below
@@ -1002,6 +1028,7 @@ fn notices(
 		// and city names. Never discard an event just to avoid a label.
 		let gaps = occupied
 			.iter()
+			.chain(previous.iter().map(|p| &p.area))
 			.chain(&labels)
 			.chain(&towns)
 			.flat_map(|r| [r.top - 3 - height, r.bottom + 3]);
@@ -1021,6 +1048,7 @@ fn notices(
 					.sum();
 				(
 					overlap,
+					previous.iter().any(|p| !r.intersect(p.area).empty()),
 					r.bottom > y - 40 && r.top < y + 16,
 					towns.iter().any(|city| !r.intersect(*city).empty()),
 					r.top.abs_diff(preferred),
@@ -1031,6 +1059,12 @@ fn notices(
 		};
 		let top = rect.top;
 		occupied.push(rect);
+		phone.map.notices.push(NoticePosition {
+			slot: *k,
+			shown_at: m.shown_at,
+			anchor: (x, y),
+			area: rect,
+		});
 		page.fill(rect, 0xc41c170f);
 		page.bevel(rect, 0xc4e6d494, 0xcf100900);
 		for (i, line) in lines.iter().enumerate() {
@@ -1269,7 +1303,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			});
 			super::banners::draw(cx, page, &mut phone.assets, &phone.banners, view, previous);
 		}
-		notices(cx, page, &mut phone.assets, view, strip);
+		notices(cx, page, phone, view, strip);
 	} else {
 		// During targeting the route, range grid, and destination rings
 		// must stay visible even when the target is just below a city.

@@ -417,6 +417,25 @@ fn city_label_stays_put_between_passing_units() {
 }
 
 #[test]
+fn civil_disorder_keeps_its_place_when_a_celebration_ends() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("rome");
+	replace_save(&overlay, "iroquois_democracy_war_weary.SAV");
+	let script =
+		taps(LOAD) + "key RETURN;wait 16600;shot rome.png;wait 1000;shot both.png;wait idle;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let rome = pixels(&overlay, "rome.png");
+	let both = pixels(&overlay, "both.png");
+	// Animation shows through the background. Compare the white
+	// letters of the first message as the second appears above it.
+	let same_text = |y| (350..525).all(|x| (rome(x, y) == [255; 3]) == (both(x, y) == [255; 3]));
+	assert!((92..105).all(same_text));
+	assert!(!(58..71).all(same_text));
+}
+
+#[test]
 fn a_reused_message_slot_shows_just_one_city_notice() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
