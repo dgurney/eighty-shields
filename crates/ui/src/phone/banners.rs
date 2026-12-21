@@ -25,6 +25,37 @@ pub(crate) struct Banner {
 
 const SIZE: i32 = 32;
 
+// Find the free interval that contains the city's centre. A caption
+// may shift within it, but never cross a unit and point at another city.
+fn fit(
+	x: i32,
+	safe: Rect,
+	area: Rect,
+	touch: Rect,
+	minimum: i32,
+	obstacles: impl Iterator<Item = Rect>,
+) -> Option<Rect> {
+	let (mut left, mut right) = (safe.left, safe.right);
+	for r in obstacles {
+		if r.bottom <= touch.top || r.top >= touch.bottom {
+			continue;
+		}
+		if r.right <= x {
+			left = left.max(r.right);
+		} else if r.left >= x {
+			right = right.min(r.left);
+		} else {
+			return None;
+		}
+	}
+	let width = area.width().min(right - left);
+	if width < minimum || x < left || x > right {
+		return None;
+	}
+	let start = (x - width / 2).clamp(left, right - width);
+	Some(Rect::sized(start, area.top, width, area.height()))
+}
+
 pub(super) fn draw(
 	cx: &UiCx<'_>,
 	page: &mut Layout,
@@ -110,11 +141,11 @@ pub(super) fn draw(
 		// A custom name can leave the growth estimate and the owner's
 		// adjective off the end. Reserve enough space even at the
 		// smallest type size before trying the compact banner.
-		let minimum = assets
-			.measure(name, 12, true)
-			.max(assets.measure(order, 12, false));
+		let margin = SIZE + icon + 8;
+		let name_min = (assets.measure(name, 12, true) + margin).max(44);
+		let minimum = name_min.max(assets.measure(order, 12, false) + margin);
 		let usual = words.clamp(58, (safe.width() / 3).clamp(197, 225));
-		let width = (usual.max(minimum) + 12 + SIZE + icon).min(safe.width());
+		let width = ((usual + margin).max(minimum) + 4).min(safe.width());
 		let height = if order.is_empty() { 29 } else { 39 };
 		// A one-line label has the same touch height as a full one,
 		// including when it sits flush against the edge of the safe area.
@@ -141,12 +172,14 @@ pub(super) fn draw(
 				.find(|(at, _)| *at == (b.x, b.y))
 				.map(|(_, r)| *r)
 		});
-		let retain = |w, h| prior.filter(|r| r.width() == w && r.height() == h && clear(*r));
+		let prior = prior.filter(|r| clear(*r));
+		let retain =
+			|w, h, min| prior.filter(|r| (min..=w).contains(&r.width()) && r.height() == h);
 		// Keep the city above or below its caption. Try a nudge to
 		// either side of an obstacle, then fall back to the name only.
-		let place = |at, h, width: i32| {
+		let place = |at, h, width: i32, min| {
 			let left = (x - width / 2).clamp(safe.left, safe.right - width);
-			let natural = Rect::sized(left, at, width, h);
+			let mut best = None;
 			// A one-pixel overlap with a unit shouldn't send the name
 			// half a tile sideways. Try a short vertical shift first.
 			for gap in [0, 4, 8] {
@@ -155,16 +188,21 @@ pub(super) fn draw(
 				if clear(near) {
 					return Some(near);
 				}
+				if near.intersect(safe) == near
+					&& let Some(room) = fit(
+						x,
+						safe,
+						near,
+						target(near),
+						min,
+						occupied.iter().chain(&figures).copied(),
+					)
+					&& best.is_none_or(|r: Rect| room.width() > r.width())
+				{
+					best = Some(room);
+				}
 			}
-			occupied
-				.iter()
-				.chain(&figures)
-				.filter(|p| !target(natural).intersect(**p).empty())
-				.flat_map(|p| [p.left - 2 - width, p.right + 2])
-				.filter(|&start| start <= x && x <= start + width)
-				.map(|start| Rect::sized(start, at, width, h))
-				.filter(|r| clear(*r))
-				.min_by_key(|r| (r.left - left).abs())
+			best
 		};
 		// On a short display a unit stationed in the city can leave
 		// just one row of space above the orders. Keep its city's tap
@@ -181,37 +219,52 @@ pub(super) fn draw(
 				&& in_view(ox, oy)
 		});
 		let edge = (y - roof).min(safe.bottom - 2);
-		let above = || place(edge - height, height, width);
-		let below = || place(top, height, width).or_else(|| place(snug, height, width));
-		let first = retain(width, height).or_else(|| {
-			if lower {
-				above().or_else(below)
-			} else {
-				below().or_else(above)
-			}
-		});
+		let above = || place(edge - height, height, width, minimum);
+		let below =
+			|| place(top, height, width, minimum).or_else(|| place(snug, height, width, minimum));
+		let first = || {
+			retain(width, height, minimum).or_else(|| {
+				if lower {
+					above().or_else(below)
+				} else {
+					below().or_else(above)
+				}
+			})
+		};
 		// Dropping the project also frees its horizontal space. Keep
 		// the owner's name and growth time whenever they still fit.
-		let one_line = |width| {
-			retain(width, 27)
-				.or_else(|| place(y + 25, 27, width))
-				.or_else(|| place(edge - 27, 27, width))
+		let one_line = |width, min| {
+			retain(width, 27, min)
+				.or_else(|| place(y + 25, 27, width, min))
+				.or_else(|| place(top, 27, width, min))
+				.or_else(|| place(edge - 27, 27, width, min))
 		};
 		let short = (label.max(56) + 12 + SIZE + icon).min(width);
-		let Some((area, name)) = first
-			.or_else(|| one_line(short))
-			.map(|r| (r, name.as_str()))
+		let city_min = (assets.measure(&b.city_name, 12, true) + margin).max(44);
+		// Expand a shortened label once the player gets control.
+		// Otherwise a brief gap between attacks can flash the full name.
+		let busy = screen.turn_waiting == 0 || render.battle_shown != 0 || render.moving_count > 0;
+		let keep = prior.filter(|r| busy && r.height() == 27 && r.width() >= city_min);
+		let Some(area) = keep
+			.or_else(first)
+			.or_else(|| one_line(short, name_min))
 			.or_else(|| {
-				let compact = assets.measure(&b.city_name, 14, true).max(56) + 12 + SIZE + icon;
-				if compact >= short {
+				if city_min >= name_min {
 					return None;
 				}
-				one_line(compact).map(|r| (r, b.city_name.as_str()))
+				let compact =
+					(assets.measure(&b.city_name, 14, true).max(56) + margin + 4).min(short);
+				one_line(compact, city_min)
 			})
 		else {
 			continue;
 		};
 		page.city_labels.push(((b.x, b.y), area));
+		let name = if area.width() < name_min {
+			&b.city_name
+		} else {
+			name
+		};
 		let hit = target(area);
 		occupied.push(hit);
 		let pressed = page.hit(hit, Action::Banner(b.x, b.y, b.own));
@@ -291,5 +344,21 @@ pub(super) fn draw(
 				}
 			}
 		}
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn fit_the_name_and_population_between_units() {
+		let safe = Rect::sized(62, 0, 750, 308);
+		let area = Rect::sized(597, 277, 103, 29);
+		let touch = Rect::sized(597, 264, 103, 44);
+		let units = [Rect::sized(555, 231, 46, 47), Rect::sized(695, 231, 46, 47)];
+		let place = |min| fit(648, safe, area, touch, min, units.into_iter());
+		assert_eq!(place(92), Some(Rect::sized(601, 277, 94, 29)));
+		assert_eq!(place(95), None);
 	}
 }
