@@ -8,7 +8,7 @@ use civ3_jgl::graphsy::JglSystem;
 use crate::dispatch;
 use crate::engine::form::{GraphicWindow, SurfaceAt, Window};
 use crate::engine::window::window_helpers::surface_bounds;
-use crate::engine::window::window_tooltip::window_present_rectangle;
+use crate::engine::window::window_tooltip::present_from;
 use crate::state::UiCx;
 
 /// The form's surface's clip (its jgl surface's slot 0xd4), which a shown
@@ -32,7 +32,7 @@ impl Window {
 		};
 		Window::redraw_area(cx, id, Some(&area));
 		Window::invalidate(cx, id, &mut area);
-		window_present_rectangle(cx, Some(&area));
+		present_from(cx, Some(id), Some(&area));
 	}
 
 	/// The window's rectangle, in its own coordinates (none: everything),

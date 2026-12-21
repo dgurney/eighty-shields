@@ -206,6 +206,38 @@ fn new_game_and_back_keep_the_phone_layout_between_screens() {
 }
 
 #[test]
+fn spaceship_stays_interactive_after_its_own_redraws() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("spaceship");
+	replace_save(&overlay, "xerxes_espionage.SAV");
+	// Open the space race standings, then Robotics from the parts list.
+	// The spaceship refreshes its blueprint throughout both round trips.
+	let script = taps(LOAD)
+		+ &taps(&[(652, 28), (354, 243)])
+		+ "shot ship.png;"
+		+ &taps(&[(159, 354)])
+		+ "shot race.png;"
+		+ &taps(&[(437, 283)])
+		+ "shot restored.png;"
+		+ &taps(&[(587, 76)])
+		+ "shot robotics.png;"
+		+ &taps(&[(781, 27)])
+		+ "shot parts.png;"
+		+ &taps(&[(781, 27)])
+		+ "shot map.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let ship = fs::read(overlay.join("ship.png")).unwrap();
+	for other in ["race.png", "robotics.png", "map.png"] {
+		assert!(fs::read(overlay.join(other)).unwrap() != ship, "{other}");
+	}
+	for back in ["restored.png", "parts.png"] {
+		assert!(fs::read(overlay.join(back)).unwrap() == ship, "{back}");
+	}
+}
+
+#[test]
 fn completed_moves_do_not_interrupt_back_to_back_reports() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

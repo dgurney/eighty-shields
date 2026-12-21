@@ -66,6 +66,10 @@ fn grow(rect: &mut UiRect, by: i32) {
 /// each line centred), the software cursor drawn, and jgl's present (slot
 /// 0xa4) of the rectangle.
 pub fn window_present_rectangle(cx: &mut UiCx<'_>, rect: Option<&UiRect>) {
+	present_from(cx, None, rect);
+}
+
+pub(super) fn present_from(cx: &mut UiCx<'_>, owner: Option<WindowId>, rect: Option<&UiRect>) {
 	let screen = SurfaceAt::Engine(cx.ui.window_screen_surface);
 	if let Some(text) = cx.ui.bubble_text.clone() {
 		if let Some(&clip) = rect {
@@ -138,16 +142,16 @@ pub fn window_present_rectangle(cx: &mut UiCx<'_>, rect: Option<&UiRect>) {
 			});
 		});
 	}
-	present(cx, rect);
+	present(cx, owner, rect);
 }
 
 /// jgl's present (graphsy slot 0xa4) of the rectangle (none: all) of the
 /// screen, where there is a graphics object.
-fn present(cx: &mut UiCx<'_>, rect: Option<&UiRect>) {
+fn present(cx: &mut UiCx<'_>, owner: Option<WindowId>, rect: Option<&UiRect>) {
 	if cx.es.window_graphics().is_none() {
 		return;
 	}
-	crate::phone::presenting(cx, rect);
+	crate::phone::presenting(cx, owner, rect);
 	let screen = cx.ui.window_screen_surface;
 	let mut lent = std::mem::take(&mut cx.es.surfaces[screen]);
 	{

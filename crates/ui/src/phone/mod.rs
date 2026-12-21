@@ -123,11 +123,12 @@ struct Focus {
 }
 
 impl Focus {
-	fn ready(self, cx: &UiCx<'_>) -> bool {
+	fn ready(self, cx: &UiCx<'_>, owner: Option<WindowId>) -> bool {
 		let ui = &*cx.ui;
-		// Redraws pump events with the portrait cleared or only some
-		// orders visible. Keep the last complete layout until paint ends.
-		if ui.windows.window(self.id).state & Window::PAINTING != 0 {
+		// A screen can present its finished work inside its own paint
+		// callback. Reentrant paints from controls and queued events
+		// can still see an empty portrait or a partially built list.
+		if owner != Some(self.id) && ui.windows.window(self.id).state & Window::PAINTING != 0 {
 			return false;
 		}
 		match self.class {
@@ -447,7 +448,7 @@ pub(crate) fn map_drawn(cx: &mut UiCx<'_>) {
 // Input and timers can update the controls of the current screen. Only
 // a blit can supply the artwork for a new one. Prepare its controls just
 // before the copy so the presenter sees both halves in the same frame.
-pub(crate) fn presenting(cx: &mut UiCx<'_>, area: Option<&UiRect>) {
+pub(crate) fn presenting(cx: &mut UiCx<'_>, owner: Option<WindowId>, area: Option<&UiRect>) {
 	let Some(device) = display::phone_device() else {
 		return;
 	};
@@ -455,7 +456,8 @@ pub(crate) fn presenting(cx: &mut UiCx<'_>, area: Option<&UiRect>) {
 	let area = area.copied().map_or(screen, Rect::from).intersect(screen);
 	let paint = civ3_window::placement().and_then(|(_, paint)| paint);
 	let next = focus(cx).filter(|f| {
-		f.ready(cx) && (f.class != ClassId::GameInterface || map::can_present(cx, paint.is_some()))
+		f.ready(cx, owner)
+			&& (f.class != ClassId::GameInterface || map::can_present(cx, paint.is_some()))
 	});
 	let phone = cx.ui.phone.get_or_insert_default();
 	// A synchronous control blit can occur halfway through rebuilding a
@@ -475,7 +477,7 @@ pub(crate) fn presenting(cx: &mut UiCx<'_>, area: Option<&UiRect>) {
 }
 
 pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) -> bool {
-	let Some(f) = focus(cx).filter(|f| f.ready(cx)) else {
+	let Some(f) = focus(cx).filter(|f| f.ready(cx, None)) else {
 		return false;
 	};
 	if f.class == ClassId::GameInterface && !map::commands_ready(cx) {
@@ -1080,13 +1082,13 @@ mod tests {
 	#[test]
 	fn nested_paints_wait_for_the_whole_map_frame() {
 		phone_map(|cx, map| {
-			assert!(map.ready(cx));
+			assert!(map.ready(cx, None));
 			with_map_update(cx, MapUpdate::Deferred, |cx| {
-				assert!(!map.ready(cx));
-				with_map_update(cx, MapUpdate::Deferred, |cx| assert!(!map.ready(cx)));
-				assert!(!map.ready(cx));
+				assert!(!map.ready(cx, None));
+				with_map_update(cx, MapUpdate::Deferred, |cx| assert!(!map.ready(cx, None)));
+				assert!(!map.ready(cx, None));
 			});
-			assert!(map.ready(cx));
+			assert!(map.ready(cx, None));
 		});
 	}
 
@@ -1100,9 +1102,9 @@ mod tests {
 				for loading in [0, 1] {
 					cx.ui.windows.part_mut::<Console>(console).loading = loading;
 					cx.gs.mp_peer.turn_slices_since_reset = Civ3Peer::START_STEPS;
-					assert!(!map.ready(cx));
+					assert!(!map.ready(cx, None));
 					cx.gs.mp_peer.turn_slices_since_reset += 1;
-					assert!(map.ready(cx));
+					assert!(map.ready(cx, None));
 				}
 			}
 		});
