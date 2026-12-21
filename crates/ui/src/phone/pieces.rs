@@ -335,6 +335,7 @@ impl Layout {
 					bold,
 					color,
 					align,
+					allow_partial: false,
 				},
 			),
 		);

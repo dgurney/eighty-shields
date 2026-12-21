@@ -496,14 +496,17 @@ fn city_label_stays_put_between_passing_units() {
 	};
 	let overlay = case.bench_overlay("city-label");
 	replace_save(&overlay, "iroquois_democracy_war_weary.SAV");
-	// Units cross just below Pisae in succession. Watch the space
-	// the label otherwise jumps into between their moves.
+	// Units cross below Pisae in succession. The left side of the
+	// label stays visible as the second unit passes in front of it.
 	let script = taps(LOAD) + "key RETURN;wait 1480;shot first.png;wait 1250;shot second.png;";
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	let first = pixels(&overlay, "first.png");
 	let second = pixels(&overlay, "second.png");
-	assert!((171..192).all(|y| (345..407).all(|x| first(x, y) == second(x, y))));
-	assert!((190..220).any(|y| (470..610).any(|x| first(x, y) != second(x, y))));
+	assert!((171..192).any(|y| (358..407).any(|x| first(x, y) == [255; 3])));
+	assert!((171..192).all(|y| (358..407).all(|x| first(x, y) == second(x, y))));
+	// The yellow rider crosses the right end of the name.
+	let rider = |[r, g, b]: [u8; 3]| r > 200 && g > 200 && b < 60;
+	assert!((178..196).any(|y| (500..516).any(|x| !rider(first(x, y)) && rider(second(x, y)))));
 }
 
 #[test]
@@ -521,8 +524,9 @@ fn civil_disorder_keeps_its_place_when_a_celebration_ends() {
 	// Animation shows through the background. Compare the white
 	// letters of the first message as the second appears above it.
 	let same_text = |y| (350..525).all(|x| (rome(x, y) == [255; 3]) == (both(x, y) == [255; 3]));
-	assert!((92..105).all(same_text));
-	assert!(!(58..71).all(same_text));
+	assert!((126..138).any(|y| (350..525).any(|x| rome(x, y) == [255; 3])));
+	assert!((126..138).all(same_text));
+	assert!(!(95..107).all(same_text));
 }
 
 #[test]
@@ -543,21 +547,52 @@ fn a_reused_message_slot_shows_just_one_city_notice() {
 }
 
 #[test]
-fn tapping_a_label_beside_a_city_opens_that_city() {
+fn city_name_and_production_follow_the_map_under_the_order_bar() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
-	// Select the worker near Washington. Units and the order bar
-	// leave space for Veii's name to the right of the buildings.
-	let open = |name, x| {
+	let overlay = case.bench_overlay("pan-label");
+	replace_save(&overlay, "rome_borders_buildings.SAV");
+	// Bring Veii into view, then drag it down 49 points so the
+	// last few pixels of type enter the gap above the buttons.
+	let script = taps(LOAD)
+		+ &taps(&[(672, 272)])
+		+ "touch down 1 640 186;touch move 1 640 106;wait 80;shot up.png;\
+		   touch move 1 640 155;wait 80;shot down.png;touch up 1 640 155;wait idle;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let up = pixels(&overlay, "up.png");
+	let down = pixels(&overlay, "down.png");
+	for mut rows in [234..245, 253..263] {
+		assert!(
+			rows.clone()
+				.any(|y| (406..500).any(|x| up(x, y) == [255; 3]))
+		);
+		assert!(
+			rows.all(
+				|y| (406..500).all(|x| (up(x, y) == [255; 3]) == (down(x, y + 49) == [255; 3]))
+			)
+		);
+	}
+}
+
+#[test]
+fn tapping_a_city_label_after_panning_opens_that_city() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let open = |name, y| {
 		let overlay = case.bench_overlay(name);
 		replace_save(&overlay, "rome_borders_buildings.SAV");
-		let script = taps(LOAD) + &taps(&[(672, 272), (x, 272)]) + "shot city.png;";
+		let script = taps(LOAD)
+			+ &taps(&[(672, 272)])
+			+ "touch down 1 640 186;touch up 1 640 106;wait idle;"
+			+ &taps(&[(437, y)])
+			+ "shot city.png;";
 		play(&case, &overlay, NOTCHED, &script, &[]);
 		fs::read(overlay.join("city.png")).unwrap()
 	};
-	let city = open("buildings", 437);
-	assert!(open("label", 551) == city);
+	let city = open("buildings", 192);
+	assert!(open("label", 247) == city);
 }
 
 #[test]

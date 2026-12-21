@@ -1237,7 +1237,21 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		state.selection.update(cx, &phone.status);
 		state.target = None;
 		state.order.clear();
-		let labels = !state.hide_labels;
+		if !state.hide_labels {
+			let clip = page.clip;
+			page.clip = clip.intersect(view.target);
+			// The order buttons have transparent gaps. Fade the labels
+			// behind the icons before they reach the command text.
+			let fade = Rect::sized(0, top + 5, d.width, 28);
+			if !state.selection.orders.is_empty() {
+				page.clip.bottom = page.clip.bottom.min(fade.bottom);
+			}
+			super::banners::draw(cx, page, &mut phone.assets, &phone.banners, view);
+			if !state.selection.orders.is_empty() {
+				page.paint(fade, Paint::FadeOut);
+			}
+			page.clip = clip;
+		}
 		for i in 0..55 {
 			page.fill(
 				Rect::sized(0, top + 19 + i, d.width, 1),
@@ -1289,14 +1303,6 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		}
 		empire(cx, phone, page);
 		let strip = super::players::status(cx, phone, page, g, view);
-		if labels {
-			let previous = phone.layout.as_ref().filter(|old| {
-				old.map_scroll == page.map_scroll
-					&& old.device == page.device
-					&& old.views.first() == Some(&view)
-			});
-			super::banners::draw(cx, page, &mut phone.assets, &phone.banners, view, previous);
-		}
 		notices(cx, page, phone, view, strip);
 	} else {
 		// During targeting the route, range grid, and destination rings

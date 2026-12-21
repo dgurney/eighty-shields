@@ -31,11 +31,13 @@ pub struct TextStyle {
 	pub bold: bool,
 	pub color: u32,
 	pub align: Align,
+	pub allow_partial: bool,
 }
 
 #[derive(PartialEq, Eq)]
 pub enum Paint {
 	Cutout,
+	FadeOut,
 	Fill(u32),
 	Image(Art, Rect),
 	Snapshot(std::sync::Arc<Picture>),
@@ -166,12 +168,15 @@ impl Assets {
 			bold,
 			color,
 			align,
+			allow_partial,
 		} = style;
 		// Leave partially visible lines to the next page. The scroll
 		// increment retains a line of context on each page.
 		let middle = (area.top + area.bottom) / 2;
 		let half = (size * SCALE).min(area.height()) / 2;
-		if middle - half < canvas.visible.top || middle + half > canvas.visible.bottom {
+		if !allow_partial
+			&& (middle - half < canvas.visible.top || middle + half > canvas.visible.bottom)
+		{
 			return;
 		}
 		let mut bytes = cp1252::from_utf8(label.as_bytes());
@@ -259,6 +264,7 @@ impl Assets {
 			};
 			match &element.paint {
 				Paint::Cutout => canvas.fill(0),
+				Paint::FadeOut => canvas.fade_out(area),
 				Paint::Fill(color) => canvas.fill(*color),
 				Paint::Snapshot(pic) => {
 					canvas.draw(pic, Rect::sized(0, 0, pic.width, pic.height), area)
@@ -481,6 +487,17 @@ struct Canvas<'a> {
 }
 
 impl Canvas<'_> {
+	fn fade_out(&mut self, area: Rect) {
+		for y in self.clip.top..self.clip.bottom {
+			let opacity = (area.bottom - 1 - y) as u32;
+			let start = y as usize * self.stride + self.clip.left as usize;
+			for p in &mut self.pixels[start..][..self.clip.width() as usize] {
+				let alpha = (*p >> 24) * opacity / (area.height() - 1) as u32;
+				*p = (*p & 0x00ffffff) | (alpha << 24);
+			}
+		}
+	}
+
 	fn fill(&mut self, color: u32) {
 		for y in self.clip.top..self.clip.bottom {
 			let start = y as usize * self.stride + self.clip.left as usize;
