@@ -258,7 +258,7 @@ mod tests {
 					height: 160,
 					safe: Rect::sized(0, 0, width, 160),
 				},
-				Action::None,
+				None,
 			);
 			let word = |gap, w, link| Run {
 				area: Rect::sized(gap, 0, w, 0),

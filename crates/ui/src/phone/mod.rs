@@ -284,7 +284,7 @@ struct Layout {
 	elements: Vec<Element>,
 	hits: Vec<(Rect, Action)>,
 	references: Vec<(Rect, book::Command)>,
-	pressed: Action,
+	pressed: Option<(Action, i32, i32)>,
 	scroll_area: Rect,
 	row_height: i32,
 	chat: bool,
@@ -292,7 +292,7 @@ struct Layout {
 }
 
 impl Layout {
-	fn new(device: Device, pressed: Action) -> Self {
+	fn new(device: Device, pressed: Option<(Action, i32, i32)>) -> Self {
 		Self {
 			device,
 			clip: device.bounds(),
@@ -314,7 +314,10 @@ impl Layout {
 		if !area.empty() {
 			self.hits.push((area, action));
 		}
-		action != Action::None && action == self.pressed
+		action != Action::None
+			&& self
+				.pressed
+				.is_some_and(|(pressed, x, y)| pressed == action && contains(area, x, y))
 	}
 
 	// Even a disabled project or a unit that has moved can be
@@ -603,7 +606,7 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 		phone.next_frame = 0;
 	}
 	if now >= phone.next_frame || phone.layout.is_none() {
-		let mut page = Layout::new(device, phone.pressed.map_or(Action::None, |p| p.0));
+		let mut page = Layout::new(device, phone.pressed);
 		let scroll = phone.offset;
 		if let Some((_, saved)) = phone.chooser {
 			phone.offset = saved;

@@ -175,6 +175,32 @@ fn changing_eras_updates_the_chart_and_heading_together() {
 }
 
 #[test]
+fn palace_highlights_only_the_arrow_under_the_finger() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("palace");
+	replace_save(&overlay, "iroquois_new_era.SAV");
+	// With two possible sites, both arrows lead to the same site.
+	let script = taps(LOAD)
+		+ "key shift+RETURN;wait idle;"
+		+ &"key RETURN;wait idle;".repeat(6)
+		+ "shot palace.png;"
+		+ &recorded_transition("previous", 717, 235)
+		+ &recorded_transition("next", 771, 235);
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	check_recorded_transition(&overlay, "previous");
+	check_recorded_transition(&overlay, "next");
+	let plain = pixels(&overlay, "palace.png");
+	let previous = pixels(&overlay, "previous-0000.png");
+	let next = pixels(&overlay, "next-0000.png");
+	for (down, pressed, other) in [(previous, 717, 771), (next, 771, 717)] {
+		assert_ne!(down(pressed, 235), plain(pressed, 235));
+		assert_eq!(down(other, 235), plain(other, 235));
+	}
+}
+
+#[test]
 fn closing_replay_goes_straight_to_demographics() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
