@@ -161,10 +161,17 @@ impl Focus {
 					.previewed
 					!= 1
 			}
-			// Loading flushes paints twice with the previous roster,
-			// when the file picker closes and when progress ends. The
-			// host applies the new settings after the load returns.
-			ClassId::NetSetupWindow => ui.alpha_save.is_none(),
+			// Loading flushes paints while the picker still owns the
+			// previous roster. Network polling also updates one record
+			// at a time, rebuilding its controls on the next poll.
+			ClassId::NetSetupWindow => {
+				ui.alpha_save.is_none()
+					&& ui
+						.windows
+						.part::<crate::mp_setup_screen::NetSetupWindow>(self.id)
+						.redraw
+						== 0
+			}
 			// Moving to another city repaints the terrain before its yields.
 			ClassId::CityManagementWindow => {
 				ui.window_system.modal_window == Some(self.id)
@@ -690,12 +697,16 @@ impl Phone {
 			self.backdrop = None;
 		}
 		let book = next.class == ClassId::Civilopedia;
-		if !book && !dialog::nested(ui, next) {
+		if next.class == ClassId::SessionBeginWaitPopup || !book && !dialog::nested(ui, next) {
 			// Loading can outlive the browser, setup, or lobby that started it.
 			self.covered.clear();
-			self.backdrop = (next.class == ClassId::ProgressBar)
-				.then(snapshot)
-				.flatten();
+			self.backdrop = match next.class {
+				ClassId::ProgressBar => snapshot(),
+				// New games generate terrain first. Resuming a save
+				// goes straight from the roster to the same wait.
+				ClassId::SessionBeginWaitPopup => self.backdrop.take().or_else(snapshot),
+				_ => None,
+			};
 			return None;
 		}
 		// Looking up a term can temporarily hide the calling window.
@@ -1182,6 +1193,21 @@ mod tests {
 			cx.ui.window_system.modal_window = None;
 			cx.ui.phone.as_mut().unwrap().window_hidden(notice.id);
 			assert!(!notice.upkeep_notice(cx));
+		});
+	}
+
+	#[test]
+	fn roster_controls_wait_for_the_poll_that_rebuilds_them() {
+		use crate::mp_setup_screen::NetSetupWindow;
+		phone_map(|cx, _| {
+			let setup = Focus {
+				id: cx.ui.net_setup_window.id,
+				class: ClassId::NetSetupWindow,
+			};
+			cx.ui.windows.part_mut::<NetSetupWindow>(setup.id).redraw = 1;
+			assert!(!setup.ready(cx, None));
+			cx.ui.windows.part_mut::<NetSetupWindow>(setup.id).redraw = 0;
+			assert!(setup.ready(cx, None));
 		});
 	}
 

@@ -125,10 +125,16 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 	let ready = cx.ui.net.record(local as u32).ready != 0;
 	let edit = host && !ready;
 	let online = !offline(cx);
+	// Until our own record comes back the other rows arrive one by
+	// one. A save supplies its own complete roster in the meantime.
+	let joined = !online || host || w.has_joined(local);
+	let awaiting_roster = !joined && w.from_save == 0;
 	let safe = page.device.safe;
 	setup::ground(page, None);
-	let close = Action::Dialog(Choice::Control(w.close_button.id));
-	page.confirm(Rect::sized(safe.right - 48, safe.top, 48, 46), false, close);
+	if joined {
+		let close = Action::Dialog(Choice::Control(w.close_button.id));
+		page.confirm(Rect::sized(safe.right - 48, safe.top, 48, 46), false, close);
+	}
 	let title = Rect::sized(safe.left, safe.top, (safe.width() - 48) / 2, 46);
 	page.center(title, name(cx, 0x3c8), 20, INK);
 	let session = Rect::sized(title.right, safe.top, title.width(), 46);
@@ -166,8 +172,17 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 		);
 	}
 	body.top += 48;
+	if awaiting_roster && tab != Tab::Messages {
+		page.center(
+			body,
+			name(cx, civ3_game::labels::CONNECTING_TO_GAME),
+			17,
+			INK,
+		);
+		return true;
+	}
 	let mut buttons = Vec::new();
-	if w.from_save == 0 {
+	if !awaiting_roster && w.from_save == 0 {
 		let rename = if ready {
 			Action::None
 		} else {
@@ -175,13 +190,13 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 		};
 		buttons.push((name(cx, 0x7f0), rename));
 	}
-	if dialog::open(cx, w.limits_button.id) {
+	if !awaiting_roster && dialog::open(cx, w.limits_button.id) {
 		buttons.push((
 			name(cx, 0x8c),
 			Action::Dialog(Choice::Control(w.limits_button.id)),
 		));
 	}
-	if online {
+	if online && !awaiting_roster {
 		buttons.push((
 			name(cx, if ready { 0x488 } else { 0x484 }),
 			click(w.own_row),
@@ -264,18 +279,28 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 				let who = Rect::sized(n.right, row.top, mid - n.right, h);
 				// Changing a hotseat name recreates every slot picker, even
 				// the one hidden underneath the local player's name.
-				if player.kind == mp_player::REMOTE
-					&& w.joined[slot as usize] != 0
-					&& w.from_save == 0
-				{
-					page.center(inset(who, 4, 0), text(player.name.view()), 16, INK);
+				let remote = player.kind == mp_player::REMOTE && w.from_save == 0;
+				if remote {
+					let caption = if w.has_joined(slot) {
+						text(player.name.view())
+					} else {
+						name(cx, 0x14)
+					};
+					page.center(inset(who, 4, 0), caption, 16, INK);
 				} else {
 					field(cx, page, who, w.players[i].picker, &fixed[0]);
 				}
 				let civ = Rect::sized(mid, row.top, end - mid, h);
-				if edit
-					&& matches!(player.kind, mp_player::OPEN | mp_player::CLOSED)
-					&& w.from_save == 0
+				// A civilization number from the previous scenario can
+				// identify a different nation under the new rules.
+				let receiving = remote
+					&& !own
+					&& (!w.has_joined(slot)
+						|| w.sends_scenario != 0 && w.ready[slot as usize] == 0);
+				if receiving
+					|| edit
+						&& matches!(player.kind, mp_player::OPEN | mp_player::CLOSED)
+						&& w.from_save == 0
 				{
 					page.center(civ, "–", 16, UMBER);
 				} else {
@@ -366,7 +391,7 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 			}
 		}
 		Tab::Messages => {
-			if dialog::open(cx, w.chat_field.id) {
+			if local > 0 && dialog::open(cx, w.chat_field.id) {
 				body.bottom -= 48;
 				page.field(
 					cx,
