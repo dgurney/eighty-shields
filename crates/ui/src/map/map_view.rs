@@ -577,7 +577,11 @@ impl Console {
 							city_data.hud_drawn = hud_drawn;
 						}
 					}
-					if let Some(phone) = &mut cx.ui.phone {
+					// Acquiring a village can redraw the new territory before
+					// the town has its first citizen or a production order.
+					if let Some(phone) = &mut cx.ui.phone
+						&& cx.gs.cities[city].population.size != 0
+					{
 						phone.banners.push(crate::phone::Banner {
 							x: sx + w / 2,
 							y: raw_sy + h / 2,

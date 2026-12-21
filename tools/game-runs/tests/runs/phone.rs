@@ -118,6 +118,32 @@ fn founding_a_town_keeps_the_map_and_prompt_separate() {
 }
 
 #[test]
+fn founding_a_town_waits_for_its_first_citizen() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("village");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// The new borders take a village. Its map reward redraws the
+	// terrain while the game is still setting up Persepolis.
+	let script = taps(LOAD)
+		+ &taps(&[(218, 372)])
+		+ "touch down 1 512 247;touch up 1 512 247;wait 1480;shot village.png;\
+		   wait 970;shot founded.png;wait 1300;wait idle;"
+		+ &taps(&[(788, 27)])
+		+ "shot map.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let village = pixels(&overlay, "village.png");
+	let founded = pixels(&overlay, "founded.png");
+	let map = pixels(&overlay, "map.png");
+	// The hourglass replaces the spent settler for both messages.
+	// The population badge and name arrive with the second message.
+	assert!((330..375).all(|y| (663..775).all(|x| village(x, y) == founded(x, y))));
+	assert!((324..550).all(|x| founded(x, 238) == map(x, 238)));
+	assert!((324..550).any(|x| village(x, 238) != founded(x, 238)));
+}
+
+#[test]
 fn city_queue_travel_and_exit_show_complete_frames() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

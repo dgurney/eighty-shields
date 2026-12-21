@@ -3,9 +3,11 @@
 //! of rules for what the selected unit may do.
 pub(super) mod guide;
 
+use civ3_engine::animation::Animation;
 use civ3_engine::regions::WindowId;
 use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::map::Civ3World;
+use civ3_game::map::map::city_at;
 use civ3_game::net::multiplayer::is_multiplayer;
 use civ3_game::state::scenario;
 use civ3_game::unit::{Unit, UnitRef};
@@ -85,14 +87,23 @@ struct Selection {
 
 impl Selection {
 	fn update(&mut self, cx: &UiCx<'_>, status: &Status) {
+		// Taking a village can show a map message between placing the
+		// town and removing its settler. The settler has no more orders.
+		let Some(selected) = selected_unit(cx).filter(|u| {
+			u.animation.status.current_animation != Animation::BUILD
+				|| city_at(cx.gs, u.x, u.y).is_none()
+		}) else {
+			*self = Self::default();
+			return;
+		};
 		let unit = console(cx).current_unit_holder.current_unit;
 		// A strike borrows the unit's coordinates to fly its sprite.
 		// Even after it lands the HUD can still describe the flight
 		// path while the accompanying effect finishes.
 		if self.unit == unit
-			&& selected_unit(cx).is_some_and(|u| {
-				u.in_battle_animation != 0 || !cx.ui.animator().battle_effects.items.is_empty()
-			}) {
+			&& (selected.in_battle_animation != 0
+				|| !cx.ui.animator().battle_effects.items.is_empty())
+		{
 			return;
 		}
 		self.unit = unit;
@@ -1033,7 +1044,7 @@ fn unit(
 	max_width: i32,
 ) -> i32 {
 	let g = hud(cx);
-	if active_unit(cx).is_none() {
+	if phone.map.selection.unit.is_none() {
 		const WIDTH: i32 = 47;
 		const HEIGHT: i32 = 28;
 		const GAP: i32 = 10;
@@ -1230,7 +1241,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		if is_multiplayer(cx.gs) && cx.gs.mp_peer.paused != 0 {
 			let paused = Rect::sized(safe.left + mw, top + 14, span, 51);
 			page.button(paused, "Game paused", Action::Panel(Panel::Players));
-		} else if !phone.map.selection.orders.is_empty() && active_unit(cx).is_some() {
+		} else if !phone.map.selection.orders.is_empty() {
 			quick_bar(
 				&mut phone.assets,
 				page,
