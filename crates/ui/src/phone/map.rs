@@ -64,7 +64,6 @@ impl Status {
 #[derive(Default)]
 pub(super) struct Map {
 	zoom: i32,
-	scroll: (i32, i32),
 	offset: (i32, i32),
 	edges: Rect,
 	unit: Option<(i32, i32, i32)>,
@@ -512,13 +511,13 @@ pub(super) fn ready(cx: &UiCx<'_>) -> bool {
 pub(super) fn can_present(cx: &UiCx<'_>, queued: bool) -> bool {
 	let phone = cx.ui.phone.as_deref();
 	let update = phone.and_then(|p| p.map_update);
-	let active = phone.filter(|p| p.is_map() && p.layout.is_some());
+	let active = phone.filter(|p| p.is_map()).and_then(|p| p.layout.as_ref());
 	// Clearing a stack's orders can visit a different tile for each
 	// unit. Refresh poses in the current view without moving the camera
 	// until the next action or the return to player control.
 	if matches!(update, Some(MapUpdate::Refresh)) {
 		let c = console(cx);
-		return active.is_some_and(|p| p.map.scroll == (c.scroll_x, c.scroll_y))
+		return active.is_some_and(|p| p.map_scroll == (c.scroll_x, c.scroll_y))
 			&& commands_ready(cx);
 	}
 	if active.is_some() {
@@ -1172,7 +1171,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let d = page.device;
 	let safe = d.safe;
 	let state = &mut phone.map;
-	state.scroll = (console(cx).scroll_x, console(cx).scroll_y);
+	page.map_scroll = (console(cx).scroll_x, console(cx).scroll_y);
 	state.edges = Map::margins(cx, d);
 	state.follow(cx, d.bounds());
 	let view = state.view(d.bounds());
@@ -1243,7 +1242,12 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		empire(cx, phone, page);
 		let strip = super::players::status(cx, phone, page, g);
 		if labels {
-			super::banners::draw(cx, page, &mut phone.assets, &phone.banners, view);
+			let previous = phone.layout.as_ref().filter(|old| {
+				old.map_scroll == page.map_scroll
+					&& old.device == page.device
+					&& old.views.first() == Some(&view)
+			});
+			super::banners::draw(cx, page, &mut phone.assets, &phone.banners, view, previous);
 		}
 		notices(cx, page, &mut phone.assets, view, strip);
 	} else {

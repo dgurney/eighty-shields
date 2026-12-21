@@ -31,6 +31,7 @@ pub(super) fn draw(
 	assets: &mut Assets,
 	banners: &[Banner],
 	view: View,
+	previous: Option<&Layout>,
 ) {
 	let s = view.source;
 	let d = view.target;
@@ -132,6 +133,15 @@ pub(super) fn draw(
 					.chain(&figures)
 					.all(|p| target(r).intersect(*p).empty())
 		};
+		// A gap between two units crossing the same tile can last a
+		// single frame. Keep the existing position while it fits.
+		let prior = previous.and_then(|old| {
+			old.city_labels
+				.iter()
+				.find(|(at, _)| *at == (b.x, b.y))
+				.map(|(_, r)| *r)
+		});
+		let retain = |w, h| prior.filter(|r| r.width() == w && r.height() == h && clear(*r));
 		// Keep the city above or below its caption. Try a nudge to
 		// either side of an obstacle, then fall back to the name only.
 		let place = |at, h, width: i32| {
@@ -173,14 +183,20 @@ pub(super) fn draw(
 		let edge = (y - roof).min(safe.bottom - 2);
 		let above = || place(edge - height, height, width);
 		let below = || place(top, height, width).or_else(|| place(snug, height, width));
-		let first = if lower {
-			above().or_else(below)
-		} else {
-			below().or_else(above)
-		};
+		let first = retain(width, height).or_else(|| {
+			if lower {
+				above().or_else(below)
+			} else {
+				below().or_else(above)
+			}
+		});
 		// Dropping the project also frees its horizontal space. Keep
 		// the owner's name and growth time whenever they still fit.
-		let one_line = |width| place(y + 25, 27, width).or_else(|| place(edge - 27, 27, width));
+		let one_line = |width| {
+			retain(width, 27)
+				.or_else(|| place(y + 25, 27, width))
+				.or_else(|| place(edge - 27, 27, width))
+		};
 		let short = (label.max(56) + 12 + SIZE + icon).min(width);
 		let Some((area, name)) = first
 			.or_else(|| one_line(short))
@@ -195,6 +211,7 @@ pub(super) fn draw(
 		else {
 			continue;
 		};
+		page.city_labels.push(((b.x, b.y), area));
 		let hit = target(area);
 		occupied.push(hit);
 		let pressed = page.hit(hit, Action::Banner(b.x, b.y, b.own));

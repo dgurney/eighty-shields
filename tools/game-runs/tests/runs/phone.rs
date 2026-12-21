@@ -308,6 +308,23 @@ fn spaceship_stays_interactive_after_its_own_redraws() {
 }
 
 #[test]
+fn city_label_stays_put_between_passing_units() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("city-label");
+	replace_save(&overlay, "iroquois_democracy_war_weary.SAV");
+	// Units cross just below Pisae in succession. Watch the space
+	// the label otherwise jumps into between their moves.
+	let script = taps(LOAD) + "key RETURN;wait 1480;shot first.png;wait 1250;shot second.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let first = pixels(&overlay, "first.png");
+	let second = pixels(&overlay, "second.png");
+	assert!((171..192).all(|y| (345..407).all(|x| first(x, y) == second(x, y))));
+	assert!((190..220).any(|y| (470..610).any(|x| first(x, y) != second(x, y))));
+}
+
+#[test]
 fn completed_moves_do_not_interrupt_back_to_back_reports() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
