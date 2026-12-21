@@ -572,15 +572,12 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 		phone.next_frame = 0;
 	}
 	if phone.focus != Some(f) {
-		let offset = phone.advisors.change_focus(phone.focus, f, phone.offset);
-		let offset = phone
-			.reports
-			.change_focus(phone.focus, f, phone.offset)
-			.unwrap_or(offset);
-		let offset = phone
-			.city
-			.change_focus(phone.focus, f, phone.offset)
-			.unwrap_or(offset);
+		if let Some(old) = phone.focus {
+			phone.remember_position(old);
+		}
+		let offset = phone.advisors.restore(f);
+		let offset = phone.reports.restore(f).unwrap_or(offset);
+		let offset = phone.city.restore(f).unwrap_or(offset);
 		let restore = phone.change_layer(cx.ui, device, f);
 		phone.focus = Some(f);
 		phone.layout = None;
@@ -704,6 +701,14 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 }
 
 impl Phone {
+	// A dialog covers its caller, but visiting a city hides the advisor
+	// before the city paints. Save the position when the caller loses focus.
+	fn remember_position(&mut self, f: Focus) {
+		self.advisors.remember(f, self.offset);
+		self.reports.remember(f, self.offset);
+		self.city.remember(f, self.offset);
+	}
+
 	fn change_layer(
 		&mut self,
 		ui: &InterfaceState,
@@ -776,6 +781,7 @@ impl Phone {
 			self.covered.retain(|screen| screen.owner.id != id);
 		}
 		if let Some(f) = self.focus.filter(|f| f.id == id) {
+			self.remember_position(f);
 			if f.class == ClassId::ProgressBar {
 				self.loading_backdrop = self.backdrop.take();
 				if self.game_start == Some(splash::GameStart::World) {

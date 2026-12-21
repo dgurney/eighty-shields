@@ -64,13 +64,15 @@ pub(crate) struct Advisors {
 }
 
 impl Advisors {
-	pub(super) fn change_focus(&mut self, old: Option<Focus>, new: Focus, offset: i32) -> i32 {
-		let advisor = |f: &Focus| index(f.class).is_some();
-		self.advice = false;
-		if let Some(f) = old.filter(advisor) {
+	pub(super) fn remember(&mut self, f: Focus, offset: i32) {
+		if index(f.class).is_some() {
 			self.saved = Some((f.id, offset));
 		}
-		if advisor(&new) {
+	}
+
+	pub(super) fn restore(&mut self, new: Focus) -> i32 {
+		self.advice = false;
+		if index(new.class).is_some() {
 			if let Some((id, old_offset)) = self.saved.take()
 				&& id == new.id
 			{

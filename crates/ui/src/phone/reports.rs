@@ -29,22 +29,21 @@ pub(crate) struct Reports {
 }
 
 impl Reports {
-	pub(super) fn change_focus(
-		&mut self,
-		old: Option<Focus>,
-		new: Focus,
-		offset: i32,
-	) -> Option<i32> {
-		let report = |f: &Focus| {
-			matches!(
-				f.class,
-				ClassId::Demographics | ClassId::WonderWindow | ClassId::SpaceShipView
-			)
-		};
-		if let Some(f) = old.filter(report) {
+	fn report(f: Focus) -> bool {
+		matches!(
+			f.class,
+			ClassId::Demographics | ClassId::WonderWindow | ClassId::SpaceShipView
+		)
+	}
+
+	pub(super) fn remember(&mut self, f: Focus, offset: i32) {
+		if Self::report(f) {
 			self.resume = Some((f.id, offset));
 		}
-		if report(&new) {
+	}
+
+	pub(super) fn restore(&mut self, new: Focus) -> Option<i32> {
+		if Self::report(new) {
 			if let Some((id, k)) = self.resume.take()
 				&& id == new.id
 			{

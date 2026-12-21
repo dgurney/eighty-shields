@@ -87,20 +87,17 @@ impl CityScreen {
 
 	// Selling an improvement can open a menu, a confirmation and
 	// a Civilopedia entry while the city underneath stays open.
-	pub(super) fn change_focus(
-		&mut self,
-		old: Option<Focus>,
-		new: Focus,
-		offset: i32,
-	) -> Option<i32> {
-		if self.section == Section::City {
-			return None;
-		}
-		let city = |f: Focus| f.class == crate::classes::ClassId::CityManagementWindow;
-		if old.is_some_and(city) {
+	pub(super) fn remember(&mut self, f: Focus, offset: i32) {
+		if self.section != Section::City && f.class == crate::classes::ClassId::CityManagementWindow
+		{
 			self.detail_offset = offset;
 		}
-		city(new).then_some(self.detail_offset)
+	}
+
+	pub(super) fn restore(&self, new: Focus) -> Option<i32> {
+		(self.section != Section::City
+			&& new.class == crate::classes::ClassId::CityManagementWindow)
+			.then_some(self.detail_offset)
 	}
 
 	fn clear_picker(&mut self) {

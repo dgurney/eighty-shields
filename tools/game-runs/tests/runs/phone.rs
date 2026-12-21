@@ -189,6 +189,32 @@ fn advisor_switches_keep_the_portraits_and_figures_together() {
 }
 
 #[test]
+fn visiting_a_city_keeps_the_advisors_list_and_scroll_position() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("advisor-city");
+	let script = taps(LOAD)
+		+ &taps(&[(182, 27), (464, 77), (785, 270), (785, 270)])
+		+ "shot list.png;"
+		+ &taps(&[(232, 187)])
+		+ "shot city.png;"
+		+ &taps(&[(788, 27)])
+		+ "shot returned.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let list = pixels(&overlay, "list.png");
+	let city = pixels(&overlay, "city.png");
+	let returned = pixels(&overlay, "returned.png");
+	assert!((150..780).any(|x| list(x, 187) != city(x, 187)));
+	// The advisor's expression can change when returning from the city.
+	for y in 52..380 {
+		for x in 126..812 {
+			assert_eq!(list(x, y), returned(x, y), "list changed at ({x}, {y})");
+		}
+	}
+}
+
+#[test]
 fn choosing_gold_opens_the_amount_prompt_directly() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
