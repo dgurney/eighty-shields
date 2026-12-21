@@ -204,9 +204,9 @@ impl Display {
 	}
 
 	fn update_phone(&mut self) {
-		if self.phone.is_some()
-			&& let Some(device) = self.window.and_then(phone::Device::detect)
-			&& self.phone != Some(device)
+		if let (Some(previous), Some(window)) = (self.phone, self.window)
+			&& let Some(device) = phone::Device::detect(window, Some(previous))
+			&& device != previous
 		{
 			self.phone = Some(device);
 			self.reset_output();
@@ -404,7 +404,7 @@ pub fn init() {
 		window.pixels()
 	};
 	let scale = window_scale(window, &config);
-	let phone = phone::Device::detect(window);
+	let phone = phone::Device::detect(window, None);
 	let size = if phone.is_some() {
 		phone::GAME
 	} else {

@@ -87,9 +87,13 @@ impl Device {
 	}
 
 	#[cfg(not(test))]
-	pub(crate) fn detect(window: crate::sdl::Window) -> Option<Self> {
+	pub(crate) fn detect(window: crate::sdl::Window, previous: Option<Self>) -> Option<Self> {
 		if crate::uikit::is_phone() {
-			return Some(Self::landscape(window.points(), window.safe_area()));
+			return Some(Self::landscape(
+				window.points(),
+				window.safe_area(),
+				previous,
+			));
 		}
 		if PREVIEW.is_none() && !(civ3_core::clock::deterministic() && crate::sdl::unseen_video()) {
 			return None;
@@ -104,17 +108,25 @@ impl Device {
 		)
 	}
 
-	fn landscape(points: Option<(i32, i32)>, safe: Option<(i32, i32, i32, i32)>) -> Self {
-		// UIKit can report a portrait or zero-sized window during
-		// launch. Keep the phone's game mode until the first landscape
-		// size event supplies the real bounds and insets.
-		let (width, height) = points
-			.filter(|&(w, h)| w >= 480 && h >= 280 && w >= h)
-			.unwrap_or((568, 320));
+	fn landscape(
+		points: Option<(i32, i32)>,
+		safe: Option<(i32, i32, i32, i32)>,
+		previous: Option<Self>,
+	) -> Self {
+		// UIKit can report the bounds and safe area in separate events.
+		// Only use the launch size before the first landscape layout.
+		let (width, height) = match points {
+			Some((w, h)) if w >= 480 && h >= 280 && w >= h => (w, h),
+			_ => match previous {
+				Some(device) => return device,
+				None => (568, 320),
+			},
+		};
 		let bounds = Rect::sized(0, 0, width, height);
 		let safe = safe
 			.map(|(x, y, w, h)| Rect::sized(x, y, w, h).intersect(bounds))
 			.filter(|r| r.width() >= 480 && r.height() >= 280)
+			.or_else(|| previous.filter(|p| p.bounds() == bounds).map(|p| p.safe))
 			.unwrap_or(bounds);
 		Self {
 			width,
@@ -274,7 +286,7 @@ mod tests {
 		let p = Device::parse(DEFAULT_PREVIEW).unwrap();
 		assert_eq!(
 			p,
-			Device::landscape(Some((874, 402)), Some((62, 0, 750, 382)))
+			Device::landscape(Some((874, 402)), Some((62, 0, 750, 382)), None)
 		);
 		assert_eq!(p.safe, Rect::sized(62, 0, 750, 382));
 		assert_eq!(
@@ -318,10 +330,27 @@ mod tests {
 	#[test]
 	fn transient_sizes_keep_a_usable_landscape_view() {
 		for points in [None, Some((0, 0)), Some((402, 874))] {
-			let device = Device::landscape(points, Some((0, 0, 0, 0)));
+			let device = Device::landscape(points, Some((0, 0, 0, 0)), None);
 			assert_eq!(device.bounds(), device.safe);
 			assert!(device.safe.width() >= 480 && device.safe.height() >= 280);
 		}
+	}
+
+	#[test]
+	fn an_incomplete_window_event_keeps_the_current_phone_layout() {
+		let current = Device::parse(DEFAULT_PREVIEW).unwrap();
+		for points in [None, Some((0, 0)), Some((402, 874))] {
+			assert_eq!(
+				Device::landscape(points, Some((0, 62, 402, 750)), Some(current)),
+				current
+			);
+		}
+		let points = Some((874, 402));
+		for safe in [None, Some((0, 0, 0, 0)), Some((0, 62, 402, 750))] {
+			assert_eq!(Device::landscape(points, safe, Some(current)), current);
+		}
+		let changed = Device::landscape(points, Some((62, 0, 750, 402)), Some(current));
+		assert_eq!(changed.safe, Rect::sized(62, 0, 750, 402));
 	}
 
 	#[test]
