@@ -68,11 +68,39 @@ pub(super) struct Map {
 	offset: (i32, i32),
 	edges: Rect,
 	unit: Option<(i32, i32, i32)>,
+	selection: Selection,
 	following: bool,
 	target: Option<(i32, i32)>,
 	route: Route,
 	order: String,
 	hide_labels: bool,
+}
+
+#[derive(Default)]
+struct Selection {
+	unit: Option<UnitRef>,
+	lines: Vec<String>,
+	count: usize,
+	orders: Vec<Order>,
+}
+
+impl Selection {
+	fn update(&mut self, cx: &UiCx<'_>, status: &Status) {
+		let unit = console(cx).current_unit_holder.current_unit;
+		// A strike borrows the unit's coordinates to fly its sprite.
+		// Even after it lands the HUD can still describe the flight
+		// path while the accompanying effect finishes.
+		if self.unit == unit
+			&& selected_unit(cx).is_some_and(|u| {
+				u.in_battle_animation != 0 || !cx.ui.animator().battle_effects.items.is_empty()
+			}) {
+			return;
+		}
+		self.unit = unit;
+		self.lines.clone_from(&status.unit);
+		self.count = super::stack::count(cx);
+		self.orders = orders(cx.ui, hud(cx));
+	}
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -1040,7 +1068,7 @@ fn unit(
 		page.center(content, label, 17, INK);
 		return area.width();
 	}
-	let lines = &phone.status.unit;
+	let lines = &phone.map.selection.lines;
 	let (name, rank) = match lines.as_slice() {
 		[name, rank, _, _] => (name.as_str(), Some(rank.as_str())),
 		[name, ..] if let Some((kind, origin)) = name.rsplit_once(" (") => {
@@ -1080,7 +1108,7 @@ fn unit(
 	area.top = area.top.min(area.bottom - height - 12);
 	page.scroll(area);
 	let middle = (g.status_bottom + g.status_top) / 2;
-	let count = super::stack::count(cx);
+	let count = phone.map.selection.count;
 	let portrait = Rect::sized(area.left + 12, (area.top + area.bottom) / 2 - 28, 48, 56);
 	let pressed = page.hit(inset(portrait, -3, -5), Action::Panel(Panel::Stack));
 	snapshot(
@@ -1155,11 +1183,11 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	if g.open == 0 {
 		return;
 	}
-	let orders = orders(cx.ui, g);
 	let mw = (safe.width() / 6).clamp(104, 141);
 	let uw = (safe.width() / 4).clamp(183, 206);
 	let top = safe.bottom - 74;
 	if console(cx).mode == 0 {
+		state.selection.update(cx, &phone.status);
 		state.target = None;
 		state.order.clear();
 		let labels = !state.hide_labels;
@@ -1191,7 +1219,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			);
 		}
 		let room = safe.width() - mw - 4;
-		let widths = quick_widths(&mut phone.assets, &orders, room - uw);
+		let widths = quick_widths(&mut phone.assets, &state.selection.orders, room - uw);
 		let uw = unit(
 			cx,
 			phone,
@@ -1203,12 +1231,12 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		if is_multiplayer(cx.gs) && cx.gs.mp_peer.paused != 0 {
 			let paused = Rect::sized(safe.left + mw, top + 14, span, 51);
 			page.button(paused, "Game paused", Action::Panel(Panel::Players));
-		} else if !orders.is_empty() && active_unit(cx).is_some() {
+		} else if !phone.map.selection.orders.is_empty() && active_unit(cx).is_some() {
 			quick_bar(
 				&mut phone.assets,
 				page,
 				Rect::sized(safe.left + mw, top + 5, span, 69),
-				&orders,
+				&phone.map.selection.orders,
 				widths,
 			);
 		}
@@ -1370,7 +1398,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	match phone.panel {
 		Panel::Closed | Panel::Guide(_) => (),
 		Panel::Players | Panel::Messages => super::players::draw(cx, phone, page, g),
-		Panel::Orders => order_list(cx, phone, page, &orders),
+		Panel::Orders => order_list(cx, phone, page),
 		Panel::World => world(cx, phone, page),
 		Panel::Stack => super::stack::draw(cx, phone, page),
 		Panel::Empire => nation(cx, phone, page),
@@ -1396,14 +1424,16 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	}
 }
 
-fn order_list(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, orders: &[Order]) {
-	let name = phone.status.unit.first().map_or("Unit", String::as_str);
+fn order_list(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
+	let selection = &phone.map.selection;
+	let orders = &selection.orders;
+	let name = selection.lines.first().map_or("Unit", String::as_str);
 	let g = hud(cx);
 	let mut group = vec![(
 		format!(
 			"{} ({})",
 			super::label(cx, civ3_game::labels::UNITS_SECTION),
-			super::stack::count(cx)
+			selection.count
 		),
 		Action::Panel(Panel::Stack),
 	)];

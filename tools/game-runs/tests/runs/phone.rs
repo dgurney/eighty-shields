@@ -344,6 +344,41 @@ fn watch_a_missile_descend_over_its_target() {
 		}
 	}
 	assert!((110..190).any(|y| (560..595).any(|x| launch(x, y) != descent(x, y))));
+	// The missile's flight path doesn't change its launch tile or stack.
+	for y in 319..370 {
+		for x in 668..789 {
+			assert_eq!(launch(x, y), descent(x, y), "unit changed at {x},{y}");
+		}
+	}
+}
+
+#[test]
+fn air_strikes_keep_the_orders_at_the_launch_site() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("bombardment");
+	replace_save(&overlay, "pacific_kamikaze.SAV");
+	let script = taps(LOAD)
+		+ "touch down 1 437 201;wait 670;touch up 1 437 201;wait idle;"
+		+ &taps(&[(413, 165)])
+		+ "shot base.png;"
+		+ &taps(&[(271, 347), (579, 269)])
+		+ "touch down 1 437 353;touch up 1 437 353;wait 562;shot strike.png;\
+		   wait idle;shot next.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let base = pixels(&overlay, "base.png");
+	let strike = pixels(&overlay, "strike.png");
+	let next = pixels(&overlay, "next.png");
+	assert!((180..255).any(|y| (510..612).any(|x| base(x, y) != strike(x, y))));
+	// Flying over the coast cannot change the actions at Iwo Jima.
+	// The artillery selected after impact has different orders.
+	for y in 318..375 {
+		for x in 203..585 {
+			assert_eq!(base(x, y), strike(x, y), "orders changed at {x},{y}");
+		}
+	}
+	assert!((318..375).any(|y| (203..585).any(|x| base(x, y) != next(x, y))));
 }
 
 fn check_progress_bar(overlay: &Path, name: &str) {
