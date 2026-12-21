@@ -1271,7 +1271,10 @@ fn main_menu_new_game_in(cx: &mut UiCx<'_>, mode: i32, slot: &mut Option<WindowI
 			world.age = settings.age.clamp(0, 3);
 			world.world_size = size;
 		}
-		if civ3_game::new_game::config_game(&mut cx.rules(), mode) == 0 {
+		let result = crate::phone::creating_game(cx, |cx| {
+			civ3_game::new_game::config_game(&mut cx.rules(), mode)
+		});
+		if result == 0 {
 			return false;
 		}
 		if !interactive {
@@ -1599,7 +1602,9 @@ fn game_start_in(cx: &mut UiCx<'_>, quick: u8, rules_popup: &mut Option<WindowId
 					scenario.loaded != 0 && rules != 0 && scenario.default_rules_kind == rules;
 				let gui = cx.ui.game_interface();
 				GameInterface::begin_progress(cx, gui, if same { 0x23 } else { 0x16 }, 1, None);
-				again = load_default(cx, false) || map_menu(cx, 2);
+				// Quick Start counts the default rules toward map generation.
+				again = crate::phone::creating_game(cx, |cx| load_default(cx, false))
+					|| map_menu(cx, 2);
 				let gui = cx.ui.game_interface();
 				let progress = cx.ui.windows.part::<GameInterface>(gui).progress.id;
 				if cx.ui.windows.part::<GameInterface>(gui).progress_open != 0

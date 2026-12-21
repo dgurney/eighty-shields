@@ -549,7 +549,7 @@ impl NetSetupWindow {
 				if cx.ui.net.mp_setup.game_kind == 3 {
 					cx.ui.net.mp_setup.ocean_coverage = 4;
 				}
-				NetSetupWindow::setup_hotseat_game(cx, id);
+				crate::phone::creating_game(cx, |cx| NetSetupWindow::setup_hotseat_game(cx, id));
 				session(cx, id).result = 1;
 				let popup = popup_form(cx);
 				if Window::shown(cx, popup) != 0 {

@@ -14,6 +14,26 @@ use crate::wonder_splash::WonderSplash;
 use civ3_game::state::scenario;
 use civ3_window::{Rect, phone::View};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum GameStart {
+	World,
+	Players,
+}
+
+// Creating a game opens two progress windows in succession. Give each
+// stage half the meter so finishing the map doesn't announce 100% and
+// then empty the bar as the players are initialized.
+pub(crate) fn creating_game<R>(cx: &mut UiCx<'_>, run: impl FnOnce(&mut UiCx<'_>) -> R) -> R {
+	if let Some(phone) = &mut cx.ui.phone {
+		phone.game_start = Some(GameStart::World);
+	}
+	let result = run(cx);
+	if let Some(phone) = &mut cx.ui.phone {
+		phone.game_start = None;
+	}
+	result
+}
+
 // At the dawn of a game the map is still black. Frame the
 // introduction with this leader and the vista for their starting era.
 pub(super) fn dawn(cx: &UiCx<'_>, page: &mut Layout) -> Rect {
@@ -68,6 +88,11 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) -
 		let bar = inset(frame, 12, 13);
 		let total = p.steps.max(1);
 		let done = p.steps_done.clamp(0, total);
+		let (done, total) = match phone.game_start {
+			Some(GameStart::World) => (done, 2 * total),
+			Some(GameStart::Players) => (total + done, 2 * total),
+			None => (done, total),
+		};
 		page.fill(bar, 0xfffcf4da);
 		let fill = Rect::sized(bar.left, bar.top, bar.width() * done / total, bar.height());
 		page.fill(fill, 0xffccaf6a);

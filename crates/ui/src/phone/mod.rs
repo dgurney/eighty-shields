@@ -36,6 +36,7 @@ pub(crate) use city::population_note;
 pub(crate) use end::seek as seek_replay;
 pub(crate) use map::{MapUpdate, centered_on, toggle_zoom, with_map_update};
 pub(crate) use pieces::turns;
+pub(crate) use splash::creating_game;
 
 use crate::classes::ClassId;
 use crate::engine::form::Window;
@@ -153,6 +154,14 @@ impl Focus {
 				.phone
 				.as_ref()
 				.is_none_or(|p| !p.setup.waiting_for_portrait),
+			// Opening a new loading stage clears the old bar before
+			// the game supplies the stage's first step or description.
+			ClassId::ProgressBar => {
+				let bar = ui
+					.windows
+					.part::<crate::engine::window::ProgressBar>(self.id);
+				bar.steps_done > 0 || !bar.label.is_empty()
+			}
 			// Choosing a scenario paints its description once before
 			// generating the preview, then paints both together.
 			ClassId::ScenarioScreen => {
@@ -446,6 +455,8 @@ pub(crate) struct Phone {
 	settings_tab: i32,
 	keyboard: Option<keyboard::Keyboard>,
 	backdrop: Option<Backdrop>,
+	loading_backdrop: Option<Backdrop>,
+	game_start: Option<splash::GameStart>,
 	chooser: Option<(dialog::Picker, i32)>,
 	letters: bool,
 	offset: i32,
@@ -680,6 +691,7 @@ impl Phone {
 		device: Device,
 		next: Focus,
 	) -> Option<CoveredScreen> {
+		let loading = self.loading_backdrop.take();
 		let snapshot = || {
 			Picture::backdrop(device).map(|image| Backdrop {
 				area: device.bounds(),
@@ -701,10 +713,9 @@ impl Phone {
 			// Loading can outlive the browser, setup, or lobby that started it.
 			self.covered.clear();
 			self.backdrop = match next.class {
-				ClassId::ProgressBar => snapshot(),
-				// New games generate terrain first. Resuming a save
-				// goes straight from the roster to the same wait.
-				ClassId::SessionBeginWaitPopup => self.backdrop.take().or_else(snapshot),
+				// Terrain generation, player setup, and the multiplayer
+				// wait share a background across separate windows.
+				ClassId::ProgressBar | ClassId::SessionBeginWaitPopup => loading.or_else(snapshot),
 				_ => None,
 			};
 			return None;
@@ -745,7 +756,13 @@ impl Phone {
 		if !self.focus.is_some_and(|f| f.class == ClassId::Civilopedia) {
 			self.covered.retain(|screen| screen.owner.id != id);
 		}
-		if self.focus.is_some_and(|f| f.id == id) {
+		if let Some(f) = self.focus.filter(|f| f.id == id) {
+			if f.class == ClassId::ProgressBar {
+				self.loading_backdrop = self.backdrop.take();
+				if self.game_start == Some(splash::GameStart::World) {
+					self.game_start = Some(splash::GameStart::Players);
+				}
+			}
 			self.release_views();
 			self.focus = None;
 			self.layout = None;

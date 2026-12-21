@@ -398,6 +398,35 @@ fn check_progress_bar(overlay: &Path, name: &str) {
 }
 
 #[test]
+fn quick_start_keeps_progress_when_initializing_players() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("quick-start");
+	let script = "touch down 1 201 195;wait 80;touch up 1 201 195;\
+	              wait 105;shot world.png;wait 40;shot players.png;wait idle;";
+	play(&case, &overlay, NOTCHED, script, &[]);
+	let world = pixels(&overlay, "world.png");
+	let players = pixels(&overlay, "players.png");
+	// At the handoff the meter is halfway across. Only the caption
+	// changes from a percentage to the name of the next task.
+	assert_ne!(world(270, 175), world(600, 175));
+	let mut changed = false;
+	for y in 0..402 {
+		for x in 0..874 {
+			if world(x, y) != players(x, y) {
+				assert!(
+					(244..631).contains(&x) && (175..207).contains(&y),
+					"at {x},{y}"
+				);
+				changed = true;
+			}
+		}
+	}
+	assert!(changed, "did not reach player setup");
+}
+
+#[test]
 fn scenario_loading_only_changes_the_progress_bar() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
