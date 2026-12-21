@@ -988,7 +988,13 @@ fn notices(
 		let high = safe.bottom - 77 - height;
 		let above = y - height - 50;
 		let below = y + 22;
-		let preferred = if y >= low + height + 23 { above } else { below };
+		// The game lowers a second message when both occupy the
+		// same tile. Keep it below the action after the first expires.
+		let preferred = if m.lowered == 0 && y >= low + height + 23 {
+			above
+		} else {
+			below
+		};
 		// Try both sides of the event and the gaps between notices
 		// and city names. Never discard an event just to avoid a label.
 		let gaps = occupied

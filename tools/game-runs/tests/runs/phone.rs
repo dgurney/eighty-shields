@@ -460,21 +460,48 @@ fn completed_moves_do_not_interrupt_back_to_back_reports() {
 	check_transition(&overlay, "pisae");
 }
 
+fn naval_actions(case: &Case, overlay: &Path, watch: &str) {
+	replace_save(overlay, "xerxes_rich_rivals_spies_propaganda.SAV");
+	let turn = "key shift+RETURN;wait idle;".to_owned() + &"key RETURN;wait idle;".repeat(8);
+	let script = taps(LOAD) + &turn.repeat(2) + "key shift+RETURN;" + watch + "wait idle;";
+	play(case, overlay, NOTCHED, &script, &[]);
+}
+
+#[test]
+fn each_bombing_notice_keeps_its_place_until_it_expires() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("notices");
+	naval_actions(
+		&case,
+		&overlay,
+		"wait 5950;shot first.png;wait 90;shot both.png;wait 800;shot second.png;",
+	);
+	// Both runs hit the same tile. Look for each notice's dark strip
+	// above the text while the planes and water animate beneath it.
+	let notices = |name| {
+		let image = pixels(&overlay, name);
+		[125, 225].map(|y| (254..621).all(|x| image(x, y).into_iter().all(|c| c < 100)))
+	};
+	assert_eq!(notices("first.png"), [true, false]);
+	assert_eq!(notices("both.png"), [true, true]);
+	assert_eq!(notices("second.png"), [false, true]);
+}
+
 #[test]
 fn clearing_go_to_orders_keeps_the_camera_on_the_action() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
 	let overlay = case.bench_overlay("orders");
-	replace_save(&overlay, "xerxes_rich_rivals_spies_propaganda.SAV");
 	// On the third turn several stacks finish their orders between
 	// two naval actions. Neither of the stacks is moving.
-	let turn = "key shift+RETURN;wait idle;".to_owned() + &"key RETURN;wait idle;".repeat(8);
-	let script = taps(LOAD)
-		+ &turn.repeat(2)
-		+ "key shift+RETURN;wait 12000;shot coast.png;wait 65;shot orders.png;\
-		   wait 280;shot ship.png;wait idle;";
-	play(&case, &overlay, NOTCHED, &script, &[]);
+	naval_actions(
+		&case,
+		&overlay,
+		"wait 12000;shot coast.png;wait 65;shot orders.png;wait 280;shot ship.png;",
+	);
 	let coast = fs::read(overlay.join("coast.png")).unwrap();
 	assert!(coast == fs::read(overlay.join("orders.png")).unwrap());
 	assert!(coast != fs::read(overlay.join("ship.png")).unwrap());
