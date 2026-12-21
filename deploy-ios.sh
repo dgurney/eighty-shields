@@ -42,8 +42,14 @@ triple=aarch64-apple-ios
 device=$(tools/ios-device.sh $sim)
 heavy_cargo build --locked --target "$triple" --profile "$profile" ${features[@]+"${features[@]}"} -p civ3-main
 dir=${CARGO_TARGET_DIR:-target}/$triple/$profile
-# The device's, so that the app is signed with a profile that has it.
-[[ -n $sim ]] || export IOS_DEVICE=$device
+if [[ -z $sim ]]; then
+	# The signing profile must include this device.
+	export IOS_DEVICE=$device
+	# Over SSH, codesign can't show the Keychain unlock dialog.
+	if [[ -n ${SSH_CONNECTION:-} && -t 0 ]]; then
+		security unlock-keychain "$HOME/Library/Keychains/login.keychain-db"
+	fi
+fi
 tools/bundle-ios.sh "$dir/EightyShields" "$game" "$dir/EightyShields.app"
 if [[ -n $sim ]]; then
 	xcrun simctl install "$device" "$dir/EightyShields.app"
