@@ -280,6 +280,19 @@ so the phone layout releases its borrows before dispatch. `civ3-window`
 composites the controls over the live views for presentation and captures.
 They stay out of the game's surfaces, screen digest, and save data.
 
+Only a screen that owns a phone layout can take focus. A portrait, a
+production list, and a turn animation belong to their parent screens.
+When a screen closes, the presenter keeps the last composition and stops
+sampling its live rectangles. The incoming screen supplies its layout
+and artwork together at the blit that covers those rectangles. Input and
+timers can update the active layout while its artwork is current. Nested
+dialogs keep the parent's backdrop, scroll position, and touch targets.
+
+The map presents movement and combat on the game's normal animation
+steps. A background repaint or an update to a unit's resting pose can
+refresh an open map without bringing it in front of a report. City
+labels, orders, and the camera follow the same completed map frame.
+
 ### Path-search memos
 
 `PathManager::compute_path` installs host-side memos (`EnemyScanMemo`,
