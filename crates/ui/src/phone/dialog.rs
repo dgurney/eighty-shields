@@ -309,7 +309,7 @@ pub fn dropdown(cx: &UiCx<'_>, page: &mut Layout, phone: &Phone) {
 		Picker::Control(picker) => picker_rows(cx, picker),
 	};
 	let h = options.len() as i32 * 46;
-	let body = page.window("Choose", 486, h + 60, Action::Dialog(Choice::Choose(None)));
+	let body = page.overlay("Choose", 486, h + 60, Action::Dialog(Choice::Choose(None)));
 	let (r, offset, h) = page.rows(body, offset, options.len() as i32, 46);
 	let clip = page.clip;
 	page.clip = r;

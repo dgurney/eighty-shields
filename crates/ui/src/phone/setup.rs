@@ -433,7 +433,7 @@ fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		} else {
 			6
 		};
-		let list = page.window(&title, 437, n * 46 + 60, close);
+		let list = page.overlay(&title, 437, n * 46 + 60, close);
 		let (r, y, h) = page.rows(list, phone.offset, n, 46);
 		page.clip = r;
 		for i in 0..n {
@@ -464,7 +464,7 @@ fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 			);
 		}
 	} else if k == Setting::Land {
-		let area = page.window(&title, 696, 468, close);
+		let area = page.overlay(&title, 696, 468, close);
 		let h = (area.height() - 45) / 3;
 		let w = area.width() / 3;
 		for n in 0..9 {
@@ -495,7 +495,7 @@ fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 			cmd(Command::World(WorldSetup::SPOT_LANDMASS_RANDOM)),
 		);
 	} else if let Some((_, selected, pictures, start)) = options.iter().find(|p| p.0 == k) {
-		let area = page.window(&title, 756, 277, close);
+		let area = page.overlay(&title, 756, 277, close);
 		let w = area.width() / 3;
 		for i in 0..3 {
 			let cell = Rect::sized(area.left + i * w, area.top, w, area.height() - 46);

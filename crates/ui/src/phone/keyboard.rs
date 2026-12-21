@@ -205,6 +205,7 @@ impl Keyboard {
 	pub fn draw(&mut self, cx: &UiCx<'_>, page: &mut Layout, assets: &mut Assets) {
 		let safe = page.device.safe;
 		page.clear_hits();
+		page.dismiss = Action::Type(Key::Done);
 		page.scroll_area = Rect::default();
 		page.fill(page.device.bounds(), 0xc418130c);
 		let frame = centered(safe, safe.width().min(742), safe.height().min(322));

@@ -205,7 +205,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	if phone.scenarios.list.is_none() {
 		return;
 	}
-	let modal = page.window(&title, 684, 690, Action::ScenarioDetails(false));
+	let modal = page.overlay(&title, 684, 690, Action::ScenarioDetails(false));
 	let mut lines = Vec::new();
 	let mut paragraph = |s: &str, bold: bool| {
 		if s.is_empty() {

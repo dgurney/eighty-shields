@@ -268,7 +268,7 @@ fn advice(cx: &UiCx<'_>, page: &mut Layout, form: &AdvisorWindow, phone: &mut Ph
 		.assets
 		.wrap(&super::dialog::clean(&message), w - 175, 16, false);
 	let h = (lines.len() as i32 * 24 + 117).max(223);
-	let r = page.window(
+	let r = page.overlay(
 		&advisor_title(cx, form, which),
 		w,
 		h,

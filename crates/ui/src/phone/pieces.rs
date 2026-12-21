@@ -106,7 +106,15 @@ impl Layout {
 	}
 
 	pub fn dialog(&mut self, title: &str, w: i32, h: i32) -> Rect {
-		self.window(title, w, h, Action::Panel(Panel::Closed))
+		self.overlay(title, w, h, Action::Panel(Panel::Closed))
+	}
+
+	// Only panels owned by the phone take Escape. A game dialog
+	// handles it through its own window, including any cancel hook.
+	pub fn overlay(&mut self, title: &str, w: i32, h: i32, close: Action) -> Rect {
+		let body = self.window(title, w, h, close);
+		self.dismiss = close;
+		body
 	}
 
 	pub fn window(&mut self, title: &str, w: i32, h: i32, close: Action) -> Rect {
@@ -163,7 +171,7 @@ impl Layout {
 				}
 			}
 		}
-		let at = self.window("A – Z", 532, 234, Action::Letters(false));
+		let at = self.overlay("A – Z", 532, 234, Action::Letters(false));
 		let w = at.width() / 9;
 		for (i, action) in targets.into_iter().enumerate() {
 			let k = i as i32;

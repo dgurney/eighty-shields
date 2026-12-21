@@ -554,7 +554,8 @@ fn fields(cx: &UiCx<'_>, page: &mut Layout, city: CityRef) {
 		);
 	}
 	let close = Rect::sized(safe.right - 48, safe.top, 48, 48);
-	let pressed = page.hit(close, section(Section::City));
+	page.dismiss = section(Section::City);
+	let pressed = page.hit(close, page.dismiss);
 	page.image(
 		centered(close, 39, 42),
 		BUTTONS,
@@ -817,7 +818,7 @@ fn production(
 ) {
 	let c = &cx.gs.cities[city];
 	let title = format!("{}  ·  {}", text(c.name.view()), state.production);
-	let body = page.window(&title, 842, 520, button(Form::PRODUCTION_ID));
+	let body = page.overlay(&title, 842, 520, button(Form::PRODUCTION_ID));
 	let mut rect = body;
 	let count = c.queue_count;
 	let queue_row = cx
@@ -1287,7 +1288,7 @@ fn details(
 		0
 	};
 	let h = (entries.len() as i32 + cols - 1) / cols * (height + 3) + summary;
-	let mut body = page.window(
+	let mut body = page.overlay(
 		&title,
 		if cols == 2 { 676 } else { 427 },
 		(h + 60).max(130),

@@ -521,7 +521,7 @@ fn hall(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	if !data.filter {
 		return;
 	}
-	let r = page.window(
+	let r = page.overlay(
 		&label(HallOfFame::CIVILIZATIONS_HEAD),
 		718,
 		710,

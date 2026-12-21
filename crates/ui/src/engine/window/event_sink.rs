@@ -974,6 +974,9 @@ pub fn set_size(cx: &mut UiCx<'_>, width: i32, height: i32) {
 /// key(vk, down): the key with the modifiers held to the window that takes
 /// input, then the after-key hook.
 pub fn key(cx: &mut UiCx<'_>, mut key: u32, down: u32) -> u32 {
+	if key == key::ESCAPE && down != 0 && crate::phone::dismiss_overlay(cx) {
+		return press_hooks(cx);
+	}
 	if input::was_key_down(key::SHIFT) {
 		key |= SHIFT_BIT;
 	}

@@ -303,7 +303,7 @@ fn demographics(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 	{
 		let city = &cx.gs.cities[key];
 		let list = &phone.reports.monuments[i];
-		let r = page.window(
+		let r = page.overlay(
 			&text(city.name.view()),
 			530,
 			258.max(list.len() as i32 * 49 + 64),

@@ -1223,6 +1223,72 @@ fn map_drag_keeps_up_with_the_finger_and_stops_on_release() {
 }
 
 #[test]
+fn escape_closes_only_the_front_phone_panel() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("escape");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	let script = taps(LOAD)
+		+ "shot map.png;"
+		+ &taps(&[(700, 27)])
+		+ "shot empire.png;key ESCAPE;wait idle;shot returned.png;"
+		+ &taps(&[(218, 372)])
+		+ "shot town.png;"
+		+ &taps(&[(544, 176)])
+		+ "shot keyboard.png;key ESCAPE;wait idle;shot name.png;key ESCAPE;wait idle;shot canceled.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let map = pixels(&overlay, "map.png");
+	let empire = pixels(&overlay, "empire.png");
+	let returned = pixels(&overlay, "returned.png");
+	let canceled = pixels(&overlay, "canceled.png");
+	// The map animates, but the order buttons stay put.
+	assert!((200..580).any(|x| empire(x, 355) != map(x, 355)));
+	for y in 326..371 {
+		for x in 200..580 {
+			assert_eq!(map(x, y), returned(x, y));
+			assert_eq!(map(x, y), canceled(x, y));
+		}
+	}
+	let town = fs::read(overlay.join("town.png")).unwrap();
+	assert!(town != fs::read(overlay.join("keyboard.png")).unwrap());
+	assert!(town == fs::read(overlay.join("name.png")).unwrap());
+}
+
+#[test]
+fn escape_returns_to_the_city_from_each_panel() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("city-panels");
+	let mut script = taps(LOAD) + &taps(&[(577, 131)]) + "shot city.png;";
+	let panels = [
+		("production", 674, 118),
+		("tiles", 110, 307),
+		("garrison", 345, 357),
+	];
+	for (name, x, y) in panels {
+		script += &taps(&[(x, y)]);
+		write!(
+			script,
+			"shot {name}.png;key ESCAPE;wait idle;shot {name}-closed.png;"
+		)
+		.unwrap();
+	}
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let city = pixels(&overlay, "city.png");
+	for (name, _, _) in panels {
+		let open = pixels(&overlay, format!("{name}.png"));
+		let closed = pixels(&overlay, format!("{name}-closed.png"));
+		// The city's title bar is independent of the animated terrain.
+		assert!((70..800).any(|x| open(x, 25) != city(x, 25)), "{name}");
+		for x in 70..800 {
+			assert_eq!(city(x, 25), closed(x, 25), "{name} at {x}");
+		}
+	}
+}
+
+#[test]
 fn touch_controls_opens_from_and_returns_to_the_game_menu() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

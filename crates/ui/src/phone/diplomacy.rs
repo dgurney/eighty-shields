@@ -638,7 +638,7 @@ fn choices(cx: &mut UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, ou
 	} else {
 		(names.len() as i32 + cols - 1) / cols * 55
 	};
-	let r = page.window("", w, height + 62, cmd(Command::Side(None)));
+	let r = page.overlay("", w, height + 62, cmd(Command::Side(None)));
 	page.center(
 		Rect::sized(r.left + 91, r.top - 47, r.width() - 182, 44),
 		title,

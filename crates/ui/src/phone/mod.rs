@@ -286,6 +286,7 @@ struct Layout {
 	viewport: Option<Viewport>,
 	elements: Vec<Element>,
 	hits: Vec<(Rect, Action)>,
+	dismiss: Action,
 	references: Vec<(Rect, book::Command)>,
 	pressed: Option<(Action, i32, i32)>,
 	scroll_area: Rect,
@@ -305,6 +306,7 @@ impl Layout {
 			viewport: None,
 			elements: Vec::new(),
 			hits: Vec::new(),
+			dismiss: Action::None,
 			references: Vec::new(),
 			pressed,
 			scroll_area: Rect::default(),
@@ -339,6 +341,7 @@ impl Layout {
 	fn clear_hits(&mut self) {
 		self.hits.clear();
 		self.references.clear();
+		self.dismiss = Action::None;
 	}
 
 	fn action(&self, x: i32, y: i32) -> Action {
@@ -973,11 +976,6 @@ impl Phone {
 					Action::Panel(Panel::World) if e.contact == Contact::Hold => {
 						return Action::Map(map::Command::Labels);
 					}
-					Action::Panel(next) => {
-						self.panel = next;
-						self.offset = 0;
-					}
-					Action::Letters(open) => self.letters = open,
 					Action::Jump(offset) => {
 						self.letters = false;
 						self.offset = offset;
@@ -1110,10 +1108,38 @@ pub(crate) fn contact(cx: &mut UiCx<'_>, event: &Event) {
 	reports::scroll(cx);
 	victory::scroll(cx);
 	espionage::scroll(cx);
+	activate(cx, action, event.x);
+}
+
+pub(crate) fn dismiss_overlay(cx: &mut UiCx<'_>) -> bool {
+	let Some(phone) = cx.ui.phone.as_ref() else {
+		return false;
+	};
+	let Some(page) = &phone.layout else {
+		return false;
+	};
+	let close = page.dismiss;
+	if close == Action::None || phone.focus != focus(cx) {
+		return false;
+	}
+	let phone = cx.ui.phone.as_mut().unwrap();
+	phone.pressed = None;
+	phone.next_frame = 0;
+	activate(cx, close, 0);
+	true
+}
+
+fn activate(cx: &mut UiCx<'_>, action: Action, x: i32) {
 	match action {
+		Action::Panel(next) => {
+			let phone = cx.ui.phone.as_mut().unwrap();
+			phone.panel = next;
+			phone.offset = 0;
+		}
+		Action::Letters(open) => cx.ui.phone.as_mut().unwrap().letters = open,
 		Action::Map(command) => map::handle(cx, command),
 		Action::Advisors(cmd) => advisors::handle(cx, cmd),
-		Action::Rate(science, r) => advisors::rate(cx, science, r, event.x),
+		Action::Rate(science, r) => advisors::rate(cx, science, r, x),
 		Action::Diplomacy(cmd) => diplomacy::handle(cx, cmd),
 		Action::Foreign(cmd) => foreign::handle(cx, cmd),
 		Action::Espionage(cmd) => espionage::handle(cx, cmd),
@@ -1133,13 +1159,13 @@ pub(crate) fn contact(cx: &mut UiCx<'_>, event: &Event) {
 			phone.settings_tab = tab;
 			phone.offset = 0;
 		}
-		Action::Slider(id, r) => preferences::slide(cx, id, r, event.x),
+		Action::Slider(id, r) => preferences::slide(cx, id, r, x),
 		Action::City(command) => city::handle(cx, command),
 		Action::Book(command) => book::handle(cx, command),
 		Action::Setup(command) => setup::handle(cx, command),
 		Action::Dialog(choice) => dialog::handle(cx, choice),
 		Action::Edit(id) => keyboard::show(cx, id),
-		Action::Type(key) => keyboard::press(cx, key, event.x),
+		Action::Type(key) => keyboard::press(cx, key, x),
 		Action::Title(item) => {
 			crate::screens::main_menu::main_menu_pick(cx, item);
 		}
