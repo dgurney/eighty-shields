@@ -48,7 +48,7 @@ fn swept(start: Rect, end: Rect, row: Rect) -> Rect {
 	span
 }
 
-// Find the free interval that contains the city's centre. A caption
+// Find the free interval that contains the chosen anchor. A caption
 // may shift within it, but never cross a unit and point at another city.
 fn fit(
 	x: i32,
@@ -77,6 +77,41 @@ fn fit(
 	}
 	let start = (x - width / 2).clamp(left, right - width);
 	Some(Rect::sized(start, area.top, width, area.height()))
+}
+
+fn pointer(page: &mut Layout, area: Rect, x: i32, y: i32, border: u32, color: u32) {
+	let across = (area.top..=area.bottom).contains(&y);
+	let tip = if across {
+		y.clamp(area.top + 9, area.bottom - 10)
+	} else {
+		if area.top > y && (area.left + area.width() / 2).abs_diff(x) <= 16 {
+			return;
+		}
+		x.clamp(area.left + 9, area.right - 10)
+	};
+	for n in 0..8 {
+		let slice = |width: i32| {
+			if across {
+				let col = if area.right < x {
+					area.right + n
+				} else {
+					area.left - n - 1
+				};
+				Rect::sized(col, tip - width, 1, 2 * width + 1)
+			} else {
+				let row = if area.bottom < y {
+					area.bottom + n
+				} else {
+					area.top - n - 1
+				};
+				Rect::sized(tip - width, row, 2 * width + 1, 1)
+			}
+		};
+		page.fill(slice(8 - n), border);
+		if n < 7 {
+			page.fill(slice(7 - n), color);
+		}
+	}
 }
 
 pub(super) fn draw(
@@ -182,6 +217,7 @@ pub(super) fn draw(
 		// smallest type size before trying the compact banner.
 		let margin = SIZE + icon + 8;
 		let name_min = (assets.measure(name, 12, true) + margin).max(44);
+		let city_min = (assets.measure(&b.city_name, 12, true) + margin).max(44);
 		let minimum = name_min.max(assets.measure(order, 12, false) + margin);
 		let usual = words.clamp(58, (safe.width() / 3).clamp(197, 225));
 		let width = ((usual + margin).max(minimum) + 4).min(safe.width());
@@ -215,7 +251,18 @@ pub(super) fn draw(
 				.find(|(at, _)| *at == (b.x, b.y))
 				.map(|(_, r)| *r)
 		});
-		let prior = prior.filter(|r| clear(*r));
+		// If a unit enters the row, first make room along that row.
+		// A vertical nudge can put the label in the unit's next step.
+		let prior = prior.and_then(|r| {
+			if clear(r) {
+				return Some(r);
+			}
+			if x < r.left || x > r.right {
+				return None;
+			}
+			let row = target(r);
+			fit(x, safe, r, row, city_min, obstacles(row))
+		});
 		let retain =
 			|w, h, min| prior.filter(|r| (min..=w).contains(&r.width()) && r.height() == h);
 		// Keep the city above or below its caption. Try a nudge to
@@ -277,7 +324,29 @@ pub(super) fn draw(
 				.or_else(|| place(edge - 27, 27, width, min))
 		};
 		let short = (label.max(56) + 12 + SIZE + icon).min(width);
-		let city_min = (assets.measure(&b.city_name, 12, true) + margin).max(44);
+		// A column of units can fill both rows. Keep the pointer
+		// alongside the city and clear of its selection ring.
+		let beside = |width, h, min| {
+			let gap = tile * 5 / 9 + 8;
+			let mut left = safe;
+			let mut right = safe;
+			left.right = safe.right.min(x - gap);
+			right.left = safe.left.max(x + gap);
+			let sides = [(left.right, left), (right.left, right)];
+			[y - h / 2, y, y - h].into_iter().find_map(|at| {
+				if at < safe.top || at + h > safe.bottom {
+					return None;
+				}
+				let area = Rect::sized(x, at, width, h);
+				let row = target(area);
+				sides
+					.iter()
+					.filter_map(|&(anchor, space)| {
+						fit(anchor, space, area, row, min, obstacles(row))
+					})
+					.max_by_key(|r| r.width())
+			})
+		};
 		// Expand a shortened label once the player gets control.
 		// Otherwise a brief gap between attacks can flash the full name.
 		let busy = screen.turn_waiting == 0 || render.battle_shown != 0 || render.moving_count > 0;
@@ -293,6 +362,8 @@ pub(super) fn draw(
 					(assets.measure(&b.city_name, 14, true).max(56) + margin + 4).min(short);
 				one_line(compact, city_min)
 			})
+			.or_else(|| beside(width, height, minimum))
+			.or_else(|| beside(short, 27, city_min))
 		else {
 			continue;
 		};
@@ -365,22 +436,7 @@ pub(super) fn draw(
 		}
 		page.bevel(inset(area, 1, 1), 0x38ffffff, 0x61000000);
 		page.bevel(area, border, border);
-		// Point back to the city when its name had to move.
-		let above = area.bottom < y;
-		if above || (area.left + area.width() / 2).abs_diff(x) > 16 {
-			let tip = x.clamp(area.left + 9, area.right - 10);
-			for n in 0..8 {
-				let row = if above {
-					area.bottom + n
-				} else {
-					area.top - n - 1
-				};
-				page.fill(Rect::sized(tip + n - 8, row, 17 - 2 * n, 1), border);
-				if n < 7 {
-					page.fill(Rect::sized(tip + n - 7, row, 15 - 2 * n, 1), color);
-				}
-			}
-		}
+		pointer(page, area, x, y, border, color);
 	}
 }
 
