@@ -97,6 +97,10 @@ impl Display {
 		self.phone.filter(|_| self.size() == phone::GAME)
 	}
 
+	fn frame_ready(&self) -> bool {
+		self.ready && self.shown && (self.layer.is_some() || self.phone_device().is_none())
+	}
+
 	fn compose(&mut self) {
 		if let (Some(device), Some(layer)) = (self.phone, &self.layer) {
 			layer.compose(device, &self.pixels, &mut self.output);
@@ -594,13 +598,15 @@ pub fn erase(area: Rect) {
 // frame that cannot go out yet stays pending for a later call. Cheap when
 // idle. Only the main thread presents.
 pub fn present(force: bool) {
-	// A headless replay can expose two different images at the same
-	// clock tick. Sample before the host's refresh rate limits output.
-	if let Some(observe) = crate::automation::FRAME_OBSERVER.get() {
-		observe();
-	}
 	let _measured = profile::Span::new(profile::Phase::Present);
 	let lock = DISPLAY.lock();
+	// A headless replay can expose two different images at the same
+	// clock tick. Sample before the host's refresh rate limits output.
+	if let Some(observe) = crate::automation::FRAME_OBSERVER.get()
+		&& lock.borrow().frame_ready()
+	{
+		observe();
+	}
 	let start = {
 		let mut state = lock.borrow_mut();
 		if !state.presenting {
@@ -609,9 +615,7 @@ pub fn present(force: bool) {
 		if force || crate::overlay::wants_frame() {
 			state.redraw = true;
 		}
-		if !state.ready
-			|| !state.shown
-			|| (state.layer.is_none() && state.phone_device().is_some())
+		if !state.frame_ready()
 			|| (state.damage.is_none() && !state.redraw)
 			|| !sdl::is_main_thread()
 		{
