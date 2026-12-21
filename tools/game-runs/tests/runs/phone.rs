@@ -342,6 +342,33 @@ fn reloading_a_game_keeps_the_old_map_covered() {
 }
 
 #[test]
+fn a_second_tap_cannot_replace_the_chosen_title_action() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("title-choice");
+	// Both taps can arrive in one poll. The second must neither light
+	// New Game nor replace Load Game before the file browser opens.
+	let script = format!(
+		"shot title.png;touch down 1 201 249;wait 80;frames start load;\
+		 touch up 1 201 249;touch down 1 201 145;touch up 1 201 145;\
+		 wait idle;frames stop;{}",
+		taps(&LOAD[1..])
+	);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&["\ncities[24].name = \"Texcoco\"\n"],
+	);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("load-0001.png") == shot("title.png"));
+	assert!(shot("load-0002.png") != shot("title.png"));
+	assert!(!overlay.join("load-0003.png").exists());
+}
+
+#[test]
 fn new_game_and_back_keep_the_phone_layout_between_screens() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

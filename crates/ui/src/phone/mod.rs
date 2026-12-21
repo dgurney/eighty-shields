@@ -546,6 +546,11 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) -> bool {
 	let Some(f) = focus(cx).filter(|f| f.ready(cx, None)) else {
 		return false;
 	};
+	// The title draws the released button, then finishes pumping the
+	// batch of events before opening the chosen screen.
+	if f.class == ClassId::Console && cx.ui.main_menu_choice != -1 {
+		return false;
+	}
 	if f.class == ClassId::GameInterface && !map::commands_ready(cx) {
 		return false;
 	}
