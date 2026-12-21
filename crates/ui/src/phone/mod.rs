@@ -1,7 +1,6 @@
 //! The phone keeps layout, gesture state and rasterized art apart from
 //! the original windows. Only a completed gesture issues a game command.
 mod advisors;
-mod banners;
 mod book;
 mod city;
 mod culture;
@@ -31,11 +30,10 @@ mod trade;
 mod tutorial;
 mod victory;
 
-pub(crate) use banners::Banner;
 pub(crate) use city::population_note;
 pub(crate) use diplomacy::prepare_gold_prompt;
 pub(crate) use end::seek as seek_replay;
-pub(crate) use map::{MapUpdate, centered_on, toggle_zoom, with_map_update};
+pub(crate) use map::{CityLabel, MapUpdate, centered_on, toggle_zoom, with_map_update};
 pub(crate) use pieces::turns;
 pub(crate) use splash::creating_game;
 
@@ -76,7 +74,7 @@ enum Action {
 	Panel(Panel),
 	Map(map::Command),
 	Terrain(View),
-	Banner(i32, i32, bool),
+	CityLabel(i32, i32, bool),
 	CityIcon(i32),
 	Navigator(View),
 	Scroll(i32),
@@ -508,7 +506,8 @@ struct CoveredScreen {
 pub(crate) struct Phone {
 	assets: Assets,
 	pub status: map::Status,
-	pub banners: Vec<Banner>,
+	pub city_labels: Vec<CityLabel>,
+	pub hide_city_labels: bool,
 	pub tile: map::Tile,
 	pub diplomacy: diplomacy::Talk,
 	pub spy: espionage::Spy,
@@ -945,7 +944,7 @@ impl Phone {
 					if !matches!(
 						action,
 						Action::Terrain(_)
-							| Action::Banner(..)
+							| Action::CityLabel(..)
 							| Action::CityIcon(_)
 							| Action::CityTiles(_)
 							| Action::Culture(culture::Command::Select(_))
@@ -984,7 +983,7 @@ impl Phone {
 						let (x, y) = view.point(x, y);
 						return Action::Map(map::Command::Select(x, y, e.contact == Contact::Hold));
 					}
-					Action::Banner(x, y, own) => {
+					Action::CityLabel(x, y, own) => {
 						return Action::Map(map::Command::Select(
 							x,
 							y,
@@ -1080,7 +1079,7 @@ impl Phone {
 						action,
 						Action::Sheet
 							| Action::Terrain(_)
-							| Action::Banner(..)
+							| Action::CityLabel(..)
 							| Action::CityIcon(_)
 					) {
 						return Action::None;

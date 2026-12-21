@@ -438,7 +438,13 @@ fn with_surface_mut<T>(cx: &mut UiCx<'_>, at: SurfaceAt, f: impl FnOnce(&mut Buf
 /// espionage of kind 1 can act, the embassy's; for another's capital, the
 /// spy's where the screen's player has one there, the capital's, and the
 /// embassy's where it has one and is at peace with the owner.
-pub fn draw_espionage_icons(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt, x: i32, y: i32) {
+pub fn draw_espionage_icons(
+	cx: &mut UiCx<'_>,
+	city: CityRef,
+	surface: Option<SurfaceAt>,
+	x: i32,
+	y: i32,
+) {
 	const SPY_ICON: i32 = 0;
 	const CAPITAL_ICON: i32 = 1;
 	const EMBASSY_ICON: i32 = 2;
@@ -488,8 +494,8 @@ pub fn draw_espionage_icons(cx: &mut UiCx<'_>, city: CityRef, surface: SurfaceAt
 		}
 	}
 	for (i, icon) in icons.into_iter().enumerate() {
-		// Phone banners carry the same icons in display points.
-		if cx.ui.phone.is_none() {
+		// Hiding city names must still update the game's icon records.
+		if let Some(surface) = surface {
 			let sprite = cx.ui.espionage_icons[icon as usize];
 			draw(cx, sprite, Some(surface), x, y);
 		}

@@ -2534,7 +2534,7 @@ pub fn paint_world(cx: &mut UiCx<'_>, player: i32, surface: SurfaceAt, rect: Opt
 		}
 		base_paint_world(cx, player, own, rect);
 		if let Some(phone) = &mut cx.ui.phone {
-			phone.banners.clear();
+			phone.city_labels.clear();
 		}
 		if !should_draw_clean(cx) {
 			let id = cx.ui.console.id;

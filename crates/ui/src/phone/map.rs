@@ -63,6 +63,44 @@ impl Status {
 	}
 }
 
+// The map draws the label. Only its touch targets and the name for
+// the route preview need to follow the phone's crop.
+pub(crate) struct CityLabel {
+	pub x: i32,
+	pub y: i32,
+	pub bounds: Rect,
+	pub city_name: String,
+	pub own: bool,
+	pub icon: Option<(i32, i32)>,
+}
+
+impl CityLabel {
+	fn touch_targets(&self, page: &mut Layout, view: View) {
+		let s = view.source;
+		let d = view.target;
+		let x = |p: i32| d.left + ((p - s.left) * d.width()).div_euclid(s.width());
+		let y = |p: i32| d.top + ((p - s.top) * d.height()).div_euclid(s.height());
+		let bounds = Rect {
+			left: x(self.bounds.left),
+			top: y(self.bounds.top),
+			right: x(self.bounds.right),
+			bottom: y(self.bounds.bottom),
+		}
+		.intersect(d);
+		if bounds.empty() {
+			return;
+		}
+		page.hit(bounds, Action::CityLabel(self.x, self.y, self.own));
+		if let Some((left, icon)) = self.icon {
+			let badge = Rect {
+				left: bounds.left.max(x(left)),
+				..bounds
+			};
+			page.hit(badge, Action::CityIcon(icon));
+		}
+	}
+}
+
 #[derive(Default)]
 pub(super) struct Map {
 	zoom: i32,
@@ -75,7 +113,6 @@ pub(super) struct Map {
 	target: Option<(i32, i32)>,
 	route: Route,
 	order: String,
-	hide_labels: bool,
 }
 
 struct NoticePosition {
@@ -959,7 +996,7 @@ fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, stri
 	let mut towns = Vec::new();
 	let tile = tile_height(cx.gs) * d.height() / s.height();
 	for &(r, action) in &page.hits {
-		if let Action::Banner(x, y, _) = action {
+		if let Action::CityLabel(x, y, _) = action {
 			labels.push(r);
 			let (x, y) = point((x, y));
 			towns.push(Rect::sized(x - tile, y - tile * 3 / 4, tile * 2, tile));
@@ -1237,20 +1274,10 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		state.selection.update(cx, &phone.status);
 		state.target = None;
 		state.order.clear();
-		if !state.hide_labels {
-			let clip = page.clip;
-			page.clip = clip.intersect(view.target);
-			// The order buttons have transparent gaps. Fade the labels
-			// behind the icons before they reach the command text.
-			let fade = Rect::sized(0, top + 5, d.width, 28);
-			if !state.selection.orders.is_empty() {
-				page.clip.bottom = page.clip.bottom.min(fade.bottom);
+		if !phone.hide_city_labels {
+			for label in &phone.city_labels {
+				label.touch_targets(page, view);
 			}
-			super::banners::draw(cx, page, &mut phone.assets, &phone.banners, view);
-			if !state.selection.orders.is_empty() {
-				page.paint(fade, Paint::FadeOut);
-			}
-			page.clip = clip;
 		}
 		for i in 0..55 {
 			page.fill(
@@ -1318,7 +1345,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			.min(safe.width() - mw - 4);
 		let mut order = state.order.clone();
 		if let Some((x, y)) = point {
-			if let Some(city) = phone.banners.iter().find(|c| (c.x, c.y) == (x, y)) {
+			if let Some(city) = phone.city_labels.iter().find(|c| (c.x, c.y) == (x, y)) {
 				if !order.is_empty() {
 					order.push_str(" · ");
 				}
@@ -1591,7 +1618,7 @@ fn world(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 			}
 		}
 	}
-	let labels = if phone.map.hide_labels {
+	let labels = if phone.hide_city_labels {
 		"Show city names"
 	} else {
 		"Hide city names"
@@ -1923,7 +1950,11 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 	phone.offset = 0;
 	match command {
 		Command::Activate(k) => super::stack::activate(cx, k),
-		Command::Labels => phone.map.hide_labels = !phone.map.hide_labels,
+		Command::Labels => {
+			phone.hide_city_labels = !phone.hide_city_labels;
+			cx.ui.animator_mut().map_redraw = 1;
+			ConsoleRender::update_states(cx);
+		}
 		Command::Order(slot, expected) => {
 			let id = hud(cx).command_buttons[slot as usize].id;
 			if cx.ui.windows.window(id).style & Window::OPEN_STYLE != 0

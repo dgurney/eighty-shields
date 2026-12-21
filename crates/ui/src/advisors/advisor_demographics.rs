@@ -668,7 +668,13 @@ impl Demographics {
 				let colour = owner_color(cx, city);
 				fill_rect(cx, &rect(name_right, y, half + 0xa5, bottom), colour, 0x19);
 
-				crate::city::city_draw::draw_espionage_icons(cx, city, surface, half + 0x8f, y + 2);
+				crate::city::city_draw::draw_espionage_icons(
+					cx,
+					city,
+					cx.ui.phone.is_none().then_some(surface),
+					half + 0x8f,
+					y + 2,
+				);
 			}
 			// Its wonders, eight to a row.
 			let mut wonders = 0;

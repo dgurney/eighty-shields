@@ -502,11 +502,11 @@ fn city_label_stays_put_between_passing_units() {
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	let first = pixels(&overlay, "first.png");
 	let second = pixels(&overlay, "second.png");
-	assert!((171..192).any(|y| (358..407).any(|x| first(x, y) == [255; 3])));
-	assert!((171..192).all(|y| (358..407).all(|x| first(x, y) == second(x, y))));
-	// The yellow rider crosses the right end of the name.
+	// The fog dims Pisae's white lettering along with the map.
+	assert!((170..179).any(|y| (395..440).any(|x| first(x, y).into_iter().all(|c| c > 110))));
+	assert!((168..192).all(|y| (360..440).all(|x| first(x, y) == second(x, y))));
 	let rider = |[r, g, b]: [u8; 3]| r > 200 && g > 200 && b < 60;
-	assert!((178..196).any(|y| (500..516).any(|x| !rider(first(x, y)) && rider(second(x, y)))));
+	assert!((181..192).any(|y| (440..486).any(|x| !rider(first(x, y)) && rider(second(x, y)))));
 }
 
 #[test]
@@ -522,11 +522,11 @@ fn civil_disorder_keeps_its_place_when_a_celebration_ends() {
 	let rome = pixels(&overlay, "rome.png");
 	let both = pixels(&overlay, "both.png");
 	// Animation shows through the background. Compare the white
-	// letters of the first message as the second appears above it.
+	// letters of the first message as the second appears below it.
 	let same_text = |y| (350..525).all(|x| (rome(x, y) == [255; 3]) == (both(x, y) == [255; 3]));
 	assert!((126..138).any(|y| (350..525).any(|x| rome(x, y) == [255; 3])));
 	assert!((126..138).all(same_text));
-	assert!(!(95..107).all(same_text));
+	assert!(!(273..285).all(same_text));
 }
 
 #[test]
@@ -547,32 +547,75 @@ fn a_reused_message_slot_shows_just_one_city_notice() {
 }
 
 #[test]
-fn city_name_and_production_follow_the_map_under_the_order_bar() {
+fn city_name_and_production_scroll_with_the_terrain() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
 	let overlay = case.bench_overlay("pan-label");
 	replace_save(&overlay, "rome_borders_buildings.SAV");
-	// Bring Veii into view, then drag it down 49 points so the
-	// last few pixels of type enter the gap above the buttons.
+	// At this height 50 map pixels span exactly 55 points. Both
+	// samples of Veii use the same subpixel alignment.
 	let script = taps(LOAD)
 		+ &taps(&[(672, 272)])
 		+ "touch down 1 640 186;touch move 1 640 106;wait 80;shot up.png;\
-		   touch move 1 640 155;wait 80;shot down.png;touch up 1 640 155;wait idle;";
-	play(&case, &overlay, NOTCHED, &script, &[]);
+		   touch move 1 640 161;wait 80;shot down.png;touch up 1 640 161;wait idle;";
+	play(&case, &overlay, "874x396,62,0,62,14", &script, &[]);
 	let up = pixels(&overlay, "up.png");
 	let down = pixels(&overlay, "down.png");
-	for mut rows in [234..245, 253..263] {
+	for mut rows in [227..236, 239..248] {
 		assert!(
 			rows.clone()
-				.any(|y| (406..500).any(|x| up(x, y) == [255; 3]))
+				.any(|y| (400..480).any(|x| up(x, y).into_iter().all(|c| c > 160)))
 		);
-		assert!(
-			rows.all(
-				|y| (406..500).all(|x| (up(x, y) == [255; 3]) == (down(x, y + 49) == [255; 3]))
-			)
-		);
+		assert!(rows.all(|y| (368..480).all(|x| up(x, y) == down(x, y + 55))));
 	}
+}
+
+#[test]
+fn road_worker_and_city_label_repeat_together() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("road-worker");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// Found Persepolis and send the worker south. His shovel swings
+	// across the label as he builds a road in the forest.
+	let script = taps(LOAD)
+		+ &taps(&[(218, 372)])
+		+ "touch down 1 512 247;touch up 1 512 247;wait 3600;wait idle;"
+		+ &taps(&[(788, 27), (219, 340), (437, 271), (437, 359), (718, 349)])
+		+ "wait 1700;wait idle;"
+		+ &taps(&[(510, 243)])
+		+ "wait 2200;wait idle;"
+		+ &taps(&[(276, 333)])
+		+ "shot start.png;wait 450;shot swing.png;wait 900;shot repeat.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let start = pixels(&overlay, "start.png");
+	let swing = pixels(&overlay, "swing.png");
+	let repeat = pixels(&overlay, "repeat.png");
+	// The same pose on the next cycle must restore every pixel,
+	// including the letters uncovered by the previous frame.
+	assert!((238..263).any(|y| (414..472).any(|x| start(x, y) != swing(x, y))));
+	assert!((238..263).all(|y| (342..533).all(|x| swing(x, y) == repeat(x, y))));
+}
+
+#[test]
+fn holding_the_minimap_repaints_city_names_without_moving_the_map() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("city-names");
+	let toggle = "touch down 1 120 344;wait 800;touch up 1 120 344;wait idle;";
+	let script = taps(LOAD)
+		+ &taps(&[(86, 27), (240, 145), (455, 321)])
+		+ &format!("shot shown.png;{toggle}shot hidden.png;{toggle}shot restored.png;");
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	// Atzcapotzalco sits immediately above the order buttons on the overview.
+	let shown = pixels(&overlay, "shown.png");
+	let hidden = pixels(&overlay, "hidden.png");
+	let restored = pixels(&overlay, "restored.png");
+	assert!((299..309).any(|y| (480..618).any(|x| shown(x, y) != hidden(x, y))));
+	assert!((296..317).all(|y| (467..621).all(|x| shown(x, y) == restored(x, y))));
 }
 
 #[test]

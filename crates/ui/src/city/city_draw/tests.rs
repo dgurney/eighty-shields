@@ -59,7 +59,7 @@ fn draw(cx: &mut UiCx<'_>, at: SurfaceAt, save: &str, slot: i32) -> Option<Vec<S
 			heads.push(city_citizen_id(cx, city, x, y, &mut rect));
 		}
 	}
-	draw_espionage_icons(cx, city, at, 50, 300);
+	draw_espionage_icons(cx, city, Some(at), 50, 300);
 	let mut hud = cx.gs.cities[city].hud_icons.to_vec();
 	hud.push(i32::from(cx.gs.cities[city].hud_drawn));
 	let mut hits = Vec::new();

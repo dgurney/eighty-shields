@@ -243,9 +243,9 @@ pub fn status(
 					let (x0, y0) = view.point(left, top);
 					let (x1, y1) = view.point(left + width, top + height.max(44));
 					phone
-						.banners
+						.city_labels
 						.iter()
-						.filter(|b| (x0..x1).contains(&b.x) && b.y < y1 && b.top >= y0)
+						.filter(|b| (x0..x1).contains(&b.x) && b.y < y1 && b.bounds.top >= y0)
 						.count()
 				};
 				covered(safe.right - width) < covered(safe.left)

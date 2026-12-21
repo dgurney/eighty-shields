@@ -16,7 +16,7 @@ use civ3_game::player::Leader;
 use civ3_game::state::{GameState, find_city, find_unit, units};
 use civ3_game::unit::{Unit, UnitRef};
 
-use crate::city::city_draw::draw_espionage_icons;
+use crate::city::city_draw::{clicked_on_espionage_icon, draw_espionage_icons};
 use crate::controls::ui_styles::font_get;
 use crate::engine::form::{SurfaceAt, Window};
 use crate::engine::text::text_flow::SurfaceTextFlow;
@@ -401,7 +401,6 @@ impl Console {
 						!is_multiplayer(cx.gs) && cx.gs.game.debug_bits & 8 == 8
 					};
 					let mut order_line = FixedString::<256>::new();
-					let mut phone_order = None;
 					// The turns to grow, read only for the player's own cities.
 					let (growth, width) = if own {
 						name_line.append(STR_SPACE.get());
@@ -446,13 +445,6 @@ impl Console {
 							order_line.append(STR_COLON);
 							let turns = City::order_turns(cx.gs, city, &mut order, true);
 							number(&mut order_line, turns);
-							if cx.ui.phone.is_some()
-								&& let Some(note) =
-									crate::phone::population_note(cx.gs, city, turns)
-							{
-								phone_order =
-									Some(format!("{} · {note}", crate::labels::text(&name)));
-							}
 						}
 						let order_width = text_width(cx, order_line.view());
 						let name_width = text_width(cx, name_line.view());
@@ -492,7 +484,15 @@ impl Console {
 					} else {
 						0x8000_7fe0
 					};
-					if cx.ui.phone.is_none() {
+					// A village can redraw the new territory before the town
+					// has its first citizen or a production order.
+					let populated = cx.gs.cities[city].population.size != 0;
+					let show = cx
+						.ui
+						.phone
+						.as_ref()
+						.is_none_or(|p| populated && !p.hide_city_labels);
+					if show {
 						{
 							let gl = &mut cx.es.opengl_renderer;
 							gl.draw_line(outer_left, line_top, outer_right, line_top);
@@ -561,41 +561,39 @@ impl Console {
 							tint(cx, &icon_box, owner_color, 0x19);
 						}
 					}
-					let mut icons = [-1; 3];
+					let mut action_icon = None;
 					if icon {
 						let (y, x) = (top(2), right + 2);
 						let saved_hud = (!record_state).then(|| {
 							let city_data = &cx.gs.cities[city];
 							(city_data.hud_icons, city_data.hud_drawn)
 						});
-						draw_espionage_icons(cx, city, target, x, y);
-						let hud = &cx.gs.cities[city].hud_icons;
-						icons = [hud[0], hud[3], hud[6]];
+						draw_espionage_icons(cx, city, show.then_some(target), x, y);
+						if cx.ui.phone.is_some() {
+							let kind = clicked_on_espionage_icon(cx.gs, city, x, y);
+							action_icon = (kind != -1).then_some((right, kind));
+						}
 						if let Some((hud_icons, hud_drawn)) = saved_hud {
 							let city_data = &mut cx.gs.cities[city];
 							city_data.hud_icons = hud_icons;
 							city_data.hud_drawn = hud_drawn;
 						}
 					}
-					// Acquiring a village can redraw the new territory before
-					// the town has its first citizen or a production order.
 					if let Some(phone) = &mut cx.ui.phone
-						&& cx.gs.cities[city].population.size != 0
+						&& populated
 					{
-						phone.banners.push(crate::phone::Banner {
+						phone.city_labels.push(crate::phone::CityLabel {
 							x: sx + w / 2,
 							y: raw_sy + h / 2,
-							top: line_top,
-							name: crate::labels::text(name_line.view()),
+							bounds: civ3_window::Rect {
+								left: outer_left,
+								right: outer_right,
+								top: line_top,
+								bottom: line_bottom,
+							},
 							city_name: crate::labels::text(cx.gs.cities[city].name.view()),
-							order: phone_order
-								.unwrap_or_else(|| crate::labels::text(order_line.view())),
-							population: cx.gs.cities[city].population.size,
-							size_color: size_color as u16,
-							owner_color: owner_color as u16,
 							own,
-							governor: if own { governor } else { 0 },
-							icons,
+							icon: action_icon,
 						});
 					}
 					// The trade icons, above the box: the harbour's, the airport's
