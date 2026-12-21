@@ -551,6 +551,12 @@ pub(crate) fn refresh(cx: &mut UiCx<'_>, device: Device) -> bool {
 	if f.class == ClassId::Console && cx.ui.main_menu_choice != -1 {
 		return false;
 	}
+	// Diplomacy pumps queued events after drawing a new exchange
+	// but before presenting it. Neither set of replies can take a
+	// touch until the player sees the new conversation.
+	if f.class == ClassId::DiplomacyWindow && crate::diplomacy_text::form(cx, f.id).drawn != 0 {
+		return false;
+	}
 	if f.class == ClassId::GameInterface && !map::commands_ready(cx) {
 		return false;
 	}

@@ -277,7 +277,7 @@ impl DiplomacyWindow {
 				phone
 					.diplomacy
 					.replies
-					.push((y as i32, message, crate::labels::text(&text)));
+					.push((message, crate::labels::text(&text)));
 			}
 			y = Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x130, y as i32, 0x1a8);
 			row = (row as u32).wrapping_add(choice[2] as u32) as i32;

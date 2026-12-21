@@ -736,13 +736,17 @@ impl Click {
 		self.y <= top.wrapping_add(line.wrapping_mul(12)).wrapping_add(0x15e) as i32
 	}
 
+	fn available_choices(&self, cx: &UiCx<'_>) -> Option<Vec<[i32; 3]>> {
+		let form = self.form(cx);
+		(form.mode != 2 || form.trade_state == DiplomacyWindow::NEW_DEAL)
+			.then(|| form.our_choices.items())
+	}
+
 	/// A click among the choices: what the row's choice does.
 	fn click_choice(&self, cx: &mut UiCx<'_>) {
-		let form = self.form(cx);
-		if form.mode == 2 && form.trade_state != DiplomacyWindow::NEW_DEAL {
+		let Some(choices) = self.available_choices(cx) else {
 			return;
-		}
-		let choices = form.our_choices.items();
+		};
 		let lines = choices
 			.iter()
 			.map(|item| item[2])
@@ -763,13 +767,13 @@ impl Click {
 			let start = end;
 			end += item[2];
 			if (start..end).contains(&row) {
-				self.sound(cx, 0x1b);
 				return self.say_choice(cx, item[0]);
 			}
 		}
 	}
 
 	fn say_choice(&self, cx: &mut UiCx<'_>, choice: i32) {
+		self.sound(cx, 0x1b);
 		match choice {
 			choice::ACCEPT => self.say_accept(cx),
 			choice::REFUSE => self.say_refuse(cx),
@@ -1696,6 +1700,20 @@ impl DiplomacyWindow {
 		f.advice_fades = 0;
 		f.advice_time = civ3_core::timer::milliseconds();
 		Click { id, x, y }
+	}
+
+	/// The phone already knows the reply. Queuing a pointer click here
+	/// could select a different reply when the conversation advances.
+	pub(crate) fn select_reply(cx: &mut UiCx<'_>, id: WindowId, choice: i32) {
+		let click = Self::begin_click(cx, id, 0, 0);
+		if !click.person(cx)
+			&& click
+				.available_choices(cx)
+				.is_some_and(|items| items.iter().any(|c| c[0] == choice))
+		{
+			click.say_choice(cx, choice);
+			dispatch::on_redraw(cx, id);
+		}
 	}
 
 	/// Touch lists scroll independently of the original form. Resolve the

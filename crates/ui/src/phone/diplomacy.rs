@@ -25,7 +25,7 @@ use super::{Action, Layout, Phone, advisors, dialog, trade};
 pub(crate) struct Talk {
 	pub leader: String,
 	pub message: String,
-	pub replies: Vec<(i32, i32, String)>,
+	pub replies: Vec<(i32, String)>,
 	side: Option<bool>,
 	category: Option<usize>,
 	chat: bool,
@@ -41,6 +41,7 @@ impl Talk {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Command {
+	Reply(i32),
 	Chat(bool),
 	Send,
 	Side(Option<bool>),
@@ -58,6 +59,7 @@ pub fn handle(cx: &mut UiCx<'_>, command: Command) {
 	phone.offset = 0;
 	let d = &mut phone.diplomacy;
 	match command {
+		Command::Reply(choice) => TalkWindow::select_reply(cx, id, choice),
 		Command::Chat(open) => d.chat = open,
 		Command::Send => TalkWindow::send_chat(cx, id),
 		Command::Side(side) => {
@@ -201,9 +203,9 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 		} else {
 			talk.replies
 				.iter()
-				.map(|(y, code, s)| {
+				.map(|(code, s)| {
 					let lines = phone.assets.wrap(&dialog::clean(s), w - 41, 16, false);
-					(*y, *code, lines)
+					(*code, lines)
 				})
 				.collect()
 		};
@@ -219,7 +221,7 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 		};
 		let height = message_height
 			+ table_height
-			+ replies.iter().map(|(_, _, s)| reply_height(s)).sum::<i32>();
+			+ replies.iter().map(|(_, s)| reply_height(s)).sum::<i32>();
 		(height, message, replies, message_height)
 	};
 	let mut flow = content(body.width());
@@ -231,7 +233,7 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 	// line. The price or the object of a demand can come at the end.
 	let longest = replies
 		.iter()
-		.map(|(_, _, lines)| reply_height(lines))
+		.map(|(_, lines)| reply_height(lines))
 		.max()
 		.unwrap_or(0);
 	let step = (body.height() - longest.max(46)).max(22);
@@ -330,14 +332,14 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 	if !replies.is_empty() {
 		y += (list.height() - height).max(0);
 	}
-	for (at, code, lines) in replies {
+	for (code, lines) in replies {
 		let row = Rect::sized(list.left, y, list.width(), reply_height(&lines));
 		y = row.bottom;
 		if row.intersect(list).height() < row.height().min((list.height() - step).max(44)) {
 			continue;
 		}
 		page.divider(Rect::sized(row.left, row.top, row.width(), 2));
-		let pressed = page.hit(row, Action::Click(500, at + 5));
+		let pressed = page.hit(row, cmd(Command::Reply(code)));
 		if pressed {
 			page.fill(inset(row, 1, 1), 0x73dd9833);
 		}

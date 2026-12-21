@@ -215,6 +215,48 @@ fn visiting_a_city_keeps_the_advisors_list_and_scroll_position() {
 }
 
 #[test]
+fn proposing_a_deal_replaces_the_replies_together() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("trade-replies");
+	replace_save(&overlay, "xerxes_espionage.SAV");
+	// A second tap in the same poll must hit neither Goodbye on the
+	// old page nor Never mind on the table that has yet to appear.
+	let script = taps(LOAD)
+		+ "key shift+D;wait idle;"
+		+ &taps(&[(437, 210), (437, 303)])
+		+ "touch down 1 535 218;wait 80;frames start deal;touch up 1 535 218;\
+		   touch down 1 527 345;touch up 1 527 345;wait idle;frames stop;shot table.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	// The portrait can animate independently on the left.
+	let panel = |path: &Path| {
+		let pixel = pixels(&overlay, path);
+		(8..373)
+			.flat_map(|y| (276..794).map(move |x| (x, y)))
+			.map(|(x, y)| pixel(x, y))
+			.collect::<Vec<_>>()
+	};
+	let pressed = panel(&overlay.join("deal-0000.png"));
+	let table = panel(&overlay.join("table.png"));
+	assert!(pressed != table);
+	let mut arrived = false;
+	for i in 1.. {
+		let file = overlay.join(format!("deal-{i:04}.png"));
+		if !file.exists() {
+			break;
+		}
+		let shown = panel(&file);
+		if shown == table {
+			arrived = true;
+		} else {
+			assert!(!arrived && shown == pressed, "another reply in frame {i}");
+		}
+	}
+	assert!(arrived);
+}
+
+#[test]
 fn choosing_gold_opens_the_amount_prompt_directly() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
