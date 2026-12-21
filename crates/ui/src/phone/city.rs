@@ -241,25 +241,20 @@ fn redraw(cx: &mut UiCx<'_>, id: WindowId) {
 	dispatch::redraw(cx, id);
 }
 
-pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bool {
+pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 	if f.id == cx.ui.governor.id {
 		super::dialog::backdrop(cx, phone, page);
 		governor(cx, page, f.id, phone.offset);
-		return true;
+		return;
 	}
-	let id = cx.ui.city_management.id;
+	let id = f.id;
 	let form = cx.ui.windows.part::<Form>(id);
-	if f.id != id {
-		return false;
-	}
-	let Some(city) = form.city else {
-		return false;
-	};
+	let city = form.city.unwrap();
 	let state = &phone.city;
 	let safe = page.device.safe;
 	if state.section == Section::Fields && state.owned {
 		fields(cx, page, city);
-		return true;
+		return;
 	}
 	let top = if safe.height() < 330 { 46 } else { 54 };
 	let bottom = if safe.height() < 330 { 46 } else { 51 };
@@ -490,7 +485,6 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 	} else if state.section != Section::City {
 		details(cx, page, form, city, state, phone.offset);
 	}
-	true
 }
 
 // Even the shortest phone can give each neighbouring tile a full

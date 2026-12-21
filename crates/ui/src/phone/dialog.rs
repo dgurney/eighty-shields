@@ -153,7 +153,7 @@ pub fn nested(ui: &crate::state::InterfaceState, focus: Focus) -> bool {
 		|| focus.id == ui.governor.id
 }
 
-pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bool {
+pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 	let object = &cx.ui.windows[f.id];
 	if let Some(menu) = PullDown::of(&object.class) {
 		backdrop(cx, phone, page);
@@ -161,20 +161,11 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 	} else if let Some(files) = AlphaSave::of(&object.class) {
 		backdrop(cx, phone, page);
 		browser(cx, f.id, files, page, phone.offset);
-	} else if let Some(popup) = BasePopup::of(&object.class) {
-		let Some(d) = cx
-			.ui
-			.windows
-			.get(popup.choices_id())
-			.and_then(|o| Dialogs::of(&o.class))
-		else {
-			return false;
-		};
-		prompt(cx, f, popup, d, phone, page);
 	} else {
-		return false;
+		let popup = cx.ui.windows.part::<BasePopup>(f.id);
+		let choices = cx.ui.windows.part::<Dialogs>(popup.choices_id());
+		prompt(cx, f, popup, choices, phone, page);
 	}
-	true
 }
 
 pub(super) fn backdrop(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {

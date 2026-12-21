@@ -9,8 +9,7 @@ use super::dialog::{self, Choice, Picker};
 use super::label as name;
 use super::paint::{Align, Art, BLACK, INK, UMBER};
 use super::pieces::{centered, inset};
-use super::{Action, Focus, Layout, Phone};
-use crate::classes::ClassId;
+use super::{Action, Layout, Phone};
 use crate::front_end::WorldSetup;
 use crate::labels::text;
 use crate::player_setup::{PlayerSetup, PlayerSetupComboBox};
@@ -121,15 +120,6 @@ fn choice(k: i32) -> Action {
 	cmd(Command::Player(k))
 }
 
-pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bool {
-	match f.class {
-		ClassId::WorldSetup => world(cx, f.id, phone, page),
-		ClassId::PlayerSetup => player(cx, f.id, phone, page),
-		_ => return false,
-	}
-	true
-}
-
 fn size(cx: &UiCx<'_>, index: i32) -> String {
 	let name = scenario::record(cx.gs.scenario.world_sizes.as_deref(), index).name;
 	text(name.view())
@@ -217,7 +207,7 @@ fn land_name(cx: &UiCx<'_>, spot: i32) -> String {
 	format!("{kind}  ·  {water}")
 }
 
-fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let s = cx.ui.windows.part::<WorldSetup>(id);
 	let safe = page.device.safe;
 	ground(page, None);
@@ -585,7 +575,7 @@ impl Layout {
 	}
 }
 
-fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
+pub(super) fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	let s = cx.ui.windows.part::<PlayerSetup>(id);
 	let safe = page.device.safe;
 	let count = civilization_count(cx);

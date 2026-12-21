@@ -2,9 +2,8 @@
 //! their own windows, so the phone never advances the log or its RNG.
 use super::paint::{Align, INK, Paint, Picture, UMBER};
 use super::pieces::{centered, inset};
-use super::{Action, Focus, Layout, Phone, dialog, reports, trade};
+use super::{Action, Layout, Phone, dialog, reports, trade};
 use crate::check_box::CheckBoxState;
-use crate::classes::ClassId;
 use crate::end_screens::{RankView, VictoryScreen};
 use crate::hall_of_fame_screen::{CampaignRecordWindow, HallOfFame, HallRect};
 use crate::labels::text;
@@ -78,20 +77,7 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 	}
 }
 
-pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bool {
-	match f.class {
-		ClassId::VictoryScreen => leaders(cx, f.id, phone, page),
-		ClassId::ReplayScreen => replay(cx, f.id, phone, page),
-		ClassId::RankView => ranking(cx, f.id, phone, page),
-		ClassId::HallOfFame => hall(cx, f.id, phone, page),
-		ClassId::CampaignRecordWindow => campaigns(cx, f.id, phone, page),
-		ClassId::Credits => credits(cx, f.id, page),
-		_ => return false,
-	}
-	true
-}
-
-fn leaders(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
+pub(super) fn leaders(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	use crate::screens::victory_screen::{in_game, leader_x, leader_y};
 	use civ3_window::input::key;
 	let f = cx.ui.windows.part::<VictoryScreen>(id);
@@ -255,7 +241,7 @@ pub(crate) fn seek(cx: &mut UiCx<'_>, id: WindowId, button: u32) {
 	ReplayScreen::left_up(cx, id, (r.left + r.right) / 2, (r.top + r.bottom) / 2);
 }
 
-fn replay(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+pub(super) fn replay(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<ReplayScreen>(id);
 	let s = &phone.end;
 	let area = reports::heading_with_close(page, "", cmd(Command::CloseReplay));
@@ -394,7 +380,7 @@ fn replay(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 		page.clip = page.device.bounds();
 	}
 }
-fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+pub(super) fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<RankView>(id);
 	let s = &phone.end;
 	let area = reports::heading(page, &super::label(cx, l::RANK_VIEW_TITLE));
@@ -462,7 +448,7 @@ fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	page.clip = page.device.bounds();
 }
 
-fn hall(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+pub(super) fn hall(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<HallOfFame>(id);
 	let label = |index: u32| text(f.labels[index as usize].view());
 	let a = reports::heading(page, &label(HallOfFame::TITLE));
@@ -569,7 +555,7 @@ fn hall(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	}
 	page.clip = page.device.bounds();
 }
-fn campaigns(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+pub(super) fn campaigns(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<CampaignRecordWindow>(id);
 	let label = |k: usize| text(cx.gs.campaign_labels[k].view());
 	let frame = reports::heading(page, &label(0));
@@ -658,7 +644,7 @@ fn campaigns(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	page.clip = page.device.bounds();
 }
 
-fn credits(cx: &UiCx<'_>, id: WindowId, page: &mut Layout) {
+pub(super) fn credits(cx: &UiCx<'_>, id: WindowId, page: &mut Layout) {
 	let f = cx.ui.windows.part::<crate::credits::Credits>(id);
 	let safe = page.device.safe;
 	let game = civ3_window::phone::GAME.rect();

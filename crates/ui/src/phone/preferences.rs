@@ -3,9 +3,8 @@
 use super::dialog::Choice;
 use super::paint::{Align, INK, UMBER};
 use super::pieces::{centered, inset};
-use super::{Action, Focus, Layout, Phone};
+use super::{Action, Layout, Phone};
 use crate::check_box::CheckBoxState;
-use crate::classes::ClassId;
 use crate::labels::text;
 use crate::preferences_screen::PreferencesWindow;
 use crate::screens::remaster_settings::{BOX_LABELS, RemasterSettingsDialog};
@@ -13,15 +12,6 @@ use crate::scroll_bar::ScrollBar;
 use crate::state::UiCx;
 use civ3_engine::regions::WindowId;
 use civ3_window::Rect;
-
-pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bool {
-	match f.class {
-		ClassId::PreferencesWindow => preferences(cx, f.id, phone, page),
-		ClassId::RemasterSettingsDialog => remaster(cx, f.id, phone, page),
-		_ => return false,
-	}
-	true
-}
 
 fn heading(page: &mut Layout, label: &str, ok: WindowId, cancel: WindowId) -> Rect {
 	let d = page.device;
@@ -80,7 +70,7 @@ impl Layout {
 	}
 }
 
-fn preferences(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+pub(super) fn preferences(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let p = cx.ui.windows.part::<PreferencesWindow>(id);
 	let name = |n| super::label(cx, n);
 	let mut body = heading(page, &name(0xb88), p.ok_button.id, p.cancel_button.id);
@@ -207,7 +197,7 @@ pub fn slide(cx: &mut UiCx<'_>, id: WindowId, track: Rect, x: i32) {
 	PreferencesWindow::scrolled(cx, parent, which, pos);
 }
 
-fn remaster(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+pub(super) fn remaster(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let p = cx.ui.windows.part::<RemasterSettingsDialog>(id);
 	let body = heading(
 		page,

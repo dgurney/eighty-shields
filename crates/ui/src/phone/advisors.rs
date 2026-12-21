@@ -173,10 +173,8 @@ pub fn scroll(cx: &mut UiCx<'_>) {
 	}
 }
 
-pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bool {
-	let Some(which) = index(f.class) else {
-		return false;
-	};
+pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
+	let which = index(f.class).unwrap();
 
 	let form = cx.ui.windows.part::<AdvisorWindow>(cx.ui.advisors.id);
 	let frame = chrome(cx, form, page, which);
@@ -187,12 +185,11 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 		ClassId::CultureAdvisor => super::culture::draw(cx, f.id, phone, page, frame),
 		ClassId::ForeignAdvisor => super::foreign::draw(cx, f.id, phone, page, frame),
 		ClassId::TechChooser => super::science::draw(cx, f.id, phone, page, frame),
-		_ => return false,
+		_ => unreachable!(),
 	}
 	if phone.advisors.advice {
 		advice(cx, page, form, phone, which);
 	}
-	true
 }
 
 pub(super) fn portrait(

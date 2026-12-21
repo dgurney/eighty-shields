@@ -109,7 +109,7 @@ enum Action {
 	Edit(WindowId),
 	Type(keyboard::Key),
 	Title(i32),
-	Original,
+	Sheet,
 	Key(u32),
 	Click(i32, i32),
 	Zoom(i32),
@@ -181,12 +181,14 @@ impl Focus {
 			}
 			// Moving to another city repaints the terrain before its yields.
 			ClassId::CityManagementWindow => {
+				let city = ui
+					.windows
+					.part::<crate::city_form::CityManagementWindow>(self.id)
+					.city;
 				ui.window_system.modal_window == Some(self.id)
-					&& cx.gs.scenario.map.renderer.city.is_some_and(|city| {
-						ui.phone
-							.as_ref()
-							.is_some_and(|p| p.city.painted == Some(city))
-					})
+					&& city.is_some()
+					&& cx.gs.scenario.map.renderer.city == city
+					&& ui.phone.as_ref().is_some_and(|p| p.city.painted == city)
 			}
 			ClassId::GameInterface => map::ready(cx),
 			_ => true,
@@ -234,15 +236,79 @@ fn visible(ui: &InterfaceState) -> impl Iterator<Item = WindowId> + '_ {
 		})
 }
 
+type ScreenRenderer = fn(&mut UiCx<'_>, Focus, &mut Phone, &mut Layout);
+
+// Keep ownership and drawing in the same exhaustive match. A new
+// child window must never turn into a scaled copy of the desktop.
+fn renderer(class: ClassId) -> Option<ScreenRenderer> {
+	use ClassId::*;
+	Some(match class {
+		// Portraits, the production queue and the turn animation are
+		// surfaces owned by a screen, even when they open first.
+		Window | GraphicWindow | AdvisorChild | AdvisorWindow | CheckBox | SpriteBox
+		| BaseButton | FlatButton | ProductionButton | CommandButton | ListBox
+		| ComboBoxListBox | Dialogs | ClickOnlyListBox | CityWindowListBox | ImprovementList
+		| ProductionList | ComboBoxTopBar | RadioButton | ScrollBar | EditBox | EditGroup => return None,
+		// The game constructs these objects but never opens their screens.
+		MultiDebug | NetStagingWindow | SorenAdvisor | FinancesAdvisor => return None,
+		Console => |cx, _, phone, page| {
+			title::draw(cx, page);
+			if let Panel::Guide(chapter) = phone.panel {
+				guide::draw(cx, phone, page, chapter);
+			}
+		},
+		GameInterface => |cx, _, phone, page| map::draw(cx, phone, page),
+		TileStatsWindow => |cx, f, phone, page| map::info(cx, f.id, phone, page),
+		DiplomacyWindow => |cx, f, phone, page| diplomacy::draw(cx, f.id, phone, page),
+		Civilopedia => |cx, _, phone, page| book::draw(cx, phone, page),
+		PreferencesWindow => |cx, f, phone, page| preferences::preferences(cx, f.id, phone, page),
+		RemasterSettingsDialog => |cx, f, phone, page| preferences::remaster(cx, f.id, phone, page),
+		CultureAdvisor | DomesticAdvisor | ForeignAdvisor | MilitaryAdvisor | TechChooser
+		| TradeAdvisor => |cx, f, phone, page| advisors::draw(cx, f, phone, page),
+		SpaceShipView => |cx, f, phone, page| reports::spaceship(cx, f.id, phone, page),
+		WonderWindow => |cx, f, phone, page| reports::wonders(cx, f.id, phone, page),
+		Demographics => |cx, f, phone, page| reports::demographics(cx, f.id, phone, page),
+		VictoryScreen => |cx, f, phone, page| end::leaders(cx, f.id, phone, page),
+		ReplayScreen => |cx, f, phone, page| end::replay(cx, f.id, phone, page),
+		RankView => |cx, f, phone, page| end::ranking(cx, f.id, phone, page),
+		HallOfFame => |cx, f, phone, page| end::hall(cx, f.id, phone, page),
+		CampaignRecordWindow => |cx, f, phone, page| end::campaigns(cx, f.id, phone, page),
+		Credits => |cx, f, _, page| end::credits(cx, f.id, page),
+		HistographView => |cx, f, phone, page| victory::draw(cx, f.id, phone, page),
+		EspionageWindow => |cx, f, phone, page| espionage::draw(cx, f.id, phone, page),
+		ScenarioScreen => |cx, f, phone, page| scenarios::draw(cx, f.id, phone, page),
+		ProgressBar | EraSplash | WonderSplash => {
+			|cx, f, phone, page| splash::draw(cx, f, phone, page)
+		}
+		NetLobbyWindow => |cx, _, phone, page| multiplayer::lobby(cx, phone, page),
+		FiltersWindow => |cx, _, phone, page| multiplayer::filters(cx, phone, page),
+		GameSpyWindow | ConnectionWindow | LinkLossWindow => {
+			|cx, f, phone, page| multiplayer::waiting(cx, f, phone, page)
+		}
+		NetSetupWindow => |cx, f, phone, page| multiplayer::setup(cx, f.id, phone, page),
+		WorldSetup => |cx, f, phone, page| setup::world(cx, f.id, phone, page),
+		PlayerSetup => |cx, f, phone, page| setup::player(cx, f.id, phone, page),
+		CityManagementWindow | Governor => |cx, f, phone, page| city::draw(cx, f, phone, page),
+		PullDown
+		| Civ3PullDown
+		| AlphaSave
+		| BasePopup
+		| GamePopup
+		| MainMenu
+		| GreatBooksPopup
+		| SessionBeginWaitPopup
+		| AdvisorMessagePopup
+		| TutorialPopup
+		| ComboBoxListPopup => |cx, f, phone, page| dialog::draw(cx, f, phone, page),
+		PalaceView => |cx, f, phone, page| palace::draw(cx, f.id, phone, page),
+		CityView => |_, _, phone, page| phone.aerial_view(page),
+	})
+}
+
 fn focus(cx: &UiCx<'_>) -> Option<Focus> {
 	let ui = &*cx.ui;
 	for id in visible(ui) {
 		let class = ui.windows.get(id)?.class.id();
-		// A popup opens its portrait before the dialog. Neither it nor
-		// the production queue or turn animation owns a phone screen.
-		if class.is_control() || class == ClassId::GraphicWindow {
-			continue;
-		}
 		// The advisor frame is exposed between tabs, and the console
 		// still holds the desktop title while a game starts.
 		if class == ClassId::AdvisorWindow
@@ -250,6 +316,9 @@ fn focus(cx: &UiCx<'_>) -> Option<Focus> {
 			|| (class == ClassId::GameInterface && cx.gs.no_game_running != 0)
 		{
 			return None;
+		}
+		if renderer(class).is_none() {
+			continue;
 		}
 		let replay = ui.replay_screen.id;
 		if matches!(class, ClassId::GamePopup | ClassId::BasePopup)
@@ -338,6 +407,7 @@ impl Layout {
 	fn clear_hits(&mut self) {
 		self.hits.clear();
 		self.references.clear();
+		self.viewport = None;
 		self.dismiss = Action::None;
 	}
 
@@ -366,7 +436,7 @@ impl Layout {
 		self.paint(target, paint::Paint::Cutout);
 		self.views.push(view);
 		self.viewport = Some(viewport);
-		self.hit(target, Action::Original);
+		self.hit(target, Action::Sheet);
 	}
 }
 
@@ -624,33 +694,8 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 		if let Some((_, saved)) = phone.chooser {
 			phone.offset = saved;
 		}
-		match f.class {
-			ClassId::Console => {
-				title::draw(cx, &mut page);
-				if let Panel::Guide(chapter) = phone.panel {
-					guide::draw(cx, &mut phone, &mut page, chapter);
-				}
-			}
-			ClassId::GameInterface => map::draw(cx, &mut phone, &mut page),
-			ClassId::TileStatsWindow => map::info(cx, f.id, &mut phone, &mut page),
-			ClassId::DiplomacyWindow => diplomacy::draw(cx, f.id, &mut phone, &mut page),
-			ClassId::Civilopedia => book::draw(cx, &mut phone, &mut page),
-			_ if preferences::draw(cx, f, &mut phone, &mut page) => (),
-			_ if advisors::draw(cx, f, &mut phone, &mut page) => (),
-			_ if reports::draw(cx, f, &mut phone, &mut page) => (),
-			_ if end::draw(cx, f, &mut phone, &mut page) => (),
-			ClassId::HistographView => victory::draw(cx, f.id, &mut phone, &mut page),
-			ClassId::EspionageWindow => espionage::draw(cx, f.id, &phone, &mut page),
-			ClassId::ScenarioScreen => scenarios::draw(cx, f.id, &mut phone, &mut page),
-			_ if splash::draw(cx, f, &mut phone, &mut page) => (),
-			_ if multiplayer::draw(cx, f, &mut phone, &mut page) => (),
-			_ if setup::draw(cx, f, &mut phone, &mut page) => (),
-			_ if city::draw(cx, f, &mut phone, &mut page) => (),
-			_ if dialog::draw(cx, f, &mut phone, &mut page) => (),
-			ClassId::PalaceView => palace::draw(cx, f.id, &phone, &mut page),
-			ClassId::CityView => phone.aerial_view(&mut page),
-			_ => phone.original(&mut page),
-		}
+		let draw = renderer(f.class).expect("only a phone screen can take focus");
+		draw(cx, f, &mut phone, &mut page);
 		// Nested controls must never inherit the list's clipping rectangle.
 		page.clip = device.bounds();
 		if phone.chooser.is_some() {
@@ -845,32 +890,16 @@ impl Phone {
 		);
 	}
 
-	fn original(&self, page: &mut Layout) {
-		let safe = page.device.safe;
-		let view = self.lens.view(phone::GAME.rect(), safe);
-		setup::ground(page, None);
-		page.paint(view.target, paint::Paint::Cutout);
-		page.views.push(view);
-		page.hit(view.target, Action::Original);
-		let r = Rect::sized(safe.right - 48, safe.top, 48, 48);
-		page.confirm(r, false, Action::Key(key::ESCAPE));
-	}
-
 	fn zoom(&mut self, step: i32, x: i32, y: i32) {
 		let Some(page) = &self.layout else {
 			return;
 		};
-		let Some(&view) = page.views.first() else {
+		let (Some(&view), Some(viewport)) = (page.views.first(), page.viewport) else {
 			return;
 		};
 		let at = view.point(x, y);
 		self.lens.zoom = (self.lens.zoom + step).clamp(0, 4);
-		let area = page.device.safe;
-		let next = if let Some(viewport) = page.viewport {
-			self.lens.cover(viewport.bounds, viewport.area)
-		} else {
-			self.lens.view(phone::GAME.rect(), area)
-		};
+		let next = self.lens.cover(viewport.bounds, viewport.area);
 		let here = next.point(x, y);
 		self.lens.x += at.0 - here.0;
 		self.lens.y += at.1 - here.1;
@@ -924,7 +953,7 @@ impl Phone {
 							| Action::Culture(culture::Command::Select(_))
 							| Action::Foreign(foreign::Command::Leader(_))
 							| Action::Panel(Panel::World)
-							| Action::Original
+							| Action::Sheet
 					) {
 						return Action::None;
 					}
@@ -998,7 +1027,7 @@ impl Phone {
 						self.offset =
 							(self.offset.min(page.max_offset) + by).clamp(0, page.max_offset);
 					}
-					Action::Original => {
+					Action::Sheet => {
 						let (x, y) = page.views[0].point(x, y);
 						if self.focus.is_some_and(|f| f.class == ClassId::PalaceView) {
 							return Action::Palace(palace::Command::Preview(x, y));
@@ -1051,7 +1080,7 @@ impl Phone {
 					}
 					if !matches!(
 						action,
-						Action::Original
+						Action::Sheet
 							| Action::Terrain(_)
 							| Action::Banner(..)
 							| Action::CityIcon(_)
@@ -1068,13 +1097,9 @@ impl Phone {
 					if self.is_map() && self.panel == Panel::Closed {
 						return Action::Map(map::Command::Pan(bx - ax, by - ay));
 					}
-					if page.hits.iter().any(|&(_, a)| a == Action::Original) {
-						self.lens.pan(
-							page.viewport.map_or(phone::GAME.rect(), |v| v.bounds),
-							view.source,
-							bx - ax,
-							by - ay,
-						);
+					if let Some(viewport) = page.viewport {
+						self.lens
+							.pan(viewport.bounds, view.source, bx - ax, by - ay);
 					}
 				}
 			}
@@ -1095,9 +1120,7 @@ impl Phone {
 				if self.is_map() && self.panel == Panel::Closed {
 					return Action::Map(map::Command::Zoom(step, x, y));
 				}
-				if page.hits.iter().any(|&(_, a)| a == Action::Original) {
-					self.zoom(step, x, y);
-				}
+				self.zoom(step, x, y);
 			}
 		}
 		Action::None
@@ -1387,6 +1410,30 @@ mod tests {
 	}
 
 	#[test]
+	fn city_travel_waits_for_the_form_terrain_and_yields_to_agree() {
+		phone_map(|cx, _| {
+			let a = cx.gs.cities.insert(Default::default());
+			let b = cx.gs.cities.insert(Default::default());
+			let id = cx.ui.city_management.id;
+			let screen = Focus {
+				id,
+				class: ClassId::CityManagementWindow,
+			};
+			cx.ui.window_system.modal_window = Some(id);
+			cx.ui.windows.part_mut::<CityManagementWindow>(id).city = Some(a);
+			cx.gs.scenario.map.renderer.city = Some(a);
+			cx.ui.phone.as_mut().unwrap().city.painted = Some(a);
+			assert!(screen.ready(cx, None));
+			cx.ui.windows.part_mut::<CityManagementWindow>(id).city = Some(b);
+			assert!(!screen.ready(cx, None));
+			cx.gs.scenario.map.renderer.city = Some(b);
+			assert!(!screen.ready(cx, None));
+			cx.ui.phone.as_mut().unwrap().city.painted = Some(b);
+			assert!(screen.ready(cx, None));
+		});
+	}
+
+	#[test]
 	fn only_the_screen_owning_a_surface_can_take_focus() {
 		let mut es = Box::new(EngineState::new());
 		let mut gs = GameState::new(&mut es);
@@ -1395,6 +1442,7 @@ mod tests {
 		let console = cx.ui.console.id;
 		let turn = cx.ui.turn_window();
 		let map = cx.ui.game_interface();
+		let child = cx.ui.windows.make_window();
 		let popup = cx.ui.popup.id;
 		let portrait = cx.ui.windows.part::<GamePopup>(popup).head.id;
 		let city = cx.ui.city_management.id;
@@ -1420,6 +1468,7 @@ mod tests {
 		cx.ui.main_menu_shown = 0;
 		cx.gs.no_game_running = 0;
 		assert_eq!(top(cx, &[turn, console]), None);
+		assert_eq!(top(cx, &[child, map]), Some(map));
 		assert_eq!(top(cx, &[portrait, map, turn, console]), Some(map));
 		assert_eq!(top(cx, &[portrait, popup, map]), Some(popup));
 		assert_eq!(top(cx, &[queue, city, map]), Some(city));

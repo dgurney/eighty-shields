@@ -76,7 +76,7 @@ pub(super) fn dawn(cx: &UiCx<'_>, page: &mut Layout) -> Rect {
 	}
 }
 
-pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) -> bool {
+pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) {
 	let id = focus.id;
 	if focus.class == ClassId::ProgressBar {
 		let p = cx.ui.windows.part::<ProgressBar>(id);
@@ -103,7 +103,7 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) -
 			text(p.label.view())
 		};
 		page.center(inset(bar, 8, 2), label, 18, INK);
-		return true;
+		return;
 	}
 	let mut actions = Vec::new();
 	let (mut x, mut y) = (0, 0);
@@ -154,7 +154,7 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) -
 				link,
 			)
 		}
-		_ => return false,
+		_ => unreachable!(),
 	};
 	dialog::backdrop(cx, phone, page);
 	page.fill(page.device.bounds(), 0x800e0904);
@@ -223,5 +223,4 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) -
 		};
 		page.button(Rect::sized(x, y, w, 49), &label, action);
 	}
-	true
 }

@@ -104,16 +104,6 @@ pub fn heading_with_close(page: &mut Layout, label: &str, close: Action) -> Rect
 	)
 }
 
-pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bool {
-	match f.class {
-		ClassId::SpaceShipView => spaceship(cx, f.id, phone, page),
-		ClassId::WonderWindow => wonders(cx, f.id, phone, page),
-		ClassId::Demographics => demographics(cx, f.id, phone, page),
-		_ => return false,
-	}
-	true
-}
-
 fn picture(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, source: Rect, target: Rect) {
 	if !target.intersect(page.clip).empty()
 		&& let Some(pic) = Picture::window(cx, id, Some(source), false)
@@ -132,7 +122,7 @@ fn demographic_city(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, r: Rect, i: 
 	);
 }
 
-fn demographics(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
+pub(super) fn demographics(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<Demographics>(id);
 	let label = |index: u32| text(f.labels[index as usize].view());
 	let body = heading(
@@ -377,7 +367,7 @@ pub fn scroll(cx: &mut UiCx<'_>) {
 	}
 }
 
-fn wonders(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+pub(super) fn wonders(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<WonderWindow>(id);
 	let r = heading(page, &text(f.labels[0].view()));
 	if f.count == 0 {
@@ -488,7 +478,7 @@ fn wonders(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	}
 	page.clip = page.device.bounds();
 }
-fn spaceship(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+pub(super) fn spaceship(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<SpaceShipView>(id);
 	if f.loaded == 0 {
 		return;

@@ -1,6 +1,6 @@
 //! Slot labels come from the setup screen. The same row can belong to
 //! a picker, a named player, or an unassigned leader in a saved game.
-use civ3_engine::regions::UiRect;
+use civ3_engine::regions::{UiRect, WindowId};
 use civ3_game::net::{mp_player, multiplayer::is_multiplayer_host};
 use civ3_window::{Rect, input::key};
 
@@ -101,24 +101,8 @@ fn field(cx: &UiCx<'_>, page: &mut Layout, r: Rect, picker: ComboBoxRef, caption
 	}
 }
 
-pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bool {
-	match f.class {
-		ClassId::NetLobbyWindow => {
-			lobby(cx, phone, page);
-			return true;
-		}
-		ClassId::FiltersWindow => {
-			filters(cx, phone, page);
-			return true;
-		}
-		ClassId::GameSpyWindow | ClassId::ConnectionWindow | ClassId::LinkLossWindow => {
-			waiting(cx, f, phone, page);
-			return true;
-		}
-		ClassId::NetSetupWindow => (),
-		_ => return false,
-	}
-	let w = cx.ui.windows.part::<NetSetupWindow>(f.id);
+pub(super) fn setup(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
+	let w = cx.ui.windows.part::<NetSetupWindow>(id);
 	let tab = phone.multiplayer.tab;
 	let local = local_slot(cx);
 	let host = is_multiplayer_host(cx.gs);
@@ -179,7 +163,7 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 			17,
 			INK,
 		);
-		return true;
+		return;
 	}
 	let mut buttons = Vec::new();
 	if !awaiting_roster && w.from_save == 0 {
@@ -412,7 +396,6 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) -> bo
 		}
 	}
 	page.clip = clip;
-	true
 }
 
 pub(super) fn chat(
@@ -450,7 +433,7 @@ pub(super) fn chat(
 		page.center(b, "No recent messages", 16, UMBER);
 	}
 }
-fn waiting(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
+pub(super) fn waiting(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 	use civ3_game::labels;
 	let (title, time, button, caption) = match f.class {
 		ClassId::GameSpyWindow => {
@@ -514,7 +497,7 @@ fn waiting(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 	}
 }
 
-fn filters(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
+pub(super) fn filters(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	let f = cx.ui.windows.part::<FiltersWindow>(cx.ui.filters_window.id);
 	setup::ground(page, None);
 	let safe = page.device.safe;
@@ -573,7 +556,7 @@ fn filters(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	page.clip = page.device.bounds();
 }
 
-fn lobby(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
+pub(super) fn lobby(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let w = cx.ui.windows.part::<Lobby>(cx.ui.net_lobby.id);
 	let spot = |k: i32| click(w.spots[k as usize]);
 	setup::ground(page, None);
