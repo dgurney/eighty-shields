@@ -417,6 +417,23 @@ fn city_label_stays_put_between_passing_units() {
 }
 
 #[test]
+fn a_reused_message_slot_shows_just_one_city_notice() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("disorder");
+	replace_save(&overlay, "iroquois_democracy_war_weary.SAV");
+	// As disorder spreads, Veii's message reuses Rome's slot while
+	// the animator still has two references to it.
+	let script = taps(LOAD) + "key RETURN;wait 20620;shot veii.png;wait idle;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let image = pixels(&overlay, "veii.png");
+	let strip = |y| (350..525).all(|x| image(x, y).into_iter().all(|c| c < 100));
+	assert!(strip(120));
+	assert!(!strip(89));
+}
+
+#[test]
 fn tapping_a_label_beside_a_city_opens_that_city() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

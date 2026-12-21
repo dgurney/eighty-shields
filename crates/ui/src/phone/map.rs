@@ -964,11 +964,14 @@ fn notices(
 	if let Some((area, _)) = &strip {
 		occupied.push(*area);
 	}
-	for k in render.messages[..render.message_count as usize]
-		.iter()
-		.rev()
-		.flatten()
-	{
+	let messages = &render.messages[..render.message_count as usize];
+	for (index, entry) in messages.iter().enumerate().rev() {
+		let Some(k) = entry else { continue };
+		// Expiring a message shifts the queue but leaves the later
+		// indices intact. A reused slot may still have an old entry.
+		if messages[index + 1..].contains(entry) {
+			continue;
+		}
 		let m = &screen.console_messages[k.0 as usize];
 		if m.shown == 0 || m.on_screen == 0 || m.text.is_empty() {
 			continue;
