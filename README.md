@@ -195,8 +195,9 @@ During play, open the menu at the top left of the map and choose **Touch control
   action, including those that don't fit on the map.
 - To preview a route, drag from the selected unit, its portrait, or
   **Go to** onto a tile. You can also tap **Go to**, then tap a destination.
-  Drag the destination or tap another tile to change it. Tap **Confirm order**
-  or the circle to move, or **X** to cancel.
+  Drag the unit or destination, or tap another tile, to change the route.
+  Tap the marked destination, **Confirm order**, or the circle to move.
+  Tap **X** to cancel.
 - Tap a city name to open the city. Tap **Work tiles** or spread two
   fingers to enlarge its working area. Tap the faces to assign specialists.
   Tap the project to change production or add to the queue. Tap food,

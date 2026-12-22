@@ -138,6 +138,7 @@ and after travel and zoom, redirect a stack after picking impassable
 terrain, land an infantry unit, and board a transport with an explorer.
 The phone cases compare minimap drags against taps at the same locations
 and check that dragging a unit or its destination only previews a move.
+Tapping the marked destination confirms the move, even on a quick double tap.
 Double taps must open saves, scenarios, and diplomatic contacts, avoid
 choosing an order through a new menu, and still let the player queue two
 copies of the same unit.

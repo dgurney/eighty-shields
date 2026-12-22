@@ -968,7 +968,9 @@ impl Phone {
 			return action;
 		}
 		match action {
-			Action::Terrain(_) => Action::Map(map::Command::DoubleTap),
+			// A second tap while aiming must resolve to a tile, even when
+			// it is close enough to the first to count as a double tap.
+			Action::Terrain(_) if self.map.target.is_none() => Action::Map(map::Command::DoubleTap),
 			Action::Dialog(dialog::Choice::File(id, _, false)) => {
 				Action::Dialog(dialog::Choice::AcceptFile(id))
 			}
@@ -1228,12 +1230,7 @@ pub(crate) fn contact(cx: &mut UiCx<'_>, event: &Event) {
 	let Some(device) = display::phone_device() else {
 		return;
 	};
-	if matches!(
-		event.contact,
-		Contact::Drag | Contact::End | Contact::Cancel
-	) {
-		map::finish_drag_frame(cx);
-	}
+	map::finish_input_frame(cx);
 	if !refresh(cx, device) {
 		return;
 	}

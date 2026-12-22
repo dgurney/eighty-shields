@@ -112,7 +112,7 @@ pub(super) struct Map {
 	selection: Selection,
 	notices: Vec<NoticePosition>,
 	following: bool,
-	target: Option<(i32, i32)>,
+	pub(super) target: Option<(i32, i32)>,
 	controls_on_top: bool,
 	route: Route,
 	order: String,
@@ -171,8 +171,11 @@ enum Route {
 }
 
 impl Route {
-	fn can_commit(self) -> bool {
+	fn can_commit(self, c: &Console) -> bool {
 		matches!(self, Self::Direct | Self::Path(_))
+			&& c.mode != 0
+			&& c.goto_shown != 0
+			&& c.invalid_target_cursor == 0
 	}
 }
 
@@ -1389,7 +1392,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		let controls_on_top = state.controls_on_top;
 		// The live path already marks the turn count. Wait until lift
 		// to offer confirmation or report an unreachable destination.
-		let dragging = matches!(console(cx).mode, 1 | 0x12)
+		let dragging = go_to_mode(console(cx).mode)
 			&& matches!(
 				page.pressed.map(|p| p.drag),
 				Some(Drag::Destination { moved: true, .. })
@@ -1454,11 +1457,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			false,
 		);
 		page.scroll(area);
-		let valid = !dragging
-			&& visible
-			&& state.route.can_commit()
-			&& console(cx).goto_shown != 0
-			&& console(cx).invalid_target_cursor == 0;
+		let valid = !dragging && visible && state.route.can_commit(console(cx));
 		let mut hint = if dragging {
 			"Release to review"
 		} else if target.is_none() {
@@ -1927,13 +1926,17 @@ fn pan(cx: &mut UiCx<'_>, dx: i32, dy: i32) -> bool {
 	redraw
 }
 
+fn go_to_mode(mode: i32) -> bool {
+	matches!(mode, 1 | 0x12)
+}
+
 // A step onto a transport or into combat goes through move_unit, even
 // when the pathfinder draws no path. Check just the terrain in that
 // case. One member of a mixed group may be able to cross on its own.
 fn route(cx: &mut UiCx<'_>, x: i32, y: i32) -> Route {
 	let c = console(cx);
 	let mode = c.mode;
-	if !matches!(mode, 1 | 0x12) {
+	if !go_to_mode(mode) {
 		return Route::Direct;
 	}
 	let Some(unit) = c.current_unit_holder.current_unit else {
@@ -2007,15 +2010,12 @@ fn aim(cx: &mut UiCx<'_>) {
 }
 
 // A camera move or a settler's placement overlay can leave the terrain
-// dirty between two inputs. Finish that frame before the readiness check
-// so the last motion and release aren't dropped.
-pub(super) fn finish_drag_frame(cx: &mut UiCx<'_>) {
-	if cx.ui.animator().map_redraw != 0
-		&& cx
-			.ui
-			.phone
-			.as_ref()
-			.is_some_and(|p| p.is_map() && p.pressed.is_some() && p.map_update.is_none())
+// dirty between inputs. Finish that frame before the readiness check
+// so a drag's release or a quick second tap reaches the map.
+pub(super) fn finish_input_frame(cx: &mut UiCx<'_>) {
+	if cx.ui.phone.as_ref().is_some_and(|p| {
+		p.is_map() && p.map_update.is_none() && (p.pressed.is_some() || p.map.target.is_some())
+	}) && cx.ui.animator().map_redraw != 0
 		&& can_pan_map(cx)
 	{
 		ConsoleRender::update_states(cx);
@@ -2026,7 +2026,8 @@ pub(super) fn finish_drag_frame(cx: &mut UiCx<'_>) {
 // this at touch-down so panning across either one never starts an order.
 pub(super) fn drag(cx: &mut UiCx<'_>, action: Action, x: i32, y: i32) -> Drag {
 	let map = &cx.ui.phone.as_ref().unwrap().map;
-	let (origin, go_to) = if console(cx).mode == 0 {
+	let mode = console(cx).mode;
+	let go_to = if mode == 0 {
 		let Some(order) = map
 			.selection
 			.orders
@@ -2035,16 +2036,26 @@ pub(super) fn drag(cx: &mut UiCx<'_>, action: Action, x: i32, y: i32) -> Drag {
 		else {
 			return Drag::Control;
 		};
-		(active_unit(cx).map(|(_, x, y)| (x, y)), Some(order.slot))
+		Some(order.slot)
 	} else {
-		(map.target, None)
+		None
 	};
+	let target = map.target;
 	match action {
 		Action::Map(Command::Order(_, COMMAND_GO_TO)) | Action::Panel(Panel::Stack) => (),
 		Action::Terrain(view) if super::contains(view.target, x, y) => {
 			let (x, y) = view.point(x, y);
-			let (tx, ty, inside) = Console::pixel_to_tile(cx, cx.ui.console.id, x, y);
-			if !inside || origin != Some((tx, ty)) {
+			let tile = map_tile(cx, x, y);
+			let on_unit = (mode == 0 || go_to_mode(mode))
+				&& active_unit(cx).is_some_and(|(_, ux, uy)| {
+					// The sprite rises above the diamond containing its feet.
+					let (px, py) = project(cx, ux, uy);
+					let h = tile_height(cx.gs);
+					tile == Some((ux, uy))
+						|| ((x - px).abs() <= h / 4 && (0..=3 * h / 4).contains(&(py - y)))
+				});
+			let on_target = target.is_some() && target == tile;
+			if !on_unit && !on_target {
 				return Drag::Control;
 			}
 		}
@@ -2074,11 +2085,12 @@ fn start_order(cx: &mut UiCx<'_>, slot: i32, expected: u32) {
 	}
 }
 
-fn destination(cx: &mut UiCx<'_>, x: i32, y: i32, go_to: Option<i32>) {
+fn map_tile(cx: &mut UiCx<'_>, x: i32, y: i32) -> Option<(i32, i32)> {
 	let (tx, ty, on_map) = Console::pixel_to_tile(cx, cx.ui.console.id, x, y);
-	if !on_map {
-		return;
-	}
+	on_map.then_some((tx, ty))
+}
+
+fn preview(cx: &mut UiCx<'_>, (tx, ty): (i32, i32), go_to: Option<i32>) {
 	if console(cx).mode == 0 {
 		let Some(slot) = go_to else { return };
 		// Moving a few points on the same tile isn't a move order.
@@ -2110,6 +2122,19 @@ impl Map {
 			return Action::Map(Command::Cancel);
 		}
 		Action::None
+	}
+}
+
+fn commit(cx: &mut UiCx<'_>) {
+	let map = &cx.ui.phone.as_ref().unwrap().map;
+	let Some(target) = map.target else { return };
+	if !map.route.can_commit(console(cx)) {
+		return;
+	}
+	let (x, y) = project(cx, target.0, target.1);
+	if map_tile(cx, x, y) == Some(target) {
+		cx.ui.phone.as_mut().unwrap().map.target = None;
+		Console::left_up(cx, cx.ui.console.id, x, y);
 	}
 }
 
@@ -2191,22 +2216,7 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 				Console::mode_reset(cx, screen);
 			}
 		}
-		Command::Commit => {
-			if phone.map.route.can_commit()
-				&& let Some(target) = phone.map.target.take()
-				&& console(cx).mode != 0
-			{
-				let (x, y) = project(cx, target.0, target.1);
-				let (tx, ty, inside) = Console::pixel_to_tile(cx, screen, x, y);
-				if inside
-					&& (tx, ty) == target
-					&& console(cx).goto_shown != 0
-					&& console(cx).invalid_target_cursor == 0
-				{
-					Console::left_up(cx, screen, x, y);
-				}
-			}
-		}
+		Command::Commit => commit(cx),
 		Command::Icon(icon, hold) => {
 			if hold {
 				Console::city_icon_help(cx, icon);
@@ -2215,7 +2225,11 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 				crate::advisor_espionage::EspionageWindow::open_on(cx, id, -1);
 			}
 		}
-		Command::Destination { x, y, go_to } => destination(cx, x, y, go_to),
+		Command::Destination { x, y, go_to } => {
+			if let Some(tile) = map_tile(cx, x, y) {
+				preview(cx, tile, go_to);
+			}
+		}
 		Command::DoubleTap => {
 			// The first tap centred the camera. Use the unit it picked,
 			// even though a different tile is now under the finger.
@@ -2233,7 +2247,16 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 			if hold {
 				Console::handle_right_click(cx, screen, x, y);
 			} else if console(cx).mode != 0 {
-				destination(cx, x, y, None);
+				let Some(tile) = map_tile(cx, x, y) else {
+					return;
+				};
+				if go_to_mode(console(cx).mode)
+					&& cx.ui.phone.as_ref().unwrap().map.target == Some(tile)
+				{
+					commit(cx);
+				} else {
+					preview(cx, tile, None);
+				}
 			} else {
 				let map = &mut cx.ui.phone.as_mut().unwrap().map;
 				map.following = false;

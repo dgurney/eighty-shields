@@ -1534,6 +1534,43 @@ fn dragging_a_settler_and_its_destination_only_previews_the_move() {
 }
 
 #[test]
+fn tapping_the_go_to_destination_again_moves_the_unit() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let go_to = taps(&[(280, 342)]);
+	let southeast = taps(&[(501, 235)]);
+	let drag = "touch down 1 437 201;touch move 1 501 235;wait 100;touch up 1 501 235;wait idle;";
+	for (name, gesture) in [
+		("double", go_to.clone() + &double_tap(501, 235)),
+		(
+			"retarget",
+			go_to.clone() + &taps(&[(501, 166), (501, 235)]) + "wait 650;" + &southeast,
+		),
+		("drag", go_to.clone() + drag + &southeast),
+		("redirect", go_to + &taps(&[(501, 166)]) + drag + &southeast),
+		// The settler's head is above the diamond at its feet.
+		(
+			"head",
+			String::from("touch down 1 433 164;touch up 1 501 235;wait idle;") + &southeast,
+		),
+	] {
+		let overlay = case.bench_overlay(name);
+		replace_save(&overlay, "persia_before_first_city.SAV");
+		play(
+			&case,
+			&overlay,
+			NOTCHED,
+			&(taps(LOAD) + &gesture + "wait 2700;wait idle;"),
+			&[
+				"\nunits[0].x = 85\nunits[0].y = 63\n",
+				"\nunits[1].x = 84\nunits[1].y = 62\n",
+			],
+		);
+	}
+}
+
+#[test]
 fn dropping_a_settler_on_its_own_tile_leaves_build_city_available() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -1888,11 +1925,13 @@ fn keep_the_stack_order_after_targeting_unreachable_water() {
 		(591, 342),
 		(681, 263),
 		(380, 205),
+		(380, 205),
 		(428, 352),
+		(666, 86),
 		(666, 86),
 		(428, 352),
 		(454, 165),
-		(437, 353),
+		(454, 165),
 	]);
 	play(
 		&case,

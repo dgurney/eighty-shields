@@ -177,7 +177,7 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::Confirm,
 				"Move",
-				"Drag the destination to change it. Tap Confirm order to move or X to cancel.",
+				"Drag the destination to change it. Tap it or Confirm order to move. X cancels.",
 			),
 		],
 		Cities => [

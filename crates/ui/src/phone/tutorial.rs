@@ -95,7 +95,7 @@ fn adapt(key: &[u8], lines: &mut Vec<String>) {
 		),
 		b"TUT_FIRST_MESSAGE" => (
 			"To move your settler,",
-			"To move your settler, tap {Go to}, tap a destination, then tap {Confirm order}. Tap {Build City} to found your capital here.",
+			"Tap {Go to} and choose a destination. Tap it again to move your settler. Tap {Build City} to found your capital here.",
 		),
 		b"TUT_FIRST_MOVE" => (
 			"Keep an eye on the orders buttons",
