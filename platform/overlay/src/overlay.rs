@@ -68,7 +68,7 @@ fn init(window: *mut SDL_Window, backend: Backend, presenter: Presenter) {
 	let now = Instant::now();
 	let ctx = Context::default();
 	ctx.options_mut(|options| options.zoom_with_keyboard = false);
-	ctx.style_mut(|style| style.interaction.selectable_labels = false);
+	ctx.all_styles_mut(|style| style.interaction.selectable_labels = false);
 	let overlay = Overlay {
 		presenter,
 		ctx,
@@ -166,7 +166,7 @@ pub fn build(damage: Option<Damage>) -> bool {
 		let watching = civ3_core::clock::watching();
 		let game = crate::host::game_probe();
 		let paint_cursor = overlay.input.cursor_hidden();
-		let output = overlay.ctx.run(input, |ctx| {
+		let output = overlay.ctx.run_pass(input, |ctx| {
 			overlay.panels.show(
 				ctx,
 				screen,
@@ -197,7 +197,7 @@ pub fn build(damage: Option<Damage>) -> bool {
 fn draw_cursor(ctx: &Context, p: Pos2) {
 	use egui::{Color32, LayerId, Order, Shape, Stroke, vec2};
 	let outline = [p, p + vec2(0., 17.), p + vec2(5., 12.), p + vec2(12., 12.)];
-	let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, egui::Id::new("cursor")));
+	let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, egui::Id::unique("cursor")));
 	painter.add(Shape::convex_polygon(
 		outline.into(),
 		Color32::WHITE,

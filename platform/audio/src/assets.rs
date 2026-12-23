@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
 use symphonia::core::{
-	audio::SampleBuffer,
-	codecs::{CODEC_TYPE_MP3, Decoder as Codec},
+	audio::GenericAudioBufferRef,
+	codecs::audio::{AudioDecoder, AudioDecoderOptions, well_known::CODEC_ID_MP3},
 	errors::Error,
-	formats::{FormatOptions, FormatReader, SeekMode, SeekTo},
+	formats::{FormatReader, SeekMode, SeekTo, TrackType, probe::Hint},
 	io::{MediaSource, MediaSourceStream, MediaSourceStreamOptions},
-	probe::Hint,
+	units::Timestamp,
 };
 
 use crate::{GamePath, Level, log, resolve_path, result};
@@ -230,11 +230,11 @@ impl MediaSource for Mp3Source {
 
 pub(crate) struct Decoder {
 	format: Box<dyn FormatReader>,
-	codec: Box<dyn Codec>,
+	codec: Box<dyn AudioDecoder>,
 	track: u32,
 	pub rate: u32,
 	channels: usize,
-	block: Option<SampleBuffer<f32>>,
+	block: Vec<f32>,
 	next_sample: usize,
 }
 
@@ -249,40 +249,42 @@ impl Decoder {
 		let stream = MediaSourceStream::new(source, MediaSourceStreamOptions::default());
 		let mut hint = Hint::new();
 		hint.with_extension(if mp3 { "mp3" } else { "wav" });
-		let options = FormatOptions {
-			// dr_mp3 also removes encoder delay and padding when tagged.
-			enable_gapless: mp3,
-			..Default::default()
-		};
-		let format = symphonia::default::get_probe()
-			.format(&hint, stream, &options, &Default::default())?
-			.format;
+		let format = symphonia::default::get_probe().probe(
+			&hint,
+			stream,
+			Default::default(),
+			Default::default(),
+		)?;
 		let track = format
-			.default_track()
+			.default_track(TrackType::Audio)
 			.ok_or(Error::Unsupported("no audio track"))?;
-		if mp3 && track.codec_params.codec != CODEC_TYPE_MP3 {
+		let params = track
+			.codec_params
+			.as_ref()
+			.and_then(|params| params.audio())
+			.ok_or(Error::Unsupported("no audio parameters"))?;
+		if mp3 && params.codec != CODEC_ID_MP3 {
 			return Err(Error::Unsupported("not MP3"));
 		}
-		let rate = track
-			.codec_params
+		let rate = params
 			.sample_rate
 			.filter(|&r| r != 0)
 			.ok_or(Error::Unsupported("no sample rate"))?;
-		let channels = track
-			.codec_params
+		let channels = params
 			.channels
+			.as_ref()
 			.map(|c| c.count())
 			.filter(|&n| n != 0)
 			.ok_or(Error::Unsupported("no channels"))?;
-		let codec =
-			symphonia::default::get_codecs().make(&track.codec_params, &Default::default())?;
+		let options = AudioDecoderOptions::default().gapless(mp3);
+		let codec = symphonia::default::get_codecs().make_audio_decoder(params, &options)?;
 		Ok(Self {
 			track: track.id,
 			format,
 			codec,
 			rate,
 			channels,
-			block: None,
+			block: Vec::new(),
 			next_sample: 0,
 		})
 	}
@@ -292,24 +294,23 @@ impl Decoder {
 			.format
 			.seek(
 				SeekMode::Accurate,
-				SeekTo::TimeStamp {
-					ts: 0,
+				SeekTo::Timestamp {
+					ts: Timestamp::ZERO,
 					track_id: self.track,
 				},
 			)
 			.is_ok()
 		{
 			self.codec.reset();
-			self.next_sample = self.block.as_ref().map_or(0, |block| block.samples().len());
+			self.next_sample = self.block.len();
 		}
 	}
 
 	pub fn frame(&mut self) -> Option<[f32; 2]> {
 		loop {
-			if let Some(block) = &self.block
-				&& let Some(samples) = block
-					.samples()
-					.get(self.next_sample..self.next_sample + self.channels)
+			if let Some(samples) = self
+				.block
+				.get(self.next_sample..self.next_sample + self.channels)
 			{
 				self.next_sample += self.channels;
 				return Some([samples[0], samples.get(1).copied().unwrap_or(samples[0])]);
@@ -325,16 +326,13 @@ impl Decoder {
 					return None;
 				}
 			};
-			let spec = *buffer.spec();
-			self.channels = spec.channels.count();
-			let capacity = buffer.capacity();
-			let block = self
-				.block
-				.get_or_insert_with(|| SampleBuffer::new(capacity as u64, spec));
-			if block.capacity() < capacity * self.channels {
-				*block = SampleBuffer::new(capacity as u64, spec);
+			self.channels = buffer.spec().channels().count();
+			buffer.copy_to_vec_interleaved(&mut self.block);
+			// MP3 peaks can exceed full scale. Keep clipping before volume
+			// adjustment and interpolation so quieter mixes sound the same.
+			for sample in &mut self.block {
+				*sample = sample.clamp(-1.0, 1.0);
 			}
-			block.copy_interleaved_ref(buffer);
 			self.next_sample = 0;
 		}
 	}
@@ -342,19 +340,20 @@ impl Decoder {
 
 fn next_packet<'a>(
 	format: &mut dyn FormatReader,
-	codec: &'a mut dyn Codec,
+	codec: &'a mut dyn AudioDecoder,
 	track: u32,
 	skip_bad_packets: bool,
-) -> Result<Option<symphonia::core::audio::AudioBufferRef<'a>>, Error> {
+) -> Result<Option<GenericAudioBufferRef<'a>>, Error> {
 	loop {
 		let packet = match format.next_packet() {
-			Ok(packet) => packet,
+			Ok(Some(packet)) => packet,
+			Ok(None) => return Ok(None),
 			Err(Error::IoError(error)) if error.kind() == std::io::ErrorKind::UnexpectedEof => {
 				return Ok(None);
 			}
 			Err(error) => return Err(error),
 		};
-		if packet.track_id() == track {
+		if packet.track_id == track {
 			match codec.decode(&packet) {
 				Ok(_) => return Ok(Some(codec.last_decoded())),
 				// A damaged MP3 frame leaves later packets available.
@@ -370,13 +369,12 @@ fn decode_wav(file: Arc<[u8]>) -> Result<(Vec<i16>, u32, usize), Error> {
 	let mut reader = Decoder::open(file, false)?;
 	let channels = reader.channels.min(2);
 	let mut samples = Vec::new();
+	let mut block = Vec::new();
 	while let Some(buffer) =
 		next_packet(&mut *reader.format, &mut *reader.codec, reader.track, false)?
 	{
-		let spec = *buffer.spec();
-		let mut block = SampleBuffer::<i16>::new(buffer.capacity() as u64, spec);
-		block.copy_interleaved_ref(buffer);
-		for frame in block.samples().chunks_exact(spec.channels.count()) {
+		buffer.copy_to_vec_interleaved(&mut block);
+		for frame in block.chunks_exact(buffer.spec().channels().count()) {
 			samples.extend_from_slice(&frame[..channels]);
 		}
 	}

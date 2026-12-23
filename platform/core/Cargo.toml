@@ -14,7 +14,7 @@ rand_mt = { version = "6.1", default-features = false }
 rustix = { version = "1", features = ["fs", "process", "time", "use-libc"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Security", "Win32_System_Threading"] }
+windows-sys = { version = "0.101", features = ["Win32_Security", "Win32_System_Threading"] }
 
 # Coverage builds (tools/tests/coverage.sh) set it with -Cinstrument-coverage.
 [lints.rust]

@@ -162,7 +162,7 @@ sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
 # package of: built once into /usr/local, so that the builds need no CMake.
 if ! pkg-config --atleast-version=3.4 sdl3; then
 	sdl=$(mktemp -d)
-	git clone --quiet --depth 1 --branch release-3.4.18 https://github.com/libsdl-org/SDL.git "$sdl"
+	git clone --quiet --depth 1 --branch release-3.4.22 https://github.com/libsdl-org/SDL.git "$sdl"
 	cmake -S "$sdl" -B "$sdl/build" -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
 	cmake --build "$sdl/build" --parallel "$(getconf _NPROCESSORS_ONLN)"
 	sudo cmake --install "$sdl/build"

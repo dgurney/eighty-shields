@@ -124,7 +124,7 @@ impl Gpu {
 		id: TextureId,
 		delta: &ImageDelta,
 	) -> bool {
-		let [w, h] = delta.image.size().map(|n| n as u32);
+		let [w, h] = delta.image.resolution().map(|n| n as u32);
 		let bytes = texture_bytes(delta, true);
 		if !self.ensure_transfer(bytes.len() as u32) {
 			return false;

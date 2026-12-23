@@ -9,7 +9,7 @@ civ3-core = { path = "../core" }
 civ3-io = { path = "../io" }
 getrandom = "0.4"
 sha2 = "0.11"
-parking_lot = "0.12"
+parking_lot = "0.13"
 rusty_enet = "0.4.1"
-if-addrs = "0.15"
+if-addrs = "0.16"
 mio = { version = "1", features = ["net", "os-poll"] }

@@ -146,7 +146,7 @@ impl Panels {
 		if !self.outline_damage || self.damage.is_empty() {
 			return;
 		}
-		let painter = ctx.layer_painter(LayerId::new(Order::Foreground, Id::new("damage")));
+		let painter = ctx.layer_painter(LayerId::new(Order::Foreground, Id::unique("damage")));
 		// A resize during the fade changes the viewport that the damage belongs to.
 		for (at, damage) in &self.damage {
 			let min = host::window_point(damage.x, damage.y);

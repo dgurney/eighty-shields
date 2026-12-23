@@ -14,7 +14,7 @@ civ3-io = { path = "../io" }
 civ3-net = { path = "../net" }
 civ3-overlay = { path = "../overlay", optional = true }
 civ3-render2d = { path = "../render2d" }
-parking_lot = "0.12"
+parking_lot = "0.13"
 png = "0.18"
 sdl3-sys.workspace = true
 

@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
 civ3-core = { path = "../core" }
-egui = "0.33.3"
+egui = { version = "0.38.1", features = ["default_fonts"] }
 sdl3-sys.workspace = true
 
 # Windows and iOS have no SDL3 to link: it is built from source, static.

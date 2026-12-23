@@ -40,7 +40,7 @@ rmcp = { version = "3.12", default-features = false, features = ["base64", "macr
 # SDL3 from pkg-config (the system's, or Homebrew's on macOS); the crates
 # that link it build it from source where the host has none to give
 # (Windows, iOS).
-sdl3-sys = { version = "=0.7.2", default-features = false, features = ["use-pkg-config"] }
+sdl3-sys = { version = "=0.7.4", default-features = false, features = ["use-pkg-config"] }
 
 # Game arithmetic wraps in two's complement, as the original's does: integer
 # overflow never panics, in any profile, so debug and release builds compute

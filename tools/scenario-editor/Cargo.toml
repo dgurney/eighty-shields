@@ -13,7 +13,7 @@ civ3-base = { path = "../../crates/base" }
 civ3-engine = { path = "../../crates/engine" }
 civ3-game = { path = "../../crates/game", features = ["testing"] }
 civ3-io = { path = "../../platform/io" }
-dirs = "6"
+dirs = "7"
 futures-lite = "2"
 gpui = "=0.3.0"
 # Without font-kit, GPUI's macOS backend silently skips all text.

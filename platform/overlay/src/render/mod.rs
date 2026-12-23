@@ -27,11 +27,14 @@ impl Frame {
 		shapes: Vec<egui::epaint::ClippedShape>,
 		scale: f32,
 		pixels: [i32; 2],
-		textures: TexturesDelta,
+		mut textures: TexturesDelta,
 	) {
 		self.meshes = ctx.tessellate(shapes, scale);
-		self.updates.extend(textures.set);
-		self.free.extend(textures.free);
+		for (id, deltas) in textures.set.drain() {
+			self.updates
+				.extend(deltas.into_iter().map(|delta| (id, delta)));
+		}
+		self.free.extend(textures.free.drain());
 		self.pixels = pixels;
 		self.scale = scale;
 	}
@@ -64,7 +67,7 @@ fn error() -> String {
 fn texture_bytes(delta: &ImageDelta, premultiplied: bool) -> Vec<u8> {
 	let egui::ImageData::Color(image) = &delta.image;
 	image
-		.pixels
+		.pixels()
 		.iter()
 		.flat_map(|&color| rgba(color, premultiplied))
 		.collect()

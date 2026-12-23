@@ -7,9 +7,9 @@ publish = false
 [dependencies]
 civ3-core = { path = "../core" }
 civ3-io = { path = "../io" }
-kurbo = "0.12"
+kurbo = "0.13"
 pcx = "0.2.5"
-skrifa = { version = "0.44", default-features = false, features = ["std"] }
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
 zeno = "0.3.3"
 
 [dev-dependencies]

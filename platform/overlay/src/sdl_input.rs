@@ -96,10 +96,12 @@ impl SdlInput {
 			unsafe { SDL_GetMouseState(&mut x, &mut y) };
 			self.motion(self.viewport.to_points(x, y));
 		}
+		self.events.push(Event::ModifiersChanged(modifiers(unsafe {
+			SDL_GetModState()
+		})));
 		let mut input = RawInput {
 			screen_rect: Some(rect),
 			time: Some(self.start.elapsed().as_secs_f64()),
-			modifiers: modifiers(unsafe { SDL_GetModState() }),
 			focused: flags.0 & SDL_WINDOW_INPUT_FOCUS.0 != 0,
 			events: std::mem::take(&mut self.events),
 			..Default::default()
@@ -275,10 +277,10 @@ impl SdlInput {
 				visible,
 				deterministic,
 				hit,
-				mouse: hit || ctx.is_using_pointer(),
+				mouse: hit || ctx.egui_is_using_pointer(),
 				// A menu has no text focus, but Escape must dismiss it without
 				// also reaching the game.
-				keyboard: popup || ctx.wants_keyboard_input(),
+				keyboard: popup || ctx.egui_wants_keyboard_input(),
 			}
 		} else {
 			Capture::default()
@@ -312,17 +314,20 @@ impl SdlInput {
 			Kind::Text if ty == SDL_EVENT_TEXT_EDITING => {
 				let edit = unsafe { &event.edit };
 				let text = sdl_text(edit.text);
-				if !self.composing {
-					self.events.push(Event::Ime(ImeEvent::Enabled));
-					self.composing = true;
-				}
-				self.events.push(Event::Ime(ImeEvent::Preedit(text)));
+				self.composing = !text.is_empty();
+				let active_range_chars = (edit.start >= 0 && edit.length >= 0).then(|| {
+					let start = edit.start as usize;
+					start..start + edit.length as usize
+				});
+				self.events.push(Event::Ime(ImeEvent::Preedit {
+					text,
+					active_range_chars,
+				}));
 			}
 			Kind::Text => {
 				let text = sdl_text(unsafe { event.text.text });
 				if std::mem::take(&mut self.composing) {
 					self.events.push(Event::Ime(ImeEvent::Commit(text)));
-					self.events.push(Event::Ime(ImeEvent::Disabled));
 				} else {
 					self.events.push(Event::Text(text));
 				}
@@ -350,6 +355,8 @@ impl SdlInput {
 				// SDL already applies the desktop's scrolling direction.
 				self.events.push(Event::MouseWheel {
 					unit: MouseWheelUnit::Line,
+					phase: egui::TouchPhase::Move,
+					source: egui::MouseWheelSource::Unknown,
 					delta: vec2(-wheel.x, wheel.y),
 					modifiers: modifiers(unsafe { SDL_GetModState() }),
 				});

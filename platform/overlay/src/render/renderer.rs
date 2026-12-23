@@ -25,7 +25,7 @@ impl Renderer {
 	}
 
 	fn texture(&mut self, id: TextureId, delta: &ImageDelta) -> bool {
-		let [w, h] = delta.image.size().map(|n| n as i32);
+		let [w, h] = delta.image.resolution().map(|n| n as i32);
 		let (texture, area) = if let Some([x, y]) = delta.pos {
 			(
 				self.textures[&id],
