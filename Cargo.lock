@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-app"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-autotest",
  "civ3-base",
@@ -243,7 +243,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-audio"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-core",
  "civ3-io",
@@ -254,7 +254,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-autotest"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-core",
  "civ3-io",
@@ -270,7 +270,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-base"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-core",
  "civ3-derive",
@@ -280,14 +280,14 @@ dependencies = [
 
 [[package]]
 name = "civ3-checks"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "civ3-core"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "getrandom",
  "jiff",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-derive"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -308,7 +308,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-engine"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-audio",
  "civ3-base",
@@ -321,7 +321,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-game"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-base",
  "civ3-core",
@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-game-runs"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-base",
  "regex-lite",
@@ -344,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-golden"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-slot",
  "libc",
@@ -353,7 +353,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-io"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-core",
  "dunce",
@@ -364,7 +364,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-jgl"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-autotest",
  "civ3-base",
@@ -378,7 +378,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-main"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-app",
  "civ3-core",
@@ -389,7 +389,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-mcp"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "axum",
  "civ3-core",
@@ -401,7 +401,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-mcp-proxy"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-mcp",
  "civ3-mcp-tools",
@@ -415,7 +415,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-mcp-tools"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "base64",
  "rmcp",
@@ -425,7 +425,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-movie"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-audio",
  "civ3-core",
@@ -440,7 +440,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-net"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-core",
  "civ3-io",
@@ -454,7 +454,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-overlay"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "bytemuck",
  "civ3-core",
@@ -465,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-render2d"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-core",
  "civ3-io",
@@ -479,7 +479,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-slot"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "libc",
  "rustix",
@@ -487,14 +487,14 @@ dependencies = [
 
 [[package]]
 name = "civ3-spirv"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "rspirv",
 ]
 
 [[package]]
 name = "civ3-stamp"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "gix",
  "gix-dir",
@@ -505,7 +505,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-ui"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-audio",
  "civ3-autotest",
@@ -524,7 +524,7 @@ dependencies = [
 
 [[package]]
 name = "civ3-window"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "civ3-audio",
  "civ3-core",
