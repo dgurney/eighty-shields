@@ -395,7 +395,7 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 			page.divider(Rect::sized(area.left, area.bottom - 1, area.width(), 2));
 		}
 	}
-	let bw = (w / 4).min(180);
+	let bw = w / 2;
 	page.button(
 		Rect::sized(safe.left, foot, bw, 48),
 		&name(cx, l::BACK),
@@ -405,12 +405,6 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 		Rect::sized(safe.right - bw, foot, bw, 48),
 		&name(cx, l::CONTINUE_LABEL),
 		control(s.ok_button.id),
-	);
-	page.tab(
-		Rect::sized(safe.left + bw + 6, foot, w - bw * 2 - 12, 48),
-		"Random climate, temperature, and age",
-		s.aridity == 3,
-		cmd(Command::World(WorldSetup::SPOT_CLIMATE + 3)),
 	);
 	let Some(k) = phone.setup.setting else {
 		return;
@@ -634,23 +628,13 @@ pub(super) fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut 
 			INK,
 		);
 	}
-	let w = (panel.width() / 2).min(panel.width() - 92);
 	let desc = if (1..count).contains(&s.civilization) {
 		control(s.description_button.id)
 	} else {
 		Action::None
 	};
 	page.button(
-		Rect::sized(panel.left, panel.bottom - 44, w, 44),
-		if w >= 91 {
-			"Customize Your Tribe"
-		} else {
-			"Edit Tribe"
-		},
-		choice(count + 1),
-	);
-	page.button(
-		Rect::sized(panel.left + w, panel.bottom - 44, panel.width() - w, 44),
+		Rect::sized(panel.left, panel.bottom - 44, panel.width(), 44),
 		&name(cx, l::CIVILOPEDIA),
 		desc,
 	);
@@ -694,12 +678,7 @@ pub(super) fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut 
 	let difficulty = |k: i32| text(scenario::difficulty(cx.gs, k).name.view());
 	if (0..diff).contains(&s.difficulty) {
 		let r = Rect::sized(body.left + bw + 4, foot, body.width() - 2 * bw - 8, 48);
-		page.tab(
-			r,
-			&difficulty(s.difficulty),
-			false,
-			cmd(Command::Tab(Tab::Difficulty)),
-		);
+		page.center(r, difficulty(s.difficulty), 17, INK);
 	}
 	let mut list = Rect::sized(b.left, b.top + 47, b.width(), b.height() - 47);
 	let mut options = Vec::new();

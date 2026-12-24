@@ -326,7 +326,7 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 		0xff876338,
 		0xfff9eed1,
 	);
-	let mut citizens = inset(
+	let citizens = inset(
 		Rect {
 			left: safe.left,
 			..strip
@@ -334,12 +334,7 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 		1,
 		1,
 	);
-	if state.owned {
-		let compact = map.width() < 350;
-		let area = Rect::sized(safe.left + 2, strip.top, if compact { 71 } else { 99 }, 46);
-		citizens.left = area.right;
-		page.button(area, "Work tiles", section(Section::Fields));
-	}
+	state.population.strip(cx, page, citizens);
 	page.divider(Rect::sized(0, map.bottom, d.width, 2));
 	let city_data = &cx.gs.cities[city];
 	let title = Rect::sized(safe.left, safe.top, map.width(), top);
@@ -440,7 +435,6 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 		Rect::sized(bar + 6, map.top + 4, w - 10, map.height() - 8),
 	);
 	let mut tabs = vec![
-		("Citizens".to_owned(), section(Section::Citizens)),
 		(
 			super::label(cx, l::CITY_IMPROVEMENTS),
 			section(Section::Improvements),
@@ -462,7 +456,7 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 		}
 	}
 	// Share the spare width only after the longest word on every tab
-	// fits inside its border. All seven commands can appear together.
+	// fits inside its border. All six commands can appear together.
 	let widths: Vec<_> = tabs
 		.iter()
 		.map(|(name, _)| (phone.assets.two_line_width(name, 12, true) + 6).max(44))
@@ -479,7 +473,6 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 		}
 		x = area.right;
 	}
-	state.population.strip(cx, page, citizens);
 	if form.list_shown != 0 && open(cx, form.production_list.id) {
 		production(cx, page, form, city, state, phone.offset);
 	} else if state.section != Section::City {

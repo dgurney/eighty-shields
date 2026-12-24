@@ -111,6 +111,13 @@ pub(super) fn tab(n: i32) -> Action {
 	cmd(Command::Tab(n))
 }
 
+pub(super) fn city_link(page: &mut Layout, area: Rect, number: i32, name: String) {
+	if page.hit(area, cmd(Command::Open(number))) {
+		page.fill(inset(area, 1, 1), 0x77df9942);
+	}
+	page.center(area, name, 17, 0xff143d81);
+}
+
 pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 	let form = cx.ui.advisors.id;
 	let phone = cx.ui.phone.as_mut().unwrap();
@@ -264,16 +271,19 @@ fn advice(cx: &UiCx<'_>, page: &mut Layout, form: &AdvisorWindow, phone: &mut Ph
 	let lines = phone
 		.assets
 		.wrap(&super::dialog::clean(&message), w - 175, 16, false);
-	let h = (lines.len() as i32 * 24 + 117).max(223);
+	let h = (lines.len() as i32 * 24 + 70).max(166);
 	let r = page.overlay(
 		&advisor_title(cx, form, which),
 		w,
 		h,
 		cmd(Command::Advice(false)),
 	);
+	if page.hit(r, cmd(Command::More)) {
+		page.fill(r, 0x66e8a034);
+	}
 	let pic = Rect::sized(r.left, r.top + 2, 138, 102);
 	portrait(cx, form, page, which, pic);
-	let h = (r.height() - 54) / (lines.len() as i32).max(1);
+	let h = (r.height() - 10) / (lines.len() as i32).max(1);
 	for (i, line) in lines.into_iter().enumerate() {
 		let line_h = h.min(24);
 		page.label(
@@ -290,11 +300,6 @@ fn advice(cx: &UiCx<'_>, page: &mut Layout, form: &AdvisorWindow, phone: &mut Ph
 			Align::Left,
 		);
 	}
-	page.button(
-		Rect::sized(r.right - 160, r.bottom - 48, 160, 48),
-		&super::label(cx, civ3_game::labels::MORE),
-		cmd(Command::More),
-	);
 }
 
 fn domestic(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, phone: &mut Phone, body: Rect) {

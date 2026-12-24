@@ -117,16 +117,21 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let area = Rect::sized(
 		header.left,
 		header.bottom + 1,
-		header.width() - side - 5,
+		if current == main {
+			header.width()
+		} else {
+			header.width() - side - 5
+		},
 		safe.bottom - header.bottom - 4,
 	);
 	super::setup::ground(page, None);
 	let logo = Rect::sized(header.left, header.top, side + 8, 48);
-	page.button(
-		logo,
-		&super::label(cx, l::CIVILOPEDIA),
-		action(Command::View(main)),
-	);
+	let title = super::label(cx, l::CIVILOPEDIA);
+	if current == main {
+		page.center(logo, title, 17, INK);
+	} else {
+		page.button(logo, &title, action(Command::View(main)));
+	}
 	let step = lib.step.map(|k| &lib.steps[k]);
 	for (i, (arrows, enabled, command)) in [
 		(
@@ -177,15 +182,15 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let Some(e) = e else {
 		return;
 	};
-	let aside = Rect::sized(area.right + 5, area.top, side, area.height());
-	let h = (aside.height() - 147).clamp(72, side);
-	let art = centered(Rect::sized(aside.left, area.top, side, h), h, h);
-	if let Some(pic) = Picture::window(cx, id, Some(Rect::sized(522, 48, 130, 130)), false) {
-		page.paint(art, Paint::Snapshot(pic.into()));
-		page.bevel(inset(art, -1, -1), 0xff59411f, 0xfffff5db);
-	}
 	let section = entry.and_then(|e| e.section());
 	if current != main {
+		let aside = Rect::sized(area.right + 5, area.top, side, area.height());
+		let h = (aside.height() - 147).clamp(72, side);
+		let art = centered(Rect::sized(aside.left, area.top, side, h), h, h);
+		if let Some(pic) = Picture::window(cx, id, Some(Rect::sized(522, 48, 130, 130)), false) {
+			page.paint(art, Paint::Snapshot(pic.into()));
+			page.bevel(inset(art, -1, -1), 0xff59411f, 0xfffff5db);
+		}
 		let mut top = art.bottom + 5;
 		if e.more_count > 0 {
 			let caption = match (
@@ -244,12 +249,6 @@ pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 				arrows[if pressed { 2 } else { 0 }].0,
 			);
 		}
-	} else {
-		page.button(
-			Rect::sized(aside.left, art.bottom + 6, side, 48),
-			&super::label(cx, l::CIVILOPEDIA_INDEX),
-			action(Command::View(lib.section(Library::EVERYTHING))),
-		);
 	}
 	let body = inset(area, 7, 6);
 	if let Some(s) = section {

@@ -237,11 +237,16 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 	}
 	let extra = open(cx, f.more_civs_button.id);
 	let mut lower = Rect::sized(col.left, col.bottom - band, col.width(), band);
+	let list_bottom = if mode == 2 && !extra {
+		col.bottom
+	} else {
+		lower.top
+	};
 	let list_area = Rect::sized(
 		col.left,
 		col.top + 2 * band,
 		col.width(),
-		col.height() - 3 * band,
+		list_bottom - col.top - 2 * band,
 	);
 	if extra {
 		lower.right -= 86;
@@ -288,13 +293,6 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 			page.divider(Rect::sized(row.left, row.bottom - 2, row.width(), 2));
 		}
 		page.clip = page.device.bounds();
-		if let Some(i) = selected {
-			page.button(
-				lower,
-				&super::label(cx, civ3_game::labels::CIVILOPEDIA),
-				cmd(Command::Read(i)),
-			);
-		}
 		return;
 	}
 	let (labels, colors, marks, first): (&[usize], &[u32], &[u8], usize) = if mode == 0 {

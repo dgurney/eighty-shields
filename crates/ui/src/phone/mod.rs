@@ -41,6 +41,7 @@ use crate::classes::ClassId;
 use crate::engine::form::Window;
 use crate::state::{InterfaceState, UiCx};
 use civ3_engine::regions::{UiRect, WindowId};
+use civ3_game::tutorial::Civ3Tutorial;
 use civ3_window::phone::{self, Device, View};
 use civ3_window::{Contact, Event, Rect, display, input::key};
 use map::guide;
@@ -110,7 +111,6 @@ enum Action {
 	Sheet,
 	Key(u32),
 	Click(i32, i32),
-	Zoom(i32),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -183,7 +183,11 @@ impl Focus {
 					.windows
 					.part::<crate::city_form::CityManagementWindow>(self.id)
 					.city;
-				ui.window_system.modal_window == Some(self.id)
+				// The first city lessons open after the city paints but
+				// before it takes focus. Their backdrop needs its controls.
+				let teaching = cx.gs.tutorial.active != 0
+					&& cx.gs.tutorial.given[Civ3Tutorial::CITIZENS as usize] == 0;
+				(ui.window_system.modal_window == Some(self.id) || teaching)
 					&& city.is_some()
 					&& cx.gs.scenario.map.renderer.city == city
 					&& ui.phone.as_ref().is_some_and(|p| p.city.painted == city)
@@ -1099,18 +1103,6 @@ impl Phone {
 				self.last_click = (!hold && !double).then_some((now, x, y));
 				phone::click_from_touch(x, y, hold, double);
 			}
-			Action::Zoom(step) if self.is_map() => {
-				return Action::Map(map::Command::Zoom(
-					step,
-					page.device.width / 2,
-					page.device.height / 2,
-				));
-			}
-			Action::Zoom(step) => self.zoom(
-				step,
-				page.device.safe.left + page.device.safe.width() / 2,
-				page.device.height / 2,
-			),
 			_ => return action,
 		}
 		Action::None

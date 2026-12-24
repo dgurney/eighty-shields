@@ -295,20 +295,14 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 			&super::label(cx, civ3_game::labels::BACK),
 			cmd(Command::Group(None)),
 		);
-		page.center(
-			Rect::sized(r.left + 105, r.top + 47, r.width() - 210, 46),
-			format!("{}  ({})", title, members.len()),
-			18,
-			UMBER,
-		);
+		let heading = Rect::sized(r.left + 105, r.top + 47, r.width() - 108, 46);
+		let title = format!("{}  ({})", title, members.len());
 		if let Group::City(k) = group
 			&& !other
 		{
-			page.button(
-				Rect::sized(r.right - 103, r.top + 47, 103, 46),
-				"Open City",
-				advisors::cmd(Advisor::Open(k)),
-			);
+			advisors::city_link(page, heading, k, title);
+		} else {
+			page.center(heading, title, 18, UMBER);
 		}
 		units(cx, page, body, offset, &members, false);
 		return;
@@ -361,10 +355,11 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 				page.fill(inset(row, 1, 1), 0x6aca8423);
 			}
 			if !other {
-				page.button(
+				advisors::city_link(
+					page,
 					Rect::sized(row.left, row.top + 2, name_width, h - 4),
-					&text(city.name.view()),
-					advisors::cmd(Advisor::Open(city.id)),
+					city.id,
+					text(city.name.view()),
 				);
 			} else {
 				page.center(
@@ -522,11 +517,15 @@ fn units(
 		} else {
 			Action::None
 		};
-		page.hit(row, locate);
+		if page.hit(row, locate) {
+			page.fill(inset(row, 1, 1), 0x6aca8423);
+		}
 		icon(cx, page, Rect::sized(row.left, row.top, 55, h), u.r#type);
-		let compact = row.width() < 448;
-		let width = row.width() - 248;
-		let title = if compact { width + 92 } else { width };
+		let own = u.owner == cx.ui.screen_player();
+		let space = row.width() - 60 - if own { 96 } else { 0 };
+		let width = if can { space - 92 } else { space };
+		let compact = width < 200;
+		let title = if compact { space } else { width };
 		page.label(
 			Rect::sized(row.left + 57, row.top + h / 2 - 26, title, 27),
 			name,
@@ -556,17 +555,11 @@ fn units(
 				INK,
 			);
 		}
-		if u.owner == cx.ui.screen_player() {
+		if own {
 			page.button(
 				Rect::sized(row.right - 97, row.top + 2, 97, h - 4),
 				"Orders",
 				cmd(Command::Menu(unit)),
-			);
-		} else if can {
-			page.button(
-				Rect::sized(row.right - 97, row.top + 2, 97, h - 4),
-				"Show on Map",
-				locate,
 			);
 		}
 		page.divider(Rect::sized(row.left, row.bottom - 2, row.width(), 2));

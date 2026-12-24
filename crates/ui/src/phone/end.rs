@@ -399,13 +399,7 @@ pub(super) fn ranking(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Lay
 		target,
 	});
 	if f.phase < 2 {
-		let advance = Action::Key(civ3_window::input::key::ENTER);
-		page.hit(target, advance);
-		page.button(
-			Rect::sized(area.left, area.top - 49, 112, 48),
-			"Skip",
-			advance,
-		);
+		page.hit(target, Action::Key(civ3_window::input::key::ENTER));
 	}
 	let body = inset(left, 5, 5);
 	// Reserve the final rows so each title appears above the previous one

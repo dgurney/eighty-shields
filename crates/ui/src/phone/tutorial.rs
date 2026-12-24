@@ -44,7 +44,7 @@ pub(super) fn highlight(hits: &[(Rect, Action)], popup: &BasePopup) -> Option<Re
 pub(super) fn shade(page: &mut Layout, r: Rect) -> Rect {
 	let area = page.device.bounds();
 	let mut free = page.device.safe;
-	if r.top >= free.bottom - 80 {
+	if r.top >= free.top + free.height() / 2 {
 		free.bottom = r.top - 4;
 	} else {
 		free.right = r.left - 4;
@@ -116,7 +116,7 @@ fn adapt(key: &[u8], lines: &mut Vec<String>) {
 				.iter()
 				.any(|s| s.contains("The location of each citizen"))
 			{
-				lines.push("Tap {Work tiles} to assign citizens to the land. Tap {Citizens} to change a specialist’s job.".into());
+				lines.push("Tap a tile to work it. Tap the faces to manage specialists.".into());
 			}
 			return;
 		}

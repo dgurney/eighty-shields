@@ -196,10 +196,11 @@ During play, open the menu at the top left of the map and choose **Touch control
 - To preview a route, drag from the selected unit, its portrait, or
   **Go to** onto a tile. You can also tap **Go to**, then tap a destination.
   Drag the unit or destination, or tap another tile, to change the route.
-  Tap the marked destination, **Confirm order**, or the circle to move.
+  Tap the marked destination or **Confirm order** to move.
   Tap **X** to cancel.
-- Tap a city name to open the city. Tap **Work tiles** or spread two
-  fingers to enlarge its working area. Tap the faces to assign specialists.
+- Tap a city name to open the city. Tap a tile to start or stop working it.
+  Spread two fingers to enlarge the city map. Tap the faces below the map,
+  then tap a specialist to change their job.
   Tap the project to change production or add to the queue. Tap food,
   commerce, or culture for the city's figures.
 - Hold a project, building, citizen, unit, or advance in a list to read about
@@ -207,10 +208,13 @@ During play, open the menu at the top left of the map and choose **Touch control
   Close the book to return to the same place.
 - Tap a text field for the keyboard. Tap or drag to move the cursor, or
   hold and drag to select text. Use **äé** for accents and **123** for numbers.
-- Double-tap a save or scenario to open it. To make contact, double-tap
-  a foreign unit on the map or a leader in the Foreign Advisor.
+- Tap a scenario preview for details. Double-tap a save or scenario to open
+  it. During setup, tap the leader's name or portrait to edit your tribe.
 - Tap the date for reports and **End Turn**. Use **Aa** for the Civilopedia
-  and the speech bubble for your advisors.
+  and the speech bubble for your advisors. Tap a blue city name to visit
+  the city. Tap the advice text for another suggestion.
+- Tap a trade partner's name to start talks. You can also double-tap a
+  foreign unit on the map or a leader in the Foreign Advisor.
 
 **On iPad**, tap to click, hold to right-click, drag with two fingers to pan,
 and pinch to zoom. With a keyboard, hold `Cmd` and press one of the 12 keys

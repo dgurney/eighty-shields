@@ -193,6 +193,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 	};
 	let side = (flag.height() - 6).min(106);
 	portrait(cx, page, k, centered(flag, side, side));
+	let mut name = Rect::sized(left.left, flag.bottom + 1, left.width(), 46);
 	if f.selected >= 0 {
 		if player.embassy[k as usize] != 0 {
 			page.sprite(
@@ -208,20 +209,20 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
 				f.spy_icon().0,
 			);
 		}
-		page.hit(flag, stage(Stage::Nations));
-		page.button(
-			Rect::sized(left.left, flag.bottom + 1, left.width(), 46),
-			&format!("{}  >", nation(cx, k)),
-			stage(Stage::Nations),
+		let picker = Rect {
+			bottom: name.bottom,
+			..flag
+		};
+		if page.hit(picker, stage(Stage::Nations)) {
+			page.fill(picker, 0x66e8a034);
+		}
+		page.picker_arrow(
+			Rect::sized(name.right - 30, name.top, 30, name.height()),
+			24,
 		);
-	} else {
-		page.center(
-			Rect::sized(left.left, flag.bottom + 1, left.width(), 46),
-			nation(cx, k),
-			16,
-			UMBER,
-		);
+		name = inset(name, 30, 0);
 	}
+	page.center(name, nation(cx, k), 16, UMBER);
 	let stats = Rect::sized(
 		left.left,
 		flag.bottom + 48,

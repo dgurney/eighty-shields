@@ -429,25 +429,23 @@ fn reply_height(lines: &[String]) -> i32 {
 fn advice(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, r: Rect) {
 	let form = cx.ui.windows.part::<AdvisorWindow>(cx.ui.advisors.id);
 	page.paper(r);
-	let head = Rect::sized(r.left + 4, r.top + 3, 69, 46);
+	let head = centered(Rect::sized(r.left, r.top + 3, r.width(), 46), 69, 46);
 	advisors::portrait(cx, form, page, 3, head);
 	page.hit(head, Action::Click(907, 62));
-	let more = Action::Click(966, 186);
-	page.button(
-		Rect::sized(head.right, r.top + 3, r.width() - head.width() - 8, 46),
-		&super::label(cx, l::MORE),
-		more,
-	);
+	let advice = Rect::sized(r.left, head.bottom, r.width(), r.bottom - head.bottom);
+	if page.hit(advice, Action::Click(966, 186)) {
+		page.fill(inset(advice, 3, 3), 0x66e8a034);
+	}
 	let msg = text(cx.ui.advisor_ai.diplo_message.view());
 	let lines = phone
 		.assets
 		.wrap(&dialog::clean(&msg), r.width() - 16, 14, false);
-	let height = ((r.height() - 54) / (lines.len() as i32).max(1)).min(18);
+	let height = ((advice.height() - 5) / (lines.len() as i32).max(1)).min(18);
 	for (i, line) in lines.into_iter().enumerate() {
 		page.label(
 			Rect::sized(
 				r.left + 8,
-				r.top + 49 + height * i as i32,
+				advice.top + height * i as i32,
 				r.width() - 16,
 				height,
 			),
@@ -458,10 +456,6 @@ fn advice(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, r: Rect) {
 			Align::Left,
 		);
 	}
-	page.hit(
-		Rect::sized(r.left, r.top + 49, r.width(), r.height() - 49),
-		more,
-	);
 }
 
 fn multiplayer(cx: &UiCx<'_>, id: WindowId, page: &mut Layout, r: Rect) {

@@ -190,8 +190,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 	} else {
 		1
 	};
-	let contact = if section == 1 { 109 } else { 0 };
-	let capacity = (((area.width() - 46) * 61 / 100 - contact - 16) / 44).max(1);
+	let capacity = (((area.width() - 46) * 61 / 100 - 16) / 44).max(1);
 	let stride = if section == 0 {
 		66
 	} else {
@@ -226,15 +225,14 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 		if row.intersect(list).empty() {
 			continue;
 		}
-		let action = cmd(command);
-		if page.hit(row, action) {
+		if page.hit(row, cmd(command)) {
 			page.fill(inset(row, 1, 1), 0x6ec88724);
 		}
 		let x = row.left + if section == 0 { 55 } else { 6 };
 		let room = if section != 0 && !items.is_empty() {
 			w * 39 / 100
 		} else {
-			row.right - x - contact - 6
+			row.right - x - 6
 		};
 		let colour = if blocked { 0xff9d1c09 } else { UMBER };
 		page.label(
@@ -261,7 +259,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 		let step = if section == 0 {
 			49
 		} else {
-			((row.right - 5 - start - contact) / capacity).clamp(44, 49)
+			((row.right - 5 - start) / capacity).clamp(44, 49)
 		};
 		for (j, g) in items.into_iter().enumerate() {
 			let j = j as i32;
@@ -273,13 +271,6 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 			);
 			resource(cx, page, g, cell);
 			page.hit(cell, cmd(Command::Resource(g)));
-		}
-		if section == 1 {
-			page.button(
-				Rect::sized(row.right - 108, row.top + 3, 108, 49),
-				&super::label(cx, civ3_game::labels::CONTACT),
-				action,
-			);
 		}
 		page.divider(Rect::sized(row.left + 4, row.bottom - 2, w - 9, 2));
 	}

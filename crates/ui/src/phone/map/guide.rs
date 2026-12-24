@@ -27,7 +27,7 @@ enum Icon {
 	Unit,
 	Map,
 	Label,
-	Confirm,
+	Cancel,
 	End,
 }
 
@@ -88,7 +88,7 @@ fn illustration(cx: &UiCx<'_>, page: &mut Layout, area: Rect, symbol: Icon) {
 			page.bevel(r, 0xff86acf2, INK);
 			page.center(r, "12", 16, 0xffffffff);
 		}
-		Icon::Confirm => page.image(icon, ACCEPT, 1, 1, 17, 18),
+		Icon::Cancel => page.image(icon, ACCEPT, 20, 1, 17, 18),
 		Icon::End => page.image(centered(area, 46, 28), SHELL, 47, 0, 46, 28),
 	}
 }
@@ -175,21 +175,21 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 				"Drag the selected unit to a tile, or tap Go to and then a tile.",
 			),
 			(
-				Icon::Confirm,
-				"Move",
-				"Drag the destination to change it. Tap it or Confirm order to move. X cancels.",
+				Icon::Cancel,
+				"Route",
+				"Drag to adjust. Tap the destination or Confirm order to move. X cancels.",
 			),
 		],
 		Cities => [
 			(
 				Icon::Label,
 				"City Display",
-				"Tap a city name to open it. Hold the name on the map for more options.",
+				"Tap a city name to open it. Hold for options. Tap the name inside to rename it.",
 			),
 			(
 				Icon::City(6),
-				"Work tiles",
-				"Spread two fingers on the city map to enlarge it. Tap a tile to work it.",
+				"City Map",
+				"Tap a tile to work it or stop working it. Spread two fingers to enlarge the map.",
 			),
 			(
 				Icon::City(4),
@@ -199,7 +199,7 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::City(12),
 				"Citizens",
-				"Tap a face to change a specialist’s job. Tap the city name to rename it.",
+				"Tap the faces below the map, then tap a specialist to change their job.",
 			),
 		],
 		Empire => [
@@ -216,7 +216,7 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::Menu(2),
 				"Advisors",
-				"Tap a portrait to switch advisors. Tap Advice for a recommendation.",
+				"Tap a portrait to switch advisors. Tap Advice, then tap the text for more.",
 			),
 			(
 				Icon::End,

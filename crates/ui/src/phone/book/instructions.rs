@@ -84,7 +84,7 @@ fn touch(key: &[u8], line: String) -> String {
 		b"GCON_Specialists" if line.contains("click any square") => {
 			if let Some((_, rest)) = line.split_once("all the specialists.") {
 				return format!(
-					"Tap a worked tile in the city to make an Entertainer. Open {{Citizens}} and tap the Entertainer to cycle through available jobs.{rest}"
+					"Tap a worked tile in the city to make an Entertainer. Tap the faces below the map, then tap the Entertainer to cycle through available jobs.{rest}"
 				);
 			}
 		}

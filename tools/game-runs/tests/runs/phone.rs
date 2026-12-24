@@ -13,6 +13,8 @@ const NOTCHED: &str = "874x402,62,0,62,20";
 const COMPACT: &str = "480x280";
 const LOAD_COMPACT: &[(i32, i32)] = &[(110, 164), (406, 242), (240, 204)];
 const LOAD: &[(i32, i32)] = &[(201, 249), (665, 344), (437, 255)];
+const ENLARGE_CITY: &str = "touch down 1 255 155;touch down 2 345 155;\
+    touch move 1 220 155;touch move 2 380 155;touch up 2 380 155;touch up 1 220 155;wait idle;";
 
 fn replace_save(overlay: &Path, name: &str) {
 	let save = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -202,22 +204,41 @@ fn visiting_a_city_keeps_the_advisors_list_and_scroll_position() {
 		return;
 	};
 	let overlay = case.bench_overlay("advisor-city");
-	let script = taps(LOAD)
-		+ &taps(&[(182, 27), (464, 77), (785, 270), (785, 270)])
-		+ "shot list.png;"
-		+ &taps(&[(232, 187)])
-		+ "shot city.png;"
-		+ &taps(&[(788, 27)])
-		+ "shot returned.png;";
+	// Visit from a scrolled city list and from the city names above
+	// a garrison and a cultural history.
+	let visits = [
+		(
+			"domestic",
+			taps(&[(464, 77), (785, 270), (785, 270)]),
+			(232, 187),
+		),
+		("military", taps(&[(89, 160), (407, 175)]), (495, 125)),
+		("culture", taps(&[(89, 282), (180, 223)]), (441, 76)),
+	];
+	let mut script = taps(LOAD) + &taps(&[(182, 27)]);
+	for (name, report, city) in &visits {
+		write!(
+			script,
+			"{report}shot {name}.png;{}shot {name}-city.png;{}shot {name}-returned.png;",
+			taps(&[*city]),
+			taps(&[(788, 27)]),
+		)
+		.unwrap();
+	}
 	play(&case, &overlay, NOTCHED, &script, &[]);
-	let list = pixels(&overlay, "list.png");
-	let city = pixels(&overlay, "city.png");
-	let returned = pixels(&overlay, "returned.png");
-	assert!((150..780).any(|x| list(x, 187) != city(x, 187)));
-	// The advisor's expression can change when returning from the city.
-	for y in 52..380 {
-		for x in 126..812 {
-			assert_eq!(list(x, y), returned(x, y), "list changed at ({x}, {y})");
+	for (name, _, (_, row)) in visits {
+		let list = pixels(&overlay, format!("{name}.png"));
+		let city = pixels(&overlay, format!("{name}-city.png"));
+		let returned = pixels(&overlay, format!("{name}-returned.png"));
+		assert!(
+			(150..780).any(|x| list(x, row as usize) != city(x, row as usize)),
+			"{name}"
+		);
+		// The advisor's expression can change when returning from the city.
+		for y in 52..380 {
+			for x in 126..812 {
+				assert_eq!(list(x, y), returned(x, y), "{name} at ({x}, {y})");
+			}
 		}
 	}
 }
@@ -524,7 +545,7 @@ fn spaceship_stays_interactive_after_its_own_redraws() {
 	// Open the space race standings, then Robotics from the parts list.
 	// The spaceship refreshes its blueprint throughout both round trips.
 	let script = taps(LOAD)
-		+ &taps(&[(652, 28), (354, 243)])
+		+ &taps(&[(652, 28), (218, 243)])
 		+ "shot ship.png;"
 		+ &taps(&[(159, 354)])
 		+ "shot race.png;"
@@ -1113,7 +1134,7 @@ fn garrison_orders_keep_the_city_behind_the_confirmation() {
 		return;
 	};
 	let overlay = case.bench_overlay("garrison");
-	let garrison = taps(LOAD) + &taps(&[(577, 131), (345, 357), (274, 183)]);
+	let garrison = taps(LOAD) + &taps(&[(577, 131), (270, 357), (274, 183)]);
 	let tap = garrison.clone() + &taps(&[(436, 259)]) + "shot tap.png;";
 	play(&case, &overlay, NOTCHED, &tap, &[]);
 	// Slide from Activate to Upgrade. Lifting outside the menu first
@@ -1454,6 +1475,58 @@ fn checking_a_unit_in_the_civilopedia_keeps_the_queue_and_position() {
 }
 
 #[test]
+fn citizens_lesson_highlights_the_portraits() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("citizens-lesson");
+	// Enable Tutorial Mode before entering Texcoco. The city lessons
+	// run before the city takes focus for the first time.
+	let script = taps(LOAD)
+		+ &taps(&[(86, 27), (240, 277), (113, 236), (787, 26)])
+		+ &taps(&[(577, 131), (511, 294), (346, 306), (346, 306)])
+		+ "shot lesson.png;"
+		+ &taps(&[(510, 237)])
+		+ "shot city.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let lesson = pixels(&overlay, "lesson.png");
+	let city = pixels(&overlay, "city.png");
+	// Only the portraits stay at full brightness, including the
+	// entertainers on the right. The tabs underneath should be dim.
+	for x in 82..516 {
+		assert_eq!(lesson(x, 307), city(x, 307), "portrait strip at {x}");
+	}
+	assert_ne!(lesson(270, 357), city(270, 357));
+}
+
+#[test]
+fn tapping_the_coast_reassigns_the_same_worker_at_both_city_map_sizes() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	// Texcoco works the coast directly east of the city. Taking that
+	// citizen off the tile creates a third entertainer.
+	let city = taps(LOAD) + &taps(&[(577, 131)]);
+	for (name, zoom, tile) in [
+		("coast", "", (405, 165)),
+		("coast-large", ENLARGE_CITY, (592, 210)),
+	] {
+		play(
+			&case,
+			&case.bench_overlay(name),
+			NOTCHED,
+			&format!("{city}{zoom}{}", taps(&[tile])),
+			&[
+				"\ncities[24].citizen_objects[15].tile = 0\n",
+				"\ncities[24].citizen_objects[15].worker_type = 1\n",
+				"\ncities[24].yields[3] = 8\n",
+				"\ncities[24].yields[9] = 3\n",
+			],
+		);
+	}
+}
+
+#[test]
 fn reassign_one_of_two_entertainers_in_a_crowded_city() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -1468,7 +1541,7 @@ fn reassign_one_of_two_entertainers_in_a_crowded_city() {
 			LOAD,
 			&[
 				(577, 131),
-				(348, 308),
+				(105, 307),
 				(288, 350),
 				(437, 227),
 				(741, 346),
@@ -1753,12 +1826,13 @@ fn escape_returns_to_the_city_from_each_panel() {
 	let overlay = case.bench_overlay("city-panels");
 	let mut script = taps(LOAD) + "shot map.png;" + &taps(&[(577, 131)]) + "shot city.png;";
 	let panels = [
-		("production", 674, 118),
-		("tiles", 110, 307),
-		("garrison", 345, 357),
+		("production", taps(&[(674, 118)])),
+		("tiles", ENLARGE_CITY.to_owned()),
+		("citizens", taps(&[(105, 307)])),
+		("garrison", taps(&[(270, 357)])),
 	];
-	for (name, x, y) in panels {
-		script += &taps(&[(x, y)]);
+	for (name, action) in &panels {
+		script += action;
 		write!(
 			script,
 			"shot {name}.png;key ESCAPE;wait idle;shot {name}-closed.png;"
@@ -1770,7 +1844,7 @@ fn escape_returns_to_the_city_from_each_panel() {
 	script += "click 960 555;wait idle;shot list.png;key ESCAPE;wait idle;shot back.png;";
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	let city = pixels(&overlay, "city.png");
-	for (name, _, _) in panels {
+	for (name, _) in panels {
 		let open = pixels(&overlay, format!("{name}.png"));
 		let closed = pixels(&overlay, format!("{name}-closed.png"));
 		// The city's title bar is independent of the animated terrain.
@@ -1847,17 +1921,17 @@ fn world_map_tracks_a_drag_and_closes_at_the_release_point() {
 	let overlay = case.bench_overlay("world-map");
 	replace_save(&overlay, "pacific_kamikaze.SAV");
 	let open = taps(&[(124, 347)]);
-	let north = taps(&[(556, 63)]);
-	let south = taps(&[(556, 310)]);
+	let north = taps(&[(585, 63)]);
+	let south = taps(&[(585, 358)]);
 	// Compare against tapping the same places, both with the World Map
 	// open and with only the terrain and the small minimap visible.
 	let script = format!(
 		"{}{open}{north}shot north.png;{open}shot north-open.png;\
 		 {south}shot south.png;{open}shot south-open.png;\
-		 touch down 1 540 289;wait 650;touch move 1 556 63;wait idle;shot held.png;\
-		 touch move 1 556 310;wait idle;shot back.png;\
-		 touch up 1 556 63;wait idle;shot released.png;\
-		 {open}touch down 1 556 63;touch up 1 556 310;wait idle;shot fast.png;",
+		 touch down 1 540 289;wait 650;touch move 1 585 63;wait idle;shot held.png;\
+		 touch move 1 585 358;wait idle;shot back.png;\
+		 touch up 1 585 63;wait idle;shot released.png;\
+		 {open}touch down 1 585 63;touch up 1 585 358;wait idle;shot fast.png;",
 		taps(LOAD),
 	);
 	play(&case, &overlay, NOTCHED, &script, &[]);
@@ -1886,12 +1960,12 @@ fn minimap_drags_stay_with_the_map_that_was_touched() {
 	let overlay = case.bench_overlay("minimap");
 	replace_save(&overlay, "pacific_kamikaze.SAV");
 	// A second finger cancels the drag without dismissing the World Map.
-	// The same water is at (243,67) there and (87,220) on the small map.
+	// The same water is at (243,91) there and (87,220) on the small map.
 	let script = taps(LOAD_COMPACT)
 		+ &taps(&[(55, 245)])
-		+ "touch down 1 101 109;touch move 1 243 67;wait idle;shot held.png;\
+		+ "touch down 1 101 109;touch move 1 243 91;wait idle;shot held.png;\
 		   touch down 2 153 89;touch up 2 153 89;touch up 1 161 204;wait idle;shot canceled.png;"
-		+ &taps(&[(243, 67)])
+		+ &taps(&[(243, 91)])
 		+ "shot tap.png;touch down 1 43 255;touch move 1 87 259;wait idle;shot south.png;\
 		   touch move 1 87 220;wait idle;shot north.png;\
 		   touch up 1 132 240;wait idle;shot over-go-to.png;";
@@ -1923,8 +1997,8 @@ fn map_corner_survives_travel_and_zoom() {
 	// Return by minimap to the same unanimated stretch of the Pacific.
 	// A stale tile from the opposite coast or a shift under the HUD
 	// changes the image. No golden copy of game art is needed.
-	let southeast = taps(&[(124, 347), (556, 310)]);
-	let northeast = taps(&[(124, 347), (556, 63)]);
+	let southeast = taps(&[(124, 347), (585, 358)]);
+	let northeast = taps(&[(124, 347), (585, 63)]);
 	let menu = taps(&[(86, 27), (240, 145)]);
 	write!(
 		script,
@@ -1971,7 +2045,7 @@ fn keep_the_stack_order_after_targeting_unreachable_water() {
 	let orders = taps(&[
 		(316, 209),
 		(591, 342),
-		(681, 263),
+		(437, 285),
 		(380, 205),
 		(380, 205),
 		(428, 352),

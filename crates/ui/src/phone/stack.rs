@@ -1,5 +1,5 @@
-//! The unit portrait and Orders both open the same list. Keep passengers
-//! next to their carrier even when a large stack fills several pages.
+//! Keep passengers next to their carrier even when a large stack fills
+//! several pages.
 use civ3_game::state::scenario;
 use civ3_game::unit::{Unit, UnitRef};
 use civ3_window::Rect;
@@ -122,22 +122,6 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 				sprite,
 			);
 		}
-		let x = row.left + 53 + indent;
-		// In a narrow list the name column still needs room for a
-		// named unit's type, experience, and current hit points.
-		let button = (row.width() / 5).clamp(82, 109);
-		let stats = (row.width() / 4).clamp(88, 108);
-		let tail = button + stats + 3;
-		let width = row.right - x - tail - 2;
-		let height = row.height() / 2;
-		page.label(
-			Rect::sized(x, row.top + 3, width, height - 2),
-			name(cx, k),
-			16,
-			true,
-			INK,
-			Align::Left,
-		);
 		let mut note = if let Some(carrier) = cx
 			.gs
 			.unit_list
@@ -180,37 +164,56 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 			);
 			note.push_str(&format!("{level}  {}/{hp}", hp - u.damage));
 		}
+		let state = if k == active {
+			"Selected"
+		} else if in_army {
+			"In army"
+		} else if moved {
+			"No moves left"
+		} else if u.orders == Unit::FORTIFIED {
+			"Fortified"
+		} else {
+			""
+		};
+		let x = row.left + 53 + indent;
+		let stats = 116;
+		let width = row.right - x - stats - 2;
+		let height = if note.is_empty() && state.is_empty() {
+			h
+		} else {
+			h / 2
+		};
 		page.label(
-			Rect::sized(x, row.top + height - 2, width, height - 1),
-			note,
-			14,
-			false,
-			UMBER,
+			Rect::sized(x, row.top + 3, width, height - 2),
+			name(cx, k),
+			16,
+			true,
+			INK,
 			Align::Left,
 		);
 		page.center(
-			Rect::sized(row.right - tail, row.top, stats, row.height()),
+			Rect::sized(row.right - stats, row.top + 3, stats, height - 2),
 			text(&GameInterface::calculate_combat_info(cx, k)),
 			15,
 			INK,
 		);
-		let end = Rect::sized(row.right - button, row.top + 2, button, row.height() - 5);
-		if k == active {
-			page.center(end, "Selected", 15, UMBER);
-		} else if action == Action::None {
+		if !note.is_empty() {
+			page.label(
+				Rect::sized(x, row.top + height - 2, width, height - 1),
+				note,
+				14,
+				false,
+				UMBER,
+				Align::Left,
+			);
+		}
+		if !state.is_empty() {
 			page.center(
-				end,
-				if in_army { "In army" } else { "No moves left" },
-				15,
+				Rect::sized(row.right - stats, row.top + height - 2, stats, height - 1),
+				state,
+				14,
 				UMBER,
 			);
-		} else {
-			let label = if u.orders == Unit::FORTIFIED {
-				0x400
-			} else {
-				0x3fc
-			};
-			page.button(end, &super::label(cx, label), action);
 		}
 	}
 }

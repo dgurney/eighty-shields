@@ -1401,9 +1401,12 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 				page.pressed.map(|p| p.drag),
 				Some(Drag::Destination { moved: true, .. })
 			);
+		const MARGIN: i32 = 16;
+		const CANCEL: i32 = 50;
+		const RESERVE: i32 = 2 * MARGIN + CANCEL;
 		let w = (safe.width() - 2 * (mw + 4))
 			.clamp(290, 408)
-			.max(phone.assets.measure(&state.order, 13, false) + 132)
+			.max(phone.assets.measure(&state.order, 13, false) + RESERVE)
 			.min(safe.width() - mw - 4);
 		let mut order = state.order.clone();
 		if !dragging && let Some((x, y)) = point {
@@ -1428,7 +1431,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		}
 		let intro = if order.is_empty() {
 			0
-		} else if phone.assets.measure(&order, 12, false) > w - 132 {
+		} else if phone.assets.measure(&order, 12, false) > w - RESERVE {
 			32
 		} else {
 			18
@@ -1490,7 +1493,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		// The scroll sits over selectable tiles. Its prompt must never
 		// retarget an order, even while the destination is invalid.
 		page.hit(area, Action::None);
-		let label = inset(area, 66, 0);
+		let label = Rect::sized(area.left + MARGIN, area.top, w - RESERVE, height);
 		let action = if target.is_some() && !visible {
 			hint = "Show destination";
 			Action::Map(Command::FindTarget)
@@ -1529,23 +1532,21 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			},
 		);
 		page.confirm(
-			Rect::sized(area.right - 66, area.top + (height - 50) / 2, 50, 50),
+			Rect::sized(
+				label.right,
+				area.top + (height - CANCEL) / 2,
+				CANCEL,
+				CANCEL,
+			),
 			false,
 			Action::Map(Command::Cancel),
 		);
-		if valid {
-			page.confirm(
-				Rect::sized(area.left + 16, area.top + (height - 50) / 2, 50, 50),
-				true,
-				Action::Map(Command::Commit),
-			);
-		}
 	}
 	match phone.panel {
 		Panel::Closed | Panel::Guide(_) => (),
 		Panel::Players | Panel::Messages => super::players::draw(cx, phone, page, g),
 		Panel::Orders => order_list(cx, phone, page),
-		Panel::World => world(cx, phone, page),
+		Panel::World => world(cx, page),
 		Panel::Stack => super::stack::draw(cx, phone, page),
 		Panel::Empire => nation(cx, phone, page),
 		Panel::Turn => {
@@ -1575,14 +1576,7 @@ fn order_list(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	let orders = &selection.orders;
 	let name = selection.lines.first().map_or("Unit", String::as_str);
 	let g = hud(cx);
-	let mut group = vec![(
-		format!(
-			"{} ({})",
-			super::label(cx, civ3_game::labels::UNITS_SECTION),
-			selection.count
-		),
-		Action::Panel(Panel::Stack),
-	)];
+	let mut group = Vec::new();
 	for i in 0..2 {
 		if cx.ui.windows.window(g.navigator_buttons[6 + i].id).style & Window::OPEN_STYLE != 0 {
 			group.push((
@@ -1620,12 +1614,14 @@ fn order_list(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	page.clip = clip;
 }
 
-fn world(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
-	let mut r = page.dialog("World Map", 686, 374);
+fn world(cx: &UiCx<'_>, page: &mut Layout) {
+	let mut r = page.dialog("World Map", 844, 374);
 	r.bottom = r.bottom.max(r.top + 5 * 44);
 	let aiming = console(cx).mode != 0;
-	let width = (r.width() - 192).min((r.height() - 48) * 2);
-	let map = Rect::sized(r.left, r.top, width, r.height() - 48);
+	let width = (r.width() - 192).min(r.height() * 2);
+	// On narrow screens the five controls need more height than the map.
+	let height = r.height().min(width * 2 / 3);
+	let map = Rect::sized(r.left, r.top + (r.height() - height) / 2, width, height);
 	minimap(cx, page, map, true);
 	let x = map.right + 6;
 	let side = r.right - x;
@@ -1679,37 +1675,11 @@ fn world(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 			}
 		}
 	}
-	let labels = if phone.hide_city_labels {
-		"Show city names"
-	} else {
-		"Hide city names"
-	};
-	let caption = if aiming { "Back to map" } else { labels };
-	let middle = if aiming {
-		Action::Panel(Panel::Closed)
-	} else {
-		Action::Map(Command::Labels)
-	};
-	let third = width / 3;
-	for (i, (caption, action)) in [
-		(super::label(cx, 0x7d4), Action::Zoom(-1)),
-		(caption.to_owned(), middle),
-		(super::label(cx, 0x7d0), Action::Zoom(1)),
-	]
-	.into_iter()
-	.enumerate()
-	{
-		page.button(
-			Rect::sized(r.left + i as i32 * third, r.bottom - 48, third, 48),
-			&caption,
-			action,
-		);
-	}
 }
 
 fn nation(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	let g = hud(cx);
-	let mut items = vec![(super::label(cx, 0x7c8), Action::Map(Command::Button(9)))];
+	let mut items = Vec::new();
 	for (i, button) in g.screen_buttons.iter().enumerate() {
 		let label = text(g.labels[10 + i].view());
 		if cx.ui.windows.window(button.id).style & Window::OPEN_STYLE != 0 {
@@ -1769,15 +1739,10 @@ fn nation(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 		.scenario
 		.map
 		.in_bounds(hud(cx).message_x[0], hud(cx).message_y[0]);
-	let width = r.width() / if event { 3 } else { 2 };
-	page.button(
-		Rect::sized(r.left, r.bottom - 48, width, 48),
-		"World Map",
-		Action::Panel(Panel::World),
-	);
+	let width = r.width() / if event { 2 } else { 1 };
 	if event {
 		page.button(
-			Rect::sized(r.left + width, r.bottom - 48, width, 48),
+			Rect::sized(r.left, r.bottom - 48, width, 48),
 			"Next event",
 			Action::Players(super::players::Command::Event),
 		);

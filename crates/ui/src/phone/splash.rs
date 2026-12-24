@@ -133,9 +133,6 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) {
 			let f = cx.ui.windows.part::<WonderSplash>(id);
 			let name = text(scenario::building(cx.gs, f.building).name.view());
 			let link = super::book::building(cx, f.building);
-			if link != Action::None {
-				actions.push((super::label(cx, civ3_game::labels::CIVILOPEDIA), link));
-			}
 			if dialog::open(cx, f.eye_button.id) {
 				actions.push((
 					super::label(cx, civ3_game::labels::CITY_VIEW),

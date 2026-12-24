@@ -103,13 +103,6 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, area:
 	let body = Rect::sized(area.left, area.top + 49, area.width(), area.height() - 49);
 	if tab == 2 {
 		page.sheet(&phone.lens, Rect::sized(67, 63, 921, 646), body);
-		for (i, step) in [1, -1].into_iter().enumerate() {
-			page.button(
-				Rect::sized(body.right - 48, body.top + i as i32 * 48, 48, 48),
-				if step > 0 { "+" } else { "–" },
-				Action::Zoom(step),
-			);
-		}
 		return;
 	}
 	let player = chart.player as i32;

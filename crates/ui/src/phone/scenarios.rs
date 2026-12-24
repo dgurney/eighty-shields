@@ -131,15 +131,8 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	let head = Rect::sized(r.left, r.top, r.width(), 33);
 	page.center(head, &title, 19, UMBER);
 	let controls = Rect::sized(r.left, r.bottom - 49, r.width(), 49);
-	let half = controls.width() / 2;
-	let more = Action::ScenarioDetails(true);
 	page.button(
-		Rect::sized(controls.left, controls.top, half, 49),
-		"Details",
-		more,
-	);
-	page.button(
-		Rect::sized(controls.left + half, controls.top, half, 49),
+		controls,
 		&super::label(cx, 0x470),
 		if file.is_empty() {
 			Action::None
@@ -201,7 +194,13 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 			UMBER,
 		);
 	}
-	page.hit(info, more);
+	let preview = Rect {
+		bottom: controls.top,
+		..r
+	};
+	if page.hit(preview, Action::ScenarioDetails(true)) {
+		page.fill(preview, 0x66e8a034);
+	}
 	if phone.scenarios.list.is_none() {
 		return;
 	}

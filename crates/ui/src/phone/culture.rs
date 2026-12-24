@@ -1,6 +1,6 @@
 //! The culture meter, ranking and building history come from F5. Keeping
 //! the advisor's row order also preserves its tie breaking when sorting.
-use super::advisors::{self, Command as Advisor};
+use super::advisors;
 use super::paint::{Align, INK, UMBER};
 use super::pieces::{centered, inset};
 use super::{Action, Layout, Phone};
@@ -87,16 +87,11 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 			&super::label(cx, civ3_game::labels::BACK),
 			cmd(Command::Back),
 		);
-		page.center(
-			Rect::sized(head.left + 92, head.top, head.width() - 268, 47),
+		advisors::city_link(
+			page,
+			Rect::sized(head.left + 92, head.top, head.width() - 180, 47),
+			c.id,
 			text(c.name.view()),
-			19,
-			UMBER,
-		);
-		page.button(
-			Rect::sized(head.right - 174, head.top, 88, 47),
-			"Open City",
-			advisors::cmd(Advisor::Open(c.id)),
 		);
 		let view = if cx.gs.scenario.game_setup.is_scenario == 0 {
 			cmd(Command::View)
