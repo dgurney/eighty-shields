@@ -39,8 +39,19 @@ impl Population {
 		x: i32,
 		yields: [i32; 5],
 	) {
+		// The sheet's cells have uneven margins. Centre the trimmed
+		// portraits on a common baseline without stretching wide hats.
+		let portrait = head.and_then(|id| {
+			let mut sprite = es.sprites.get(id)?.clone();
+			let side = sprite.trimmed_width.max(sprite.trimmed_height);
+			sprite.width = side;
+			sprite.height = side;
+			sprite.origin_x = (side - sprite.trimmed_width) / 2;
+			sprite.origin_y = side - sprite.trimmed_height;
+			Picture::from_sprite(es, &sprite)
+		});
 		self.0.push(Resident {
-			portrait: head.and_then(|s| Picture::sprite(es, s)).map(Arc::new),
+			portrait: portrait.map(Arc::new),
 			mood: person.mood,
 			job: person.worker_type,
 			x,
@@ -65,9 +76,11 @@ impl Population {
 		let size = area.height().min(42);
 		let free = area.width() - (n - 1) * gap - n * size;
 		let step = (free / (count - n).max(1)).min(size);
-		let draw = |page: &mut Layout, resident: &Resident, r| {
+		let draw = |page: &mut Layout, resident: &Resident, x, width: i32| {
 			if let Some(head) = &resident.portrait {
-				page.paint(r, Paint::Snapshot(head.clone()));
+				let slot = Rect::sized(x, area.top, width, area.height());
+				let side = width.min(38);
+				page.paint(centered(slot, side, side), Paint::Snapshot(head.clone()));
 			}
 		};
 		// Once heads would hide each other's expressions, show one
@@ -82,9 +95,7 @@ impl Population {
 					cell,
 					strip.height(),
 				);
-				let size = size.min(cell - 5);
-				let face = Rect::sized(slot.left, slot.top, size, size);
-				draw(page, &group[0], face);
+				draw(page, &group[0], slot.left, size.min(cell - 5));
 				let w = if group.len() < 10 { 16 } else { 23 };
 				let badge = Rect::sized(slot.right - w - 1, slot.bottom - 18, w, 18);
 				page.fill(badge, 0xdd231607);
@@ -95,7 +106,7 @@ impl Population {
 			let mut x = centered(area, width, size).left;
 			for group in groups {
 				for resident in group {
-					draw(page, resident, Rect::sized(x, area.top, size, size));
+					draw(page, resident, x, size);
 					if let Some((icon, _)) = benefits(resident.yields).next() {
 						super::icon(page, Rect::sized(x, area.bottom - 26, 26, 26), icon);
 					}

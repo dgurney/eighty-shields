@@ -1,7 +1,7 @@
 //! Keep the palace artwork and its actual upgrade masks. Cycling visits
 //! even a part whose remaining visible pixels are too small for a finger.
 use super::paint::{Art, GOLD, INK, Paint, Picture, UMBER};
-use super::pieces::{centered, inset};
+use super::pieces::{CITY_BUTTONS, centered, inset};
 use super::{Action, Layout, Lens, Phone};
 use crate::controls::BaseButton;
 use crate::dispatch;
@@ -81,12 +81,11 @@ fn scene(cx: &UiCx<'_>, id: WindowId, lens: Option<&Lens>, page: &mut Layout) ->
 		page.paint(target, Paint::Snapshot(pic.into()));
 	}
 	page.bevel(target, 0xffdbcb9e, 0xff6d4b28);
-	let buttons = Art("Art/city screen/cityMgmtButtons.pcx", "");
 	let close = Rect::sized(safe.right - 49, safe.top, 49, 49);
 	let down = page.hit(close, Action::Key(key::ESCAPE));
 	page.image(
 		inset(close, 4, 3),
-		buttons,
+		CITY_BUTTONS,
 		154,
 		if down { 97 } else { 1 },
 		42,

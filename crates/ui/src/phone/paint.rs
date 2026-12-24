@@ -429,10 +429,43 @@ impl Picture {
 		})?
 	}
 
-	fn load(Art(file, alpha): Art) -> Self {
+	// The up and down states share the same printed parchment. Only
+	// clear matches reachable from outside, or the eye loses its pupil.
+	fn clear_city_button_paper(&mut self) {
+		const STATE_HEIGHT: i32 = 48;
+		if self.height < 3 * STATE_HEIGHT {
+			return;
+		}
+		let mut pending: Vec<_> = (0..self.width)
+			.flat_map(|x| [(x, 1), (x, STATE_HEIGHT - 1)])
+			.collect();
+		while let Some((x, y)) = pending.pop() {
+			if !(0..self.width).contains(&x) || !(1..STATE_HEIGHT).contains(&y) {
+				continue;
+			}
+			let up = (y * self.width + x) as usize;
+			let down = ((y + 2 * STATE_HEIGHT) * self.width + x) as usize;
+			// The faintest edges of the glow shift the paper by one
+			// RGB555 step (8 or 9 when expanded to a byte).
+			let a = self.pixels[up].to_be_bytes();
+			let b = self.pixels[down].to_be_bytes();
+			if a[0] == 0 || a.into_iter().zip(b).any(|(u, v)| u.abs_diff(v) > 9) {
+				continue;
+			}
+			self.pixels[up] &= 0xffffff;
+			self.pixels[down] &= 0xffffff;
+			pending.extend([(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]);
+		}
+	}
+
+	fn load(art: Art) -> Self {
+		let Art(file, alpha) = art;
 		let Ok(mut picture) = Self::pcx(file) else {
 			return Self::default();
 		};
+		if art == super::pieces::CITY_BUTTONS {
+			picture.clear_city_button_paper();
+		}
 		if !alpha.is_empty()
 			&& let Ok(mask) = Self::pcx(alpha)
 		{

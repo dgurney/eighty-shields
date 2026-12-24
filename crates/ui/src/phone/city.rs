@@ -29,15 +29,10 @@ use civ3_base::literals::source::STR_GCON_TREASURY;
 
 use super::dialog::{items, open};
 use super::paint::{Align, Art, INK, Paint, Picture, UMBER};
-use super::pieces::{centered, inset};
+use super::pieces::{CITY_BUTTONS, centered, inset};
 use super::{Action, Focus, Layout, Phone};
 
-const BUTTONS: Art = Art("Art/city screen/cityMgmtButtons.pcx", "");
 const ICONS: Art = Art("Art/city screen/CityIcons.pcx", "");
-const FADE: Art = Art(
-	"Art/city screen/BottomFadeBar.pcx",
-	"Art/city screen/BottomFadeBarAlpha.pcx",
-);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub(super) enum Section {
@@ -309,15 +304,6 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 			page.tile(r, super::pieces::PAPER, Rect::sized(5, 5, 934, 556));
 		}
 	}
-	page.image(
-		Rect::sized(map.left - edge, map.bottom - 13, map.width() + edge, 14),
-		FADE,
-		0,
-		0,
-		1024,
-		20,
-	);
-	page.fill(strip, 0x48271808);
 	page.bevel(
 		Rect {
 			bottom: map.bottom,
@@ -383,7 +369,7 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 		let a = centered(rect, if sprite_width == 66 { 58 } else { 39 }, 42);
 		page.image(
 			a,
-			BUTTONS,
+			CITY_BUTTONS,
 			x,
 			if pressed { 97 } else { 1 },
 			sprite_width,
@@ -548,7 +534,7 @@ fn fields(cx: &UiCx<'_>, page: &mut Layout, city: CityRef) {
 	let pressed = page.hit(close, page.dismiss);
 	page.image(
 		centered(close, 39, 42),
-		BUTTONS,
+		CITY_BUTTONS,
 		154,
 		if pressed { 97 } else { 1 },
 		42,

@@ -921,7 +921,7 @@ impl Phone {
 		let pressed = page.hit(r, Action::Key(key::ESCAPE));
 		page.image(
 			r,
-			paint::Art("Art/city screen/cityMgmtButtons.pcx", ""),
+			pieces::CITY_BUTTONS,
 			154,
 			if pressed { 97 } else { 1 },
 			42,

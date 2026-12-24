@@ -5,6 +5,7 @@ use super::{Action, Layout, Panel};
 use civ3_window::Rect;
 
 pub const PAPER: Art = Art("Art/PopUpandMenuBackground.pcx", "");
+pub const CITY_BUTTONS: Art = Art("Art/city screen/cityMgmtButtons.pcx", "");
 pub const FRAME: Art = Art("Art/popupborders.pcx", "");
 pub const SCROLL: Art = Art(
 	"Art/interface/box trans color.pcx",
@@ -444,20 +445,13 @@ impl Layout {
 			UMBER,
 		);
 		let arrow = Rect::sized(area.right - 21, (area.top + area.bottom) / 2 - 12, 21, 24);
-		self.image(
-			arrow,
-			Art("Art/city screen/cityMgmtButtons.pcx", ""),
-			44,
-			1,
-			42,
-			46,
-		);
+		self.image(arrow, CITY_BUTTONS, 44, 1, 42, 46);
 	}
 
 	pub fn city_arrow(&mut self, r: Rect, next: bool, pressed: bool) {
 		self.image(
 			centered(r, 39, 42),
-			Art("Art/city screen/cityMgmtButtons.pcx", ""),
+			CITY_BUTTONS,
 			if next { 44 } else { 1 },
 			if pressed { 97 } else { 1 },
 			42,
