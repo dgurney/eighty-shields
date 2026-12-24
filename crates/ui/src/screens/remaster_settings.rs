@@ -1,10 +1,10 @@
 //! The Remaster Settings popup saves the player's choices to
 //! eightyshields.ini, along with conquests.ini's WindowsFileBox, which
-//! the game reads but has no control for. A host that
-//! is only ever fullscreen, or has no file dialogs (iOS), leaves out the
-//! box it can't honour; Menu Music is only shown when more than one track
-//! exists in the install. The starting rates keep within the whole as the
-//! domestic advisor's sliders do: one raised past it lowers the other.
+//! the game reads but has no control for. On iOS the popup omits window
+//! controls and offers edge scrolling only with a mouse or trackpad.
+//! Menu Music requires at least two installed tracks. Raising a starting
+//! rate past the combined limit lowers the other, as on the domestic
+//! advisor screen.
 
 use civ3_base::literals::source::STR_WINDOWS_FILE_BOX;
 use civ3_engine::drawing::FontRef;
@@ -105,7 +105,43 @@ pub struct EdgeScrollOption {
 	pub label: &'static [u8],
 }
 
-/// A choice of the UI scale: its value (0 for the desktop's) and its label.
+fn edge_scroll_options(
+	fullscreen_only: bool,
+	has_mouse: bool,
+	current: EdgeScroll,
+) -> Vec<EdgeScrollOption> {
+	if fullscreen_only && !has_mouse {
+		return Vec::new();
+	}
+	// In fullscreen, both enabled modes look the same. Keep the saved
+	// one when the player just accepts the dialog.
+	let always = EdgeScrollOption {
+		value: if fullscreen_only && current == EdgeScroll::Fullscreen {
+			current
+		} else {
+			EdgeScroll::Always
+		},
+		label: b"Always",
+	};
+	let off = EdgeScrollOption {
+		value: EdgeScroll::Off,
+		label: b"Off",
+	};
+	if fullscreen_only {
+		vec![always, off]
+	} else {
+		vec![
+			always,
+			EdgeScrollOption {
+				value: EdgeScroll::Fullscreen,
+				label: b"Fullscreen only",
+			},
+			off,
+		]
+	}
+}
+
+/// A choice of the UI scale: its value (0 for automatic) and its label.
 #[derive(Clone, Debug, Default)]
 pub struct ScaleOption {
 	pub value: f64,
@@ -269,6 +305,10 @@ fn rate_label(tenths: i32) -> Vec<u8> {
 }
 
 impl RemasterSettingsDialog {
+	fn edge_scroll_shown(&self) -> bool {
+		!self.edge_scroll_options.is_empty()
+	}
+
 	/// The rows top to bottom with the same gap between each, each as tall
 	/// as the box or field it shows (their labels' capitals are shorter),
 	/// so the gaps look even whatever their heights.
@@ -310,33 +350,37 @@ impl RemasterSettingsDialog {
 			y += h + ROW_GAP;
 			row
 		};
-		dialog.box_rows[SKIP_INTRO_BOX] = next(box_h);
-		if dialog.shown[FILE_DIALOG_BOX] {
-			dialog.box_rows[FILE_DIALOG_BOX] = next(box_h);
+		for i in [
+			SKIP_INTRO_BOX,
+			FILE_DIALOG_BOX,
+			MUTE_ON_FOCUS_LOSS_BOX,
+			SAVE_MESSAGES_BOX,
+		] {
+			if dialog.shown[i] {
+				dialog.box_rows[i] = next(box_h);
+			}
 		}
-		dialog.box_rows[MUTE_ON_FOCUS_LOSS_BOX] = next(box_h);
-		dialog.box_rows[SAVE_MESSAGES_BOX] = next(box_h);
 		if dialog.menu_music_shown {
 			dialog.menu_music_row = next(picker_h);
 		}
-		dialog.edge_scroll_row = next(picker_h);
+		if dialog.edge_scroll_shown() {
+			dialog.edge_scroll_row = next(picker_h);
+		}
 		dialog.button_y = y - ROW_GAP + BUTTONS_GAP;
 		dialog.client_h = dialog.button_y + ok_h + PAD_BOTTOM;
 		// The pickers' lists drop inside the popup, which clips them: the
 		// popup grows to hold the lowest, its buttons kept at the bottom.
-		let mut list_bottom = [
+		let list_bottom = [
 			(dialog.science_row, rates_drop_h),
 			(dialog.luxury_row, rates_drop_h),
 			(dialog.scale_row, scale_drop_h),
+			(dialog.menu_music_row, menu_music_drop_h),
 			(dialog.edge_scroll_row, edge_scroll_drop_h),
 		]
 		.into_iter()
+		.filter(|(row, _)| row.h > 0)
 		.map(|(row, drop_h)| row.centred(picker_h) + drop_h + PAD_BOTTOM)
 		.fold(0, i32::max);
-		if dialog.menu_music_shown {
-			list_bottom = list_bottom
-				.max(dialog.menu_music_row.centred(picker_h) + menu_music_drop_h + PAD_BOTTOM);
-		}
 		if dialog.client_h < list_bottom {
 			dialog.button_y += list_bottom - dialog.client_h;
 			dialog.client_h = list_bottom;
@@ -347,9 +391,10 @@ impl RemasterSettingsDialog {
 		let cfg = civ3_io::config::current();
 		let file_dialog_was = civ3_game::prefs::peek_int(cx.gs, STR_WINDOWS_FILE_BOX, 0) != 0;
 		let dialog = dialog_mut(cx, id);
-		dialog.shown[FULLSCREEN_BOX] = !civ3_window::display::fullscreen_only();
+		let fullscreen_only = civ3_window::display::fullscreen_only();
+		dialog.shown[FULLSCREEN_BOX] = !fullscreen_only;
 		dialog.shown[SKIP_INTRO_BOX] = true;
-		dialog.shown[MUTE_ON_FOCUS_LOSS_BOX] = true;
+		dialog.shown[MUTE_ON_FOCUS_LOSS_BOX] = !fullscreen_only;
 		dialog.shown[SAVE_MESSAGES_BOX] = true;
 		dialog.shown[FILE_DIALOG_BOX] = civ3_window::dialog::has_file_box();
 		dialog.checked[FULLSCREEN_BOX] = civ3_window::display::fullscreen();
@@ -362,8 +407,13 @@ impl RemasterSettingsDialog {
 		dialog.luxury_choice = cfg.start_luxury / 10;
 		dialog.game_display = civ3_io::config::game_chooses_display();
 		dialog.scale_fixed = dialog.game_display || (cfg.game_width > 0 && cfg.game_height > 0);
+		let auto_scale: &[u8] = if fullscreen_only {
+			b"Auto"
+		} else {
+			b"Desktop (auto)"
+		};
 		dialog.scale_options = [
-			(0.0, &b"Desktop (auto)"[..]),
+			(0.0, auto_scale),
 			(1.0, b"1x"),
 			(1.25, b"1.25x"),
 			(1.5, b"1.5x"),
@@ -400,33 +450,11 @@ impl RemasterSettingsDialog {
 			.iter()
 			.position(|option| option.value == cfg.menu_music)
 			.unwrap_or(0) as i32;
-		dialog.edge_scroll_options = if civ3_window::display::fullscreen_only() {
-			vec![
-				EdgeScrollOption {
-					value: EdgeScroll::Always,
-					label: b"Always",
-				},
-				EdgeScrollOption {
-					value: EdgeScroll::Off,
-					label: b"Off",
-				},
-			]
-		} else {
-			vec![
-				EdgeScrollOption {
-					value: EdgeScroll::Always,
-					label: b"Always",
-				},
-				EdgeScrollOption {
-					value: EdgeScroll::Fullscreen,
-					label: b"Fullscreen only",
-				},
-				EdgeScrollOption {
-					value: EdgeScroll::Off,
-					label: b"Off",
-				},
-			]
-		};
+		dialog.edge_scroll_options = edge_scroll_options(
+			fullscreen_only,
+			civ3_window::input::has_mouse(),
+			cfg.edge_scroll,
+		);
 		dialog.edge_scroll_choice = dialog
 			.edge_scroll_options
 			.iter()
@@ -519,20 +547,22 @@ impl RemasterSettingsDialog {
 			let menu_music = PickerSetting::MenuMusic;
 			RemasterSettingsDialog::setup_picker(cx, id, menu_music, &tracks, menu_music_row, true);
 		}
-		let edge_scroll_row = dialog(cx, id).edge_scroll_row;
-		let modes: Vec<Vec<u8>> = dialog(cx, id)
-			.edge_scroll_options
-			.iter()
-			.map(|o| o.label.to_vec())
-			.collect();
-		RemasterSettingsDialog::setup_picker(
-			cx,
-			id,
-			PickerSetting::EdgeScroll,
-			&modes,
-			edge_scroll_row,
-			true,
-		);
+		if dialog(cx, id).edge_scroll_shown() {
+			let edge_scroll_row = dialog(cx, id).edge_scroll_row;
+			let modes: Vec<Vec<u8>> = dialog(cx, id)
+				.edge_scroll_options
+				.iter()
+				.map(|o| o.label.to_vec())
+				.collect();
+			RemasterSettingsDialog::setup_picker(
+				cx,
+				id,
+				PickerSetting::EdgeScroll,
+				&modes,
+				edge_scroll_row,
+				true,
+			);
+		}
 	}
 
 	/// A starting rate chosen, in tenths: the other lowered where the two
@@ -646,53 +676,30 @@ impl RemasterSettingsDialog {
 
 		play_civ_sound(&mut cx.rules(), SOUND_POPUP_OPEN);
 		window_show(cx, id, 0);
-		let (
-			science_picker,
-			luxury_picker,
-			scale_picker,
-			menu_music_picker,
-			edge_scroll_picker,
-			science_choice,
-			luxury_choice,
-			scale_choice,
-			menu_music_shown,
-			menu_music_choice,
-			edge_scroll_choice,
-		) = {
-			let dialog_data = dialog(cx, id);
-			(
-				dialog_data.science_picker,
-				dialog_data.luxury_picker,
-				dialog_data.scale_picker,
-				dialog_data.menu_music_picker,
+		let dialog_data = dialog(cx, id);
+		let visible_pickers = [
+			Some((dialog_data.science_picker, dialog_data.science_choice)),
+			Some((dialog_data.luxury_picker, dialog_data.luxury_choice)),
+			Some((dialog_data.scale_picker, dialog_data.scale_choice)),
+			dialog_data
+				.menu_music_shown
+				.then_some((dialog_data.menu_music_picker, dialog_data.menu_music_choice)),
+			dialog_data.edge_scroll_shown().then_some((
 				dialog_data.edge_scroll_picker,
-				dialog_data.science_choice,
-				dialog_data.luxury_choice,
-				dialog_data.scale_choice,
-				dialog_data.menu_music_shown,
-				dialog_data.menu_music_choice,
 				dialog_data.edge_scroll_choice,
-			)
-		};
-		ComboBox::set_selected_id(cx, science_picker, science_choice);
-		ComboBox::set_selected_id(cx, luxury_picker, luxury_choice);
-		ComboBox::set_selected_id(cx, scale_picker, scale_choice);
-		if menu_music_shown {
-			ComboBox::set_selected_id(cx, menu_music_picker, menu_music_choice);
+			)),
+		];
+		for (picker, choice) in visible_pickers.into_iter().flatten() {
+			ComboBox::set_selected_id(cx, picker, choice);
 		}
-		ComboBox::set_selected_id(cx, edge_scroll_picker, edge_scroll_choice);
 		dispatch::show(cx, ok, 0);
 		dispatch::show(cx, cancel, 0);
 		dispatch::set_modal(cx, id, 0, None, None);
 
 		close_picker(cx, id);
-		ComboBox::hide(cx, science_picker);
-		ComboBox::hide(cx, luxury_picker);
-		ComboBox::hide(cx, scale_picker);
-		if menu_music_shown {
-			ComboBox::hide(cx, menu_music_picker);
+		for (picker, _) in visible_pickers.into_iter().flatten() {
+			ComboBox::hide(cx, picker);
 		}
-		ComboBox::hide(cx, edge_scroll_picker);
 		dispatch::reset(cx, ok);
 		dispatch::reset(cx, cancel);
 		GraphicWindow::close(cx, id);
@@ -711,15 +718,22 @@ impl RemasterSettingsDialog {
 			},
 			scale: dialog_data.scale_options[dialog_data.scale_choice as usize].value,
 			skip_intro: dialog_data.checked[SKIP_INTRO_BOX],
-			mute_on_focus_loss: dialog_data.checked[MUTE_ON_FOCUS_LOSS_BOX],
+			mute_on_focus_loss: if dialog_data.shown[MUTE_ON_FOCUS_LOSS_BOX] {
+				dialog_data.checked[MUTE_ON_FOCUS_LOSS_BOX]
+			} else {
+				current.mute_on_focus_loss
+			},
 			save_messages: dialog_data.checked[SAVE_MESSAGES_BOX],
 			menu_music: if dialog_data.menu_music_shown {
 				dialog_data.menu_music_options[dialog_data.menu_music_choice as usize].value
 			} else {
 				current.menu_music
 			},
-			edge_scroll: dialog_data.edge_scroll_options[dialog_data.edge_scroll_choice as usize]
-				.value,
+			edge_scroll: if dialog_data.edge_scroll_shown() {
+				dialog_data.edge_scroll_options[dialog_data.edge_scroll_choice as usize].value
+			} else {
+				current.edge_scroll
+			},
 			start_science: dialog_data.science_choice * 10,
 			start_luxury: dialog_data.luxury_choice * 10,
 		};
@@ -848,12 +862,15 @@ impl RemasterSettingsDialog {
 			draw_text(cx, note, COLOR_MUTED, reason, PAD_X, note_y);
 		}
 		let dialog_data = dialog(cx, id);
-		if dialog_data.menu_music_shown {
-			let y = dialog_data.menu_music_row.text_y(cx, body);
-			draw_text(cx, body, COLOR_INK, b"Menu Music", PAD_X, y);
+		for (row, label) in [
+			(dialog_data.menu_music_row, &b"Menu Music"[..]),
+			(dialog_data.edge_scroll_row, b"Edge Scroll"),
+		] {
+			if row.h > 0 {
+				let y = row.text_y(cx, body);
+				draw_text(cx, body, COLOR_INK, label, PAD_X, y);
+			}
 		}
-		let edge_scroll_y = dialog(cx, id).edge_scroll_row.text_y(cx, body);
-		draw_text(cx, body, COLOR_INK, b"Edge Scroll", PAD_X, edge_scroll_y);
 	}
 
 	/// `void on_mouse_move(uint32_t, uint32_t)`, slot 0x6c: the box under the
@@ -1100,4 +1117,25 @@ pub fn remaster_settings_show(cx: &mut UiCx<'_>) {
 	RemasterSettingsDialog::run_dialog(cx, id);
 	RemasterSettingsDialog::destruct(cx, id);
 	cx.ui.windows.free(cx.es, id);
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn edge_scroll_choices() {
+		use EdgeScroll::{Always, Fullscreen, Off};
+
+		let choices = |fullscreen_only, has_mouse, current| {
+			edge_scroll_options(fullscreen_only, has_mouse, current)
+				.into_iter()
+				.map(|option| option.value)
+				.collect::<Vec<_>>()
+		};
+		assert!(choices(true, false, Always).is_empty());
+		assert_eq!(choices(true, true, Off), [Always, Off]);
+		assert_eq!(choices(true, true, Fullscreen), [Fullscreen, Off]);
+		assert_eq!(choices(false, false, Fullscreen), [Always, Fullscreen, Off]);
+	}
 }

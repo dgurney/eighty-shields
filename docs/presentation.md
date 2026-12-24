@@ -154,8 +154,10 @@ and defaults game resolution to `window_pixels / desktop_scale`.
 
 `Science`, `Luxuries`, `Fullscreen`, `Scale`, `SkipIntro`, `MuteOnFocusLoss`,
 `SaveMessages`, `MenuMusic`, `EdgeScroll`, and `conquests.ini`'s `WindowsFileBox` can also be
-changed in **Preferences → Remaster Settings**. On iOS, the popup omits
-Fullscreen, file dialogs, and the `Fullscreen only` edge-scroll option.
+changed in **Preferences → Remaster Settings**. On iOS and iPadOS, the popup
+omits Fullscreen, Native Load/Save Dialog, and Mute on focus loss. Edge Scroll
+appears only if SDL detects a mouse or trackpad when the popup opens. Its
+choices are `Always` and `Off` because the game always runs fullscreen.
 Menu Music lists installed tracks and appears only when there are at least
 two. As on the domestic advisor screen, raising one starting rate beyond
 the combined 100% limit lowers the other.

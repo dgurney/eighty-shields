@@ -240,6 +240,11 @@ pub fn is_touch(kind: u32) -> bool {
 	)
 }
 
+pub fn has_mouse() -> bool {
+	// SAFETY: the settings dialog runs on SDL's main thread.
+	unsafe { SDL_HasMouse() }
+}
+
 pub fn has_touch_events() -> bool {
 	unsafe { SDL_HasEvents(SDL_EVENT_FINGER_DOWN.0, SDL_EVENT_FINGER_CANCELED.0) }
 }

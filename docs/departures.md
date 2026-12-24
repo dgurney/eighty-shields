@@ -25,9 +25,9 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   archive is missing. Without the folder, the original decompresses the
   file on every map and discards it. We skip that work and leave the
   source file in place if decompression fails.
-- **Mute on focus loss.** This optional Remaster Settings checkbox silences
-  the game while its window is out of focus. Playback continues, and the
-  player's volume and mute settings stay in effect.
+- **Mute on focus loss.** This option silences the game while its window
+  is out of focus. Playback continues, and the player's volume and mute
+  settings stay in effect. Remaster Settings hides it on iOS and iPadOS.
 - **Browser build.** Multiplayer shows an in-game notice because browsers
   lack UDP sockets. The game's file picker uses the browser's own saved
   games. The first input enables sound if autoplay is blocked.
@@ -136,8 +136,9 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   dragging with the middle mouse button or dragging with two fingers on a
   touchscreen pans the viewport directly in pixels; pinching two fingers inward
   or outward zooms the map out or back in. `[General] EdgeScroll` (`always`,
-  `fullscreen`, or `off`, also in Remaster Settings; default `always`) controls
-  whether moving the pointer to the map edge scrolls the view. Mouse wheel
+  `fullscreen`, or `off`, default `always`) controls whether moving the pointer
+  to the map edge scrolls the view. On iOS and iPadOS, Remaster Settings
+  shows it only with a mouse or trackpad connected. Mouse wheel
   scrolling (including `Shift` + wheel) and all existing controls keep their
   original behaviour.
 - **City HUD labels near screen edges:** `Console::draw_city_hud` draws
