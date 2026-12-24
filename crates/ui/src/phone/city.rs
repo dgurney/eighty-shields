@@ -5,7 +5,7 @@ mod population;
 use std::sync::Arc;
 
 use civ3_engine::regions::WindowId;
-use civ3_game::city::{City, CityRef};
+use civ3_game::city::{City, CityOrder, CityRef};
 use civ3_game::labels as l;
 use civ3_game::state::{GameState, scenario};
 use civ3_window::{Rect, phone::View};
@@ -119,7 +119,7 @@ pub(super) enum Command {
 	Rename,
 	Order(i32, bool),
 	QueueRow(i32),
-	Remove(i32),
+	Remove(i32, CityOrder),
 	Tab(ProductionTab),
 	Filter(Option<i32>),
 }
@@ -147,7 +147,7 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 		cmd,
 		Command::Person(_)
 			| Command::Order(_, true)
-			| Command::Remove(_)
+			| Command::Remove(..)
 			| Command::Unit(_)
 			| Command::Improvement(_)
 	) {
@@ -194,8 +194,9 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 			let screen = &mut cx.ui.phone.as_mut().unwrap().city;
 			screen.picker.get_or_insert_default().tab = ProductionTab::Add;
 		}
-		Command::Remove(row) => {
-			if row >= 0 && row < cx.gs.cities[city].queue_count {
+		Command::Remove(row, order) => {
+			let c = &cx.gs.cities[city];
+			if (0..c.queue_count).contains(&row) && c.queue[row as usize] == order {
 				Form::queue_set(cx, id, 0, -1, row, false);
 			}
 		}
@@ -856,10 +857,12 @@ fn production(
 			let real = (i as i32) < count;
 			let width = if real { 110 } else { 0 };
 			if real {
+				// A second tap can land on a different project that moved
+				// into this row after the first removal.
 				page.button(
 					Rect::sized(row.right - width, row.top, width, h),
 					"Remove",
-					action(Command::Remove(i as i32)),
+					action(Command::Remove(i as i32, c.queue[i])),
 				);
 			}
 			let slot = if count == City::QUEUE_CAPACITY {

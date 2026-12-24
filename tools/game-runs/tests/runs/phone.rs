@@ -244,6 +244,39 @@ fn visiting_a_city_keeps_the_advisors_list_and_scroll_position() {
 }
 
 #[test]
+fn cultural_advisor_keeps_scrolled_cities_after_advice_and_switching_advisors() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("culture-list");
+	// Cempoala and Chalco are beyond the first eight calculated cities.
+	let script = taps(LOAD_COMPACT)
+		+ &taps(&[(120, 27), (26, 209)])
+		+ &taps(&[(448, 245); 5])
+		+ "shot cities.png;"
+		+ &taps(&[(366, 20), (449, 82)])
+		+ "shot advice.png;"
+		+ &taps(&[(25, 24), (26, 209)])
+		+ "shot switched.png;"
+		+ &taps(&[(160, 165)])
+		+ "shot details.png;"
+		+ &taps(&[(96, 75)])
+		+ "shot back.png;";
+	play(&case, &overlay, COMPACT, &script, &[]);
+	let cities = pixels(&overlay, "cities.png");
+	let details = pixels(&overlay, "details.png");
+	assert!((65..420).any(|x| cities(x, 165) != details(x, 165)));
+	for name in ["advice.png", "switched.png", "back.png"] {
+		let returned = pixels(&overlay, name);
+		for y in 148..268 {
+			for x in 65..470 {
+				assert_eq!(cities(x, y), returned(x, y), "{name} at ({x}, {y})");
+			}
+		}
+	}
+}
+
+#[test]
 fn list_swipes_belong_to_the_list_where_they_start() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -510,6 +543,44 @@ fn tapping_remaster_settings_finishes_before_the_next_touch() {
 }
 
 #[test]
+fn remaster_settings_scrolls_from_the_grab_point_and_stays_put_on_changes() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("settings-scroll");
+	// Grab below the center of the handle, drag one row, then use the
+	// bare track to reach Show save messages and return to the top.
+	let script = taps(&[(370, 118), (184, 76), (447, 248)])
+		+ "shot units.png;"
+		+ &taps(&[(412, 78)])
+		+ "shot start.png;"
+		+ &taps(&[(448, 147)])
+		+ "shot tap.png;touch down 1 448 147;touch up 1 448 163;wait idle;shot drag.png;"
+		+ &taps(&[(448, 222)])
+		+ "shot bottom.png;"
+		+ &taps(&[(36, 247)])
+		+ "shot toggled.png;"
+		+ &taps(&[(36, 247)])
+		+ "shot restored.png;"
+		+ &taps(&[(448, 106)])
+		+ "shot top.png;touch down 1 220 202;touch up 1 220 148;wait idle;shot row.png;"
+		+ &taps(&[(25, 25)])
+		+ "shot returned.png;";
+	play(&case, &overlay, COMPACT, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	let start = shot("start.png");
+	assert!(shot("tap.png") == start);
+	assert!(shot("top.png") == start);
+	assert!(shot("drag.png") != start);
+	assert!(shot("drag.png") == shot("row.png"));
+	let bottom = shot("bottom.png");
+	assert!(bottom != start);
+	assert!(shot("toggled.png") != bottom);
+	assert!(shot("restored.png") == bottom);
+	assert!(shot("returned.png") == shot("units.png"));
+}
+
+#[test]
 fn new_game_and_back_keep_the_phone_layout_between_screens() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -677,22 +748,37 @@ fn road_worker_and_city_label_repeat_together() {
 }
 
 #[test]
-fn holding_the_minimap_repaints_city_names_without_moving_the_map() {
+fn holding_the_minimap_keeps_city_labels_visible_and_tappable() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
 	let overlay = case.bench_overlay("city-names");
-	let toggle = "touch down 1 120 344;wait 800;touch up 1 120 344;wait idle;";
-	let script = taps(LOAD)
-		+ &taps(&[(86, 27), (240, 145), (455, 321)])
-		+ &format!("shot shown.png;{toggle}shot hidden.png;{toggle}shot restored.png;");
+	let overview = taps(LOAD) + &taps(&[(86, 27), (240, 145), (455, 321)]);
+	let script = overview.clone()
+		+ "shot before.png;touch down 1 120 344;wait 800;shot held.png;\
+		   touch up 1 120 344;wait idle;"
+		+ &taps(&[(784, 29)])
+		+ "shot after.png;"
+		+ &taps(&[(543, 305)])
+		+ "shot label.png;";
 	play(&case, &overlay, NOTCHED, &script, &[]);
-	// Atzcapotzalco sits immediately above the order buttons on the overview.
-	let shown = pixels(&overlay, "shown.png");
-	let hidden = pixels(&overlay, "hidden.png");
-	let restored = pixels(&overlay, "restored.png");
-	assert!((299..309).any(|y| (480..618).any(|x| shown(x, y) != hidden(x, y))));
-	assert!((296..317).all(|y| (467..621).all(|x| shown(x, y) == restored(x, y))));
+	// Atzcapotzalco's name and production stay put while holding and
+	// after closing the World Map. Its label opens the same city as its buildings.
+	let before = pixels(&overlay, "before.png");
+	for name in ["held.png", "after.png"] {
+		let image = pixels(&overlay, name);
+		assert!(
+			(296..317).all(|y| (467..621).all(|x| before(x, y) == image(x, y))),
+			"{name}"
+		);
+	}
+	let buildings = case.bench_overlay("city-buildings");
+	let script = overview + &taps(&[(569, 270)]) + "shot city.png;";
+	play(&case, &buildings, NOTCHED, &script, &[]);
+	assert!(
+		fs::read(overlay.join("label.png")).unwrap()
+			== fs::read(buildings.join("city.png")).unwrap()
+	);
 }
 
 #[test]
@@ -1321,9 +1407,10 @@ fn found_name_save_and_reload_from_a_fresh_process() {
 	let saves = overlay.join("Conquests/Saves");
 	replace_save(&overlay, "persia_before_first_city.SAV");
 
-	// Settle, replace the proposed name with Tést, leave the city
-	// after the founding animation, and save under that same name.
+	// Clear a false start and type Tést. Clear should restore the
+	// initial capital for both the city name and the save name.
 	let name = taps(&[
+		(148, 187),
 		(766, 69),
 		(401, 129),
 		(255, 309),
@@ -1655,6 +1742,37 @@ fn dragging_a_settler_and_its_destination_only_previews_the_move() {
 }
 
 #[test]
+fn holding_terrain_keeps_the_pending_order_and_allows_a_late_drag() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("hold-route");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// Pause on the destination and elsewhere, then drag the original
+	// destination southeast after another pause. Only Confirm should move.
+	let script = taps(LOAD)
+		+ &taps(&[(280, 342), (501, 166)])
+		+ "touch down 1 501 166;wait 800;touch up 1 501 166;wait idle;\
+		   touch down 1 352 210;wait 800;touch up 1 352 210;wait idle;\
+		   touch down 1 501 166;wait 800;touch up 1 501 235;wait idle;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&["\nunits[0].x = 84\nunits[0].y = 62\n"],
+	);
+	let confirmed = script + &taps(&[(437, 353)]) + "wait 2700;wait idle;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&confirmed,
+		&["\nunits[0].x = 85\nunits[0].y = 63\n"],
+	);
+}
+
+#[test]
 fn tapping_the_go_to_destination_again_moves_the_unit() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -1966,7 +2084,7 @@ fn minimap_drags_stay_with_the_map_that_was_touched() {
 		+ "touch down 1 101 109;touch move 1 243 91;wait idle;shot held.png;\
 		   touch down 2 153 89;touch up 2 153 89;touch up 1 161 204;wait idle;shot canceled.png;"
 		+ &taps(&[(243, 91)])
-		+ "shot tap.png;touch down 1 43 255;touch move 1 87 259;wait idle;shot south.png;\
+		+ "shot tap.png;touch down 1 43 255;wait 650;touch move 1 87 259;wait idle;shot south.png;\
 		   touch move 1 87 220;wait idle;shot north.png;\
 		   touch up 1 132 240;wait idle;shot over-go-to.png;";
 	play(&case, &overlay, COMPACT, &script, &[]);
@@ -2106,6 +2224,27 @@ fn double_tap(x: i32, y: i32) -> String {
 }
 
 #[test]
+fn double_tapping_a_folder_opens_only_that_folder() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("nested-folders");
+	fs::create_dir_all(overlay.join("Conquests/Saves/Bench/Child/Grandchild")).unwrap();
+	let script = taps(&[(110, 164)])
+		+ "shot bench.png;"
+		+ &taps(&[(112, 130)])
+		+ "shot child.png;"
+		+ &taps(&[(112, 79)])
+		+ &double_tap(112, 130)
+		+ "shot double.png;";
+	play(&case, &overlay, COMPACT, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	let child = shot("child.png");
+	assert!(child != shot("bench.png"));
+	assert!(child == shot("double.png"));
+}
+
+#[test]
 fn double_taps_open_the_selected_save_scenario_and_foreign_leader() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -2181,6 +2320,35 @@ fn double_tap_does_not_issue_an_order_through_the_new_menu() {
 		NOTCHED,
 		&script,
 		&["\nunits[397].orders = 1\n"],
+	);
+}
+
+#[test]
+fn double_tapping_remove_does_not_delete_a_different_project() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("remove-worker");
+	// Removing the Worker moves Cavalry up under the same button.
+	let script = taps(LOAD)
+		+ &taps(&[
+			(578, 126),
+			(683, 104),
+			(440, 78),
+			(513, 172),
+			(513, 232),
+			(668, 74),
+		])
+		+ &double_tap(742, 125);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[
+			"\ncities[24].queue_count = 1\n",
+			"\ncities[24].queue[0].id = 17\ncities[24].queue[0].type = 2\n",
+		],
 	);
 }
 

@@ -187,7 +187,7 @@ During play, open the menu at the top left of the map and choose **Touch control
   to inspect it.
 - Drag the minimap to move the view, or tap it to open the **World Map**.
   Tap a location there, or drag and lift your finger to return to the map
-  at that location. Hold the small minimap to hide or restore city names.
+  at that location.
 - In a short menu, slide to a choice and lift your finger to select it.
   In a longer menu, drag to scroll and tap to choose.
 - Tap a unit to select it. Tap its name to center the map on it, or tap

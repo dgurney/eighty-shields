@@ -219,7 +219,6 @@ pub(super) enum Command {
 	Destination { x: i32, y: i32, go_to: Option<i32> },
 	Icon(i32, bool),
 	Activate(civ3_game::unit::UnitRef),
-	Labels,
 	Center,
 	FindTarget,
 	Locate { x: i32, y: i32, dragging: bool },
@@ -1340,10 +1339,8 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		state.target = None;
 		state.controls_on_top = false;
 		state.order.clear();
-		if !phone.hide_city_labels {
-			for label in &phone.city_labels {
-				label.touch_targets(page, view);
-			}
+		for label in &phone.city_labels {
+			label.touch_targets(page, view);
 		}
 		for i in 0..55 {
 			page.fill(
@@ -2048,7 +2045,11 @@ pub(super) fn drag(cx: &mut UiCx<'_>, action: Action, x: i32, y: i32) -> Drag {
 				});
 			let on_target = target.is_some() && target == tile;
 			if !on_unit && !on_target {
-				return Drag::Control;
+				return if mode == 0 {
+					Drag::Control
+				} else {
+					Drag::PanWhileAiming
+				};
 			}
 		}
 		_ => return Drag::Control,
@@ -2145,11 +2146,6 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 	phone.offset = 0;
 	match command {
 		Command::Activate(k) => super::stack::activate(cx, k),
-		Command::Labels => {
-			phone.hide_city_labels = !phone.hide_city_labels;
-			cx.ui.animator_mut().map_redraw = 1;
-			ConsoleRender::update_states(cx);
-		}
 		Command::Order(slot, expected) => start_order(cx, slot, expected),
 		Command::Button(n) => {
 			if matches!(n, 10 | 12 | 13 | 15) {

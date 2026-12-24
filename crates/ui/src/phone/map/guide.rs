@@ -150,7 +150,7 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::Map,
 				"World Map",
-				"Tap to enlarge. Drag and release to pan. Hold the small map to toggle city labels.",
+				"Drag the small map to pan. Tap to enlarge it, then tap or drag to a location.",
 			),
 			(
 				Icon::Label,

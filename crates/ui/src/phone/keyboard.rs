@@ -48,9 +48,13 @@ pub fn value(cx: &UiCx<'_>, id: WindowId) -> String {
 	}
 }
 
+fn at_start(f: &EditBox) -> bool {
+	f.caret == 0 || f.selection == 0
+}
+
 pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
 	let f = cx.ui.windows.part::<EditBox>(id);
-	let shift = f.caret == 0 || f.selection == 0;
+	let shift = at_start(f);
 	let value = value(cx, id);
 	let numbers = !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit());
 	cx.ui.phone.as_mut().unwrap().keyboard = Some(Keyboard {
@@ -101,7 +105,7 @@ pub fn press(cx: &mut UiCx<'_>, key: Key, x: i32) {
 			if key == Key::Position {
 				f.selection = f.caret;
 			}
-			kb.shift = f.caret.min(f.selection) == 0;
+			kb.shift = at_start(f);
 			crate::dispatch::redraw(cx, id);
 		}
 		Key::Char(ch) => {
@@ -130,6 +134,12 @@ pub fn press(cx: &mut UiCx<'_>, key: Key, x: i32) {
 					_ => key::BACK,
 				},
 			);
+			// Returning to the start with Clear, Delete, or an arrow
+			// should give the same keys as tapping there.
+			let f = cx.ui.windows.part::<EditBox>(id);
+			if let Some(kb) = &mut cx.ui.phone.as_mut().unwrap().keyboard {
+				kb.shift = at_start(f);
+			}
 		}
 		Key::Done => phone.keyboard = None,
 	}

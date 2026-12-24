@@ -18,7 +18,8 @@ pub(crate) struct Culture {
 	pub points: [[i32; 2]; 8],
 	pub progress: [f32; 8],
 	pub buildings: Vec<i32>,
-	pub(super) details: Option<(i32, i32)>,
+	pub(super) details: Option<i32>,
+	pub(super) list_offset: i32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +42,10 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 	};
 	let id = f.id;
 	match command {
-		Command::Back => phone.offset = phone.advisors.culture.details.take().map_or(0, |(_, k)| k),
+		Command::Back => {
+			phone.advisors.culture.details = None;
+			phone.offset = phone.advisors.culture.list_offset;
+		}
 		Command::Sort(col) => {
 			phone.offset = 0;
 			choose_column(cx, id, col);
@@ -51,7 +55,8 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 			let Some(city) = cx.gs.city_list.object(k) else {
 				return;
 			};
-			phone.advisors.culture.details = Some((k, phone.offset));
+			phone.advisors.culture.list_offset = phone.offset;
+			phone.advisors.culture.details = Some(k);
 			phone.offset = 0;
 			CultureAdvisor::select_city(cx, id, city);
 			CultureAdvisor::scrolled(cx, id, 1, 0);
@@ -77,7 +82,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, r: Re
 	let f = cx.ui.windows.part::<CultureAdvisor>(id);
 	let label = |index: usize| text(f.labels[index].view());
 	let a = &phone.advisors.culture;
-	if let Some((number, _)) = a.details
+	if let Some(number) = a.details
 		&& let Some(key) = cx.gs.city_list.object(number)
 	{
 		let c = &cx.gs.cities[key];

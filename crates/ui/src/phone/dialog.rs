@@ -154,7 +154,10 @@ pub fn nested(ui: &crate::state::InterfaceState, focus: Focus) -> bool {
 		|| BasePopup::of(c).is_some()
 		|| matches!(
 			focus.class,
-			ClassId::ConnectionWindow | ClassId::GameSpyWindow | ClassId::LinkLossWindow
+			ClassId::ConnectionWindow
+				| ClassId::GameSpyWindow
+				| ClassId::LinkLossWindow
+				| ClassId::RemasterSettingsDialog
 		)
 		|| focus.id == ui.governor.id
 }

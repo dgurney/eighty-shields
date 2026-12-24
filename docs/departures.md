@@ -97,8 +97,9 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   base terrain and lets the last tile move clear of the controls. Dragging
   the selected unit previews a route. Dragging the destination changes it,
   and dragging other terrain pans the map. Orders that need a target wait
-  for a separate confirmation. The movement preview shows travel time or
-  **No route** for unreachable destinations.
+  for a separate confirmation. Holding a tile while aiming keeps the order
+  pending so the player can still drag. Tap **X** to cancel. The movement
+  preview shows travel time or **No route** for unreachable destinations.
   Double-tapping a button can repeat its action, but the second tap cannot
   activate a different command that just appeared under the finger.
   The phone omits the desktop controls for fullscreen, UI scale, and edge

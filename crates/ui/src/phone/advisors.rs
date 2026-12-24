@@ -65,6 +65,11 @@ pub(crate) struct Advisors {
 
 impl Advisors {
 	pub(super) fn remember(&mut self, f: Focus, offset: i32) {
+		// The Cultural Advisor keeps its eight native rows when switching
+		// advisors. Restore the phone's position within those rows too.
+		if f.class == ClassId::CultureAdvisor && self.culture.details.is_none() {
+			self.culture.list_offset = offset;
+		}
 		if index(f.class).is_some() {
 			self.saved = Some((f.id, offset));
 		}
@@ -82,9 +87,13 @@ impl Advisors {
 			self.military = Default::default();
 			self.foreign.compare = false;
 			self.culture.details = None;
+			if new.class == ClassId::CultureAdvisor {
+				return self.culture.list_offset;
+			}
 		}
 		if new.class == ClassId::Console {
 			self.saved = None;
+			self.culture.list_offset = 0;
 		}
 		0
 	}
@@ -163,6 +172,9 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 // times. Keep the nine original rows behind the phone's visible slice.
 pub fn scroll(cx: &mut UiCx<'_>) {
 	let phone = cx.ui.phone.as_ref().unwrap();
+	if phone.advisors.advice {
+		return;
+	}
 	let Some(f) = phone.focus else {
 		return;
 	};
@@ -170,7 +182,7 @@ pub fn scroll(cx: &mut UiCx<'_>) {
 		super::culture::scroll(cx, f.id);
 		return;
 	}
-	if f.class != ClassId::DomesticAdvisor || phone.advisors.tab < 2 || phone.advisors.advice {
+	if f.class != ClassId::DomesticAdvisor || phone.advisors.tab < 2 {
 		return;
 	}
 	let d = cx.ui.windows.part::<DomesticAdvisor>(f.id);

@@ -487,11 +487,7 @@ impl Console {
 					// A village can redraw the new territory before the town
 					// has its first citizen or a production order.
 					let populated = cx.gs.cities[city].population.size != 0;
-					let show = cx
-						.ui
-						.phone
-						.as_ref()
-						.is_none_or(|p| populated && !p.hide_city_labels);
+					let show = cx.ui.phone.is_none() || populated;
 					if show {
 						{
 							let gl = &mut cx.es.opengl_renderer;

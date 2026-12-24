@@ -279,7 +279,12 @@ impl Layout {
 			let track = Rect::sized(x, area.top + 47, 44, h);
 			if h > bar {
 				let slide = Rect::sized(x, track.top + bar / 2, 44, h - bar);
-				let pressed = self.hit(inset(track, 0, -3), Action::Track(slide));
+				let rail = self.hit(inset(track, 0, -3), Action::Track(slide));
+				let grip = self.hit(
+					Rect::sized(x, thumb.top, 44, bar),
+					Action::Thumb(slide.height()),
+				);
+				let pressed = rail || grip;
 				self.fill(thumb, if pressed { 0xffb78437 } else { 0xff885e24 });
 				self.bevel(thumb, 0xffffda8f, 0xff46361c);
 			}

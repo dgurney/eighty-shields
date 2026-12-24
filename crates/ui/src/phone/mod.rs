@@ -80,6 +80,7 @@ enum Action {
 	Navigator(View),
 	Scroll(i32),
 	Track(Rect),
+	Thumb(i32),
 	Letters(bool),
 	Jump(i32),
 	Dialog(dialog::Choice),
@@ -349,7 +350,16 @@ fn contains(area: Rect, x: i32, y: i32) -> bool {
 enum Drag {
 	Control,
 	Scroll,
-	Destination { go_to: Option<i32>, moved: bool },
+	Thumb {
+		start_y: i32,
+		offset: i32,
+		travel: i32,
+	},
+	PanWhileAiming,
+	Destination {
+		go_to: Option<i32>,
+		moved: bool,
+	},
 }
 
 #[derive(Clone, Copy)]
@@ -547,7 +557,6 @@ pub(crate) struct Phone {
 	assets: Assets,
 	pub status: map::Status,
 	pub city_labels: Vec<CityLabel>,
-	pub hide_city_labels: bool,
 	pub tile: map::Tile,
 	pub diplomacy: diplomacy::Talk,
 	pub spy: espionage::Spy,
@@ -978,6 +987,12 @@ impl Phone {
 			Action::Dialog(dialog::Choice::File(id, _, false)) => {
 				Action::Dialog(dialog::Choice::AcceptFile(id))
 			}
+			// A folder opened on the first tap. The same row now belongs
+			// to a different directory.
+			Action::Dialog(dialog::Choice::File(_, _, true)) => {
+				self.last_activation = None;
+				Action::None
+			}
 			Action::Dialog(dialog::Choice::List(id, _)) => {
 				Action::Dialog(dialog::Choice::AcceptList(id))
 			}
@@ -1015,6 +1030,18 @@ impl Phone {
 			// Taking time to lift a finger must still operate a button.
 			// Consume the press early only for context actions.
 			match action {
+				// A desktop right-click cancels targeting, and a tap on
+				// the destination commits it. Keep tracking a possible
+				// drag without doing either on a stationary hold.
+				Action::Terrain(_)
+					if matches!(
+						press.drag,
+						Drag::PanWhileAiming | Drag::Destination { go_to: None, .. }
+					) =>
+				{
+					press.action = Action::None;
+					return Action::None;
+				}
 				Action::Type(keyboard::Key::Position) => {
 					phone::long_press();
 					press.action = Action::Type(keyboard::Key::Select);
@@ -1026,7 +1053,6 @@ impl Phone {
 				| Action::CityTiles(_)
 				| Action::Culture(culture::Command::Select(_))
 				| Action::Foreign(foreign::Command::Leader(_)) => (),
-				Action::Navigator(_) if self.panel == Panel::Closed => (),
 				Action::Sheet if !palace => (),
 				_ => return Action::None,
 			}
@@ -1059,11 +1085,7 @@ impl Phone {
 				return Action::City(city::Command::Tile(x, y, hold));
 			}
 			Action::Navigator(_) if self.panel == Panel::Closed => {
-				return if hold {
-					Action::Map(map::Command::Labels)
-				} else {
-					Action::Panel(Panel::World)
-				};
+				return Action::Panel(Panel::World);
 			}
 			Action::Navigator(view) => {
 				let (x, y) = view.point(x, y);
@@ -1154,6 +1176,18 @@ impl Phone {
 			_ => (),
 		}
 		match press.drag {
+			// Measure from where the thumb was grabbed. Recentering it
+			// under the finger can jump several rows on a short rail.
+			Drag::Thumb {
+				start_y,
+				offset,
+				travel,
+			} => {
+				self.offset =
+					(offset + (y - start_y) * page.max_offset / travel).clamp(0, page.max_offset);
+				Action::None
+			}
+			Drag::PanWhileAiming => self.pan(px, py, x, y),
 			Drag::Scroll => {
 				press.action = Action::None;
 				self.offset = (self.offset.min(page.max_offset) + py - y).clamp(0, page.max_offset);
@@ -1235,7 +1269,13 @@ pub(crate) fn contact(cx: &mut UiCx<'_>, event: &Event) {
 	let action = match event.contact {
 		Contact::Start => {
 			let action = page.action(x, y);
-			let drag = if contains(page.scroll_area, x, y) {
+			let drag = if let Action::Thumb(travel) = action {
+				Drag::Thumb {
+					start_y: y,
+					offset: phone.offset.min(page.max_offset),
+					travel,
+				}
+			} else if contains(page.scroll_area, x, y) {
 				Drag::Scroll
 			} else if phone.is_map() && phone.panel == Panel::Closed {
 				map::drag(cx, action, x, y)
@@ -1344,10 +1384,15 @@ fn activate(cx: &mut UiCx<'_>, action: Action, x: i32) {
 		}
 		Action::Click(x, y) => {
 			let phone = cx.ui.phone.as_mut().unwrap();
-			if phone
-				.focus
-				.is_none_or(|f| !matches!(f.class, ClassId::GamePopup | ClassId::BasePopup))
-			{
+			if phone.focus.is_none_or(|f| {
+				!matches!(
+					f.class,
+					ClassId::GamePopup
+						| ClassId::BasePopup
+						| ClassId::PreferencesWindow
+						| ClassId::RemasterSettingsDialog
+				)
+			}) {
 				phone.offset = 0;
 			}
 			phone::click_from_touch(x, y, false, false);
