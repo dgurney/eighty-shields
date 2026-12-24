@@ -103,7 +103,7 @@ fn adapt(key: &[u8], lines: &mut Vec<String>) {
 		),
 		b"TUT_FIRST_CITY_MANAGEMENT" => (
 			"Access this screen",
-			"Tap a city name on the map to open the City Display. Hold a unit or improvement to read about it in the $LINK<Civilopedia=MENU_Main>. Tap {X} to return to the map.",
+			"Double-tap a city on the map to open the City Display. Hold a unit or improvement to read about it in the $LINK<Civilopedia=MENU_Main>. Tap {X} to return to the map.",
 		),
 		b"TUT_PRODUCTION_BUTTON" => {
 			for line in lines {
@@ -146,7 +146,7 @@ fn adapt(key: &[u8], lines: &mut Vec<String>) {
 		),
 		b"TUT_ONE_CITY" => (
 			"To do this, right-click",
-			"Tap the city name, then tap the current project and choose a $LINK<settler=PRTO_Settler>. Move the settler to a new city site and tap {Build City}.",
+			"Double-tap the city, then tap the current project and choose a $LINK<settler=PRTO_Settler>. Move the settler to a new city site and tap {Build City}.",
 		),
 		k if k.starts_with(b"TUT_GOOD_CITY_SITE") => {
 			("Press [B]", "Tap {Build City} to found a city here.")

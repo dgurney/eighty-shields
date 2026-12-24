@@ -23,6 +23,22 @@ pub fn nation(cx: &UiCx<'_>, k: i32) -> String {
 	}
 }
 
+// Conquered citizens and captured workers can still belong to a
+// civilization other than the one controlling the city or unit.
+pub(super) fn with_nationality(cx: &UiCx<'_>, name: String, owner: i32, race: i32) -> String {
+	if cx.gs.players[owner as usize].race == race {
+		return name;
+	}
+	let civ = scenario::civilization(cx.gs, race);
+	let player = civ.player(cx.gs);
+	let origin = if player == -1 {
+		text(civ.name.view())
+	} else {
+		nation(cx, player)
+	};
+	format!("{name} ({origin})")
+}
+
 struct Entry {
 	name: String,
 	details: String,

@@ -142,6 +142,18 @@ fn sprite_of(cx: &UiCx<'_>, sprite: SpriteRef) -> (i32, i32) {
 	(s.width, s.height)
 }
 
+impl TechDisplay {
+	// The four-icon box fits one wide row. Five and six use two rows.
+	pub(crate) fn box_style(&self) -> usize {
+		match self.units {
+			..=1 => 0,
+			2 | 3 => 1,
+			4 => 3,
+			_ => 2,
+		}
+	}
+}
+
 /// The research goals' place of an item: C's remainder of 256, round the
 /// ring where the count has gone below none.
 fn ring_index(i: i32) -> usize {
@@ -753,7 +765,11 @@ impl TechChooser {
 			let x = (sprite_of(cx, nav[0]).0 as u32).wrapping_add(0x2a0);
 			draw_sprite(cx, nav[4], surface(id), x, 0x2e4, None);
 		}
-		AdvisorChild::on_redraw(cx, id);
+		// The phone shows advice in its own panel and pans over the rest
+		// of the chart, including the space behind the desktop controls.
+		if cx.ui.phone.is_none() {
+			AdvisorChild::on_redraw(cx, id);
+		}
 	}
 
 	/// A key: in debug mode, + or = makes every tech of the era known; the
@@ -812,7 +828,9 @@ impl TechChooser {
 	/// the others) where the player may research it, or a popup why not; a
 	/// spy's tree asks whether to steal it, and does.
 	pub fn click(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		AdvisorChild::word_box_click(cx, id, x, y);
+		if cx.ui.phone.is_none() {
+			AdvisorChild::word_box_click(cx, id, x, y);
+		}
 		let hit = TechChooser::hit(cx, id, x, y);
 		if hit == -1 {
 			return;
@@ -988,23 +1006,13 @@ impl TechChooser {
 			}
 		}
 		tree_mut(cx, id).tip = tip;
-		// The box's style, by how many things the tech gives.
-		let things = rows(cx, id)[index as usize].units;
-		let style: u32 = if things <= 1 {
-			0
-		} else if things <= 3 {
-			1
-		} else if things == 4 {
-			3
-		} else {
-			2
-		};
+		let style = row.box_style();
 		const ROOM: [i32; 4] = [0x58, 0x8a, 0x8c, 0xae];
 		let wide = Buffer::text_width(cx, surface(id), Some(tip.view())) as i32;
-		if wide + 10 <= ROOM[style as usize] {
+		if wide + 10 <= ROOM[style] {
 			return;
 		}
-		let b = ((style << 4) + tree(cx, id).era) as usize;
+		let b = style * 16 + tree(cx, id).era as usize;
 		let (w, h) = sprite_of(cx, tree(cx, id).boxes[b].0);
 		let top = (cx.gs.scenario.screen_height - 0x300) / 2 + ry;
 		let left = (cx.gs.scenario.screen_width - 0x400) / 2 + rx;
@@ -1226,16 +1234,7 @@ impl TechChooser {
 			if row.off_chart != 0 {
 				continue;
 			}
-			// The box's sprite: by how much the tech brings and the era.
-			let units = row.units;
-			let style = if units < 2 {
-				0
-			} else if units < 4 {
-				1
-			} else {
-				i32::from(units == 4) + 2
-			};
-			let b = tree(cx, id).boxes[(style * 16 + tree(cx, id).era as i32) as usize].0;
+			let b = tree(cx, id).boxes[row.box_style() * 16 + tree(cx, id).era as usize].0;
 			let record = scenario::tech(cx.gs, tech);
 			let (left, top) = (record.x, record.y);
 			let sprite = &cx.es.sprites[b];
@@ -1445,22 +1444,15 @@ impl TechChooser {
 		if row.off_chart != 0 {
 			return;
 		}
-		let units = row.units;
-		let style = if units < 2 {
-			0
-		} else if units < 4 {
-			1
-		} else {
-			i32::from(units == 4) + 2
-		};
+		let style = row.box_style();
 		// The width its text may take, by its style.
 		const TEXT_ROOM: [i32; 4] = [0x58, 0x8a, 0x8c, 0xae];
-		let room = TEXT_ROOM[style as usize];
-		let b = (style * 16 + tree(cx, id).era as i32) as u32;
+		let room = TEXT_ROOM[style];
+		let b = style * 16 + tree(cx, id).era as usize;
 		let record = scenario::tech(cx.gs, tech);
 		let (left, top, flags) = (record.x, record.y, record.flags);
 		let boxes = tree(cx, id).boxes.map(|sprite| sprite.0);
-		let (w, h) = sprite_of(cx, boxes[b as usize]);
+		let (w, h) = sprite_of(cx, boxes[b]);
 		let place = UiRect {
 			left,
 			top,
@@ -1504,7 +1496,7 @@ impl TechChooser {
 		};
 		draw_sprite(
 			cx,
-			boxes[(sprite + b) as usize],
+			boxes[sprite + b],
 			surface(id),
 			left as u32,
 			top as u32,
@@ -1533,8 +1525,8 @@ impl TechChooser {
 		if flagged {
 			const MARKER_X: [i32; 4] = [0x58, 0x91, 0x91, 0xac];
 			const MARKER_Y: [i32; 4] = [0, -4, -4, -4];
-			let mx = (left + MARKER_X[style as usize]) as u32;
-			let my = (top + MARKER_Y[style as usize]) as u32;
+			let mx = (left + MARKER_X[style]) as u32;
+			let my = (top + MARKER_Y[style]) as u32;
 			let nav = tree(cx, id).nav_sprites.map(|sprite| sprite.0);
 			draw_sprite(cx, nav[5], surface(id), mx, my, None);
 			let shade = cx.gs.scenario.explosion_palette.clone().unwrap_or_default();

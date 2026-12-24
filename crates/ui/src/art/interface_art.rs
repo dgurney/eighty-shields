@@ -208,6 +208,9 @@ fn load_unit_icons_with(cx: &mut UiCx<'_>, art: &mut Art) {
 				.map(|_| cx.es.sprites.insert(Sprite::new()))
 				.collect();
 			cx.ui.unit_icons = Some(icons.clone());
+			if civ3_window::display::phone_device().is_some() {
+				crate::phone::Phone::load_unit_icons(cx);
+			}
 			for (k, &sprite) in icons.iter().enumerate() {
 				let k = k as i32;
 				art.cut(

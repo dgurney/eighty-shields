@@ -923,7 +923,7 @@ impl Click {
 	fn ask_gold(&self, cx: &mut UiCx<'_>, side: i32, item: i32) -> Option<i32> {
 		const PER_TURN: i32 = 0;
 		const SUM: i32 = 1;
-		crate::phone::prepare_gold_prompt(cx);
+		crate::phone::prepare_gold_prompt(cx, side, item == SUM);
 		frame_popup(cx, |cx, popup| {
 			cx.es.temp_str.chars[0] = 0;
 			let mut digits = FixedString::<16>::new();

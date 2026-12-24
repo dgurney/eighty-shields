@@ -1,6 +1,8 @@
 //! The trim, stone buttons and parchment come from the same PCX sheets
 //! as the game. Keep decorative corners intact when fitting wider text.
-use super::paint::{Align, Art, BLACK, Element, INK, IVORY, Paint, TextStyle, UMBER, WHITE};
+use super::paint::{
+	Align, Art, BLACK, Caption, Element, Face, INK, IVORY, Paint, TextStyle, UMBER, WHITE,
+};
 use super::{Action, Layout, Panel};
 use civ3_window::Rect;
 
@@ -42,6 +44,12 @@ pub fn reveal_row(height: i32, min_height: i32, count: i32, row: i32) -> i32 {
 }
 
 impl Layout {
+	pub fn picture(&mut self, area: Rect, picture: Option<super::paint::Picture>) {
+		if let Some(picture) = picture {
+			self.paint(area, Paint::Snapshot(picture.into()));
+		}
+	}
+
 	pub fn sprite(
 		&mut self,
 		cx: &crate::state::UiCx<'_>,
@@ -51,9 +59,7 @@ impl Layout {
 		if area.intersect(self.clip).empty() {
 			return;
 		}
-		if let Some(picture) = super::paint::Picture::sprite(cx.es, sprite) {
-			self.paint(area, Paint::Snapshot(picture.into()));
-		}
+		self.picture(area, super::paint::Picture::sprite(cx.es, sprite));
 	}
 
 	pub fn divider(&mut self, area: Rect) {
@@ -118,12 +124,19 @@ impl Layout {
 		body
 	}
 
-	pub fn window(&mut self, title: &str, w: i32, h: i32, close: Action) -> Rect {
+	pub fn window(&mut self, title: impl Into<Caption>, w: i32, h: i32, close: Action) -> Rect {
 		self.fill(self.device.bounds(), 0x800e0904);
 		self.window_in(self.device.safe, title, w, h, close)
 	}
 
-	pub fn window_in(&mut self, safe: Rect, title: &str, w: i32, h: i32, close: Action) -> Rect {
+	pub fn window_in(
+		&mut self,
+		safe: Rect,
+		title: impl Into<Caption>,
+		w: i32,
+		h: i32,
+		close: Action,
+	) -> Rect {
 		self.clear_hits();
 		self.scroll_area = Rect::default();
 		self.max_offset = 0;
@@ -132,7 +145,8 @@ impl Layout {
 		self.hit(self.device.safe, close);
 		self.paper(frame);
 		self.hit(frame, Action::None);
-		if title.is_empty() && close == Action::None {
+		let title = title.into();
+		if title.text.is_empty() && close == Action::None {
 			return inset(frame, 12, 10);
 		}
 		self.center(
@@ -326,9 +340,9 @@ impl Layout {
 	pub fn label(
 		&mut self,
 		area: Rect,
-		text: impl Into<String>,
+		text: impl Into<Caption>,
 		size: i32,
-		bold: bool,
+		face: impl Into<Face>,
 		color: u32,
 		align: Align,
 	) {
@@ -338,7 +352,7 @@ impl Layout {
 				text.into(),
 				TextStyle {
 					size,
-					bold,
+					face: face.into(),
 					color,
 					align,
 				},
@@ -346,7 +360,7 @@ impl Layout {
 		);
 	}
 
-	pub fn center(&mut self, area: Rect, text: impl Into<String>, size: i32, color: u32) {
+	pub fn center(&mut self, area: Rect, text: impl Into<Caption>, size: i32, color: u32) {
 		self.label(area, text, size, true, color, Align::Center);
 	}
 
@@ -415,8 +429,9 @@ impl Layout {
 	}
 
 	pub fn jewel(&mut self, area: Rect, selected: bool, pressed: bool) {
+		let size = 25.min(area.width()).min(area.height());
 		self.image(
-			centered(area, 25, 25),
+			centered(area, size, size),
 			GEM,
 			if pressed {
 				22
@@ -470,7 +485,7 @@ impl Layout {
 		self.image(centered(area, 32, 32), ACCEPT, x, 1, 17, 18);
 	}
 
-	pub fn button(&mut self, area: Rect, title: &str, action: Action) {
+	pub fn button(&mut self, area: Rect, title: impl Into<Caption>, action: Action) {
 		let pressed = self.hit(area, action) && action != Action::None;
 		let face = inset(area, 2, 2);
 		self.fill(face, INK);

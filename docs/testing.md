@@ -139,9 +139,10 @@ terrain, land an infantry unit, and board a transport with an explorer.
 The phone cases compare minimap drags against taps at the same locations
 and check that dragging a unit or its destination only previews a move.
 Tapping the marked destination confirms the move, even on a quick double tap.
-Double taps must open saves, scenarios, and diplomatic contacts, avoid
-choosing an order through a new menu, and still let the player queue two
-copies of the same unit.
+A single tap on a city or its label must select the same tile as a mouse
+click. Double taps must open cities, saves, scenarios, and diplomatic
+contacts, avoid choosing an order through a new menu, and still let the
+player queue two copies of the same unit.
 
 To capture a phone title screen with a local release build, run this from
 the repository root. The temporary directory holds the capture and settings.

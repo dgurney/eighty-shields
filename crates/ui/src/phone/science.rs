@@ -2,8 +2,8 @@
 //! name. Both paths use the research goals, including the Shift queue.
 use super::paint::{Align, INK, UMBER};
 use super::pieces::{centered, inset};
-use super::{Action, Layout, Lens, Phone};
-use crate::advisor_tree::TechChooser;
+use super::{Action, Layout, Lens, Phone, Viewport};
+use crate::advisor_tree::{TechChooser, TechDisplay};
 use crate::civilopedia::PediaItem;
 use crate::labels::text;
 use crate::state::UiCx;
@@ -30,25 +30,58 @@ pub fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 	match cmd {
 		Command::Era(k) => {
 			phone.offset = 0;
-			phone.lens = Lens::default();
 			TechChooser::button(cx, f.id, k);
 		}
 		Command::Page(tab) => {
 			phone.offset = 0;
 			phone.advisors.tab = tab;
-			phone.lens = Lens {
-				zoom: 1,
-				..Default::default()
-			};
 		}
 		Command::Select(tech, append) => {
 			phone.offset = 0;
+			if !append {
+				phone.advisors.tree_era = None;
+			}
 			TechChooser::select_tech(cx, f.id, tech, append);
 		}
 	}
 }
 
-pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, area: Rect) {
+fn tree(
+	cx: &UiCx<'_>,
+	chart: &TechChooser,
+	rows: &[TechDisplay],
+	phone: &mut Phone,
+	page: &mut Layout,
+	area: Rect,
+) {
+	let bounds = Rect::sized(67, 63, 921, 646);
+	let viewport = Viewport {
+		bounds,
+		area,
+		fit: true,
+	};
+	// Open on the active research. In another era start with the whole
+	// tree. Reading the queue or the Civilopedia should leave it in place.
+	if phone.advisors.tree_era != Some(chart.era) {
+		phone.advisors.tree_era = Some(chart.era);
+		phone.lens = Lens::default();
+		if let Some(row) = rows.iter().find(|r| r.off_chart == 0 && r.order == 1) {
+			let tech = scenario::tech(cx.gs, row.tech as i32);
+			let sprite = &cx.es.sprites[chart.boxes[row.box_style() * 16 + chart.era as usize].0];
+			phone.lens.zoom = 2;
+			let s = viewport.view(&phone.lens).source;
+			phone.lens.pan(
+				bounds,
+				s,
+				tech.x + sprite.width / 2 - (s.left + s.right) / 2,
+				tech.y + sprite.height / 2 - (s.top + s.bottom) / 2,
+			);
+		}
+	}
+	page.show_sheet(&phone.lens, viewport);
+}
+
+pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, area: Rect) {
 	let chart = cx.ui.windows.part::<TechChooser>(id);
 	let Some(rows) = chart.rows.as_ref() else {
 		return;
@@ -102,7 +135,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, area:
 	}
 	let body = Rect::sized(area.left, area.top + 49, area.width(), area.height() - 49);
 	if tab == 2 {
-		page.sheet(&phone.lens, Rect::sized(67, 63, 921, 646), body);
+		tree(cx, chart, rows, phone, page, body);
 		return;
 	}
 	let player = chart.player as i32;

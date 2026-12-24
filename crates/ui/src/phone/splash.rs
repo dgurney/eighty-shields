@@ -1,9 +1,9 @@
 //! Use the live, fading picture from the splash and put its question
 //! alongside it, outside the picture and within reach of the thumb.
 use super::dialog::{self, Choice};
-use super::paint::{Art, INK, Paint, UMBER};
+use super::paint::{INK, Paint, UMBER};
 use super::pieces::{centered, inset};
-use super::prose::Paragraphs;
+use super::prose::{Paragraphs, Source};
 use super::{Action, Focus, Layout, Lens, Phone};
 use crate::classes::ClassId;
 use crate::engine::window::ProgressBar;
@@ -34,48 +34,6 @@ pub(crate) fn creating_game<R>(cx: &mut UiCx<'_>, run: impl FnOnce(&mut UiCx<'_>
 	result
 }
 
-// At the dawn of a game the map is still black. Frame the
-// introduction with this leader and the vista for their starting era.
-pub(super) fn dawn(cx: &UiCx<'_>, page: &mut Layout) -> Rect {
-	let who = cx.ui.screen_player();
-	let p = &cx.gs.players[who as usize];
-	let art = match p.era {
-		1 => Art("Art/EraSplash/MEDIVAL.PCX", ""),
-		2 => Art("Art/EraSplash/INDUST.PCX", ""),
-		3 => Art("Art/EraSplash/modern.pcx", ""),
-		_ => Art("Art/EraSplash/ancient.pcx", ""),
-	};
-	let bounds = page.device.bounds();
-	let h = (640 * bounds.height() / bounds.width()).min(480);
-	page.image(bounds, art, 0, 480 - h, 640, h);
-	let safe = page.device.safe;
-	let width = (safe.width() * 26 / 100).max(safe.width() - 600);
-	let left = Rect::sized(safe.left, safe.top, width, safe.height());
-	let side = (left.height() / 3).min(left.width() - 28).min(134);
-	if let Some(&head) = cx
-		.ui
-		.leader_pictures
-		.get((3 * (p.era + 4 * p.race)) as usize)
-	{
-		let picture = Rect::sized(
-			(left.left + left.right - side) / 2,
-			left.top + left.height() / 12,
-			side,
-			side,
-		);
-		page.image(inset(picture, -7, -7), super::map::ORDER, 224, 224, 32, 32);
-		page.sprite(cx, picture, head);
-	}
-	let w = left.width().min(224);
-	let ribbon = Rect::sized((left.left + left.right - w) / 2, left.bottom - 69, w, 57);
-	page.scroll(ribbon);
-	page.center(inset(ribbon, 17, 5), super::trade::nation(cx, who), 19, INK);
-	Rect {
-		left: left.right,
-		..safe
-	}
-}
-
 pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) {
 	let id = focus.id;
 	if focus.class == ClassId::ProgressBar {
@@ -100,7 +58,7 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) {
 		let label = if p.label.is_empty() {
 			format!("{}%", done * 100 / total)
 		} else {
-			text(p.label.view())
+			super::prose::plain(&text(p.label.view()))
 		};
 		page.center(inset(bar, 8, 2), label, 18, INK);
 		return;
@@ -111,8 +69,16 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) {
 	let (name, description, source, link) = match focus.class {
 		ClassId::EraSplash => {
 			let f = cx.ui.windows.part::<EraSplash>(id);
+			let fonts = cx
+				.ui
+				.windows
+				.part::<crate::list_box::ListBoxBase>(f.choices.id)
+				.fonts;
 			for (label, index) in dialog::items(cx, f.choices.id) {
-				actions.push((dialog::clean(&label), Action::Era(index)));
+				actions.push((
+					dialog::control_caption(cx, &label, fonts),
+					Action::Era(index),
+				));
 			}
 			let current = cx.gs.players[cx.ui.screen_player() as usize].era;
 			let era = cx
@@ -135,12 +101,12 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) {
 			let link = super::book::building(cx, f.building);
 			if dialog::open(cx, f.eye_button.id) {
 				actions.push((
-					super::label(cx, civ3_game::labels::CITY_VIEW),
+					super::label(cx, civ3_game::labels::CITY_VIEW).into(),
 					Action::Dialog(Choice::Control(f.eye_button.id)),
 				));
 			}
 			actions.push((
-				super::label(cx, civ3_game::labels::CONTINUE_LABEL),
+				super::label(cx, civ3_game::labels::CONTINUE_LABEL).into(),
 				Action::Dialog(Choice::Control(f.close_button.id)),
 			));
 			let r = f.movie;
@@ -162,8 +128,9 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) {
 	let width = image.width() + choice_w + 12;
 	let mut prose = Paragraphs::layout(
 		&mut phone.assets,
-		[dialog::clean(&description)],
+		[dialog::control_text(&description)],
 		choice_w - 24,
+		Source::Plain,
 		|_| link,
 	);
 	let pair = actions.len() == 3 && 68 + 147 + prose.height > safe.height() - 6;
@@ -190,8 +157,9 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) {
 	if prose.height > content.height() {
 		prose = Paragraphs::layout(
 			&mut phone.assets,
-			[dialog::clean(&description)],
+			[dialog::control_text(&description)],
 			content.width() - 54,
+			Source::Plain,
 			|_| link,
 		);
 	}
@@ -218,6 +186,6 @@ pub fn draw(cx: &UiCx<'_>, focus: Focus, phone: &mut Phone, page: &mut Layout) {
 				r.width(),
 			)
 		};
-		page.button(Rect::sized(x, y, w, 49), &label, action);
+		page.button(Rect::sized(x, y, w, 49), label, action);
 	}
 }

@@ -1,6 +1,6 @@
 //! The same setup choices and spot numbers as the PCX hit maps. Keep the
 //! original earth, terrain previews, animated leader and difficulty ramp.
-use civ3_engine::regions::WindowId;
+use civ3_engine::{flc::SpriteRef, regions::WindowId};
 use civ3_game::biq::world_size::WorldSize;
 use civ3_game::{labels as l, state::scenario};
 use civ3_window::{Rect, phone::View};
@@ -48,6 +48,7 @@ pub(crate) struct Setup {
 	pub leader: String,
 	pub waiting_for_portrait: bool,
 	tab: Tab,
+	offsets: [i32; 4],
 	setting: Option<Setting>,
 }
 
@@ -65,6 +66,7 @@ impl Phone {
 impl Setup {
 	pub fn reset(&mut self) {
 		self.tab = Tab::Civilizations;
+		self.offsets.fill(0);
 		self.setting = None;
 	}
 }
@@ -85,15 +87,35 @@ pub fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 		return;
 	};
 	let id = f.id;
-	if !matches!(cmd, Command::Player(_) | Command::Rival(_)) {
-		phone.offset = 0;
-	}
 	phone.setup.setting = None;
 	match cmd {
-		Command::Tab(tab) => phone.setup.tab = tab,
-		Command::Setting(setting) => phone.setup.setting = setting,
-		Command::World(k) => WorldSetup::select_spot(cx, id, k),
+		Command::Tab(tab) => {
+			phone.setup.offsets[phone.setup.tab as usize] = phone.offset;
+			phone.setup.tab = tab;
+			phone.offset = phone.setup.offsets[tab as usize];
+		}
+		Command::Setting(setting) => {
+			phone.setup.setting = setting;
+			let s = cx.ui.windows.part::<WorldSetup>(id);
+			let height = phone.layout.as_ref().unwrap().device.safe.height() - 66;
+			phone.offset = match setting {
+				Some(Setting::Size) => {
+					let n = cx.gs.scenario.size_choices();
+					let index = WorldSize::index(s.world_size).unwrap_or(n);
+					super::pieces::reveal_row(height, 46, n + 1, index)
+				}
+				Some(Setting::Barbarians) => {
+					super::pieces::reveal_row(height, 46, 6, s.barbarian_activity)
+				}
+				_ => 0,
+			};
+		}
+		Command::World(k) => {
+			phone.offset = 0;
+			WorldSetup::select_spot(cx, id, k);
+		}
 		Command::Size(index) => {
+			phone.offset = 0;
 			let first = (index + 1 - WorldSetup::VISIBLE_SIZES).max(0);
 			cx.ui.windows.part_mut::<WorldSetup>(id).first_size = first;
 			WorldSetup::select_spot(cx, id, index - first);
@@ -161,17 +183,6 @@ pub(super) fn ground(page: &mut Layout, except: Option<Rect>) {
 	}
 }
 
-fn arrow(page: &mut Layout, r: Rect) {
-	page.image(
-		centered(r, 26, 26),
-		Art("Art/interface/comboButtons.pcx", ""),
-		1,
-		1,
-		19,
-		20,
-	);
-}
-
 fn world_label(cx: &UiCx<'_>, choice: Setting) -> String {
 	name(
 		cx,
@@ -198,16 +209,35 @@ fn climate_name(cx: &UiCx<'_>, choice: Setting, k: i32) -> String {
 	name(cx, from + 4 * k as u32)
 }
 
+fn land_labels(cx: &UiCx<'_>, spot: i32) -> (String, String) {
+	let kind = name(cx, 0x83c + 4 * (spot / 3) as u32);
+	let water = name(cx, 0x830 + 4 * (spot % 3) as u32);
+	(kind, water)
+}
+
 fn land_name(cx: &UiCx<'_>, spot: i32) -> String {
 	if spot == 9 {
 		return name(cx, 0x884);
 	}
-	let kind = name(cx, 0x83c + 4 * (spot / 3) as u32);
-	let water = name(cx, 0x830 + 4 * (spot % 3) as u32);
+	let (kind, water) = land_labels(cx, spot);
 	format!("{kind}  ·  {water}")
 }
 
-pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout) {
+fn preview(cx: &UiCx<'_>, page: &mut Layout, area: Rect, sprite: SpriteRef) {
+	// The desktop prints a heading on a pale strip starting at row 179
+	// of each 200-pixel picture. The phone has its own captions.
+	let clip = page.clip;
+	page.clip = clip.intersect(area);
+	let height = (area.height() * 200 + 178) / 179;
+	page.sprite(
+		cx,
+		Rect::sized(area.left, area.top, area.width(), height),
+		sprite,
+	);
+	page.clip = clip;
+}
+
+pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 	let s = cx.ui.windows.part::<WorldSetup>(id);
 	let safe = page.device.safe;
 	ground(page, None);
@@ -273,21 +303,22 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 			UMBER,
 			Align::Center,
 		);
-		page.center(
-			Rect::sized(
-				area.left + 3,
-				area.top + sh / 2 - 1,
-				area.width() - 32,
-				sh / 2,
-			),
-			value,
-			17,
-			INK,
+		let field = Rect::sized(
+			area.left + 3,
+			area.top + sh / 2 - 1,
+			area.width() - 32,
+			sh / 2,
 		);
-		arrow(
-			page,
-			Rect::sized(area.right - 29, area.top + sh / 2 - 1, 28, sh / 2),
-		);
+		let value = if k == Setting::Barbarians
+			&& s.barbarian_activity == 0
+			&& phone.assets.measure(&value, 12, true) > field.width()
+		{
+			name(cx, l::NONE)
+		} else {
+			value
+		};
+		page.center(field, value, 17, INK);
+		page.picker_arrow(Rect::sized(area.right - 29, field.top, 28, sh / 2), 26);
 	}
 	let pic = Rect::sized(
 		prefs.left + 3,
@@ -300,8 +331,9 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 	} else {
 		(2 - s.landmass) * 3 + s.ocean_coverage
 	};
-	page.sprite(
+	preview(
 		cx,
+		page,
 		pic,
 		s.landmass_pictures[if chosen == 9 {
 			0
@@ -321,7 +353,7 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 		17,
 		INK,
 	);
-	arrow(page, Rect::sized(pic.right - 30, pic.bottom, 30, 30));
+	page.picker_arrow(Rect::sized(pic.right - 30, pic.bottom, 30, 30), 26);
 	let r = inset(right, 5, 5);
 	let options = [
 		(
@@ -353,8 +385,9 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 			.min(area.width() * 46 / 100)
 			.min(area.width() - 130);
 		let pic = inset(Rect::sized(area.left, area.top, pw, area.height()), 2, 3);
-		page.sprite(
+		preview(
 			cx,
+			page,
 			pic,
 			pictures[if *selected == 3 {
 				0
@@ -387,9 +420,9 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 			18,
 			INK,
 		);
-		arrow(
-			page,
+		page.picker_arrow(
 			Rect::sized(area.right - 31, area.top, 30, area.height()),
+			26,
 		);
 		if i < 2 {
 			page.divider(Rect::sized(area.left, area.bottom - 1, area.width(), 2));
@@ -454,13 +487,15 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 		for n in 0..9 {
 			let cell = Rect::sized(area.left + n % 3 * w, area.top + n / 3 * h, w, h);
 			let pic = Rect::sized(cell.left + 3, cell.top + 2, w - 6, h - 4);
-			page.sprite(cx, pic, s.landmass_pictures[(n % 3 * 3 + n / 3) as usize].0);
+			preview(
+				cx,
+				page,
+				pic,
+				s.landmass_pictures[(n % 3 * 3 + n / 3) as usize].0,
+			);
 			if page.hit(cell, cmd(Command::World(WorldSetup::SPOT_LANDMASS + n))) || n == chosen {
 				page.bevel(pic, 0xffffda68, 0xfff4cd67);
 				page.bevel(inset(pic, 1, 1), 0xffffda68, 0xfff4cd67);
-			}
-			if n == chosen {
-				page.jewel(Rect::sized(pic.left + 3, pic.top + 1, 28, 28), true, false);
 			}
 			let height = if pic.width() < 191 { 32 } else { 22 };
 			let banner = Rect::sized(
@@ -469,8 +504,23 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 				pic.width() - 4,
 				height,
 			);
+			if n == chosen {
+				let size = (banner.top - pic.top - 3).min(28);
+				page.jewel(
+					Rect::sized(pic.left + 3, pic.top + 2, size, size),
+					true,
+					false,
+				);
+			}
 			page.fill(banner, if n == chosen { 0xeed4f3fc } else { 0xeef9efce });
-			page.center(inset(banner, 2, 0), land_name(cx, n), 14, INK);
+			if height == 32 {
+				let (kind, water) = land_labels(cx, n);
+				let line = |y| Rect::sized(banner.left, banner.top + y, banner.width(), 16);
+				page.center(line(0), kind, 14, INK);
+				page.center(line(16), water, 14, INK);
+			} else {
+				page.center(inset(banner, 2, 0), land_name(cx, n), 14, INK);
+			}
 		}
 		page.tab(
 			Rect::sized(area.left, area.bottom - 44, area.width(), 44),
@@ -484,7 +534,7 @@ pub(super) fn world(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layou
 		for i in 0..3 {
 			let cell = Rect::sized(area.left + i * w, area.top, w, area.height() - 46);
 			let pic = Rect::sized(cell.left + 3, cell.top + 4, w - 6, cell.height() - 39);
-			page.sprite(cx, pic, pictures[i as usize].0);
+			preview(cx, page, pic, pictures[i as usize].0);
 			let pressed = page.hit(cell, cmd(Command::World(start + i)));
 			if i == *selected || pressed {
 				page.fill(Rect::sized(cell.left, pic.bottom, w, 32), 0x554088a0);
@@ -567,6 +617,19 @@ impl Layout {
 			Align::Left,
 		);
 	}
+}
+
+fn aggression(cx: &UiCx<'_>, k: i32) -> String {
+	name(cx, 0x4c0 + k as u32 * 4)
+}
+
+pub(super) fn aggression_choices(cx: &UiCx<'_>, id: WindowId) -> (Vec<(String, i32)>, i32) {
+	let first = civilization_count(cx) + difficulty_count(cx) + 0x16;
+	let choices = (0..5).map(|k| (aggression(cx, k), first + k)).collect();
+	(
+		choices,
+		first + cx.ui.windows.part::<PlayerSetup>(id).aggression,
+	)
 }
 
 pub(super) fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
@@ -682,7 +745,6 @@ pub(super) fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut 
 	}
 	let mut list = Rect::sized(b.left, b.top + 47, b.width(), b.height() - 47);
 	let mut options = Vec::new();
-	let mut aggression = None;
 	let mut cols = if list.width() >= 344 { 2 } else { 1 };
 	match phone.setup.tab {
 		Tab::Civilizations => {
@@ -761,6 +823,7 @@ pub(super) fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut 
 			}
 		}
 		Tab::Difficulty => {
+			cols = 2;
 			let own = if has_human_leader(cx) {
 				leader_at(cx, cx.gs.scenario.first_human_player).map_or(-2, |l| l.difficulty)
 			} else {
@@ -780,41 +843,25 @@ pub(super) fn player(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut 
 				}
 				options.push((difficulty(k), s.difficulty == k, choice(count + 2 + k)));
 			}
-			if cols == 2 && options.len() % 2 != 0 {
-				options.push((String::new(), false, Action::None));
-			}
-			aggression = Some(options.len() as i32 / cols);
-			for k in 0..5 {
-				options.push((
-					name(cx, 0x4c0 + k as u32 * 4),
-					s.aggression == k,
-					choice(count + diff + 0x16 + k),
-				));
-			}
+			// Keep the aggression setting visible alongside the difficulty
+			// levels, even on a phone that only fits two rows.
+			let field = Rect::sized(list.left, list.bottom - 46, list.width(), 46);
+			page.dropdown_field(
+				field,
+				format!("{}  ·  {}", name(cx, 0x4bc), aggression(cx, s.aggression)),
+				Picker::Aggression(id),
+				true,
+			);
+			list.bottom = field.top;
 		}
 	}
 	let rows = (options.len() as i32 + cols - 1) / cols;
-	let (r, y, h) = page.rows(
-		list,
-		phone.offset,
-		rows + i32::from(aggression.is_some()),
-		46,
-	);
+	let (r, y, h) = page.rows(list, phone.offset, rows, 46);
 	let w = r.width() / cols;
 	page.clip = r;
-	if let Some(row) = aggression {
-		let label = Rect::sized(r.left, r.top + row * h - y, r.width(), h);
-		page.divider(label);
-		page.center(label, name(cx, 0x4bc), 16, UMBER);
-	}
 	for (i, (caption, selected, a)) in options.iter().enumerate() {
 		let i = i as i32;
-		let pad = if aggression.is_some_and(|k| i / cols >= k) {
-			h
-		} else {
-			0
-		};
-		let area = Rect::sized(r.left + i % cols * w, r.top + i / cols * h - y + pad, w, h);
+		let area = Rect::sized(r.left + i % cols * w, r.top + i / cols * h - y, w, h);
 		if area.intersect(r).empty() {
 			continue;
 		}

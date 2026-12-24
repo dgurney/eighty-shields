@@ -7,6 +7,7 @@ use civ3_window::{Rect, input::key};
 use crate::labels::text;
 use crate::state::UiCx;
 use crate::text_field::EditBox;
+use crate::windows::Part;
 
 use super::paint::{Align, Assets, INK};
 use super::pieces::{centered, inset};
@@ -30,6 +31,7 @@ pub(super) enum Key {
 
 pub(super) struct Keyboard {
 	field: WindowId,
+	gold: Option<String>,
 	shift: bool,
 	numbers: bool,
 	accent: bool,
@@ -57,8 +59,15 @@ pub fn show(cx: &mut UiCx<'_>, id: WindowId) {
 	let shift = at_start(f);
 	let value = value(cx, id);
 	let numbers = !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit());
+	let phone = cx.ui.phone.as_ref().unwrap();
+	// A numeric city name or save still needs the full keyboard.
+	let gold = phone.focus.and_then(|focus| {
+		let popup = crate::popup::BasePopup::of(&cx.ui.windows[focus.id].class)?;
+		phone.diplomacy.gold_title(popup).map(str::to_owned)
+	});
 	cx.ui.phone.as_mut().unwrap().keyboard = Some(Keyboard {
 		field: id,
+		gold,
 		shift,
 		numbers,
 		accent: false,
@@ -225,9 +234,14 @@ impl Keyboard {
 		page.dismiss = Action::Type(Key::Done);
 		page.scroll_area = Rect::default();
 		page.fill(page.device.bounds(), 0xc418130c);
-		let frame = centered(safe, safe.width().min(742), safe.height().min(322));
+		let width = if self.gold.is_some() { 416 } else { 742 };
+		let frame = centered(safe, safe.width().min(width), safe.height().min(322));
 		page.paper(frame);
-		let r = inset(frame, 9, 9);
+		let mut r = inset(frame, 9, 9);
+		if let Some(title) = &self.gold {
+			page.center(Rect::sized(r.left, r.top, r.width(), 40), title, 17, INK);
+			r.top += 40;
+		}
 		let w = (r.width() / 11).max(54);
 		let h = r.height() / 5;
 		let input = Rect::sized(r.left + 2, r.top + 2, r.width() - w * 3 - 6, h - 5);
@@ -241,6 +255,32 @@ impl Keyboard {
 				label,
 				Action::Type(key),
 			);
+		}
+		if self.gold.is_some() {
+			let w = r.width() / 3;
+			for (i, ch) in "123456789".bytes().enumerate() {
+				let i = i as i32;
+				page.button(
+					Rect::sized(r.left + i % 3 * w, r.top + (1 + i / 3) * h, w, h),
+					&char::from(ch).to_string(),
+					Action::Type(Key::Char(ch)),
+				);
+			}
+			for (i, (name, key)) in [
+				("Delete", Key::Back),
+				("0", Key::Char(b'0')),
+				("Done", Key::Done),
+			]
+			.into_iter()
+			.enumerate()
+			{
+				page.button(
+					Rect::sized(r.left + i as i32 * w, r.top + 4 * h, w, h),
+					name,
+					Action::Type(key),
+				);
+			}
+			return;
 		}
 		let rows = if self.numbers && self.accent {
 			["[]{}#%^*+=", "~<>€£¥•\\|", ".,?!'\"_"]

@@ -9,6 +9,7 @@ use civ3_window::Rect;
 use civ3_window::phone::View;
 
 use crate::advisors_form::AdvisorWindow;
+use crate::civilopedia::PediaItem;
 use crate::diplomacy::diplomacy_form::buffer_text;
 use crate::diplomacy::diplomacy_table::{duration_label, not_accepted};
 use crate::diplomacy_form::DiplomacyWindow as TalkWindow;
@@ -17,9 +18,9 @@ use crate::labels::text;
 use crate::main::main_screen::label_at;
 use crate::state::UiCx;
 
-use super::paint::{Align, INK, Paint, UMBER};
+use super::paint::{Align, Caption, Face, INK, Paint, UMBER};
 use super::pieces::{centered, inset};
-use super::{Action, Layout, Phone, advisors, dialog, trade};
+use super::{Action, Layout, Phone, advisors, book, dialog, trade};
 
 #[derive(Default)]
 pub(crate) struct Talk {
@@ -28,12 +29,20 @@ pub(crate) struct Talk {
 	pub replies: Vec<(i32, String)>,
 	side: Option<bool>,
 	category: Option<usize>,
+	gold_title: String,
+	advice: bool,
 	chat: bool,
 }
 
 impl Talk {
+	pub(super) fn gold_title(&self, popup: &crate::popup::BasePopup) -> Option<&str> {
+		(popup.script_key.as_deref() == Some(crate::source_literals::STR_ASKGOLD))
+			.then_some(self.gold_title.as_str())
+	}
+
 	pub fn close(&mut self) {
 		self.chat = false;
+		self.advice = false;
 		self.side = None;
 		self.category = None;
 	}
@@ -42,10 +51,12 @@ impl Talk {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Command {
 	Reply(i32),
+	Advice(bool),
 	Chat(bool),
 	Send,
 	Side(Option<bool>),
 	Category(Option<usize>),
+	Gold(bool, i32),
 	Select(bool, Option<usize>, i32),
 }
 
@@ -56,9 +67,12 @@ fn cmd(command: Command) -> Action {
 pub fn handle(cx: &mut UiCx<'_>, command: Command) {
 	let id = cx.ui.diplomacy_window.id;
 	let phone = cx.ui.phone.as_mut().unwrap();
-	phone.offset = 0;
+	if !matches!(command, Command::Advice(_) | Command::Gold(..)) {
+		phone.offset = 0;
+	}
 	let d = &mut phone.diplomacy;
 	match command {
+		Command::Advice(open) => d.advice = open,
 		Command::Reply(choice) => TalkWindow::select_reply(cx, id, choice),
 		Command::Chat(open) => d.chat = open,
 		Command::Send => TalkWindow::send_chat(cx, id),
@@ -67,6 +81,16 @@ pub fn handle(cx: &mut UiCx<'_>, command: Command) {
 			d.category = None;
 		}
 		Command::Category(k) => d.category = k,
+		Command::Gold(ours, row) => {
+			let f = form(cx, id);
+			if f.mode == 2
+				&& f.trade_state == TalkWindow::NEW_DEAL
+				&& (ours || !with_person(cx, id))
+			{
+				TalkWindow::edit_gold(cx, id, ours, row);
+				crate::dispatch::on_redraw(cx, id);
+			}
+		}
 		Command::Select(ours, category, row) => {
 			d.close();
 			TalkWindow::select_trade_row(cx, id, ours, category, row);
@@ -76,10 +100,18 @@ pub fn handle(cx: &mut UiCx<'_>, command: Command) {
 
 // The amount prompt replaces the goods picker. Compose the uncovered
 // trade table for its backdrop without presenting it as a separate frame.
-pub(crate) fn prepare_gold_prompt(cx: &mut UiCx<'_>) {
-	if let Some(device) = civ3_window::display::phone_device()
-		&& super::refresh(cx, device)
-	{
+pub(crate) fn prepare_gold_prompt(cx: &mut UiCx<'_>, payer: i32, lump_sum: bool) {
+	let Some(device) = civ3_window::display::phone_device() else {
+		return;
+	};
+	let name = trade::nation(cx, payer);
+	let title = if lump_sum {
+		format!("{name}  ·  Lump sum")
+	} else {
+		format!("{name}  ·  Gold per turn")
+	};
+	cx.ui.phone.as_mut().unwrap().diplomacy.gold_title = title;
+	if super::refresh(cx, device) {
 		cx.ui.phone.as_mut().unwrap().release_views();
 	}
 }
@@ -273,28 +305,36 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 				if entry.intersect(list) != entry {
 					continue;
 				}
-				let value = &row.values[ours as usize];
-				if !value.is_empty() {
-					let action = if can_edit && (!person || ours) || active && row.remaining == 0 {
+				if let Some(offer) = &row.values[ours as usize] {
+					let value = &offer.name;
+					let editable = can_edit && (!person || ours);
+					let gold = editable && offer.gold;
+					let action = if editable || active && row.remaining == 0 {
 						cmd(Command::Select(ours, None, i as i32))
 					} else if proposal {
 						Action::Click(455, 466)
 					} else {
 						Action::None
 					};
-					let pressed = page.hit(entry, action);
-					if pressed {
-						page.fill(inset(entry, 1, 1), 0x70d99029);
-					}
 					let mut label = inset(entry, 7, 0);
-					if can_edit && (!person || ours) {
-						label.right -= 23;
-						page.center(
-							Rect::sized(entry.right - 28, entry.top, 25, 44),
-							"–",
-							20,
-							RED,
-						);
+					let mut item = entry;
+					let tap = if gold {
+						item.right -= 44;
+						let remove = Rect::sized(item.right, entry.top, 44, 44);
+						if page.hit(remove, action) {
+							page.fill(inset(remove, 1, 1), 0x70d99029);
+						}
+						cmd(Command::Gold(ours, i as i32))
+					} else {
+						action
+					};
+					if page.hit(item, tap) {
+						page.fill(inset(item, 1, 1), 0x70d99029);
+					}
+					if editable {
+						let width = if gold { 44 } else { 29 };
+						label.right = entry.right - width;
+						page.center(Rect::sized(label.right, entry.top, width, 44), "–", 20, RED);
 					}
 					let line = if row.remaining > 0 {
 						let turns = if row.remaining == 1 {
@@ -311,7 +351,13 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 						line,
 						16,
 						false,
-						if row.remaining > 0 { UMBER } else { INK },
+						if gold {
+							BLUE
+						} else if row.remaining > 0 {
+							UMBER
+						} else {
+							INK
+						},
 						Align::Left,
 					);
 				}
@@ -371,6 +417,16 @@ pub fn draw(cx: &mut UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layou
 	page.clip = page.device.bounds();
 	if let Some(ours) = phone.diplomacy.side.filter(|_| can_edit) {
 		choices(cx, id, phone, page, ours);
+	} else if phone.diplomacy.advice {
+		advisors::advice(
+			cx,
+			page,
+			phone,
+			3,
+			dialog::clean(&text(cx.ui.advisor_ai.diplo_message.view())).into(),
+			cmd(Command::Advice(false)),
+			Action::Click(966, 186),
+		);
 	}
 }
 
@@ -433,14 +489,30 @@ fn advice(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, r: Rect) {
 	advisors::portrait(cx, form, page, 3, head);
 	page.hit(head, Action::Click(907, 62));
 	let advice = Rect::sized(r.left, head.bottom, r.width(), r.bottom - head.bottom);
-	if page.hit(advice, Action::Click(966, 186)) {
+	let msg = dialog::clean(&text(cx.ui.advisor_ai.diplo_message.view()));
+	let mut size = 14;
+	let width = r.width() - 16;
+	let mut lines = phone.assets.wrap(&msg, width, size, false);
+	let height = advice.height() - 29;
+	while size > 12 && lines.len() as i32 * (size + 2) > height {
+		size -= 1;
+		lines = phone.assets.wrap(&msg, width, size, false);
+	}
+	let footer = Rect::sized(r.left + 8, advice.bottom - 29, width, 24);
+	let action = if lines.len() as i32 * (size + 2) > height {
+		// A full explanation of a refused trade can be longer than the
+		// entire column on a small phone. Keep its opening lines readable.
+		lines.truncate((height / (size + 2)) as usize);
+		page.label(footer, "Read more", 14, Face::Italic, BLUE, Align::Center);
+		cmd(Command::Advice(true))
+	} else {
+		advisors::more_label(cx, page, footer);
+		Action::Click(966, 186)
+	};
+	if page.hit(advice, action) {
 		page.fill(inset(advice, 3, 3), 0x66e8a034);
 	}
-	let msg = text(cx.ui.advisor_ai.diplo_message.view());
-	let lines = phone
-		.assets
-		.wrap(&dialog::clean(&msg), r.width() - 16, 14, false);
-	let height = ((advice.height() - 5) / (lines.len() as i32).max(1)).min(18);
+	let height = (height / (lines.len() as i32).max(1)).min(size + 4);
 	for (i, line) in lines.into_iter().enumerate() {
 		page.label(
 			Rect::sized(
@@ -450,7 +522,7 @@ fn advice(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, r: Rect) {
 				height,
 			),
 			line,
-			14,
+			size,
 			false,
 			INK,
 			Align::Left,
@@ -509,7 +581,7 @@ fn conversation(
 	phone: &mut Phone,
 	page: &mut Layout,
 	mut body: Rect,
-	recent: Vec<String>,
+	recent: Vec<Caption>,
 ) {
 	let f = form(cx, id);
 	let w = body.width() / 4;
@@ -545,9 +617,28 @@ fn conversation(
 	super::multiplayer::chat(phone, page, body, recent.into_iter());
 }
 
+struct Offer {
+	name: String,
+	gold: bool,
+}
+
 struct Row {
-	values: [String; 2],
+	values: [Option<Offer>; 2],
 	remaining: i32,
+}
+
+fn article(cx: &UiCx<'_>, kind: i32, index: i32) -> Action {
+	match kind {
+		TalkWindow::TREATIES | TalkWindow::ALLIANCES | TalkWindow::EMBARGOES => {
+			book::topic(cx, crate::source_literals::STR_GCON_AGREEMENTS)
+		}
+		TalkWindow::TECHNOLOGIES => book::article(cx, PediaItem::TECH, index),
+		TalkWindow::STRATEGIC_RESOURCES | TalkWindow::LUXURIES => {
+			let good = civ3_game::state::scenario::resource(cx.gs, index);
+			book::article(cx, crate::civilopedia_page::resource_kind(good), index)
+		}
+		_ => Action::None,
+	}
 }
 
 fn table(cx: &mut UiCx<'_>, id: WindowId, rows: &mut Vec<Row>, active: bool) -> Option<String> {
@@ -578,7 +669,7 @@ fn table(cx: &mut UiCx<'_>, id: WindowId, rows: &mut Vec<Row>, active: bool) -> 
 			([a.len(), b.len()], 0)
 		};
 		for i in 0..counts[0].max(counts[1]) {
-			let mut values = [String::new(), String::new()];
+			let mut values = [None, None];
 			for (side, list) in [a, b].into_iter().enumerate() {
 				if i >= counts[side] {
 					continue;
@@ -589,7 +680,10 @@ fn table(cx: &mut UiCx<'_>, id: WindowId, rows: &mut Vec<Row>, active: bool) -> 
 				annual[side] |= is_annual_offer(kind, sub);
 				let mut value = Vec::new();
 				TalkWindow::parse_offer_data(cx, id, &mut value, kind, sub, amount);
-				values[side] = text(&value);
+				values[side] = Some(Offer {
+					name: text(&value),
+					gold: kind == TalkWindow::GOLD,
+				});
 			}
 			rows.push(Row { values, remaining });
 		}
@@ -676,6 +770,7 @@ fn choices(cx: &mut UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, ou
 			let k = k as i32;
 			TalkWindow::parse_subheading_string(cx, &mut data, k, j as i32, item.label);
 			let mut label = text(&data);
+			page.explain(entry, article(cx, k, j as i32));
 			let pressed = page.hit(entry, cmd(Command::Select(ours, Some(k as usize), row)));
 			if pressed {
 				page.fill(inset(entry, 0, 2), 0x6dcc892d);
@@ -729,23 +824,40 @@ fn choices(cx: &mut UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layout, ou
 			if n > 0 && page.hit(row, cmd(Command::Category(Some(index)))) {
 				page.fill(inset(row, 1, 1), 0x77d59736);
 			}
+			let concept = match index as i32 {
+				TalkWindow::TREATIES | TalkWindow::ALLIANCES | TalkWindow::EMBARGOES => {
+					Some(crate::source_literals::STR_GCON_AGREEMENTS)
+				}
+				TalkWindow::STRATEGIC_RESOURCES => {
+					Some(crate::source_literals::STR_GCON_RESOURCES_STRATEGIC)
+				}
+				TalkWindow::LUXURIES => Some(crate::source_literals::STR_GCON_RESOURCES_LUXURY),
+				_ => None,
+			};
+			if let Some(key) = concept {
+				page.explain(row, book::topic(cx, key));
+			}
 			let cell = Rect::sized(row.left, row.top, 52, row.height());
 			page.sprite(cx, centered(cell, 40, 40), form(cx, id).icons[index].0);
 			let color = if n > 0 { INK } else { 0xff928466 };
+			// Gold's count is the number of payment methods, not an amount.
+			let gold = index == TalkWindow::GOLD as usize;
 			page.label(
-				Rect::sized(cell.right, row.top, width - 91, h),
+				Rect::sized(cell.right, row.top, width - if gold { 58 } else { 91 }, h),
 				name,
 				17,
 				true,
 				color,
 				Align::Left,
 			);
-			page.center(
-				Rect::sized(row.right - 37, row.top, 35, h),
-				n.to_string(),
-				16,
-				color,
-			);
+			if !gold {
+				page.center(
+					Rect::sized(row.right - 37, row.top, 35, h),
+					n.to_string(),
+					16,
+					color,
+				);
+			}
 			page.divider(Rect::sized(
 				row.left + 2,
 				row.bottom - 2,

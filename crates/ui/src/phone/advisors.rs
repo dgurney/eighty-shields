@@ -5,7 +5,7 @@ use civ3_game::city::City;
 use civ3_game::state::scenario;
 use civ3_window::{Rect, input::key};
 
-use super::paint::{Align, Art, INK, UMBER};
+use super::paint::{Align, Art, Caption, Face, INK, UMBER};
 use super::pieces::{centered, inset};
 use super::{Action, Focus, Layout, Phone};
 use crate::advisor_base::AdvisorChild;
@@ -55,6 +55,7 @@ pub(crate) struct Advisors {
 	pub research: String,
 	pub city_info: [[i32; 6]; 9],
 	pub tech_names: std::collections::HashMap<i32, String>,
+	pub(super) tree_era: Option<u32>,
 	saved: Option<(WindowId, i32)>,
 	pub(super) tab: i32,
 	pub(super) military: super::military::Roster,
@@ -207,7 +208,21 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 		_ => unreachable!(),
 	}
 	if phone.advisors.advice {
-		advice(cx, page, form, phone, which);
+		let message = cx
+			.ui
+			.advisor_ai
+			.message(which as i32)
+			.map(|s| text(s.view()))
+			.unwrap_or_default();
+		advice(
+			cx,
+			page,
+			phone,
+			which,
+			Caption::script(&message.replace('^', " ")),
+			cmd(Command::Advice(false)),
+			cmd(Command::More),
+		);
 	}
 }
 
@@ -272,30 +287,47 @@ fn chrome(cx: &UiCx<'_>, form: &AdvisorWindow, page: &mut Layout, which: usize) 
 	inset(body, 6, 5)
 }
 
-fn advice(cx: &UiCx<'_>, page: &mut Layout, form: &AdvisorWindow, phone: &mut Phone, which: usize) {
-	let message = cx
-		.ui
-		.advisor_ai
-		.message(which as i32)
-		.map(|s| text(s.view()))
-		.unwrap_or_default();
-	let w = page.device.safe.width().min(607) - 10;
-	let lines = phone
-		.assets
-		.wrap(&super::dialog::clean(&message), w - 175, 16, false);
-	let h = (lines.len() as i32 * 24 + 70).max(166);
-	let r = page.overlay(
-		&advisor_title(cx, form, which),
-		w,
-		h,
-		cmd(Command::Advice(false)),
+pub(super) fn more_label(cx: &UiCx<'_>, page: &mut Layout, area: Rect) {
+	page.label(
+		area,
+		super::label(cx, civ3_game::labels::MORE),
+		14,
+		Face::Italic,
+		0xffb61008,
+		Align::Right,
 	);
-	if page.hit(r, cmd(Command::More)) {
+}
+
+pub(super) fn advice(
+	cx: &UiCx<'_>,
+	page: &mut Layout,
+	phone: &mut Phone,
+	which: usize,
+	message: Caption,
+	close: Action,
+	more: Action,
+) {
+	let form = cx.ui.windows.part::<AdvisorWindow>(cx.ui.advisors.id);
+	let w = page.device.safe.width().min(607) - 10;
+	let mut size = 16;
+	let mut lines = message.wrap(&mut phone.assets, w - 175, size);
+	while size > 12 && lines.len() as i32 * (size + 3) + 96 > page.device.safe.height() {
+		size -= 1;
+		lines = message.wrap(&mut phone.assets, w - 175, size);
+	}
+	let h = (lines.len() as i32 * 24 + 90).max(166);
+	let r = page.overlay(&advisor_title(cx, form, which), w, h, close);
+	if page.hit(r, more) {
 		page.fill(r, 0x66e8a034);
 	}
 	let pic = Rect::sized(r.left, r.top + 2, 138, 102);
 	portrait(cx, form, page, which, pic);
-	let h = (r.height() - 10) / (lines.len() as i32).max(1);
+	more_label(
+		cx,
+		page,
+		Rect::sized(pic.right + 6, r.bottom - 20, r.width() - 150, 20),
+	);
+	let h = (r.height() - 30) / (lines.len() as i32).max(1);
 	for (i, line) in lines.into_iter().enumerate() {
 		let line_h = h.min(24);
 		page.label(
@@ -306,7 +338,7 @@ fn advice(cx: &UiCx<'_>, page: &mut Layout, form: &AdvisorWindow, phone: &mut Ph
 				line_h,
 			),
 			line,
-			16,
+			size,
 			false,
 			INK,
 			Align::Left,
@@ -751,9 +783,7 @@ fn cities(
 		);
 		page.label(
 			Rect::sized(produce.left, y + title_h, last - 2, h - title_h),
-			if let Some(note) = super::city::population_note(cx.gs, id, turns) {
-				note
-			} else if turns >= 9999 {
+			if turns >= 9999 {
 				"—".to_owned()
 			} else {
 				super::pieces::turns(turns)

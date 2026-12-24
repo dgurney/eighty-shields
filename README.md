@@ -198,11 +198,13 @@ During play, open the menu at the top left of the map and choose **Touch control
   Drag the unit or destination, or tap another tile, to change the route.
   Tap the marked destination or **Confirm order** to move.
   Tap **X** to cancel.
-- Tap a city name to open the city. Tap a tile to start or stop working it.
+- Double-tap a city on the map to open it. Inside the city, tap a tile
+  to start or stop working it.
   Spread two fingers to enlarge the city map. Tap the faces below the map,
   then tap a specialist to change their job.
-  Tap the project to change production or add to the queue. Tap food,
-  commerce, or culture for the city's figures.
+  Tap the project to change production. **Add to Queue** appends a project.
+  To replace one, open **Queue** and tap its slot. Tap food, commerce, or
+  culture for the city's figures.
 - Hold a project, building, citizen, unit, or advance in a list to read about
   it in the Civilopedia. Tap a resource or an output figure for its entry.
   Close the book to return to the same place.
@@ -214,7 +216,9 @@ During play, open the menu at the top left of the map and choose **Touch control
   and the speech bubble for your advisors. Tap a blue city name to visit
   the city. Tap the advice text for another suggestion.
 - Tap a trade partner's name to start talks. You can also double-tap a
-  foreign unit on the map or a leader in the Foreign Advisor.
+  foreign unit on the map or a leader in the Foreign Advisor. Hold a
+  technology or resource in the trade list to look it up. Tap a blue gold
+  amount to change it, or tap the minus sign to remove it from the deal.
 
 **On iPad**, tap to click, hold to right-click, drag with two fingers to pan,
 and pinch to zoom. With a keyboard, hold `Cmd` and press one of the 12 keys

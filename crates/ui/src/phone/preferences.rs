@@ -1,7 +1,7 @@
 //! Use the same check boxes, pickers and volume ranges that the original
 //! settings dialog saves and rolls back on Cancel.
 use super::dialog::Choice;
-use super::paint::{Align, INK, UMBER};
+use super::paint::{Align, Caption, INK, UMBER};
 use super::pieces::{centered, inset};
 use super::{Action, Layout, Phone};
 use crate::check_box::CheckBoxState;
@@ -48,7 +48,14 @@ fn heading(page: &mut Layout, label: &str, ok: WindowId, cancel: WindowId) -> Re
 }
 
 impl Layout {
-	pub fn check(&mut self, cx: &UiCx<'_>, area: Rect, label: &str, checked: bool, action: Action) {
+	pub fn check(
+		&mut self,
+		cx: &UiCx<'_>,
+		area: Rect,
+		label: impl Into<Caption>,
+		checked: bool,
+		action: Action,
+	) {
 		let pressed = self.hit(area, action);
 		if pressed {
 			self.fill(inset(area, 2, 2), 0x6edf9e38);

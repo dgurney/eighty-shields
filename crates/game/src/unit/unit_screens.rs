@@ -12,7 +12,7 @@ use crate::interface::{Popup, PopupEnd, PopupKind};
 use crate::net::multiplayer::is_multiplayer;
 use crate::scenario::Scenario;
 use crate::source_literals::{STR_PEDIA_SEPARATOR, STR_UNIT_ICON_SCIENTIFIC};
-use crate::state::{Cx, find_unit, scenario};
+use crate::state::{Cx, GameState, find_unit, scenario};
 use crate::unit::{Unit, UnitRef};
 
 mod source_literals {
@@ -147,9 +147,28 @@ impl Unit {
 /// leader's (`flags` 2), then _<the player's era's Civilopedia entry>, else
 /// without the era, else the type's own icon.
 pub fn icon_index(cx: &mut Cx<'_>, r#type: i32, player: i32, flags: u32) -> i32 {
-	let mut name = FixedString::<260>::new();
 	let file = Scenario::resolve(cx, STR_PEDIA_ICONS, true).to_vec();
-	let prototype = scenario::unit_type(cx.gs, r#type);
+	let era = crate::state::player(cx.gs, player as u32).era;
+	icon_for_era(cx.gs, r#type, era, flags, |key| {
+		if text_open(cx.es, Some(&file), Some(key)) {
+			return None;
+		}
+		text_read_line(cx.es);
+		Some(text_read_number(cx.es) as i32)
+	})
+}
+
+/// A separate reader can resolve the same art without moving the game's
+/// text cursor while a window is open.
+pub fn icon_for_era(
+	gs: &GameState,
+	r#type: i32,
+	era: i32,
+	flags: u32,
+	mut lookup: impl FnMut(&[u8]) -> Option<i32>,
+) -> i32 {
+	let mut name = FixedString::<260>::new();
+	let prototype = scenario::unit_type(gs, r#type);
 	let entry = prototype.civilopedia_entry;
 	let icon = prototype.icon;
 	let start = |name: &mut FixedString<260>| {
@@ -159,25 +178,16 @@ pub fn icon_index(cx: &mut Cx<'_>, r#type: i32, player: i32, flags: u32) -> i32 
 			name.append(STR_UNIT_ICON_SCIENTIFIC);
 		}
 	};
-	// Its entry's number: the line after the entry's.
-	let number = |cx: &mut Cx<'_>| {
-		text_read_line(cx.es);
-		text_read_number(cx.es) as i32
-	};
 	start(&mut name);
 	name.append(STR_PEDIA_SEPARATOR);
-	let era = crate::state::player(cx.gs, player as u32).era;
 	name.append(
-		scenario::record(cx.gs.scenario.eras.as_deref(), era)
+		scenario::record(gs.scenario.eras.as_deref(), era)
 			.civilopedia_entry
 			.view(),
 	);
-	if !text_open(cx.es, Some(&file), Some(name.view())) {
-		return number(cx);
+	if let Some(index) = lookup(name.view()) {
+		return index;
 	}
 	start(&mut name);
-	if !text_open(cx.es, Some(&file), Some(name.view())) {
-		return number(cx);
-	}
-	icon
+	lookup(name.view()).unwrap_or(icon)
 }

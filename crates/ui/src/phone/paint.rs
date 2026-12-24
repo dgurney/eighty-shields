@@ -3,6 +3,12 @@
 use std::collections::HashMap;
 use std::io::{self, BufReader};
 
+use crate::city::city_form_methods::{player_palette, unit_icon};
+use crate::state::UiCx;
+use civ3_engine::files::TextReader;
+use civ3_game::biq::unit_type::UnitPrototype;
+use civ3_game::state::scenario;
+use civ3_game::unit::{Unit, unit_screens::icon_for_era};
 use civ3_io::{cp1252, vfs};
 use civ3_render2d::text::{self, Font};
 use civ3_window::Rect;
@@ -28,12 +34,210 @@ pub enum Align {
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Art(pub &'static str, pub &'static str);
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Face {
+	#[default]
+	Regular,
+	Bold,
+	Italic,
+}
+
+impl From<bool> for Face {
+	fn from(bold: bool) -> Self {
+		if bold { Self::Bold } else { Self::Regular }
+	}
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct TextStyle {
 	pub size: i32,
-	pub bold: bool,
+	pub face: Face,
 	pub color: u32,
 	pub align: Align,
+}
+
+// The game measures text in Windows-1252. A script specifies a face
+// for each character, including ordinary words on a bold phone control.
+// Literal labels take the control's own font.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Caption {
+	pub text: String,
+	faces: Vec<Face>,
+}
+
+impl<T: Into<String>> From<T> for Caption {
+	fn from(text: T) -> Self {
+		Self {
+			text: text.into(),
+			faces: Vec::new(),
+		}
+	}
+}
+
+impl Caption {
+	pub fn script(source: &str) -> Self {
+		let mut caption = Self::default();
+		caption.push_script(source);
+		caption
+	}
+
+	pub fn push_script(&mut self, source: &str) {
+		let mut face = Face::Regular;
+		for (part, face, _) in super::prose::fragments(source, &mut face) {
+			self.push(part, face);
+		}
+	}
+
+	pub fn push_plain(&mut self, tail: &str) {
+		if self.faces.is_empty() {
+			self.text.push_str(tail);
+		} else {
+			self.push(tail, Face::Regular);
+		}
+	}
+
+	pub(super) fn push(&mut self, part: &str, face: Face) {
+		if self.faces.is_empty() {
+			self.faces.resize(self.text.chars().count(), Face::Regular);
+		}
+		self.faces
+			.extend(std::iter::repeat_n(face, part.chars().count()));
+		self.text.push_str(part);
+	}
+
+	pub fn split_column(&mut self) -> Self {
+		let Some(i) = self.text.find('|') else {
+			return Self::default();
+		};
+		let text = self.text.split_off(i + 1);
+		self.text.pop();
+		let mut faces = Vec::new();
+		if !self.faces.is_empty() {
+			faces = self.faces.split_off(self.text.chars().count() + 1);
+			self.faces.pop();
+		}
+		Self { text, faces }
+	}
+
+	pub fn measure(&self, assets: &mut Assets, size: i32, face: impl Into<Face>) -> i32 {
+		self.line(&cp1252::from_utf8(self.text.as_bytes()), face.into())
+			.points(assets, size)
+	}
+
+	pub fn wrap(&self, assets: &mut Assets, width: i32, size: i32) -> Vec<Self> {
+		let bytes = cp1252::from_utf8(self.text.as_bytes());
+		self.line(&bytes, Face::Regular).wrap(assets, width, size)
+	}
+
+	fn line<'a>(&'a self, bytes: &'a [u8], face: Face) -> Line<'a> {
+		debug_assert!(self.faces.is_empty() || bytes.len() == self.faces.len());
+		Line {
+			bytes,
+			faces: &self.faces,
+			face,
+		}
+	}
+}
+
+#[derive(Clone, Copy)]
+struct Line<'a> {
+	bytes: &'a [u8],
+	faces: &'a [Face],
+	face: Face,
+}
+
+impl<'a> Line<'a> {
+	fn slice(self, range: std::ops::Range<usize>) -> Self {
+		Self {
+			bytes: &self.bytes[range.clone()],
+			faces: if self.faces.is_empty() {
+				&[]
+			} else {
+				&self.faces[range]
+			},
+			face: self.face,
+		}
+	}
+
+	fn split(self, i: usize) -> (Self, Self) {
+		let first = self.bytes[..i].trim_ascii_end().len();
+		let last = self.bytes[i..].trim_ascii_start().len();
+		(
+			self.slice(0..first),
+			self.slice(self.bytes.len() - last..self.bytes.len()),
+		)
+	}
+
+	fn runs(self) -> impl Iterator<Item = (Face, &'a [u8])> {
+		let mut bytes = self.bytes;
+		let single = self.faces.is_empty().then_some((self.face, bytes));
+		let mixed = self.faces.chunk_by(|a, b| a == b).map(move |run| {
+			let (word, rest) = bytes.split_at(run.len());
+			bytes = rest;
+			(run[0], word)
+		});
+		single.into_iter().chain(mixed)
+	}
+
+	// The engine advances each glyph independently. Fit whole words
+	// first, splitting only names that cannot fit on an empty line.
+	fn wrap(self, assets: &mut Assets, width: i32, size: i32) -> Vec<Caption> {
+		let limit = width * SCALE;
+		let space = text::measure(assets.font(size, self.face), b" ");
+		let mut lines = Vec::new();
+		let mut at = 0;
+		for paragraph in self.bytes.split(|&b| b == b'\n') {
+			let mut row = Caption::default();
+			let mut used = 0;
+			for bytes in paragraph.split(|&b| cp1252::to_unicode(b).is_whitespace()) {
+				let word = self.slice(at..at + bytes.len());
+				at += bytes.len() + 1;
+				if bytes.is_empty() {
+					continue;
+				}
+				let advance = word.width(assets, size);
+				if !row.text.is_empty() {
+					if used + space + advance > limit {
+						lines.push(std::mem::take(&mut row));
+						used = 0;
+					} else {
+						row.push_plain(" ");
+						used += space;
+					}
+				}
+				if advance <= limit {
+					row.text
+						.extend(bytes.iter().copied().map(cp1252::to_unicode));
+					row.faces.extend_from_slice(word.faces);
+					used += advance;
+					continue;
+				}
+				for (i, &b) in bytes.iter().enumerate() {
+					let glyph = word.slice(i..i + 1);
+					let w = glyph.width(assets, size);
+					if used + w > limit && !row.text.is_empty() {
+						lines.push(std::mem::take(&mut row));
+						used = 0;
+					}
+					row.text.push(cp1252::to_unicode(b));
+					row.faces.extend_from_slice(glyph.faces);
+					used += w;
+				}
+			}
+			lines.push(row);
+		}
+		lines
+	}
+
+	fn width(self, assets: &mut Assets, size: i32) -> i32 {
+		self.runs()
+			.map(|(face, bytes)| text::measure(assets.font(size, face), bytes))
+			.sum()
+	}
+
+	fn points(self, assets: &mut Assets, size: i32) -> i32 {
+		(self.width(assets, size) + SCALE - 1) / SCALE
+	}
 }
 
 #[derive(PartialEq, Eq)]
@@ -42,7 +246,7 @@ pub enum Paint {
 	Fill(u32),
 	Image(Art, Rect),
 	Snapshot(std::sync::Arc<Picture>),
-	Label(String, TextStyle),
+	Label(Caption, TextStyle),
 }
 
 #[derive(PartialEq, Eq)]
@@ -50,6 +254,23 @@ pub struct Element {
 	pub area: Rect,
 	pub clip: Rect,
 	pub paint: Paint,
+}
+
+impl Element {
+	fn visible(&self) -> Rect {
+		let mut ink = self.area;
+		// The slant of an italic f or j can extend beyond its advance.
+		// Include that ink in both clipping and damage, without moving
+		// the next word or enlarging a link's tap target.
+		if let Paint::Label(caption, style) = &self.paint
+			&& (style.face == Face::Italic || caption.faces.contains(&Face::Italic))
+		{
+			let overhang = (style.size + 3) / 4;
+			ink.left -= overhang;
+			ink.right += overhang;
+		}
+		ink.intersect(self.clip)
+	}
 }
 
 // Button feedback and scrolling a column often leave all the art
@@ -67,14 +288,57 @@ pub fn damage(old: &[Element], new: &[Element]) -> Option<Rect> {
 	old[..old.len() - end]
 		.iter()
 		.chain(&new[..new.len() - end])
-		.map(|e| e.area.intersect(e.clip))
+		.map(Element::visible)
 		.reduce(Rect::union)
 }
 
 #[derive(Default)]
 pub struct Assets {
 	images: HashMap<Art, Picture>,
-	fonts: HashMap<(i32, bool), Font>,
+	fonts: HashMap<(i32, Face), Font>,
+	unit_icons: Vec<Vec<[i32; 2]>>,
+}
+
+impl super::Phone {
+	// A phone list can show different rows than the desktop list, including
+	// units it hasn't drawn. Resolve the scenario's icon overrides once
+	// with the sheet, without disturbing an open text file during a redraw.
+	pub(crate) fn load_unit_icons(cx: &mut UiCx<'_>) {
+		let file =
+			crate::art_loader::Art::resolve(cx, civ3_base::literals::source::STR_PEDIA_ICONS);
+		let mut reader = TextReader::with_size(0x200);
+		let mut lookup = |key: &[u8]| {
+			if reader.open(cx.es, Some(&file), Some(key)) {
+				return None;
+			}
+			reader.read_line();
+			Some(reader.read_number() as i32)
+		};
+		let icons = &mut cx.ui.phone.get_or_insert_default().assets.unit_icons;
+		icons.clear();
+		for era in 0..cx.gs.scenario.era_count {
+			let mut row = Vec::new();
+			for kind in 0..cx.gs.scenario.unit_type_count {
+				let normal = icon_for_era(cx.gs, kind, era, 0, &mut lookup);
+				let scientific = if scenario::unit_type(cx.gs, kind)
+					.has_ability(UnitPrototype::GREAT_LEADER as i32)
+				{
+					icon_for_era(
+						cx.gs,
+						kind,
+						era,
+						Unit::SCIENTIFIC_LEADER as u32,
+						&mut lookup,
+					)
+				} else {
+					normal
+				};
+				row.push([normal, scientific]);
+			}
+			icons.push(row);
+		}
+		reader.destruct();
+	}
 }
 
 impl Drop for Assets {
@@ -86,87 +350,76 @@ impl Drop for Assets {
 }
 
 impl Assets {
+	pub fn unit_icon(&self, cx: &UiCx<'_>, kind: i32, owner: i32, leader: i32) -> Option<Picture> {
+		let player = &cx.gs.players[owner as usize];
+		let pair = self.unit_icons[player.era as usize][kind as usize];
+		let index = pair[usize::from(leader & Unit::SCIENTIFIC_LEADER != 0)];
+		let sprite = unit_icon(cx, index)?;
+		Picture::player_icon(cx, sprite, owner)
+	}
+
 	pub fn wrap(&mut self, label: &str, width: i32, size: i32, bold: bool) -> Vec<String> {
-		let mut lines = Vec::new();
-		for line in label.split('\n') {
-			let mut part = String::new();
-			for word in line.split_whitespace() {
-				let at = part.len();
-				if at != 0 {
-					part.push(' ');
-				}
-				part.push_str(word);
-				if self.measure(&part, size, bold) > width {
-					if at != 0 {
-						part.truncate(at);
-						lines.push(std::mem::take(&mut part));
-						part.push_str(word);
-					}
-					if self.measure(&part, size, bold) > width {
-						part.clear();
-						for ch in word.chars() {
-							part.push(ch);
-							if self.measure(&part, size, bold) > width && part.len() > ch.len_utf8()
-							{
-								part.pop();
-								lines.push(std::mem::take(&mut part));
-								part.push(ch);
-							}
-						}
-					}
-				}
-			}
-			lines.push(part);
+		let bytes = cp1252::from_utf8(label.as_bytes());
+		Line {
+			bytes: &bytes,
+			faces: &[],
+			face: bold.into(),
 		}
-		lines
+		.wrap(self, width, size)
+		.into_iter()
+		.map(|line| line.text)
+		.collect()
 	}
 }
 
 impl Assets {
 	// Measure the two lines in the game font. A long player or city
 	// name can be a single word, sometimes followed by a short count.
-	fn word_break(&mut self, label: &str, size: i32, bold: bool) -> Option<(usize, i32)> {
+	fn word_break(&mut self, label: Line<'_>, size: i32) -> Option<(usize, i32)> {
 		label
-			.match_indices(' ')
-			.filter(|&(i, _)| i > 0 && !label[i + 1..].trim().is_empty())
+			.bytes
+			.iter()
+			.enumerate()
+			.filter(|&(i, &c)| c == b' ' && i > 0 && !label.bytes[i + 1..].trim_ascii().is_empty())
 			.map(|(i, _)| {
-				let first = self.measure(&label[..i], size, bold);
-				let second = self.measure(label[i..].trim_start(), size, bold);
-				(i, first.max(second))
+				let (first, second) = label.split(i);
+				(i, first.points(self, size).max(second.points(self, size)))
 			})
 			.min_by_key(|&(_, w)| w)
 	}
 
 	pub fn two_line_width(&mut self, label: &str, size: i32, bold: bool) -> i32 {
-		self.word_break(label, size, bold)
-			.map_or_else(|| self.measure(label, size, bold), |(_, w)| w)
+		let bytes = cp1252::from_utf8(label.as_bytes());
+		let line = Line {
+			bytes: &bytes,
+			faces: &[],
+			face: bold.into(),
+		};
+		self.word_break(line, size)
+			.map_or_else(|| line.points(self, size), |(_, w)| w)
 	}
 
-	fn line_break(&mut self, label: &str, width: i32, bold: bool) -> Option<usize> {
-		if let Some((at, w)) = self.word_break(label, 14, bold) {
+	fn line_break(&mut self, label: Line<'_>, width: i32) -> Option<usize> {
+		if let Some((at, w)) = self.word_break(label, 14) {
 			if w <= width {
 				return Some(at);
 			}
-			if let Some((at, w)) = self.word_break(label, 12, bold)
+			if let Some((at, w)) = self.word_break(label, 12)
 				&& w <= width
 			{
 				return Some(at);
 			}
-		} else if self.measure(label, 12, bold) <= width {
+		} else if label.points(self, 12) <= width {
 			return None;
 		}
-		let half = self.measure(label, 14, bold) / 2;
-		label
-			.char_indices()
-			.skip(1)
-			.map(|(i, _)| i)
-			.min_by_key(|&i| self.measure(&label[..i], 14, bold).abs_diff(half))
+		let half = label.points(self, 14) / 2;
+		(1..label.bytes.len()).min_by_key(|&i| label.slice(0..i).points(self, 14).abs_diff(half))
 	}
 
-	fn label(&mut self, canvas: &mut Canvas<'_>, area: Rect, label: &str, style: TextStyle) {
+	fn label(&mut self, canvas: &mut Canvas<'_>, area: Rect, mut line: Line<'_>, style: TextStyle) {
 		let TextStyle {
 			size,
-			bold,
+			face,
 			color,
 			align,
 		} = style;
@@ -177,38 +430,50 @@ impl Assets {
 		if middle - half < canvas.visible.top || middle + half > canvas.visible.bottom {
 			return;
 		}
-		let mut bytes = cp1252::from_utf8(label.as_bytes());
 		let mut height = size;
-		let mut font = self.font(height, bold);
-		let mut width = text::measure(font, &bytes);
+		let mut width = line.width(self, height);
 		while width > area.width() && height > 12 {
 			height -= 1;
-			font = self.font(height, bold);
-			width = text::measure(font, &bytes);
+			width = line.width(self, height);
 		}
-		if width > area.width() {
-			let dots = text::measure(font, b"\x85");
-			while !bytes.is_empty() && width + dots > area.width() {
-				width -= text::measure(font, &[bytes.pop().unwrap()]);
+		let ellipsis = width > area.width();
+		if ellipsis {
+			width += text::measure(self.font(height, face), b"\x85");
+			while !line.bytes.is_empty() && width > area.width() {
+				let end = line.bytes.len() - 1;
+				width -= line.slice(end..end + 1).width(self, height);
+				line = line.slice(0..end);
 			}
-			bytes.push(0x85);
-			width += dots;
 		}
-		let metrics = text::metrics(font);
+		let metrics = text::metrics(self.font(height, face));
 		let baseline = (area.top + area.bottom + metrics.ascent - metrics.descent) / 2;
-		let x = match align {
+		let mut x = match align {
 			Align::Left => area.left,
 			Align::Center => (area.left + area.right - width) / 2,
 			Align::Right => area.right - width,
 		};
-		text::coverage(font, &bytes, |dx, dy, stride, coverage| {
-			canvas.glyph(x + dx, baseline + dy, stride, coverage, color);
-		});
+		let tail = ellipsis.then_some((face, b"\x85".as_slice()));
+		let mut runs = line.runs().chain(tail).peekable();
+		while let Some((face, bytes)) = runs.next() {
+			let font = self.font(height, face);
+			text::coverage(font, bytes, |dx, dy, stride, coverage| {
+				canvas.glyph(x + dx, baseline + dy, stride, coverage, color);
+			});
+			if runs.peek().is_some() {
+				x += text::measure(font, bytes);
+			}
+		}
 	}
 
-	fn font(&mut self, size: i32, bold: bool) -> Font {
-		*self.fonts.entry((size, bold)).or_insert_with(|| {
-			let font = text::create(b"Lucida Sans", size * SCALE, bold, false, false);
+	fn font(&mut self, size: i32, face: Face) -> Font {
+		*self.fonts.entry((size, face)).or_insert_with(|| {
+			let font = text::create(
+				b"Lucida Sans",
+				size * SCALE,
+				face == Face::Bold,
+				face == Face::Italic,
+				false,
+			);
 			text::complete_cp1252(font);
 			font
 		})
@@ -218,7 +483,7 @@ impl Assets {
 	// cumulative advances so a tap at the end of a long line stays
 	// aligned with the last glyph.
 	pub fn caret_positions(&mut self, value: &str, size: i32) -> Vec<i32> {
-		let font = self.font(size, false);
+		let font = self.font(size, Face::Regular);
 		let mut pen = 0;
 		let mut stops = vec![0];
 		for byte in cp1252::from_utf8(value.as_bytes()) {
@@ -228,8 +493,11 @@ impl Assets {
 		stops
 	}
 
-	pub fn measure(&mut self, label: &str, size: i32, bold: bool) -> i32 {
-		let width = text::measure(self.font(size, bold), &cp1252::from_utf8(label.as_bytes()));
+	pub fn measure(&mut self, label: &str, size: i32, face: impl Into<Face>) -> i32 {
+		let width = text::measure(
+			self.font(size, face.into()),
+			&cp1252::from_utf8(label.as_bytes()),
+		);
 		(width + SCALE - 1) / SCALE
 	}
 
@@ -249,7 +517,7 @@ impl Assets {
 		}
 		for element in elements {
 			let area = scaled(element.area);
-			let visible = scaled(element.clip).intersect(size.rect()).intersect(area);
+			let visible = scaled(element.visible()).intersect(size.rect());
 			let clip = visible.intersect(dirty);
 			if clip.empty() {
 				continue;
@@ -273,12 +541,14 @@ impl Assets {
 						.or_insert_with(|| Picture::load(*art));
 					canvas.draw(picture, *source, area);
 				}
-				Paint::Label(label, style) => {
+				Paint::Label(caption, style) => {
+					let bytes = cp1252::from_utf8(caption.text.as_bytes());
+					let label = caption.line(&bytes, style.face);
 					let height = style.size.min(area.height() / (2 * SCALE) - 2).min(16);
-					if height >= 14 && self.measure(label, 14, style.bold) * SCALE > area.width() {
+					if height >= 14 && label.points(self, 14) * SCALE > area.width() {
 						// Long orders, scenario filenames and diplomatic
 						// replies often fit a second line at normal size.
-						if let Some(at) = self.line_break(label, area.width() / SCALE, style.bold) {
+						if let Some(at) = self.line_break(label, area.width() / SCALE) {
 							let h = area.height() / 2;
 							let first = Rect::sized(area.left, area.top, area.width(), h);
 							let second = Rect::sized(area.left, first.bottom, area.width(), h);
@@ -286,8 +556,9 @@ impl Assets {
 								size: height,
 								..*style
 							};
-							self.label(&mut canvas, first, label[..at].trim_end(), two_lines);
-							self.label(&mut canvas, second, label[at..].trim_start(), two_lines);
+							let (a, b) = label.split(at);
+							self.label(&mut canvas, first, a, two_lines);
+							self.label(&mut canvas, second, b, two_lines);
 							continue;
 						}
 					}
@@ -407,11 +678,35 @@ impl Picture {
 		es: &civ3_engine::state::EngineState,
 		sprite: &civ3_engine::flc::Sprite,
 	) -> Option<Self> {
+		Self::indexed(es, sprite, None)
+	}
+
+	pub fn player_icon(
+		cx: &UiCx<'_>,
+		sprite: civ3_engine::flc::SpriteRef,
+		owner: i32,
+	) -> Option<Self> {
+		let palette = player_palette(cx, cx.gs.players[owner as usize].colour)
+			.and_then(|p| cx.es.palettes[p].jgl_palette)
+			.map(|p| cx.es.jgl_state.palettes[p].rgb555_table());
+		Self::indexed(cx.es, &cx.es.sprites[sprite], palette)
+	}
+
+	fn indexed(
+		es: &civ3_engine::state::EngineState,
+		sprite: &civ3_engine::flc::Sprite,
+		player: Option<&[u16; 256]>,
+	) -> Option<Self> {
 		let cut = es.jgl_state.sprites.get(sprite.jgl_sprite?)?;
 		if cut.bits != 8 || cut.pitch <= 0 || sprite.width <= 0 || sprite.height <= 0 {
 			return None;
 		}
-		let palette = es.jgl_state.palettes.get(cut.palette?)?.rgb555_table();
+		let mut palette = *es.jgl_state.palettes.get(cut.palette?)?.rgb555_table();
+		// Desktop rows recolour the shared palette in place. The last row
+		// painted there need not belong to the owner of this icon.
+		if let Some(colours) = player {
+			palette[..64].copy_from_slice(&colours[..64]);
+		}
 		let mut pixels = vec![0; (sprite.width * sprite.height) as usize];
 		// JGL trims empty margins when it cuts the sheet. Keep those
 		// margins and its two transparent indices when scaling the sprite.
@@ -437,6 +732,19 @@ impl Picture {
 			height: sprite.height,
 			pixels,
 		})
+	}
+
+	// Terrain and units live on separate surfaces. The composed
+	// framebuffer already has the desktop popup covering the map.
+	pub fn map(cx: &UiCx<'_>, area: Rect) -> Option<Self> {
+		let mut map = Self::window(cx, cx.ui.console.id, Some(area), false)?;
+		let units = Self::window(cx, cx.ui.turn_window(), Some(area), true)?;
+		for (tile, unit) in map.pixels.iter_mut().zip(units.pixels) {
+			if unit >> 24 != 0 {
+				*tile = unit;
+			}
+		}
+		Some(map)
 	}
 
 	pub fn window(
@@ -650,4 +958,50 @@ fn over(dst: &mut u32, color: u32) {
 	}
 	let alpha = a + ((*dst >> 24) * (255 - a) + 127) / 255;
 	*dst = (alpha << 24) | (mix(*dst, color, a * 256 / alpha) & 0xffffff);
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use Face::{Bold, Italic, Regular};
+
+	#[test]
+	fn script_choices_only_emphasize_the_marked_text() {
+		let choices = ["They [are] wrong", "No"];
+		let faces = choices.map(|source| {
+			let caption = Caption::script(source);
+			let bytes = cp1252::from_utf8(caption.text.as_bytes());
+			caption
+				.line(&bytes, Bold)
+				.runs()
+				.map(|(face, _)| face)
+				.collect::<Vec<_>>()
+		});
+		assert_eq!(faces, [vec![Regular, Italic, Regular], vec![Regular]]);
+	}
+
+	#[test]
+	fn splitting_a_caption_keeps_accents_and_emphasis_on_the_right_letters() {
+		let mut title = Caption::script("Häme [one two]|{ten}");
+		let mut extra = title.split_column();
+		extra.push_plain("  ×2");
+		let bytes = cp1252::from_utf8(title.text.as_bytes());
+		let (first, second) = title.line(&bytes, Bold).split(8);
+		assert_eq!(
+			first.runs().collect::<Vec<_>>(),
+			[
+				(Regular, b"H\xe4me ".as_slice()),
+				(Italic, b"one".as_slice())
+			]
+		);
+		assert_eq!(
+			second.runs().collect::<Vec<_>>(),
+			[(Italic, b"two".as_slice())]
+		);
+		let bytes = cp1252::from_utf8(extra.text.as_bytes());
+		assert_eq!(
+			extra.line(&bytes, Regular).runs().collect::<Vec<_>>(),
+			[(Bold, b"ten".as_slice()), (Regular, b"  \xd72".as_slice())]
+		);
+	}
 }

@@ -4,7 +4,6 @@ use civ3_game::state::scenario;
 use civ3_game::unit::{Unit, UnitRef};
 use civ3_window::Rect;
 
-use crate::city::city_form_methods::unit_icon;
 use crate::labels::text;
 use crate::main_screen::{Console, GameInterface};
 use crate::state::UiCx;
@@ -57,7 +56,7 @@ pub(super) fn activate(cx: &mut UiCx<'_>, k: UnitRef) {
 	}
 }
 
-fn name(cx: &UiCx<'_>, k: UnitRef) -> String {
+pub(super) fn name(cx: &UiCx<'_>, k: UnitRef) -> String {
 	let u = &cx.gs.units[k];
 	if u.name.is_empty() {
 		text(scenario::unit_type(cx.gs, u.r#type).name.view())
@@ -95,7 +94,9 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 		}
 		let u = &cx.gs.units[k];
 		let proto = scenario::unit_type(cx.gs, u.r#type);
-		let moved = u.orders == 0 && u.job < 0 && Unit::moves_left(cx.gs, k) == 0;
+		let moved = matches!(u.orders, Unit::NO_ORDERS | Unit::EXHAUSTED)
+			&& u.job < 0
+			&& Unit::moves_left(cx.gs, k) == 0;
 		let in_army = Unit::containing_army(cx.gs, k).is_some();
 		page.explain(
 			row,
@@ -111,17 +112,14 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 		}
 		page.divider(Rect::sized(row.left, row.bottom - 2, row.width(), 2));
 		let indent = if u.container >= 0 { 19 } else { 0 };
-		if let Some(sprite) = unit_icon(cx, proto.icon) {
-			page.sprite(
-				cx,
-				centered(
-					Rect::sized(row.left + indent, row.top, 52, row.height()),
-					48,
-					48,
-				),
-				sprite,
-			);
-		}
+		page.picture(
+			centered(
+				Rect::sized(row.left + indent, row.top, 52, row.height()),
+				48,
+				48,
+			),
+			phone.assets.unit_icon(cx, u.r#type, u.owner, u.leader_kind),
+		);
 		let mut note = if let Some(carrier) = cx
 			.gs
 			.unit_list
@@ -156,13 +154,16 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 			if !note.is_empty() {
 				note.push_str(" · ");
 			}
-			let hp = Unit::max_hit_points(cx.gs, k);
 			let level = text(
 				scenario::record(cx.gs.scenario.experience.as_deref(), u.experience)
 					.name
 					.view(),
 			);
-			note.push_str(&format!("{level}  {}/{hp}", hp - u.damage));
+			note.push_str(&level);
+			if !in_army {
+				let hp = Unit::max_hit_points(cx.gs, k);
+				note.push_str(&format!("  {}/{hp}", hp - u.damage));
+			}
 		}
 		let state = if k == active {
 			"Selected"
@@ -185,7 +186,7 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 		};
 		page.label(
 			Rect::sized(x, row.top + 3, width, height - 2),
-			name(cx, k),
+			super::trade::with_nationality(cx, name(cx, k), u.owner, u.race),
 			16,
 			true,
 			INK,

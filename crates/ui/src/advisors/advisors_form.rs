@@ -391,11 +391,14 @@ impl AdvisorWindow {
 		};
 		let sprite = form(cx, id).background_sprites[background as usize].0;
 		draw_sprite(cx, sprite, SurfaceAt::Form(id), 0, 0, None);
-		let era = player(cx.gs, cx.ui.screen_player() as u32).era;
-		let mood = form(cx, id).mood;
-		let picture = ((era + current * 4) * 4 + mood) as u32;
-		let sprite = form(cx, id).advisor_pictures[picture as usize].0;
-		draw_sprite(cx, sprite, SurfaceAt::Form(id), 0x352, 0, None);
+		// On the phone the science advisor sits above the scrollable chart.
+		if current != 5 || cx.ui.phone.is_none() {
+			let era = player(cx.gs, cx.ui.screen_player() as u32).era;
+			let mood = form(cx, id).mood;
+			let picture = ((era + current * 4) * 4 + mood) as u32;
+			let sprite = form(cx, id).advisor_pictures[picture as usize].0;
+			draw_sprite(cx, sprite, SurfaceAt::Form(id), 0x352, 0, None);
+		}
 		for tab in 0..TAB_COUNT {
 			let which = if form(cx, id).current == tab { 2 } else { 0 };
 			draw_tab(cx, id, tab, which);

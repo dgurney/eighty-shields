@@ -7,15 +7,15 @@ use std::sync::Arc;
 use civ3_engine::regions::WindowId;
 use civ3_game::city::{City, CityOrder, CityRef};
 use civ3_game::labels as l;
-use civ3_game::state::{GameState, scenario};
+use civ3_game::state::scenario;
 use civ3_window::{Rect, phone::View};
 
 use super::book;
-use crate::city::city_form_methods::{controls_inline, unit_icon};
+use crate::city::city_form_methods::controls_inline;
 use crate::city::city_form_units::{
 	STR_GCON_CORRUPTION, STR_GCON_HURRY_PRODUCTION, STR_GCON_MOODS, STR_GCON_POLLUTION,
 };
-use crate::city_form::CityManagementWindow as Form;
+use crate::city_form::{CityManagementWindow as Form, CityWindowListBox};
 use crate::civilopedia::PediaItem;
 use crate::dispatch;
 use crate::labels::text;
@@ -51,6 +51,7 @@ pub(super) enum ProductionTab {
 	#[default]
 	Change,
 	Add,
+	Replace(i32, CityOrder),
 	Queue,
 }
 
@@ -58,6 +59,7 @@ pub(super) enum ProductionTab {
 struct Picker {
 	tab: ProductionTab,
 	filter: Option<i32>,
+	queue_offset: i32,
 }
 
 #[derive(Default)]
@@ -72,7 +74,6 @@ pub(crate) struct CityScreen {
 	pub luxuries: Vec<(i32, i32)>,
 	pub production: String,
 	pub turns: String,
-	pub population_note: Option<String>,
 	pub growth: String,
 	pub shields: i32,
 	pub food: i32,
@@ -117,8 +118,7 @@ pub(super) enum Command {
 	Unit(i32),
 	Improvement(i32),
 	Rename,
-	Order(i32, bool),
-	QueueRow(i32),
+	Order(i32, ProductionTab),
 	Remove(i32, CityOrder),
 	Tab(ProductionTab),
 	Filter(Option<i32>),
@@ -146,7 +146,8 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 	if !matches!(
 		cmd,
 		Command::Person(_)
-			| Command::Order(_, true)
+			| Command::Order(_, ProductionTab::Add)
+			| Command::Tab(_)
 			| Command::Remove(..)
 			| Command::Unit(_)
 			| Command::Improvement(_)
@@ -174,14 +175,32 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 				Form::on_right_click(cx, id, x as u32, y as u32);
 			} else {
 				Form::left_up(cx, id, x, y);
+				redraw(cx, id);
 			}
 		}
 		Command::Person(x) => {
 			Form::left_up(cx, id, x, form.citizens_box[1] + 20);
 			crate::engine::window::window_tooltip::tooltip_hide(cx);
+			redraw(cx, id);
 		}
 		Command::Filter(kind) => phone.city.picker.get_or_insert_default().filter = kind,
-		Command::Tab(tab) => phone.city.picker.get_or_insert_default().tab = tab,
+		Command::Tab(tab) => {
+			let picker = phone.city.picker.get_or_insert_default();
+			if picker.tab == tab {
+				return;
+			}
+			if picker.tab == ProductionTab::Queue {
+				picker.queue_offset = phone.offset;
+			}
+			picker.tab = tab;
+			if tab == ProductionTab::Queue {
+				phone.offset = picker.queue_offset;
+			} else {
+				phone.offset = 0;
+				// Only the current project can spend the shields already in the bin.
+				CityWindowListBox::relabel(cx, list, tab == ProductionTab::Change);
+			}
+		}
 		_ if !controls_inline(cx, city) => (),
 		Command::Rename => {
 			crate::main::main_screen_map_actions::rename_city(cx, id, city);
@@ -189,30 +208,42 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 		}
 		Command::Unit(i) => Form::handle_garrison_menu(cx, id, 512, 300, i),
 		Command::Improvement(k) => Form::handle_improvement_right_click(cx, id, k),
-		Command::QueueRow(row) => {
-			ListBox::set_selected_pos(cx, queue, row, 1);
-			let screen = &mut cx.ui.phone.as_mut().unwrap().city;
-			screen.picker.get_or_insert_default().tab = ProductionTab::Add;
-		}
 		Command::Remove(row, order) => {
 			let c = &cx.gs.cities[city];
 			if (0..c.queue_count).contains(&row) && c.queue[row as usize] == order {
 				Form::queue_set(cx, id, 0, -1, row, false);
 			}
 		}
-		Command::Order(row, adding) => {
-			if !open(cx, list)
-				|| !available(cx, list, row, adding)
-				|| (adding && cx.gs.cities[city].queue_count >= City::QUEUE_CAPACITY)
-			{
+		Command::Order(row, tab) => {
+			let adding = tab != ProductionTab::Change;
+			if !open(cx, list) || !available(cx, list, row, adding) {
 				return;
+			}
+			let c = &cx.gs.cities[city];
+			let count = c.queue_count;
+			// A replacement targets the project the player tapped. An ordinary
+			// addition always appends, even after editing or removing a slot.
+			match tab {
+				ProductionTab::Replace(i, order)
+					if (0..count).contains(&i) && c.queue[i as usize] == order =>
+				{
+					ListBox::set_selected_pos(cx, queue, i, 1);
+				}
+				ProductionTab::Add if count < City::QUEUE_CAPACITY => {
+					ListBox::set_selected_pos(cx, queue, count, 1);
+				}
+				ProductionTab::Change => (),
+				_ => return,
 			}
 			cx.ui.windows.part_mut::<Form>(id).adding_to_queue = u8::from(adding);
 			ListBox::set_selected_pos(cx, list, row, 1);
-			if adding && cx.gs.cities[city].queue_count == City::QUEUE_CAPACITY {
+			if matches!(tab, ProductionTab::Replace(..))
+				|| (adding && cx.gs.cities[city].queue_count == City::QUEUE_CAPACITY)
+			{
 				let phone = cx.ui.phone.as_mut().unwrap();
-				phone.city.picker.get_or_insert_default().tab = ProductionTab::Queue;
-				phone.offset = 0;
+				let picker = phone.city.picker.get_or_insert_default();
+				picker.tab = ProductionTab::Queue;
+				phone.offset = picker.queue_offset;
 			}
 			if !adding {
 				cx.ui.phone.as_mut().unwrap().city.picker = None;
@@ -226,7 +257,8 @@ pub(super) fn handle(cx: &mut UiCx<'_>, cmd: Command) {
 }
 
 fn redraw(cx: &mut UiCx<'_>, id: WindowId) {
-	// The production label is part of the map below the city form.
+	// The growth and production estimates are drawn on the map beneath
+	// the city form. Repainting only the form leaves both numbers stale.
 	let main = cx.ui.console.id;
 	cx.ui
 		.windows
@@ -328,9 +360,7 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 	let arrows = state.owned && cx.gs.players[city_data.owner as usize].city_count > 1;
 	let name = if arrows { inset(title, 48, 0) } else { title };
 	let held = state.owned && page.hit(name, action(Command::Rename));
-	let city_name = text(city_data.name.view());
-	let size = city_data.population.size;
-	let label = format!("{city_name}  ·  {size}");
+	let label = text(city_data.name.view());
 	let ink = if held { UMBER } else { INK };
 	let name = inset(name, 2, 0);
 	if phone.assets.measure(&label, 12, true) > name.width() {
@@ -461,9 +491,9 @@ pub(super) fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout
 		x = area.right;
 	}
 	if form.list_shown != 0 && open(cx, form.production_list.id) {
-		production(cx, page, form, city, state, phone.offset);
+		production(cx, page, form, city, phone);
 	} else if state.section != Section::City {
-		details(cx, page, form, city, state, phone.offset);
+		details(cx, page, form, city, phone);
 	}
 }
 
@@ -506,12 +536,7 @@ fn fields(cx: &UiCx<'_>, page: &mut Layout, city: CityRef) {
 	let c = &cx.gs.cities[city];
 	let width = (safe.width() / 7).clamp(76, 110);
 	let title = Rect::sized(safe.left, safe.top, safe.width() - 3 * width - 50, 48);
-	page.center(
-		title,
-		format!("{}  ·  {}", text(c.name.view()), c.population.size),
-		20,
-		INK,
-	);
+	page.center(title, text(c.name.view()), 20, INK);
 	for (i, (k, stat)) in [
 		(6, City::FOOD_SURPLUS),
 		(4, City::SHIELDS_NET),
@@ -579,33 +604,29 @@ fn meter(page: &mut Layout, area: Rect, value: i32, limit: i32, full: i32, empty
 	}
 }
 
-// Shield estimates bottom out at one turn. A settler or worker
-// can sit there for several turns while the city grows. Without
-// surplus food the game can instead ask to abandon the city.
-pub(crate) fn population_note(gs: &GameState, city: CityRef, turns: i32) -> Option<String> {
-	let c = &gs.cities[city];
-	if turns != 1 || c.order.r#type != City::UNIT {
-		return None;
-	}
-	let cost = scenario::unit_type(gs, c.order.id).population_cost;
-	if cost < c.population.size || cost == 0 {
-		return None;
-	}
-	Some(if c.yields[City::FOOD_SURPLUS as usize] > 0 {
-		format!("Requires city size {}", cost + 1)
-	} else {
-		format!(
-			"Costs {cost} {}",
-			if cost == 1 { "citizen" } else { "citizens" }
-		)
-	})
-}
-
 fn project(cx: &UiCx<'_>, kind: i32, index: i32) -> Action {
 	match kind {
 		City::UNIT => book::article(cx, PediaItem::UNIT, index),
 		City::IMPROVEMENT => book::building(cx, index),
 		_ => Action::None,
+	}
+}
+
+fn project_icon(
+	cx: &UiCx<'_>,
+	assets: &super::paint::Assets,
+	form: &Form,
+	city: &City,
+	kind: i32,
+	id: i32,
+) -> Option<Picture> {
+	match kind {
+		City::UNIT => assets.unit_icon(cx, id, i32::from(city.owner), 0),
+		City::IMPROVEMENT => {
+			let icon = form.improvement_icons_small.as_ref()?.get(id as usize)?;
+			Picture::sprite(cx.es, *icon)
+		}
+		_ => None,
 	}
 }
 
@@ -632,15 +653,6 @@ fn report(
 	page.bevel(build, 0xff9a8057, 0xfffff5db);
 	let block = (a - 31).clamp(44, 76).min(w / 4);
 	let p = Rect::sized(x + 3, y + 3, block, ((a - 26) * 2 / 3 - 6).min(block));
-	let item = match c.order.r#type {
-		City::UNIT => unit_icon(cx, scenario::unit_type(cx.gs, c.order.id).icon),
-		City::IMPROVEMENT => form
-			.improvement_icons_small
-			.as_ref()
-			.and_then(|v| v.get(c.order.id as usize))
-			.copied(),
-		_ => None,
-	};
 	let mut name = Rect::sized(
 		x + block + 4,
 		y + 1,
@@ -665,16 +677,15 @@ fn report(
 	} else {
 		centered(p, p.height(), p.height())
 	};
-	if let Some(icon) = item {
-		page.sprite(cx, picture, icon);
-	}
+	page.picture(
+		picture,
+		project_icon(cx, assets, form, c, c.order.r#type, c.order.id),
+	);
 	if state.owned {
 		page.picker_arrow(Rect::sized(build.right - 30, name.bottom - 13, 26, 26), 26);
 	}
 	page.label(name, current, 18, true, INK, Align::Left);
-	let duration = if let Some(reason) = &state.population_note {
-		reason
-	} else if assets.measure(&state.turns, 12, false) > turns.width() {
+	let duration = if assets.measure(&state.turns, 14, false) > turns.width() {
 		state
 			.turns
 			.strip_prefix("Complete in ")
@@ -686,20 +697,47 @@ fn report(
 	let label = Rect::sized(x + 4, turns.bottom, w - 8, name.height());
 	let rate = yields(City::SHIELDS_NET);
 	let shields = c.shields_toward_order();
-	let mut per_turn = |value: String| {
+	let mut per_turn = |value: String, height: i32| {
 		let full = format!("{value} {}", super::label(cx, l::PER_TURN));
-		if assets.measure(&full, 12, true) <= w - 8 {
+		if height >= 32 || assets.measure(&full, 12, true) <= w - 8 {
 			full
 		} else {
 			format!("{value}/{}", super::label(cx, l::TURN))
 		}
 	};
-	let stats = if state.shields > 0 {
-		per_turn(format!("{shields}/{} shields · {rate:+}", state.shields))
+	let shield_stats = if state.shields > 0 {
+		format!("{shields}/{} shields · {rate:+}", state.shields)
 	} else {
-		per_turn(format!("{rate} shields"))
+		format!("{rate} shields")
 	};
-	page.center(label, stats, 14, UMBER);
+	let shield_stats = per_turn(shield_stats, label.height());
+	let food = Rect::sized(x, build.bottom + 3, w, b - 4);
+	let fh = (food.height() - 24).max(30) / 2;
+	let food_stats = per_turn(
+		format!(
+			"{}/{} food  ·  {:+}",
+			c.food,
+			state.food,
+			yields(City::FOOD_SURPLUS)
+		),
+		fh,
+	);
+	// When the figures occupy separate lines, the line break replaces
+	// the separator. Keep the amount and its unit together.
+	let mut totals = |page: &mut Layout, area: Rect, value: String, size, ink| {
+		let h = area.height() / 2;
+		if h >= 16
+			&& let Some((first, second)) = value.split_once('·')
+			&& assets.measure(&value, 14, true) > area.width()
+		{
+			let line = |i| Rect::sized(area.left, area.top + i * h, area.width(), h);
+			page.center(line(0), first.trim_end(), size, ink);
+			page.center(line(1), second.trim_start(), size, ink);
+		} else {
+			page.center(area, value, size, ink);
+		}
+	};
+	totals(page, label, shield_stats, 14, UMBER);
 	meter(
 		page,
 		Rect::sized(x + 6, build.bottom - 26, w - 12, 23),
@@ -708,10 +746,8 @@ fn report(
 		4,
 		8,
 	);
-	let food = Rect::sized(x, build.bottom + 3, w, b - 4);
 	page.hit(food, section(Section::Ledger));
 	page.explain(food, book::topic(cx, STR_GCON_FOOD));
-	let fh = (food.height() - 24).max(30) / 2;
 	page.center(
 		Rect::sized(x, food.top, w, fh),
 		&state.growth,
@@ -722,14 +758,10 @@ fn report(
 			INK
 		},
 	);
-	page.center(
+	totals(
+		page,
 		Rect::sized(x, food.top + fh, w, fh),
-		per_turn(format!(
-			"{}/{} food  ·  {:+}",
-			c.food,
-			state.food,
-			yields(City::FOOD_SURPLUS)
-		)),
+		food_stats,
 		14,
 		UMBER,
 	);
@@ -751,7 +783,8 @@ fn report(
 	page.hit(r, section(Section::Ledger));
 	page.explain(r, book::topic(cx, STR_GCON_COMMERCE));
 	let h = r.height() / 2;
-	page.center(
+	totals(
+		page,
 		Rect::sized(x, r.top + 2, w, h),
 		format!(
 			"Commerce {}  ·  Corruption {}",
@@ -785,14 +818,9 @@ fn available(cx: &UiCx<'_>, list: WindowId, row: i32, adding: bool) -> bool {
 	row < orders.count && (adding || *value == 0)
 }
 
-fn production(
-	cx: &UiCx<'_>,
-	page: &mut Layout,
-	form: &Form,
-	city: CityRef,
-	state: &CityScreen,
-	offset: i32,
-) {
+fn production(cx: &UiCx<'_>, page: &mut Layout, form: &Form, city: CityRef, phone: &Phone) {
+	let state = &phone.city;
+	let offset = phone.offset;
 	let c = &cx.gs.cities[city];
 	let title = format!("{}  ·  {}", text(c.name.view()), state.production);
 	// The game can open the list itself. Only the touch picker
@@ -812,18 +840,20 @@ fn production(
 		.part::<ListBoxBase>(form.queue_list.id)
 		.selected
 		.clamp(0, count);
-	let label = if count == City::QUEUE_CAPACITY {
-		"Queue full".into()
-	} else if picker.tab == ProductionTab::Add {
-		format!("Add to Production Queue (slot {})", queue_row + 2)
-	} else {
-		"Add to Production Queue".into()
+	let (label, middle) = match picker.tab {
+		ProductionTab::Replace(i, _) => (format!("Replace slot {}", i + 2), picker.tab),
+		_ if count == City::QUEUE_CAPACITY => ("Queue full".into(), ProductionTab::Add),
+		ProductionTab::Add => (
+			format!("Add to Queue (slot {})", count + 2),
+			ProductionTab::Add,
+		),
+		_ => ("Add to Queue".into(), ProductionTab::Add),
 	};
 	let show = format!("Queue  {count}/{}", City::QUEUE_CAPACITY);
 	let change = super::label(cx, l::CHANGE_PRODUCTION);
 	for (i, (caption, tab)) in [
 		(change.as_str(), ProductionTab::Change),
-		(label.as_str(), ProductionTab::Add),
+		(label.as_str(), middle),
 		(show.as_str(), ProductionTab::Queue),
 	]
 	.into_iter()
@@ -865,13 +895,18 @@ fn production(
 					action(Command::Remove(i as i32, c.queue[i])),
 				);
 			}
-			let slot = if count == City::QUEUE_CAPACITY {
-				Action::None
+			let slot = if real {
+				ProductionTab::Replace(i as i32, c.queue[i])
 			} else {
-				action(Command::QueueRow(i as i32))
+				ProductionTab::Add
 			};
 			let project_area = Rect::sized(row.left, row.top, row.width() - width, h);
-			page.row(project_area, name, i as i32 == queue_row, slot);
+			page.row(
+				project_area,
+				name,
+				i as i32 == queue_row,
+				action(Command::Tab(slot)),
+			);
 			if real {
 				let order = c.queue[i];
 				page.explain(project_area, project(cx, order.r#type, order.id));
@@ -938,40 +973,23 @@ fn production(
 		if area.intersect(r).empty() {
 			continue;
 		}
-		let adding = picker.tab == ProductionTab::Add;
+		let adding = picker.tab != ProductionTab::Change;
 		let usable = available(cx, list, *row, adding)
 			&& (*kind != City::IMPROVEMENT
 				|| !crate::city::city_form_methods::queued_or_built(cx, city, *id));
 		page.explain(area, project(cx, *kind, *id));
-		let selected = c.order.r#type == *kind && c.order.id == *id;
-		if usable && page.hit(area, action(Command::Order(*row, adding))) {
+		let selected = !adding && c.order.r#type == *kind && c.order.id == *id;
+		if usable && page.hit(area, action(Command::Order(*row, picker.tab))) {
 			page.fill(inset(area, 2, 1), 0xbde2ad51);
 		} else if selected {
 			page.fill(inset(area, 2, 1), 0x554088a0);
 		}
-		let sprite = match *kind {
-			City::UNIT => unit_icon(cx, scenario::unit_type(cx.gs, *id).icon),
-			City::IMPROVEMENT => form
-				.improvement_icons_small
-				.as_ref()
-				.and_then(|v| v.get(*id as usize))
-				.copied(),
-			_ => None,
-		};
 		let a = area.left;
-		if let Some(sprite) = sprite {
-			page.sprite(
-				cx,
-				Rect::sized(a + 3, area.top + (h - 42) / 2, 42, 42),
-				sprite,
-			);
-		}
+		page.picture(
+			Rect::sized(a + 3, area.top + (h - 42) / 2, 42, 42),
+			project_icon(cx, &phone.assets, form, c, *kind, *id),
+		);
 		let (title, turns) = name.split_once('|').unwrap_or((name, ""));
-		let turns = if selected && !adding {
-			state.population_note.as_deref().unwrap_or(turns)
-		} else {
-			turns
-		};
 		let (title, strength) = title.split_once("  ").unwrap_or((title, ""));
 		let info = if selected {
 			"Current Production"
@@ -1073,20 +1091,17 @@ fn improvement(cx: &UiCx<'_>, page: &mut Layout, city: CityRef, building: i32, a
 	}
 }
 
-fn details(
-	cx: &UiCx<'_>,
-	page: &mut Layout,
-	form: &Form,
-	city: CityRef,
-	state: &CityScreen,
-	offset: i32,
-) {
+fn details(cx: &UiCx<'_>, page: &mut Layout, form: &Form, city: CityRef, phone: &Phone) {
+	let state = &phone.city;
+	let offset = phone.offset;
 	let c = &cx.gs.cities[city];
 	let mut entries = Vec::new();
 	let heading = match state.section {
 		Section::City | Section::Fields => return,
 		Section::Citizens => {
-			state.population.list(cx, state.owned, &mut entries);
+			state
+				.population
+				.list(cx, i32::from(c.owner), state.owned, &mut entries);
 			"Citizens"
 		}
 		Section::Improvements => {
@@ -1119,9 +1134,8 @@ fn details(
 			while id != -1 {
 				if let Some(k) = cx.gs.unit_list.object(id) {
 					let u = &cx.gs.units[k];
-					let proto = scenario::unit_type(cx.gs, u.r#type);
-					let icon = unit_icon(cx, proto.icon).and_then(|s| Picture::sprite(cx.es, s));
-					let name = text(proto.name.view());
+					let icon = phone.assets.unit_icon(cx, u.r#type, u.owner, u.leader_kind);
+					let name = super::stack::name(cx, k);
 					let info = text(&crate::main_screen::GameInterface::calculate_combat_info(
 						cx, k,
 					));

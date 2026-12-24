@@ -1063,9 +1063,7 @@ impl GameInterface {
 		let x = (right - left) / 2 - s.origin_x - s.trimmed_width / 2 + left;
 		let y = (bottom - middle) / 2 - s.origin_y - s.trimmed_height / 2 + middle;
 		draw(cx, sprite, surface, x, y);
-		if let Some(phone) = &mut cx.ui.phone {
-			phone.status.set_unit_icon(cx.es, sprite);
-		}
+		crate::phone::Phone::set_unit_icon(cx, selected);
 	}
 
 	/// (0x005543b0) A unit's strengths as the status panel shows them: its
@@ -2266,10 +2264,10 @@ impl GameInterface {
 		});
 		if gui(cx, id).open != 0 && gui(cx, id).font_16.is_some() {
 			let font = surface.get(cx).fonts[0];
-			let bold = font_get(cx, 0x10, 2);
-			let italic = font_get(cx, 0x10, 1);
+			let italic = font_get(cx, 0x10, 2);
+			let bold = font_get(cx, 0x10, 1);
 			let font_16 = gui(cx, id).font_16;
-			set_font(cx, surface, font_16, italic, bold);
+			set_font(cx, surface, font_16, bold, italic);
 			let line = |cx: &mut UiCx<'_>| Buffer::line_height(cx, surface) as i32;
 			let backing = |cx: &mut UiCx<'_>, top: i32, right: i32, bottom: i32| {
 				let mut at = UiRect {

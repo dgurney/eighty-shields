@@ -422,6 +422,7 @@ fn draw_article(
 			assets,
 			instructions::paragraphs(item.key.view(), item.shown_more != 0, lines),
 			w - 22,
+			super::prose::Source::Article,
 			|key| {
 				let entry = key
 					.parse::<i32>()

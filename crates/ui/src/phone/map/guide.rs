@@ -2,12 +2,11 @@
 //! or a right click. Keep the examples tied to the current game.
 use civ3_window::Rect;
 
-use crate::city::city_form_methods::unit_icon;
 use crate::state::UiCx;
 
 use super::super::paint::{Align, Art, INK, UMBER};
 use super::super::pieces::{ACCEPT, centered, inset};
-use super::super::prose::Paragraphs;
+use super::super::prose::{Paragraphs, Source};
 use super::super::{Phone, city};
 use super::{Action, Layout, MENU, ORDER, Panel, SHELL, console, hud, snapshot};
 
@@ -31,7 +30,7 @@ enum Icon {
 	End,
 }
 
-fn illustration(cx: &UiCx<'_>, page: &mut Layout, area: Rect, symbol: Icon) {
+fn illustration(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout, area: Rect, symbol: Icon) {
 	let icon = centered(area, 36, 36);
 	match symbol {
 		Icon::Menu(i) => page.image(icon, MENU, i * 37, 0, 33, 31),
@@ -67,12 +66,13 @@ fn illustration(cx: &UiCx<'_>, page: &mut Layout, area: Rect, symbol: Icon) {
 				.current_unit_holder
 				.current_unit
 				.and_then(|k| cx.gs.units.get(k));
-			let index = selected.map_or(0, |u| {
-				civ3_game::state::scenario::unit_type(cx.gs, u.r#type).icon
-			});
-			if let Some(sprite) = unit_icon(cx, index) {
-				page.sprite(cx, icon, sprite);
-			}
+			let (kind, leader) = selected.map_or((0, 0), |u| (u.r#type, u.leader_kind));
+			page.picture(
+				icon,
+				phone
+					.assets
+					.unit_icon(cx, kind, cx.ui.screen_player(), leader),
+			);
 		}
 		Icon::Map => {
 			let [l, t, r, b] = hud(cx).navigator_rect;
@@ -184,7 +184,7 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::Label,
 				"City Display",
-				"Tap a city name to open it. Hold for options. Tap the name inside to rename it.",
+				"Double-tap a city to open it. Hold for options. Tap the name inside to rename it.",
 			),
 			(
 				Icon::City(6),
@@ -194,7 +194,7 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 			(
 				Icon::City(4),
 				"Production",
-				"Tap the current project to change production or add to the queue.",
+				"Tap the project to change production. In Queue, tap a slot to replace it.",
 			),
 			(
 				Icon::City(12),
@@ -233,7 +233,7 @@ pub(in crate::phone) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout
 		if i != 0 {
 			page.divider(Rect::sized(r.left, y, r.width(), 2));
 		}
-		illustration(cx, page, Rect::sized(r.left + 1, y, 55, h), icon);
+		illustration(cx, phone, page, Rect::sized(r.left + 1, y, 55, h), icon);
 		page.label(
 			Rect::sized(r.left + 57, y, title - 3, h),
 			heading,
@@ -270,9 +270,13 @@ fn about(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, body: Rect) {
 	let version = crate::labels::text(cx.ui.version_line.view());
 	let lines = [format!("{{{version}}}"), String::new(), notice];
 	let mut flow = |w| {
-		Paragraphs::layout(&mut phone.assets, lines.iter().cloned(), w, |_| {
-			Action::None
-		})
+		Paragraphs::layout(
+			&mut phone.assets,
+			lines.iter().cloned(),
+			w,
+			Source::Prompt,
+			|_| Action::None,
+		)
 	};
 	let mut text = flow(body.width());
 	if text.height > body.height() {

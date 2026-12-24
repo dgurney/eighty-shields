@@ -142,7 +142,7 @@ impl AdvisorChild {
 	}
 
 	/// `void on_redraw()`, slot 0x58: the word box, the advisor's word in its
-	/// fade's grey, and "More" in bold red against the box's right.
+	/// fade's grey, and "More" in italic red against the box's right.
 	pub fn on_redraw(cx: &mut UiCx<'_>, id: WindowId) {
 		if dispatch::advisor_type(cx, id) == 6 {
 			return;
@@ -155,14 +155,14 @@ impl AdvisorChild {
 			.background_sprites[9]
 			.0;
 		draw_sprite(cx, box_sprite, surface, 0x324, 0x6c);
-		let bold = font_get(cx, 0xc, 2);
-		let italic = font_get(cx, 0xc, 1);
+		let italic = font_get(cx, 0xc, 2);
+		let bold = font_get(cx, 0xc, 1);
 		let plain = font_get(cx, 0xc, 0);
 		cx.ui
 			.windows
 			.part_mut::<GraphicWindow>(id)
 			.surface
-			.set_font(cx.es, plain, italic, bold, None);
+			.set_font(cx.es, plain, bold, italic, None);
 		let advisor = cx.ui.windows.part_mut::<AdvisorChild>(id);
 		if advisor.fading == 0 {
 			advisor.fade = 0;
@@ -186,7 +186,7 @@ impl AdvisorChild {
 		let text = cx.es.temp_str.view().to_vec();
 		Buffer::draw_wrapped_at(cx, surface, Some(&text), 0x32c, 0x75, 0xbe);
 
-		// "More" in bold red, against the box's right.
+		// "More" in italic red, against the box's right.
 		style(cx, id, 0x80007c00);
 		let more = font_get(cx, 0xc, 2);
 		cx.ui

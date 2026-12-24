@@ -37,7 +37,6 @@ impl DiplomacyWindow {
 	/// The right click, but for its paint, which every return of the
 	/// original's ends with.
 	fn right_click_body(cx: &mut UiCx<'_>, id: WindowId, x: i32, y: i32) {
-		let popup = popup_form(cx);
 		let pedia = cx.ui.civilopedia.id;
 		let other = form(cx, id).other;
 		let person = is_person(cx, other);
@@ -162,14 +161,20 @@ impl DiplomacyWindow {
 		if !theirs && (!(0x205..=0x2ce).contains(&x) || !in_rows) {
 			return;
 		}
-		let side = !theirs;
 		let first = if theirs {
 			form(cx, id).first_their_offer
 		} else {
 			form(cx, id).first_our_offer
 		};
 		let row = rows(cx, (y as u32).wrapping_sub(0x1cc) as i32) + first;
-		let list = offers(cx, id, side);
+		Self::edit_gold(cx, id, !theirs, row);
+	}
+
+	/// Ask again for the amount of an existing offer. The phone table
+	/// scrolls independently of the desktop's first visible row.
+	pub(crate) fn edit_gold(cx: &mut UiCx<'_>, id: WindowId, ours: bool, row: i32) {
+		let popup = popup_form(cx);
+		let list = offers(cx, id, ours);
 		if row >= list.count {
 			return;
 		}
@@ -188,6 +193,12 @@ impl DiplomacyWindow {
 		if item[0] != DiplomacyWindow::GOLD {
 			return;
 		}
+		let payer = if ours {
+			cx.ui.screen_player()
+		} else {
+			form(cx, id).other
+		};
+		crate::phone::prepare_gold_prompt(cx, payer, item[1] == 1);
 		cx.es.temp_str.chars[0] = 0;
 		let mut digits = FixedString::<0x50>::new();
 		write_decimal(digits.data_mut(), item[2]);
@@ -218,7 +229,7 @@ impl DiplomacyWindow {
 		// The popup's loop can take the offer off the table (a network
 		// game's clear by the other side), where the original then writes
 		// it after its delete.
-		if offers(cx, id, side).nodes.get(offer).is_none() {
+		if offers(cx, id, ours).nodes.get(offer).is_none() {
 			return;
 		}
 		let entered = |cx: &UiCx<'_>| read_decimal(cx.es.entered_text[0].view());
@@ -226,11 +237,6 @@ impl DiplomacyWindow {
 			// The lump sum [guess: the gold's second item] cannot be more
 			// than the side's treasury.
 			if item[1] == 1 {
-				let payer = if theirs {
-					form(cx, id).other
-				} else {
-					cx.ui.screen_player()
-				};
 				let leader = &cx.gs.players[payer as usize];
 				let treasury = leader.gold_rest + leader.gold_key;
 				if entered(cx) > treasury {
@@ -250,25 +256,25 @@ impl DiplomacyWindow {
 				}
 			}
 			let amount = entered(cx);
-			let node = &mut offers_mut(cx, id, side).nodes[offer];
+			let node = &mut offers_mut(cx, id, ours).nodes[offer];
 			if node.item[2] == amount {
 				return;
 			}
 			node.item[2] = amount;
 		} else {
 			// No amount: the offer is taken off the table, deleted.
-			let sub = offers(cx, id, side).nodes[offer].item[1];
+			let sub = offers(cx, id, ours).nodes[offer].item[1];
 			let form_data = form_mut(cx, id);
 			if let Some(gold) = form_data.item_mut(DiplomacyWindow::GOLD, sub) {
-				gold.offered &= !(if theirs { 1 } else { 2 });
+				gold.offered &= !(if ours { Self::BY_US } else { Self::BY_THEM });
 			}
-			let counts = if theirs {
-				&mut form_data.their_counts
-			} else {
+			let counts = if ours {
 				&mut form_data.our_counts
+			} else {
+				&mut form_data.their_counts
 			};
 			counts[DiplomacyWindow::GOLD as usize] += 1;
-			offers_mut(cx, id, side).delete(offer);
+			offers_mut(cx, id, ours).delete(offer);
 		}
 		form_mut(cx, id).their_proposal = 0;
 		DiplomacyWindow::reset_our_message_choices(cx, id);

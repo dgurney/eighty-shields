@@ -34,7 +34,7 @@ fn touch(key: &[u8], line: String) -> String {
 				let shortcut = shortcut.trim();
 				if action == "Add to Production Queue" && shortcut == "Shift+Click" {
 					return format!(
-						"On the City Display, tap the current project, then {{{action}}} ({{{shortcut}}} with a mouse and keyboard)."
+						"On the City Display, tap the current project, then {{Add to Queue}} ({{{shortcut}}} with a mouse and keyboard)."
 					);
 				}
 				return format!("{action}  ·  {{{shortcut}}}");
@@ -139,7 +139,7 @@ mod tests {
 			b"GCON_Hotkeys_Controls",
 			"Add to Production Queue\t\tShift+Click".into(),
 		);
-		assert_eq!(queue.matches("Add to Production Queue").count(), 1);
+		assert_eq!(queue.matches("Add to Queue").count(), 1);
 		assert!(queue.contains("current project"));
 		assert!(queue.contains("Shift+Click"));
 		let linked = "From an $LINK<airfield=GCON_Airfields>. Press [A] then click a tile to launch the airdrop. More.";

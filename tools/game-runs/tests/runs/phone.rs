@@ -10,6 +10,7 @@ use civ3_game_runs::Case;
 
 const LIMIT: Duration = Duration::from_secs(120);
 const NOTCHED: &str = "874x402,62,0,62,20";
+const DUO: &str = "678x466,84,0,0,34";
 const COMPACT: &str = "480x280";
 const LOAD_COMPACT: &[(i32, i32)] = &[(110, 164), (406, 242), (240, 204)];
 const LOAD: &[(i32, i32)] = &[(201, 249), (665, 344), (437, 255)];
@@ -29,6 +30,17 @@ fn taps(points: &[(i32, i32)]) -> String {
 		write!(script, "touch down 1 {x} {y};touch up 1 {x} {y};wait idle;").unwrap();
 	}
 	script
+}
+
+fn double_tap(x: i32, y: i32) -> String {
+	double_tap_after(x, y, 70)
+}
+
+fn double_tap_after(x: i32, y: i32, delay: u32) -> String {
+	let (a, b) = (x + 2, y + 3);
+	format!(
+		"touch down 1 {x} {y};wait 45;touch up 1 {x} {y};wait {delay};touch down 1 {a} {b};wait 45;touch up 1 {a} {b};wait idle;"
+	)
 }
 
 fn play(case: &Case, overlay: &Path, layout: &str, script: &str, expected: &[&str]) {
@@ -154,6 +166,34 @@ fn founding_a_town_waits_for_its_first_citizen() {
 }
 
 #[test]
+fn persian_units_keep_their_colours_across_the_stack_and_production_picker() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("unit-colours");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	let script = taps(LOAD)
+		+ &taps(&[(661, 340)])
+		+ "shot stack.png;"
+		+ &taps(&[(750, 127), (218, 372), (512, 247)])
+		+ "wait 3600;wait idle;shot town.png;"
+		+ &taps(&[(665, 80), (781, 27)])
+		+ "shot back.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let stack = pixels(&overlay, "stack.png");
+	let town = pixels(&overlay, "town.png");
+	let back = pixels(&overlay, "back.png");
+	// Each sprite has a green tunic. The desktop's shared icon palette
+	// can still be red before it paints its own production list.
+	let green = |[r, g, b]: [u8; 3]| g.saturating_sub(r.max(b)) > 30;
+	for top in [152, 210] {
+		assert!((top..top + 55).any(|y| (110..157).any(|x| green(stack(x, y)))));
+	}
+	assert!((62..115).any(|y| (545..599).any(|x| green(town(x, y)))));
+	assert!((62..115).all(|y| (545..599).all(|x| town(x, y) == back(x, y))));
+}
+
+#[test]
 fn city_queue_travel_and_exit_show_complete_frames() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -162,7 +202,8 @@ fn city_queue_travel_and_exit_show_complete_frames() {
 	// Queue a Guerilla in Texcoco. Rebuilding the list temporarily
 	// closes it. The next city then draws its terrain before its figures.
 	let script = taps(LOAD)
-		+ &taps(&[(577, 131), (674, 118), (437, 75), (775, 345)])
+		+ &double_tap(577, 131)
+		+ &taps(&[(674, 118), (437, 75), (775, 345)])
 		+ &recorded_transition("queue", 245, 174)
 		+ &taps(&[(782, 28)])
 		+ &transition("next", 511, 27, 16)
@@ -342,6 +383,10 @@ fn proposing_a_deal_replaces_the_replies_together() {
 	assert!(arrived);
 }
 
+fn ask_greece() -> String {
+	taps(LOAD) + "key shift+D;wait idle;" + &taps(&[(437, 210), (437, 303), (535, 218), (403, 104)])
+}
+
 #[test]
 fn choosing_gold_opens_the_amount_prompt_directly() {
 	let Some(case) = Case::start(LIMIT) else {
@@ -349,12 +394,86 @@ fn choosing_gold_opens_the_amount_prompt_directly() {
 	};
 	let overlay = case.bench_overlay("trade-gold");
 	replace_save(&overlay, "xerxes_espionage.SAV");
-	let script = taps(LOAD)
-		+ "key shift+D;wait idle;"
-		+ &taps(&[(437, 210), (437, 303), (535, 218), (403, 104), (580, 237)])
-		+ &recorded_transition("gold", 437, 236);
+	let script = ask_greece() + &taps(&[(580, 237)]) + &recorded_transition("gold", 437, 236);
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	check_recorded_transition(&overlay, "gold");
+}
+
+#[test]
+fn edit_a_gold_request_and_remove_it_from_the_table() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("edit-gold");
+	replace_save(&overlay, "xerxes_espionage.SAV");
+	// Enter 12 on the keypad, reopen the amount, and replace it with 3.
+	let script = ask_greece()
+		+ &taps(&[
+			(580, 237),
+			(437, 236),
+			(276, 185),
+			(304, 155),
+			(433, 158),
+			(575, 309),
+		])
+		+ "shot twelve.png;"
+		+ &taps(&[(443, 230), (305, 146)])
+		+ "shot first.png;"
+		+ &taps(&[(276, 185), (573, 152), (575, 309)])
+		+ "shot three.png;"
+		+ &taps(&[(443, 230), (305, 146)])
+		+ "shot second.png;"
+		+ &taps(&[(709, 137)])
+		+ "shot offer.png;"
+		+ &taps(&[(512, 150)])
+		+ "shot cleared.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let amount = |name| {
+		let pixel = pixels(&overlay, name);
+		(177..198)
+			.flat_map(|y| (212..247).map(move |x| (x, y)))
+			.map(|(x, y)| pixel(x, y))
+			.collect::<Vec<_>>()
+	};
+	assert_ne!(amount("twelve.png"), amount("three.png"));
+	assert_eq!(amount("first.png"), amount("twelve.png"));
+	assert_eq!(amount("second.png"), amount("three.png"));
+	let has_amount = |name| {
+		let pixel = pixels(&overlay, name);
+		(141..158).any(|y| {
+			(276..339).any(|x| {
+				let [r, _, b] = pixel(x, y);
+				b > r.saturating_add(50)
+			})
+		})
+	};
+	assert!(has_amount("offer.png"));
+	assert!(!has_amount("cleared.png"));
+}
+
+#[test]
+fn read_about_a_technology_in_the_trade_list_before_asking_for_it() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("trade-advance");
+	replace_save(&overlay, "xerxes_espionage.SAV");
+	let script = ask_greece()
+		+ &taps(&[(241, 292)])
+		+ "shot list.png;touch down 1 272 188;wait 650;touch up 1 272 188;wait idle;shot first.png;"
+		+ &taps(&[(788, 27)])
+		+ "shot back.png;"
+		+ &taps(&[(268, 185)])
+		+ "shot offer.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let first = pixels(&overlay, "first.png");
+	let list = pixels(&overlay, "list.png");
+	let back = pixels(&overlay, "back.png");
+	let offer = pixels(&overlay, "offer.png");
+	// Ignore the animated leader on the left.
+	assert!((133..225).any(|y| (266..685).any(|x| list(x, y) != first(x, y))));
+	assert!((133..225).all(|y| (266..685).all(|x| list(x, y) == back(x, y))));
+	assert!((133..170).any(|y| (276..429).any(|x| list(x, y) != offer(x, y))));
 }
 
 #[test]
@@ -374,6 +493,92 @@ fn holding_an_advance_reads_about_it_without_changing_research() {
 	assert!(shot("before.png") == shot("back.png"));
 	assert!(shot("held.png") != shot("before.png"));
 	assert!(shot("held.png") == shot("icon.png"));
+}
+
+#[test]
+fn reading_about_the_next_advance_preserves_the_unconfirmed_choice() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("research-prompt");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	let script = found_persepolis_with_worker_to_the_south()
+		+ &taps(&[(713, 342)])
+		+ "wait 2000;wait idle;"
+		+ &taps(&[(487, 189), (350, 234)])
+		+ "shot selected.png;touch down 1 476 191;wait 650;touch up 1 476 191;wait idle;shot wheel.png;"
+		+ &taps(&[(783, 25)])
+		+ "shot returned.png;"
+		+ &taps(&[(308, 245)])
+		+ "wait 1500;wait idle;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&["\nplayers[1].research = 4\n"],
+	);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("selected.png") == shot("returned.png"));
+	assert!(shot("wheel.png") != shot("selected.png"));
+}
+
+#[test]
+fn reading_about_the_selected_bomber_preserves_the_production_choice() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("production-prompt");
+	replace_save(&overlay, "celts_space_race.SAV");
+	let script = taps(LOAD)
+		+ &taps(&[(723, 346)])
+		+ "wait 2250;wait idle;"
+		+ &taps(&[(481, 219)])
+		+ "touch down 1 331 339;touch move 1 337 112;touch up 1 327 68;wait idle;"
+		+ &taps(&[(315, 131)])
+		+ "shot selected.png;touch down 1 444 219;wait 650;touch up 1 444 219;wait idle;shot bomber.png;"
+		+ &taps(&[(784, 25)])
+		+ "shot returned.png;"
+		+ &taps(&[(290, 311)])
+		+ "wait 1200;wait idle;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[
+			"\ncities[0].order.type = 2\n",
+			"\ncities[0].order.id = 42\n",
+		],
+	);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("selected.png") == shot("returned.png"));
+	assert!(shot("bomber.png") != shot("selected.png"));
+}
+
+#[test]
+fn tech_tree_opens_on_current_research_and_remembers_a_pan() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("research");
+	// Read Mass Production from the initial chart. Pan up to Flight,
+	// visit the queue, then open Mass Production from the queue itself.
+	let script = taps(LOAD)
+		+ &taps(&[(182, 27), (89, 346), (737, 77)])
+		+ "shot initial.png;touch down 1 575 231;wait 650;touch up 1 575 231;wait idle;\
+		   shot from-chart.png;key ESCAPE;wait idle;\
+		   touch down 1 731 119;touch move 1 204 348;touch up 1 204 348;wait idle;shot pan.png;"
+		+ &taps(&[(605, 74), (734, 74)])
+		+ "shot restored.png;"
+		+ &taps(&[(604, 78), (300, 136)])
+		+ "shot from-queue.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("initial.png") != shot("from-chart.png"));
+	assert!(shot("from-chart.png") == shot("from-queue.png"));
+	assert!(shot("initial.png") != shot("pan.png"));
+	assert!(shot("pan.png") == shot("restored.png"));
 }
 
 #[test]
@@ -492,6 +697,45 @@ fn reloading_a_game_keeps_the_old_map_covered() {
 		+ &transition("loaded", 437, 255, 8);
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	check_transition(&overlay, "loaded");
+}
+
+#[test]
+fn title_captions_fit_with_the_cutout_on_either_side() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let menu = |name: &str, layout: &str| {
+		let overlay = case.scratch().join(name);
+		fs::create_dir_all(overlay.join("Conquests")).unwrap();
+		fs::write(
+			overlay.join("Conquests/conquests.ini"),
+			"[Conquests]\r\nWorldSeed=1205\r\n",
+		)
+		.unwrap();
+		let script = String::from("shot title.png;")
+			+ &taps(&[(528, 54)])
+			+ "shot guide.png;key ESCAPE;wait idle;shot back.png;"
+			+ &taps(&[(134, 56)])
+			+ "shot world.png;";
+		play(&case, &overlay, layout, &script, &[]);
+		let shot = |name| fs::read(overlay.join(name)).unwrap();
+		let title = shot("title.png");
+		assert!(title != shot("guide.png"), "Controls did not open");
+		assert!(title == shot("back.png"));
+		assert!(title != shot("world.png"), "Play Last World did not open");
+		overlay
+	};
+	let left = menu("left", DUO);
+	let right = menu("right", "678x466,0,0,84,34");
+	let a = pixels(&left, "title.png");
+	let b = pixels(&right, "title.png");
+	// The cutout extends seven points past the hinge. Both columns of
+	// lettering should move by that amount without shrinking or clipping.
+	for y in 120..420 {
+		for x in (116..205).chain(503..598) {
+			assert_eq!(a(x, y), b(x - 7, y), "title caption at ({x}, {y})");
+		}
+	}
 }
 
 #[test]
@@ -748,22 +992,20 @@ fn road_worker_and_city_label_repeat_together() {
 }
 
 #[test]
-fn holding_the_minimap_keeps_city_labels_visible_and_tappable() {
+fn holding_the_minimap_keeps_city_labels_visible() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
 	let overlay = case.bench_overlay("city-names");
 	let overview = taps(LOAD) + &taps(&[(86, 27), (240, 145), (455, 321)]);
-	let script = overview.clone()
+	let script = overview
 		+ "shot before.png;touch down 1 120 344;wait 800;shot held.png;\
 		   touch up 1 120 344;wait idle;"
 		+ &taps(&[(784, 29)])
-		+ "shot after.png;"
-		+ &taps(&[(543, 305)])
-		+ "shot label.png;";
+		+ "shot after.png;";
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	// Atzcapotzalco's name and production stay put while holding and
-	// after closing the World Map. Its label opens the same city as its buildings.
+	// after closing the World Map.
 	let before = pixels(&overlay, "before.png");
 	for name in ["held.png", "after.png"] {
 		let image = pixels(&overlay, name);
@@ -772,33 +1014,80 @@ fn holding_the_minimap_keeps_city_labels_visible_and_tappable() {
 			"{name}"
 		);
 	}
-	let buildings = case.bench_overlay("city-buildings");
-	let script = overview + &taps(&[(569, 270)]) + "shot city.png;";
-	play(&case, &buildings, NOTCHED, &script, &[]);
-	assert!(
-		fs::read(overlay.join("label.png")).unwrap()
-			== fs::read(buildings.join("city.png")).unwrap()
-	);
+}
+
+fn found_persepolis_with_worker_to_the_south() -> String {
+	taps(LOAD)
+		+ &taps(&[(663, 344), (357, 239)])
+		+ "touch down 1 437 196;touch move 1 434 240;touch up 1 437 268;wait idle;"
+		+ &taps(&[(437, 268), (221, 343), (510, 248)])
+		+ "wait 3450;wait idle;shot city.png;"
+		+ &taps(&[(785, 26)])
 }
 
 #[test]
-fn tapping_a_city_label_after_panning_opens_that_city() {
+fn holding_a_worker_over_the_name_and_double_tapping_an_empty_city() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
-	let open = |name, y| {
+	let overlay = case.bench_overlay("unit-over-city");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// His body is over the name, his feet below it. Both should open his menu.
+	let script = found_persepolis_with_worker_to_the_south()
+		+ "shot map.png;touch down 1 437 248;wait 650;touch up 1 437 248;wait idle;shot body.png;"
+		+ &taps(&[(685, 115)])
+		+ "touch down 1 437 269;wait 650;touch up 1 437 269;wait idle;shot feet.png;"
+		+ &taps(&[(686, 116)])
+		// Persepolis has no garrison. The first tap must retain the city
+		// throughout the double-tap interval even without a selected unit.
+		+ &double_tap_after(437, 196, 315)
+		+ "shot reopened.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("body.png") == shot("feet.png"));
+	assert!(shot("body.png") != shot("map.png"));
+	let city = pixels(&overlay, "city.png");
+	let reopened = pixels(&overlay, "reopened.png");
+	assert!((64..320).all(|y| (545..801).all(|x| city(x, y) == reopened(x, y))));
+}
+
+#[test]
+fn a_single_tap_selects_a_garrison_or_the_tile_under_the_name_like_a_click() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let select = |name, input: &str| {
+		let overlay = case.bench_overlay(name);
+		let script = taps(LOAD) + input + "wait 670;wait idle;shot map.png;";
+		play(&case, &overlay, NOTCHED, &script, &[]);
+		fs::read(overlay.join("map.png")).unwrap()
+	};
+	// Texcoco has a Spearman. Its name is over a separate tile to the south.
+	let city = select("click-garrison", "click 640 320;wait idle;");
+	let below = select("click-below", "click 640 363;wait idle;");
+	assert!(city != below);
+	assert!(select("tap-garrison", &taps(&[(577, 131)])) == city);
+	assert!(select("tap-name", &taps(&[(563, 176)])) == below);
+}
+
+#[test]
+fn the_city_label_passes_taps_through_to_the_map_after_panning() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let select = |name, y| {
 		let overlay = case.bench_overlay(name);
 		replace_save(&overlay, "rome_borders_buildings.SAV");
 		let script = taps(LOAD)
 			+ &taps(&[(672, 272)])
 			+ "touch down 1 640 186;touch up 1 640 106;wait idle;"
 			+ &taps(&[(437, y)])
-			+ "shot city.png;";
+			+ "wait 670;wait idle;shot map.png;";
 		play(&case, &overlay, NOTCHED, &script, &[]);
-		fs::read(overlay.join("city.png")).unwrap()
+		fs::read(overlay.join("map.png")).unwrap()
 	};
-	let city = open("buildings", 192);
-	assert!(open("label", 247) == city);
+	// The production line of Veii lies over the northern part of this tile.
+	assert!(select("label", 247) == select("ground", 269));
 }
 
 #[test]
@@ -907,6 +1196,45 @@ fn clearing_go_to_orders_keeps_the_camera_on_the_action() {
 	let coast = fs::read(overlay.join("coast.png")).unwrap();
 	assert!(coast == fs::read(overlay.join("orders.png")).unwrap());
 	assert!(coast != fs::read(overlay.join("ship.png")).unwrap());
+}
+
+#[test]
+fn a_catapult_gets_the_normal_capture_refusal_before_a_marauder_takes_arbela() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("siege");
+	replace_save(&overlay, "huns_fall_of_rome_battles.SAV");
+	// A Catapult can bombard Arbela but cannot take it by moving onto it.
+	let script = taps(LOAD)
+		+ &taps(&[(664, 343), (235, 331)])
+		+ "touch down 1 436 191;touch move 1 475 214;touch up 1 508 233;wait idle;shot preview.png;"
+		+ &taps(&[(508, 232)])
+		+ "shot blocked.png;"
+		+ &taps(&[(265, 340), (509, 235), (435, 353), (295, 193), (508, 286)])
+		+ "wait 2900;wait idle;"
+		+ "touch down 1 435 189;touch move 1 467 215;touch up 1 503 230;wait idle;shot attack.png;"
+		+ &taps(&[(504, 234)])
+		+ "wait 4200;wait idle;"
+		+ &taps(&[(513, 282)])
+		+ "wait 2100;wait idle;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[
+			"\ncities[48].name = \"Arbela\"\n",
+			"\ncities[48].owner = 0x1\n",
+		],
+	);
+	let preview = pixels(&overlay, "preview.png");
+	let blocked = pixels(&overlay, "blocked.png");
+	let attack = pixels(&overlay, "attack.png");
+	// Both units get the same order. Only confirming the Catapult's
+	// move returns to the map with the game's refusal over the tile.
+	assert!((333..370).all(|y| (317..510).all(|x| preview(x, y) == attack(x, y))));
+	assert!(notice_at(&blocked, 137));
 }
 
 #[test]
@@ -1030,8 +1358,10 @@ fn quick_start_keeps_progress_when_initializing_players() {
 	};
 	let overlay = case.bench_overlay("quick-start");
 	let script = "touch down 1 201 195;wait 80;touch up 1 201 195;\
-	              wait 105;shot world.png;wait 40;shot players.png;wait idle;";
+	              wait 105;shot world.png;wait 40;shot players.png;\
+	              frames start dawn;wait idle;frames stop;";
 	play(&case, &overlay, NOTCHED, script, &[]);
+	check_recorded_transition(&overlay, "dawn");
 	let world = pixels(&overlay, "world.png");
 	let players = pixels(&overlay, "players.png");
 	// At the handoff the meter is halfway across. Only the caption
@@ -1050,6 +1380,73 @@ fn quick_start_keeps_progress_when_initializing_players() {
 		}
 	}
 	assert!(changed, "did not reach player setup");
+}
+
+#[test]
+fn dawn_opens_over_the_map_and_returns_from_the_original_links() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("dawn");
+	let script = taps(&[(201, 195)])
+		+ "shot intro.png;"
+		+ &taps(&[(85, 85), (437, 341)])
+		+ "shot outside.png;"
+		+ &taps(&[(361, 152)])
+		+ "shot traits.png;"
+		+ &taps(&[(784, 25), (370, 172)])
+		+ "shot alphabet.png;"
+		+ &taps(&[(784, 25)])
+		+ "shot restored.png;"
+		+ &taps(&[(711, 258), (218, 372), (512, 247)])
+		+ "wait 3700;wait idle;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&["\ncities[0].name = \"Rome\"\n"],
+	);
+	let intro = pixels(&overlay, "intro.png");
+	// The desktop parchment sits ten points down, above the starting tile.
+	assert_eq!(intro(109, 10), [8, 74, 41]);
+	assert_eq!(intro(764, 296), [8, 74, 41]);
+	assert_ne!(intro(437, 341), [0; 3]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	let original = shot("intro.png");
+	assert!(original == shot("outside.png"));
+	assert!(original == shot("restored.png"));
+	let traits = shot("traits.png");
+	let alphabet = shot("alphabet.png");
+	assert!(traits != original && alphabet != original && traits != alphabet);
+}
+
+#[test]
+fn dawn_keeps_the_last_page_when_returning_from_a_wrapped_link() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("dawn-compact");
+	let script = taps(&[(105, 118)])
+		+ "shot top.png;"
+		+ &taps(&[(435, 166)])
+		+ "shot last.png;"
+		+ &taps(&[(65, 96)])
+		+ "shot alphabet.png;"
+		+ &taps(&[(454, 25)])
+		+ "shot returned.png;"
+		+ &taps(&[(435, 166)])
+		+ "shot bottom.png;"
+		+ &taps(&[(435, 65)])
+		+ "shot back.png;";
+	play(&case, &overlay, COMPACT, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	let last = shot("last.png");
+	assert!(last != shot("top.png"));
+	assert!(last != shot("alphabet.png"));
+	assert!(last == shot("returned.png"));
+	assert!(last == shot("bottom.png"));
+	assert!(shot("top.png") == shot("back.png"));
 }
 
 #[test]
@@ -1111,6 +1508,33 @@ fn choosing_a_civilization_updates_the_name_and_portrait_together() {
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	check_transition(&overlay, "babylon");
 	check_transition(&overlay, "germany");
+}
+
+#[test]
+fn player_setup_keeps_the_chosen_civilization_in_view_and_applies_aggression() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("setup-tabs");
+	let script = taps(&[(201, 145), (731, 357), (781, 305), (783, 304), (513, 293)])
+		+ "shot maya.png;"
+		+ &taps(&[(606, 30), (351, 30)])
+		+ "shot back.png;"
+		+ &taps(&[(730, 26), (350, 142), (623, 299), (400, 300), (746, 350)]);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[
+			"\nplayers[1].race = 31\n",
+			"\ngame.difficulty = 2\n",
+			"\ngame.aggression = 4\n",
+		],
+	);
+	let maya = pixels(&overlay, "maya.png");
+	let back = pixels(&overlay, "back.png");
+	assert!((55..321).all(|y| (290..799).all(|x| maya(x, y) == back(x, y))));
 }
 
 #[test]
@@ -1220,7 +1644,7 @@ fn garrison_orders_keep_the_city_behind_the_confirmation() {
 		return;
 	};
 	let overlay = case.bench_overlay("garrison");
-	let garrison = taps(LOAD) + &taps(&[(577, 131), (270, 357), (274, 183)]);
+	let garrison = taps(LOAD) + &double_tap(577, 131) + &taps(&[(270, 357), (274, 183)]);
 	let tap = garrison.clone() + &taps(&[(436, 259)]) + "shot tap.png;";
 	play(&case, &overlay, NOTCHED, &tap, &[]);
 	// Slide from Activate to Upgrade. Lifting outside the menu first
@@ -1433,17 +1857,16 @@ fn found_name_save_and_reload_from_a_fresh_process() {
 	];
 	play(&case, &overlay, NOTCHED, &script, &city);
 	assert!(saves.join("Tést.SAV").is_file());
-	// In the shortest window, the worker on the capital and the order
-	// strip still leave room to tap its name and queue another worker.
-	let queue = taps(&[
-		(240, 195),
-		(420, 84),
-		(240, 76),
-		(345, 182),
-		(400, 78),
-		(449, 24),
-		(452, 25),
-	]);
+	// Double-tap the capital under the worker and queue another worker.
+	let queue = double_tap(240, 140)
+		+ &taps(&[
+			(420, 84),
+			(240, 76),
+			(345, 182),
+			(400, 78),
+			(449, 24),
+			(452, 25),
+		]);
 	play(
 		&case,
 		&overlay,
@@ -1534,7 +1957,7 @@ fn checking_a_unit_in_the_civilopedia_keeps_the_queue_and_position() {
 	let overlay = case.bench_overlay("production");
 	// Open Texcoco, switch to queueing, scroll, and hold Guerilla.
 	// Only the subsequent tap should add it after the Marketplace.
-	let orders = taps(&[(577, 131), (674, 118), (437, 75), (775, 345)]);
+	let orders = double_tap(577, 131) + &taps(&[(674, 118), (437, 75), (775, 345)]);
 	let hold = "touch down 1 245 174;wait 650;touch up 1 245 174;wait idle;";
 	let back = taps(&[(786, 25)]);
 	let queue = taps(&[(245, 174), (677, 75), (782, 28), (786, 25)]);
@@ -1571,7 +1994,8 @@ fn citizens_lesson_highlights_the_portraits() {
 	// run before the city takes focus for the first time.
 	let script = taps(LOAD)
 		+ &taps(&[(86, 27), (240, 277), (113, 236), (787, 26)])
-		+ &taps(&[(577, 131), (511, 294), (346, 306), (346, 306)])
+		+ &double_tap(577, 131)
+		+ &taps(&[(511, 294), (346, 306), (346, 306)])
 		+ "shot lesson.png;"
 		+ &taps(&[(510, 237)])
 		+ "shot city.png;";
@@ -1587,13 +2011,105 @@ fn citizens_lesson_highlights_the_portraits() {
 }
 
 #[test]
+fn compact_citizens_lesson_keeps_the_food_link_visible_during_a_swipe() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("compact-lesson");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// Enable lessons and found Persepolis. The citizen strip leaves
+	// only the top part of this screen for the lesson and its links.
+	let script = taps(LOAD_COMPACT)
+		+ &taps(&[(24, 26), (89, 224)])
+		+ "touch down 1 272 252;touch move 1 268 187;touch up 1 264 135;wait idle;"
+		+ &taps(&[(30, 238), (454, 24), (144, 242), (288, 181)])
+		+ "wait 3400;wait idle;"
+		+ &taps(&[(288, 244), (133, 244), (133, 243), (319, 148)])
+		+ "shot food.png;"
+		+ &taps(&[(456, 25)])
+		+ "touch down 1 320 112;touch move 1 320 77;touch up 1 315 54;wait idle;shot scrolled.png;"
+		+ &taps(&[(321, 89)])
+		+ "shot again.png;"
+		+ &taps(&[(456, 25)])
+		+ "shot returned.png;"
+		+ &taps(&[(67, 147)])
+		+ "shot city.png;";
+	play(&case, &overlay, COMPACT, &script, &[]);
+	let shot = |name| fs::read(overlay.join(name)).unwrap();
+	assert!(shot("food.png") == shot("again.png"));
+	assert!(shot("food.png") != shot("scrolled.png"));
+	assert!(shot("scrolled.png") == shot("returned.png"));
+	assert!(shot("city.png") != shot("returned.png"));
+}
+
+#[test]
+fn drafting_changes_the_population_and_map_badge_but_keeps_both_city_titles() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("city-titles");
+	// Drafting in Texcoco takes it from size 17 to 16. The name alone
+	// belongs in the heading, at either magnification.
+	let script = taps(&[(192, 281), (607, 382), (387, 270)])
+		+ &double_tap(475, 164)
+		+ "shot city.png;"
+		+ ENLARGE_CITY
+		+ "shot fields.png;"
+		+ &taps(&[(650, 25), (635, 400)])
+		+ "shot drafted.png;"
+		+ ENLARGE_CITY
+		+ "shot enlarged.png;";
+	play(
+		&case,
+		&overlay,
+		DUO,
+		&script,
+		&["\ncities[24].population.size = 16\n"],
+	);
+	let city = pixels(&overlay, "city.png");
+	let drafted = pixels(&overlay, "drafted.png");
+	let fields = pixels(&overlay, "fields.png");
+	let enlarged = pixels(&overlay, "enlarged.png");
+	assert!((4..26).all(|y| (140..402).all(|x| city(x, y) == drafted(x, y))));
+	assert!((4..43).all(|y| (90..359).all(|x| fields(x, y) == enlarged(x, y))));
+	assert!((33..51).any(|y| (310..405).any(|x| city(x, y) != drafted(x, y))));
+	assert!((250..266).any(|y| (215..231).any(|x| city(x, y) != drafted(x, y))));
+}
+
+#[test]
+fn the_city_label_tracks_food_and_shields_when_moving_a_citizen() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("city-label-yields");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	// Persepolis starts by working the lake to the west. The southern
+	// forest trades one food for two shields, changing both estimates.
+	let script = taps(LOAD)
+		+ &taps(&[(218, 372), (512, 247)])
+		+ "wait 3600;wait idle;shot lake.png;"
+		+ &taps(&[(294, 221)])
+		+ "shot forest.png;"
+		+ &taps(&[(186, 165)])
+		+ "shot back.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let lake = pixels(&overlay, "lake.png");
+	let forest = pixels(&overlay, "forest.png");
+	let back = pixels(&overlay, "back.png");
+	for (x0, x1, y0, y1) in [(331, 350, 193, 201), (302, 328, 202, 210)] {
+		assert!((y0..y1).any(|y| (x0..x1).any(|x| lake(x, y) != forest(x, y))));
+		assert!((y0..y1).all(|y| (x0..x1).all(|x| lake(x, y) == back(x, y))));
+	}
+}
+
+#[test]
 fn tapping_the_coast_reassigns_the_same_worker_at_both_city_map_sizes() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
 	};
 	// Texcoco works the coast directly east of the city. Taking that
 	// citizen off the tile creates a third entertainer.
-	let city = taps(LOAD) + &taps(&[(577, 131)]);
+	let city = taps(LOAD) + &double_tap(577, 131);
 	for (name, zoom, tile) in [
 		("coast", "", (405, 165)),
 		("coast-large", ENLARGE_CITY, (592, 210)),
@@ -1621,13 +2137,13 @@ fn reassign_one_of_two_entertainers_in_a_crowded_city() {
 	// Texcoco has 17 citizens. Tap the portraits, ask an unhappy
 	// laborer why, and make the first entertainer a tax collector.
 	// The shortest screen groups portraits and has a single-column list.
-	for (name, layout, load, taps_in_city) in [
+	for (name, layout, load, (x, y), taps_in_city) in [
 		(
 			"faces",
 			NOTCHED,
 			LOAD,
+			(577, 131),
 			&[
-				(577, 131),
 				(105, 307),
 				(288, 350),
 				(437, 227),
@@ -1641,8 +2157,8 @@ fn reassign_one_of_two_entertainers_in_a_crowded_city() {
 			"groups",
 			COMPACT,
 			LOAD_COMPACT,
+			(380, 70),
 			&[
-				(380, 70),
 				(167, 211),
 				(419, 243),
 				(419, 243),
@@ -1659,7 +2175,7 @@ fn reassign_one_of_two_entertainers_in_a_crowded_city() {
 			&case,
 			&case.bench_overlay(name),
 			layout,
-			&(taps(load) + &taps(taps_in_city)),
+			&(taps(load) + &double_tap(x, y) + &taps(taps_in_city)),
 			&[
 				"\ncities[24].citizen_objects[0].worker_type = 2\n",
 				"\ncities[24].citizen_objects[11].worker_type = 1\n",
@@ -1942,7 +2458,7 @@ fn escape_returns_to_the_city_from_each_panel() {
 		return;
 	};
 	let overlay = case.bench_overlay("city-panels");
-	let mut script = taps(LOAD) + "shot map.png;" + &taps(&[(577, 131)]) + "shot city.png;";
+	let mut script = taps(LOAD) + "shot map.png;" + &double_tap(577, 131) + "shot city.png;";
 	let panels = [
 		("production", taps(&[(674, 118)])),
 		("tiles", ENLARGE_CITY.to_owned()),
@@ -2151,6 +2667,60 @@ fn map_corner_survives_travel_and_zoom() {
 	check_transition(&overlay, "in");
 }
 #[test]
+fn holding_the_terrain_picture_dismisses_info_like_a_tap() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("terrain-picture");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	let inspect = "touch down 1 368 170;wait 650;touch up 1 368 170;wait idle;";
+	let script = taps(LOAD)
+		+ inspect
+		+ "shot tile.png;touch down 1 316 191;wait 650;touch up 1 316 191;wait idle;shot held.png;"
+		+ inspect
+		+ &taps(&[(316, 191)])
+		+ "shot tapped.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let tile = pixels(&overlay, "tile.png");
+	let held = pixels(&overlay, "held.png");
+	let tapped = pixels(&overlay, "tapped.png");
+	// The map controls return on both paths.
+	assert!((321..365).any(|y| (200..615).any(|x| tile(x, y) != held(x, y))));
+	assert!((321..365).all(|y| (200..615).all(|x| held(x, y) == tapped(x, y))));
+}
+
+#[test]
+fn moving_a_stack_leaves_a_fortified_worker_in_place() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("stack-preview");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	let preview = taps(&[(592, 338), (422, 286), (364, 167)]);
+	let script = taps(LOAD)
+		+ &preview
+		+ "shot both.png;"
+		+ &taps(&[(597, 353), (663, 344), (357, 239), (486, 344)])
+		+ &preview
+		+ "shot alone.png;"
+		+ &taps(&[(418, 357)]);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[
+			"\nunits[0].x = 83\nunits[0].y = 61\n",
+			"\nunits[1].x = 84\nunits[1].y = 62\n",
+			"\nunits[1].orders = 1\n",
+		],
+	);
+	let both = pixels(&overlay, "both.png");
+	let alone = pixels(&overlay, "alone.png");
+	assert!((336..350).all(|y| (337..490).all(|x| both(x, y) == alone(x, y))));
+}
+
+#[test]
 fn keep_the_stack_order_after_targeting_unreachable_water() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -2216,11 +2786,30 @@ fn go_ashore_and_board_a_transport() {
 		],
 	);
 }
-fn double_tap(x: i32, y: i32) -> String {
-	let (a, b) = (x + 2, y + 3);
-	format!(
-		"touch down 1 {x} {y};wait 45;touch up 1 {x} {y};wait 70;touch down 1 {a} {b};wait 45;touch up 1 {a} {b};wait idle;"
-	)
+
+#[test]
+fn the_save_picker_shows_the_latest_file_and_tracks_the_edited_name() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("latest-save");
+	for n in 1..=16 {
+		fs::create_dir(overlay.join(format!("Conquests/Saves/Bench/{n:02}"))).unwrap();
+	}
+	let script = taps(&[(201, 249)])
+		+ "shot selected.png;"
+		+ &taps(&[(332, 340), (401, 129), (725, 310)])
+		+ "shot typed.png;"
+		+ &taps(&[(269, 285)])
+		+ "shot restored.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+	let selected = pixels(&overlay, "selected.png");
+	let typed = pixels(&overlay, "typed.png");
+	assert_ne!(selected(400, 285), typed(400, 285));
+	assert!(
+		fs::read(overlay.join("restored.png")).unwrap()
+			== fs::read(overlay.join("selected.png")).unwrap()
+	);
 }
 
 #[test]
@@ -2324,6 +2913,68 @@ fn double_tap_does_not_issue_an_order_through_the_new_menu() {
 }
 
 #[test]
+fn queue_estimates_exclude_the_current_projects_shields() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("queue-estimates");
+	// Texcoco has 78 shields and produces six per turn. Its Worker
+	// takes one turn if built now, two if it follows the Marketplace.
+	let script = taps(LOAD)
+		+ &double_tap(577, 131)
+		+ &taps(&[(674, 118)])
+		+ "shot change.png;"
+		+ &taps(&[(437, 75)])
+		+ "shot add.png;"
+		+ &taps(&[(508, 175), (670, 75), (224, 125)])
+		+ "shot replace.png;"
+		+ &taps(&[(207, 75)])
+		+ "shot back.png;";
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&["\ncities[24].queue_count = 1\n"],
+	);
+	let worker_turns = |name| {
+		let at = pixels(&overlay, name);
+		(157..190)
+			.flat_map(|y| (658..747).map(move |x| (x, y)))
+			.map(|(x, y)| at(x, y))
+			.collect::<Vec<_>>()
+	};
+	assert_ne!(worker_turns("change.png"), worker_turns("add.png"));
+	assert_eq!(worker_turns("add.png"), worker_turns("replace.png"));
+	assert_eq!(worker_turns("change.png"), worker_turns("back.png"));
+}
+
+#[test]
+fn replace_one_project_in_a_full_queue_then_append_after_removing_another() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("full-queue");
+	let script = taps(LOAD)
+		+ &double_tap(577, 131)
+		+ &taps(&[(674, 118), (437, 75)])
+		+ &taps(&[(514, 228); 9])
+		+ &taps(&[(222, 126), (508, 175), (730, 233), (436, 74), (138, 229)]);
+	play(
+		&case,
+		&overlay,
+		NOTCHED,
+		&script,
+		&[
+			"\ncities[24].queue_count = 9\n",
+			"\ncities[24].queue[0].id = 1\ncities[24].queue[0].type = 2\n",
+			"\ncities[24].queue[1].id = 17\ncities[24].queue[1].type = 2\n",
+			"\ncities[24].queue[8].id = 3\ncities[24].queue[8].type = 2\n",
+		],
+	);
+}
+
+#[test]
 fn double_tapping_remove_does_not_delete_a_different_project() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;
@@ -2331,14 +2982,8 @@ fn double_tapping_remove_does_not_delete_a_different_project() {
 	let overlay = case.bench_overlay("remove-worker");
 	// Removing the Worker moves Cavalry up under the same button.
 	let script = taps(LOAD)
-		+ &taps(&[
-			(578, 126),
-			(683, 104),
-			(440, 78),
-			(513, 172),
-			(513, 232),
-			(668, 74),
-		])
+		+ &double_tap(578, 126)
+		+ &taps(&[(683, 104), (440, 78), (513, 172), (513, 232), (668, 74)])
 		+ &double_tap(742, 125);
 	play(
 		&case,

@@ -6,7 +6,7 @@ pub(super) mod guide;
 use std::sync::Arc;
 
 use civ3_engine::animation::Animation;
-use civ3_engine::flc::{Sprite, SpriteRef};
+use civ3_engine::flc::Sprite;
 use civ3_engine::pcx::Buffer;
 use civ3_engine::regions::{UiRect, WindowId};
 use civ3_engine::state::EngineState;
@@ -34,7 +34,7 @@ use crate::state::{InterfaceState, UiCx};
 use crate::windows::Part;
 
 use super::paint::{
-	Align, Art, Assets, GOLD, INK, IVORY, MESSAGE_SHADE, Paint, Picture, UMBER, WHITE,
+	Align, Art, Assets, BLACK, GOLD, INK, IVORY, MESSAGE_SHADE, Paint, Picture, UMBER, WHITE,
 };
 use super::pieces::{centered, inset};
 use super::{Action, Drag, Layout, Panel, Phone};
@@ -43,7 +43,7 @@ const MENU: Art = Art(
 	"Art/interface/menuButtons.pcx",
 	"Art/interface/menuButtonsAlpha.pcx",
 );
-pub(super) const ORDER: Art = Art(
+const ORDER: Art = Art(
 	"Conquests/Art/interface/NormButtons.PCX",
 	"Conquests/Art/interface/ButtonAlpha.pcx",
 );
@@ -84,48 +84,39 @@ impl Status {
 		let y = area.top + (area.bottom - area.top) / 2 - sprite.trimmed_height / 2;
 		self.portrait = Picture::unit(es, surface, sprite, x, y).map(Arc::new);
 	}
+}
 
-	pub fn set_unit_icon(&mut self, es: &EngineState, icon: SpriteRef) {
-		self.portrait = Picture::sprite(es, icon).map(Arc::new);
+impl Phone {
+	pub(crate) fn set_unit_icon(cx: &mut UiCx<'_>, unit: UnitRef) {
+		if let Some(phone) = &cx.ui.phone {
+			let u = &cx.gs.units[unit];
+			let icon = phone.assets.unit_icon(cx, u.r#type, u.owner, u.leader_kind);
+			cx.ui.phone.as_mut().unwrap().status.portrait = icon.map(Arc::new);
+		}
 	}
 }
 
-// The map draws the label. Only its touch targets and the name for
-// the route preview need to follow the phone's crop.
+// The map draws the label. Only its espionage icon intercepts map input.
 pub(crate) struct CityLabel {
 	pub x: i32,
 	pub y: i32,
 	pub bounds: Rect,
 	pub city_name: String,
-	pub own: bool,
 	pub icon: Option<(i32, i32)>,
 }
 
-impl CityLabel {
-	fn touch_targets(&self, page: &mut Layout, view: View) {
-		let s = view.source;
-		let d = view.target;
-		let x = |p: i32| d.left + ((p - s.left) * d.width()).div_euclid(s.width());
-		let y = |p: i32| d.top + ((p - s.top) * d.height()).div_euclid(s.height());
-		let bounds = Rect {
-			left: x(self.bounds.left),
-			top: y(self.bounds.top),
-			right: x(self.bounds.right),
-			bottom: y(self.bounds.bottom),
-		}
-		.intersect(d);
-		if bounds.empty() {
-			return;
-		}
-		page.hit(bounds, Action::CityLabel(self.x, self.y, self.own));
-		if let Some((left, icon)) = self.icon {
-			let badge = Rect {
-				left: bounds.left.max(x(left)),
-				..bounds
-			};
-			page.hit(badge, Action::CityIcon(icon));
-		}
+fn projected_rect(view: View, rect: Rect) -> Rect {
+	let s = view.source;
+	let d = view.target;
+	let x = |p: i32| d.left + ((p - s.left) * d.width()).div_euclid(s.width());
+	let y = |p: i32| d.top + ((p - s.top) * d.height()).div_euclid(s.height());
+	Rect {
+		left: x(rect.left),
+		top: y(rect.top),
+		right: x(rect.right),
+		bottom: y(rect.bottom),
 	}
+	.intersect(d)
 }
 
 #[derive(Default)]
@@ -818,7 +809,7 @@ fn snapshot(cx: &UiCx<'_>, page: &mut Layout, source: Rect, area: Rect) {
 
 // Project the live camera onto the navigator after scaling its art.
 // Drawing the neighbouring copies also handles a box crossing either seam.
-fn sight(cx: &UiCx<'_>, page: &mut Layout, source: Rect, target: Rect) {
+fn sight(cx: &UiCx<'_>, page: &mut Layout, source: Rect, target: Rect, visible: Rect) {
 	let nav = &hud(cx).navigator;
 	let screen = console(cx);
 	let map = &cx.gs.scenario.map;
@@ -835,7 +826,6 @@ fn sight(cx: &UiCx<'_>, page: &mut Layout, source: Rect, target: Rect) {
 		nav.width * target.width() / source.width(),
 		nav.height * target.height() / source.height(),
 	);
-	let visible = page.views[0].source;
 	let r = Rect::sized(
 		map_rect.left
 			+ (screen.scroll_x + visible.left - tile_width(cx.gs) / 2) * map_rect.width() / world.0,
@@ -873,21 +863,126 @@ fn sight(cx: &UiCx<'_>, page: &mut Layout, source: Rect, target: Rect) {
 }
 
 fn minimap(cx: &UiCx<'_>, page: &mut Layout, area: Rect, large: bool) {
+	if let Some(view) = draw_minimap(cx, page, area, large, page.views[0].source) {
+		page.hit(
+			if large { view.target } else { area },
+			Action::Navigator(view),
+		);
+	}
+}
+
+fn draw_minimap(
+	cx: &UiCx<'_>,
+	page: &mut Layout,
+	area: Rect,
+	large: bool,
+	visible: Rect,
+) -> Option<View> {
 	let r = hud(cx).navigator_rect;
 	let source = Rect::sized(r[0], r[1], r[2] - r[0], r[3] - r[1]);
-	if !source.empty() {
-		let target = inset(area, if large { 17 } else { 12 }, 7);
-		let art = Art(
-			"Art/interface/box left color.pcx",
-			"Art/interface/box left alpha.pcx",
+	if source.empty() {
+		return None;
+	}
+	let target = inset(area, if large { 17 } else { 12 }, 7);
+	let art = Art(
+		"Art/interface/box left color.pcx",
+		"Art/interface/box left alpha.pcx",
+	);
+	page.image(area, art, 0, 0, 280, 130);
+	snapshot(cx, page, source, target);
+	sight(cx, page, source, target, visible);
+	Some(View { source, target })
+}
+
+// Frame the start tile in the space the introduction leaves visible.
+// Only move this crop. Closing the popup restores the player's camera.
+pub(super) fn introduction(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, frame: Rect) {
+	let d = page.device;
+	let safe = d.safe;
+	let view = phone.map.view(d.bounds());
+	let left = frame.left - safe.left;
+	let below = safe.bottom - frame.bottom;
+	let game = phone::GAME.rect();
+	let (source, target) = if frame.top - safe.top < below {
+		// Show the start tile and its neighbours at up to native size.
+		// The initial unit is drawn upwards from the centre of its tile.
+		let w = (game.width() * below / 94).clamp(d.width.min(game.width()), game.width());
+		let h = game.height() * w / game.width();
+		let (dx, dy) = phone.map.offset;
+		let centre = (frame.bottom + safe.bottom) / 2 + h / 64;
+		let x = (d.width - w) / 2 - dx * w / game.width();
+		let y = centre - h / 2 - dy * h / game.height();
+		(game, Rect::sized(x, y, w, h))
+	} else {
+		(view.source, view.target)
+	};
+	if phone.backdrop.as_ref().is_none_or(|b| b.area != target) {
+		phone.backdrop = Picture::map(cx, source).map(|image| super::Backdrop {
+			area: target,
+			image: image.into(),
+		});
+	}
+	page.fill(d.bounds(), BLACK);
+	if let Some(background) = &phone.backdrop {
+		page.paint(background.area, Paint::Snapshot(background.image.clone()));
+	}
+	if hud(cx).open == 0 {
+		return;
+	}
+	let span = if frame.top - safe.top >= 42 {
+		37
+	} else {
+		(left / 3).min(37)
+	};
+	if span >= 15 {
+		for i in 0..3 {
+			let icon = Rect::sized(safe.left + i * span, safe.top + 10, span - 2, span - 3);
+			page.image(icon, MENU, i * 37, 0, 33, 31);
+		}
+	}
+	// The popup can cover a whole corner on a short screen. Keep
+	// the navigator and status scroll intact wherever they're exposed.
+	let width = (safe.width() / 5)
+		.clamp(104, 162)
+		.min(left.max(below * 2) - 4);
+	if width >= 80 {
+		let area = Rect::sized(safe.left, safe.bottom - width / 2, width, width / 2);
+		draw_minimap(cx, page, area, false, view.source);
+	}
+	if below < 48 {
+		return;
+	}
+	let height = (below - 4).min(78);
+	let size = if height < 62 { 11 } else { 12 };
+	let lines = phone.status.empire.iter().take(2);
+	let w = lines
+		.clone()
+		.map(|s| phone.assets.measure(s, size, false) + 44)
+		.max()
+		.unwrap_or(0)
+		.clamp(182, safe.width() / 2 - 22);
+	let area = Rect::sized(safe.right - w, safe.bottom - height, w, height);
+	let paper = page.scroll(area);
+	let y = if height >= 62 {
+		page.image(
+			Rect::sized(area.left - 3, area.top - 4, 39, 23),
+			SHELL,
+			0,
+			0,
+			47,
+			28,
 		);
-		page.image(area, art, 0, 0, 280, 130);
-		snapshot(cx, page, source, target);
-		sight(cx, page, source, target);
-		page.hit(
-			if large { target } else { area },
-			Action::Navigator(View { source, target }),
-		);
+		if let Some(label) = phone.status.unit.first() {
+			let line = Rect::sized(paper.left, area.top + 8, paper.width(), 15);
+			page.label(line, label, 12, false, BLACK, Align::Right);
+		}
+		area.bottom - 39
+	} else {
+		(area.top + area.bottom - 30) / 2
+	};
+	for (i, label) in lines.enumerate() {
+		let row = Rect::sized(paper.left, y + 15 * i as i32, paper.width(), 15);
+		page.label(row, label, size, false, BLACK, Align::Center);
 	}
 }
 
@@ -1002,6 +1097,12 @@ fn empire(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 	}
 }
 
+// The desktop draws all styles in a map report with one font. Its
+// text renderer consumes style marks and draws a doubled mark once.
+fn report_text(bytes: &[u8]) -> String {
+	super::prose::plain(&text(bytes))
+}
+
 // The animator owns the messages and their lifetimes. Anchor them
 // over the same tiles, clamped to the smaller portion actually shown.
 fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, strip: Option<Rect>) {
@@ -1054,10 +1155,11 @@ fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, stri
 			}
 		}
 	}
-	for &(r, action) in &page.hits {
-		if let Action::CityLabel(x, y, _) = action {
+	for label in &phone.city_labels {
+		let r = projected_rect(view, label.bounds).intersect(safe);
+		if !r.empty() {
 			labels.push(r);
-			let (x, y) = point((x, y));
+			let (x, y) = point((label.x, label.y));
 			pieces.push(Rect::sized(x - tile, y - tile * 3 / 4, tile * 2, tile));
 		}
 	}
@@ -1096,7 +1198,7 @@ fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, stri
 			continue;
 		}
 		let (x, y) = point(project(cx, m.x, m.y));
-		let message = text(m.text.view());
+		let message = report_text(m.text.view());
 		let width = (assets.measure(&message, 15, false) + 24).min(safe.width());
 		let lines = assets.wrap(&message, width - 22, 15, false);
 		let height = lines.len() as i32 * 18 + 10;
@@ -1340,7 +1442,13 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 		state.controls_on_top = false;
 		state.order.clear();
 		for label in &phone.city_labels {
-			label.touch_targets(page, view);
+			if let Some((left, icon)) = label.icon {
+				let badge = Rect {
+					left,
+					..label.bounds
+				};
+				page.hit(projected_rect(view, badge), Action::CityIcon(icon));
+			}
 		}
 		for i in 0..55 {
 			page.fill(
@@ -2219,12 +2327,23 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 			}
 		}
 		Command::DoubleTap => {
-			// The first tap centred the camera. Use the unit it picked,
-			// even though a different tile is now under the finger.
-			if console(cx).mode == 0
-				&& let Some(unit) = console(cx).clicked_unit.and_then(|k| cx.gs.units.get(k))
-			{
-				let (x, y) = project(cx, unit.x, unit.y);
+			// The first tap may have centred the map. Use the original
+			// target even if a different tile is now under the finger.
+			let c = console(cx);
+			if c.mode != 0 {
+				return;
+			}
+			let tile = c
+				.clicked_city
+				.and_then(|k| cx.gs.cities.get(k))
+				.map(|city| (i32::from(city.x), i32::from(city.y)))
+				.or_else(|| {
+					c.clicked_unit
+						.and_then(|k| cx.gs.units.get(k))
+						.map(|u| (u.x, u.y))
+				});
+			if let Some((tx, ty)) = tile {
+				let (x, y) = project(cx, tx, ty);
 				Console::double_click(cx, screen, x, y);
 			}
 		}
@@ -2250,9 +2369,6 @@ pub(super) fn handle(cx: &mut UiCx<'_>, command: Command) {
 				map.following = false;
 				Console::left_down(cx, screen, x, y);
 				Console::left_up(cx, screen, x, y);
-				if console(cx).clicked_city.is_some() {
-					Console::double_click(cx, screen, x, y);
-				}
 			}
 		}
 	}
@@ -2334,7 +2450,16 @@ pub fn info(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout) {
 
 #[cfg(test)]
 mod tests {
-	use super::{Order, caption};
+	use super::{Order, caption, report_text};
+
+	#[test]
+	fn map_reports_hide_style_marks_and_keep_escaped_brackets() {
+		assert_eq!(
+			report_text(b"Only [combat] units can capture cities and improvements."),
+			"Only combat units can capture cities and improvements."
+		);
+		assert_eq!(report_text(b"{A} [[city]] {{name}}"), "A [city] {name}");
+	}
 
 	#[test]
 	fn stack_moves_keep_their_scope() {

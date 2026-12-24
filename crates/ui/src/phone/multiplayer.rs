@@ -6,7 +6,7 @@ use civ3_window::{Rect, input::key};
 
 use super::dialog::{self, Choice};
 use super::label as name;
-use super::paint::{Align, INK, UMBER};
+use super::paint::{Align, Caption, INK, UMBER};
 use super::pieces::inset;
 use super::{Action, Focus, Layout, Phone, setup};
 use crate::classes::ClassId;
@@ -390,7 +390,8 @@ pub(super) fn setup(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut L
 			}
 			let count = w.messages_scroll;
 			let messages = (0..count).map(|k| {
-				text(w.messages[(w.last_message - count + k).rem_euclid(256) as usize].view())
+				let i = (w.last_message - count + k).rem_euclid(256) as usize;
+				Caption::script(&text(w.messages[i].view()))
 			});
 			chat(phone, page, body, messages);
 		}
@@ -402,11 +403,11 @@ pub(super) fn chat(
 	phone: &mut Phone,
 	page: &mut Layout,
 	area: Rect,
-	messages: impl Iterator<Item = String>,
+	messages: impl Iterator<Item = Caption>,
 ) {
 	let mut lines = Vec::new();
 	for message in messages {
-		lines.extend(phone.assets.wrap(&message, area.width() - 57, 16, false));
+		lines.extend(message.wrap(&mut phone.assets, area.width() - 57, 16));
 	}
 	let h = lines.len() as i32 * 23;
 	// Keep following the last line until the reader scrolls back.

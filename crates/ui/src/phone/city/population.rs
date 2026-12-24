@@ -19,6 +19,7 @@ struct Resident {
 	portrait: Option<Arc<Picture>>,
 	mood: i32,
 	job: i32,
+	race: i32,
 	x: i32,
 	yields: [i32; 5],
 }
@@ -54,6 +55,7 @@ impl Population {
 			portrait: portrait.map(Arc::new),
 			mood: person.mood,
 			job: person.worker_type,
+			race: person.race,
 			x,
 			yields,
 		});
@@ -117,7 +119,7 @@ impl Population {
 		}
 	}
 
-	pub(super) fn list(&self, cx: &UiCx<'_>, owned: bool, entries: &mut Vec<Row>) {
+	pub(super) fn list(&self, cx: &UiCx<'_>, owner: i32, owned: bool, entries: &mut Vec<Row>) {
 		let moods = book::topic(cx, STR_GCON_MOODS);
 		for resident in &self.0 {
 			let mood = match resident.mood {
@@ -137,7 +139,7 @@ impl Population {
 				.unwrap_or_default();
 			entries.push(Row {
 				icon: resident.portrait.clone(),
-				name,
+				name: crate::phone::trade::with_nationality(cx, name, owner, resident.race),
 				info: if benefits(resident.yields).next().is_some() {
 					RowInfo::Specialist(resident.yields)
 				} else {

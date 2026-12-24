@@ -1,6 +1,6 @@
 //! Network turns keep running underneath the players panel. Its clock,
 //! scores, and active-player markers follow the game's original draw.
-use super::paint::{Align, INK, MESSAGE_SHADE, UMBER, WHITE};
+use super::paint::{Align, Caption, INK, MESSAGE_SHADE, UMBER, WHITE};
 use super::pieces::inset;
 use super::{Action, Layout, Panel, Phone};
 use crate::labels::text;
@@ -26,7 +26,7 @@ pub(crate) struct Players {
 	pub progress: i32,
 	pub awaiting_upkeep: bool,
 	messages_on_right: Option<bool>,
-	preview_order: Vec<String>,
+	preview_order: Vec<Caption>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,33 +106,33 @@ pub(super) fn messages<'a>(
 	players: &'a Players,
 	g: &'a GameInterface,
 	participants: Option<[i32; 2]>,
-) -> impl DoubleEndedIterator<Item = String> + 'a {
+) -> impl DoubleEndedIterator<Item = Caption> + 'a {
 	recent(g).filter_map(move |(from, line)| {
 		if participants.is_some_and(|pair| !pair.contains(&from)) {
 			return None;
 		}
-		let msg = text(line);
-		Some(
-			if let Some(p) = players.rows.get(from as usize)
-				&& !p.name.is_empty()
-			{
-				format!("{}: {msg}", p.name)
-			} else {
-				msg
-			},
-		)
+		// The message log uses the same three fonts for reports and sent chat.
+		// The edit box still shows the player's text literally.
+		let mut message = Caption::default();
+		if let Some(p) = players.rows.get(from as usize)
+			&& !p.name.is_empty()
+		{
+			message.push_script(&p.name);
+			message.push_plain(": ");
+		}
+		message.push_script(&text(line));
+		Some(message)
 	})
 }
 
 pub(super) fn has_report(g: &GameInterface, text: &[u8]) -> bool {
-	// Game reports carry a colour in place of a player number.
-	recent(g).any(|(from, msg)| from < -1 && msg == text)
+	recent(g).any(|(from, msg)| from == GameInterface::SYSTEM_MESSAGE && msg == text)
 }
 
-pub(super) fn preview(players: &mut Players, g: &GameInterface) -> Vec<(usize, String)> {
+pub(super) fn preview(players: &mut Players, g: &GameInterface) -> Vec<(usize, Caption)> {
 	// Several reports can arrive in one network step. Keep repeated
 	// results on the same line, with the full sequence in Messages.
-	let mut rows = Vec::<(String, usize)>::new();
+	let mut rows = Vec::<(Caption, usize)>::new();
 	for message in messages(players, g, None).rev() {
 		let count = if let Some(i) = rows.iter().position(|(text, _)| *text == message) {
 			rows.remove(i).1 + 1
@@ -159,14 +159,11 @@ pub(super) fn preview(players: &mut Players, g: &GameInterface) -> Vec<(usize, S
 		.enumerate()
 		.filter_map(|(i, line)| {
 			let (_, n) = rows.iter().find(|(text, _)| text == line)?;
-			Some((
-				i,
-				if *n == 1 {
-					line.clone()
-				} else {
-					format!("{line}  ×{n}")
-				},
-			))
+			let mut label = line.clone();
+			if *n > 1 {
+				label.push_plain(&format!("  ×{n}"));
+			}
+			Some((i, label))
 		})
 		.collect()
 }
@@ -236,14 +233,14 @@ pub fn message_strip(
 		// Offline, reports already appear over their tiles. Only save
 		// confirmations need the strip, and there's no chat panel to open.
 		match recent(g).rfind(|&(from, _)| from == GameInterface::SAVE_CONFIRMATION) {
-			Some((_, line)) => vec![(0, text(line))],
+			Some((_, line)) => vec![(0, text(line).into())],
 			None => Vec::new(),
 		}
 	};
 	let safe = page.device.safe;
 	let Some(longest) = lines
 		.iter()
-		.map(|(_, line)| phone.assets.measure(line, 16, false))
+		.map(|(_, line)| line.measure(&mut phone.assets, 16, false))
 		.max()
 	else {
 		phone.players.messages_on_right = None;
@@ -276,7 +273,7 @@ pub fn message_strip(
 		if pressed { 0x90000000 } else { MESSAGE_SHADE },
 	);
 	let align = if right { Align::Right } else { Align::Left };
-	for (i, line) in &lines {
+	for (i, line) in lines {
 		let row = Rect::sized(left + 12, top + 9 + (i - first) as i32 * 18, width - 24, 18);
 		page.label(row, line, 16, false, WHITE, align);
 	}

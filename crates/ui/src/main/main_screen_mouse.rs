@@ -409,14 +409,13 @@ impl Console {
 			return;
 		}
 		let packed = pack(cx.gs, x, y);
-		set_window_timer(
-			cx,
-			id,
-			false,
-			TimerMethod::ConsoleClickTimer,
-			packed,
-			CLICK_WAIT,
-		);
+		// Selecting the garrison clears the city needed by a second tap.
+		let wait = if cx.ui.phone.is_some() {
+			crate::phone::DOUBLE_TAP_MS
+		} else {
+			CLICK_WAIT
+		};
+		set_window_timer(cx, id, false, TimerMethod::ConsoleClickTimer, packed, wait);
 	}
 
 	/// The right button's release (slot 0x80, 0x004eb480): a mode cancelled

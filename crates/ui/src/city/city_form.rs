@@ -485,11 +485,7 @@ impl CityManagementWindow {
 		);
 		cx.es.temp_str.append(STR_SPACE.get());
 		let turns = |cx: &mut UiCx<'_>| City::turns_to_build(cx.gs, city, r#type, order, true);
-		let turns_left = turns(cx);
-		if let Some(phone) = &mut cx.ui.phone {
-			phone.city.population_note = crate::phone::population_note(cx.gs, city, turns_left);
-		}
-		write_decimal(digits.data_mut(), turns_left);
+		write_decimal(digits.data_mut(), turns(cx));
 		cx.es.temp_str.append(digits.view());
 		cx.es.temp_str.append(STR_SPACE.get());
 		let k = if turns(cx) == 1 {

@@ -1,10 +1,12 @@
 //! List and dialog layouts are built from the open form and its controls.
 //! Row indices refer to the unfiltered list, including any separators.
+use civ3_base::crt::strings::same_ignoring_case;
 use civ3_engine::regions::WindowId;
 use civ3_window::{Rect, input::key};
 
-use super::paint::{Align, Art, INK, Paint, Picture, UMBER};
-use super::pieces::inset;
+use super::paint::{Align, Art, BLACK, Caption, Face, INK, Paint, Picture, UMBER};
+use super::pieces::{PAPER, centered, inset};
+use super::prose::{INTRO_LINE, Paragraphs, Source};
 use super::{Action, Focus, Layout, Panel, Phone, guide, keyboard, title};
 use crate::check_box::CheckBoxState;
 use crate::classes::ClassId;
@@ -13,9 +15,9 @@ use crate::controls::{BaseButton, check_box_form, choice_lists_draw};
 use crate::engine::form::Window;
 use crate::file_browser::FileWindow;
 use crate::file_window::AlphaSave;
-use crate::labels::{plain, rows, text};
+use crate::labels::{rows, text};
 use crate::list_box::{ListBox, ListBoxBase};
-use crate::picker::{ComboBox, ComboBoxRef};
+use crate::picker::{ComboBox, ComboBoxClass, ComboBoxRef};
 use crate::popup::{BasePopup, Dialogs, GamePopup};
 use crate::state::UiCx;
 use crate::text_field::EditBox;
@@ -25,6 +27,34 @@ use crate::windows::Part;
 pub(super) enum Picker {
 	Inline(usize),
 	Control(ComboBoxRef),
+	Aggression(WindowId),
+}
+
+impl Picker {
+	// The production and research popups use Civilopedia entries
+	// as row IDs. Other lists use their own unrelated IDs.
+	fn article(self, cx: &UiCx<'_>, id: i32) -> Action {
+		if let Self::Inline(index) = self
+			&& let Some(picker) = cx.es.text_param_lists[index].picker
+			&& matches!(
+				cx.ui.windows.pickers[picker].class,
+				ComboBoxClass::LinkedComboBox
+			)
+			&& id >= 0
+		{
+			Action::Book(super::book::Command::View(id))
+		} else {
+			Action::None
+		}
+	}
+
+	fn options(self, cx: &UiCx<'_>) -> (Vec<(String, i32)>, i32) {
+		match self {
+			Self::Inline(k) => alternatives(cx, k),
+			Self::Control(picker) => picker_rows(cx, picker),
+			Self::Aggression(id) => super::setup::aggression_choices(cx, id),
+		}
+	}
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -54,10 +84,7 @@ pub fn handle(cx: &mut UiCx<'_>, choice: Choice) {
 				super::multiplayer::prepare(cx, picker);
 			}
 			let start = index.map(|p| {
-				let (options, selected) = match p {
-					Picker::Inline(k) => alternatives(cx, k),
-					Picker::Control(picker) => picker_rows(cx, picker),
-				};
+				let (options, selected) = p.options(cx);
 				let pos = options
 					.iter()
 					.position(|o| o.1 == selected)
@@ -85,6 +112,7 @@ pub fn handle(cx: &mut UiCx<'_>, choice: Choice) {
 			let phone = cx.ui.phone.as_mut().unwrap();
 			phone.offset = phone.chooser.take().map_or(0, |(_, n)| n);
 			match index {
+				Picker::Aggression(_) => super::setup::handle(cx, super::setup::Command::Player(k)),
 				Picker::Control(picker) => {
 					if phone
 						.focus
@@ -169,7 +197,7 @@ pub fn draw(cx: &UiCx<'_>, f: Focus, phone: &mut Phone, page: &mut Layout) {
 		pulldown(cx, f.id, menu, page, phone.offset);
 	} else if let Some(files) = AlphaSave::of(&object.class) {
 		backdrop(cx, phone, page);
-		browser(cx, f.id, files, page, phone.offset);
+		browser(cx, f.id, files, page, phone);
 	} else {
 		let popup = cx.ui.windows.part::<BasePopup>(f.id);
 		let choices = cx.ui.windows.part::<Dialogs>(popup.choices_id());
@@ -271,11 +299,11 @@ impl Layout {
 			.map(|p| clean(&p.0))
 			.unwrap_or_default();
 		let enabled = cx.ui.windows.pickers[picker].picker.enabled != 0 && !options.is_empty();
-		let pressed = enabled
-			&& self.hit(
-				area,
-				Action::Dialog(Choice::Choose(Some(Picker::Control(picker)))),
-			);
+		self.dropdown_field(area, name, Picker::Control(picker), enabled);
+	}
+
+	pub fn dropdown_field(&mut self, area: Rect, name: String, picker: Picker, enabled: bool) {
+		let pressed = enabled && self.hit(area, Action::Dialog(Choice::Choose(Some(picker))));
 		let field = inset(area, 3, 4);
 		self.fill(field, if pressed { 0xffe6c27b } else { 0x55af9664 });
 		self.bevel(field, 0xff8e6e3f, 0xfffcf4da);
@@ -304,12 +332,22 @@ pub fn dropdown(cx: &UiCx<'_>, page: &mut Layout, phone: &Phone) {
 	let (index, _) = phone.chooser.unwrap();
 	page.clip = page.device.bounds();
 	let offset = phone.offset;
-	let (options, selected) = match index {
-		Picker::Inline(index) => alternatives(cx, index),
-		Picker::Control(picker) => picker_rows(cx, picker),
+	let (options, selected) = index.options(cx);
+	let picker = match index {
+		Picker::Inline(k) => cx.es.text_param_lists[k].picker,
+		Picker::Control(picker) => Some(picker),
+		Picker::Aggression(_) => None,
+	};
+	let fonts = picker.map(|p| {
+		let id = crate::controls::picker::rows_window(cx, p);
+		cx.ui.windows.part::<ListBoxBase>(id).fonts
+	});
+	let title = match index {
+		Picker::Aggression(_) => super::label(cx, 0x4bc),
+		_ => "Choose".to_owned(),
 	};
 	let h = options.len() as i32 * 46;
-	let body = page.overlay("Choose", 486, h + 60, Action::Dialog(Choice::Choose(None)));
+	let body = page.overlay(&title, 486, h + 60, Action::Dialog(Choice::Choose(None)));
 	let (r, offset, h) = page.rows(body, offset, options.len() as i32, 46);
 	let clip = page.clip;
 	page.clip = r;
@@ -318,7 +356,7 @@ pub fn dropdown(cx: &UiCx<'_>, page: &mut Layout, phone: &Phone) {
 		if !row.intersect(r).empty() {
 			page.row(
 				row,
-				&clean(caption),
+				control_caption(cx, caption, fonts.unwrap_or_default()),
 				*id == selected,
 				Action::Dialog(Choice::Pick(index, *id)),
 			);
@@ -328,7 +366,39 @@ pub fn dropdown(cx: &UiCx<'_>, page: &mut Layout, phone: &Phone) {
 }
 
 pub fn clean(label: &str) -> String {
-	let plain = plain(label);
+	super::prose::plain(&control_text(label))
+}
+
+// Most controls use the same style fonts as popups. The main menu
+// substitutes an underline for the shortcut letter, and some pickers
+// use just one font. Neither should turn a shortcut into a bold word.
+pub(super) fn control_caption(
+	cx: &UiCx<'_>,
+	label: &str,
+	fonts: [Option<civ3_engine::drawing::FontRef>; 3],
+) -> Caption {
+	let normal = cx.ui.list_part_live_defaults.fonts;
+	let source = control_text(label);
+	let mut caption = Caption::default();
+	let mut face = Face::Regular;
+	for (part, face, _) in super::prose::fragments(&source, &mut face) {
+		let slot = match face {
+			Face::Bold => 1,
+			Face::Italic => 2,
+			Face::Regular => 0,
+		};
+		let face = if fonts[slot].is_some() && fonts[slot] == normal[slot] {
+			face
+		} else {
+			Face::Regular
+		};
+		caption.push(part, face);
+	}
+	caption
+}
+
+pub(super) fn control_text(label: &str) -> String {
+	let plain = label.replace('^', " ");
 	// A foreign city uses the same brackets for its owner as the
 	// menus use for shortcuts. Keep those names in the city list.
 	let label = if let Some((caption, key)) = plain.rsplit_once(" [(")
@@ -345,11 +415,7 @@ pub fn clean(label: &str) -> String {
 	} else {
 		&plain
 	};
-	let mut name = label
-		.replace(['{', '}', '[', ']'], "")
-		.split_whitespace()
-		.collect::<Vec<_>>()
-		.join(" ");
+	let mut name = label.split_whitespace().collect::<Vec<_>>().join(" ");
 	// Some production pickers join the count directly to its unit.
 	if let Some(at) = name.rfind("turn")
 		&& name[..at].ends_with(|ch: char| ch.is_ascii_digit())
@@ -360,7 +426,7 @@ pub fn clean(label: &str) -> String {
 }
 
 impl Layout {
-	pub fn row(&mut self, area: Rect, label: &str, selected: bool, action: Action) {
+	pub fn row(&mut self, area: Rect, label: impl Into<Caption>, selected: bool, action: Action) {
 		let pressed = self.hit(area, action);
 		if selected || (action != Action::None && pressed) {
 			self.fill(
@@ -376,8 +442,9 @@ impl Layout {
 				pressed,
 			);
 		}
-		let (title, extra) = label.split_once('|').unwrap_or((label, ""));
-		let w = if extra.is_empty() {
+		let mut title = label.into();
+		let extra = title.split_column();
+		let w = if extra.text.is_empty() {
 			0
 		} else {
 			(area.width() / 3).min(126)
@@ -399,7 +466,7 @@ impl Layout {
 			},
 			Align::Left,
 		);
-		if !extra.is_empty() {
+		if !extra.text.is_empty() {
 			self.label(
 				Rect::sized(area.right - w - 5, area.top, w, area.height()),
 				extra,
@@ -504,7 +571,7 @@ fn pulldown(cx: &UiCx<'_>, id: WindowId, menu: &PullDown, page: &mut Layout, off
 	page.clip = clip;
 }
 
-fn browser(cx: &UiCx<'_>, id: WindowId, form: &AlphaSave, page: &mut Layout, offset: i32) {
+fn browser(cx: &UiCx<'_>, id: WindowId, form: &AlphaSave, page: &mut Layout, phone: &mut Phone) {
 	let b = &form.browser;
 	let list = cx.ui.windows.part::<ListBoxBase>(b.list.id);
 	let close = Action::Dialog(Choice::Control(b.cancel_button.id));
@@ -523,8 +590,8 @@ fn browser(cx: &UiCx<'_>, id: WindowId, form: &AlphaSave, page: &mut Layout, off
 		Rect::sized(footer.left, footer.top, footer.width() - 120, 49),
 		b.field.id,
 	);
-	let name = cx.ui.windows.part::<EditBox>(b.field.id).text_bytes();
-	let submit = if name.is_empty() || name == b".." {
+	let filename = cx.ui.windows.part::<EditBox>(b.field.id).text_bytes();
+	let submit = if filename.is_empty() || filename == b".." {
 		Action::None
 	} else {
 		Action::Dialog(Choice::Control(b.ok_button.id))
@@ -536,7 +603,11 @@ fn browser(cx: &UiCx<'_>, id: WindowId, form: &AlphaSave, page: &mut Layout, off
 	);
 	let mut bounds = body;
 	bounds.bottom = footer.top - 5;
-	let (r, offset, h) = page.rows(bounds, offset, list.rows.list.count, 46);
+	let count = list.rows.list.count;
+	if phone.layout.is_none() && list.selected >= bounds.height() / 46 {
+		phone.offset = super::pieces::reveal_row(bounds.height(), 46, count, list.selected);
+	}
+	let (r, offset, h) = page.rows(bounds, phone.offset, count, 46);
 	let clip = page.clip;
 	page.clip = r;
 	let mut next = list.rows.list.first;
@@ -557,7 +628,9 @@ fn browser(cx: &UiCx<'_>, id: WindowId, form: &AlphaSave, page: &mut Layout, off
 			continue;
 		};
 		let pressed = page.hit(row, Action::Dialog(Choice::File(id, k, node.id != 1)));
-		if list.selected == k && node.id == 1 || pressed {
+		// The phone always submits the name in the field. Typing a
+		// different one must not leave the old file highlighted.
+		if node.id == 1 && same_ignoring_case(name, filename) || pressed {
 			page.fill(
 				inset(row, 1, 1),
 				if pressed { 0x90df9a43 } else { 0x442d8fa1 },
@@ -604,6 +677,7 @@ pub fn open(cx: &UiCx<'_>, id: WindowId) -> bool {
 // a blank row starts a new paragraph, even across a physical line break.
 fn paragraphs(cx: &UiCx<'_>, popup: &BasePopup) -> Vec<String> {
 	let mut lines: Vec<String> = Vec::new();
+	let keep_indent = is_introduction(popup);
 	let list = &popup.texts.list;
 	let mut node = list.first;
 	for _ in 0..list.count {
@@ -615,7 +689,11 @@ fn paragraphs(cx: &UiCx<'_>, popup: &BasePopup) -> Vec<String> {
 			continue;
 		};
 		let fragment = text(item.name.as_deref().unwrap_or_default());
-		let fragment = fragment.trim();
+		let fragment = if keep_indent && item.metadata == 1 {
+			fragment.trim_end()
+		} else {
+			fragment.trim()
+		};
 		if item.metadata == 0
 			&& let Some(previous) = lines.last_mut()
 			&& !previous.is_empty()
@@ -627,6 +705,156 @@ fn paragraphs(cx: &UiCx<'_>, popup: &BasePopup) -> Vec<String> {
 		}
 	}
 	lines
+}
+
+pub(super) fn is_introduction(popup: &BasePopup) -> bool {
+	popup
+		.script_key
+		.as_deref()
+		.is_some_and(|s| s.starts_with(b"DAWN_OF_"))
+}
+
+fn popup_prose(
+	assets: &mut super::paint::Assets,
+	id: WindowId,
+	popup: &BasePopup,
+	lines: &[String],
+	width: i32,
+	source: Source,
+) -> Paragraphs {
+	let spots = &popup.form.surface.link_spots;
+	let mut link_index = 0;
+	Paragraphs::layout(assets, lines.iter().cloned(), width, source, |_| {
+		let i = link_index;
+		link_index += 1;
+		let Some(spot) = spots
+			.entries
+			.as_deref()
+			.unwrap_or_default()
+			.iter()
+			.take(spots.count as usize)
+			.find(|s| s.id == i)
+		else {
+			return Action::None;
+		};
+		Action::Dialog(Choice::Link(id, spot.id as u32))
+	})
+}
+
+// Leave room for the first unit below a top-aligned introduction.
+// Scenarios anchor their longer accounts at the lower right instead.
+fn introduction(
+	cx: &UiCx<'_>,
+	id: WindowId,
+	phone: &mut Phone,
+	page: &mut Layout,
+	popup: &BasePopup,
+	title: String,
+) {
+	const TAP: i32 = 48;
+	let safe = page.device.safe;
+	let window = cx.ui.windows.window(id);
+	let desktop_width = window.right - window.left;
+	let desktop_height = window.bottom - window.top;
+	let width = desktop_width.min(safe.width() - 10);
+	let margin = (window.area_left + popup.margin_left + popup.scaled_margin_padding)
+		.min(14 + (width - 560).max(0) / 6);
+	let lines = paragraphs(cx, popup);
+	let mut layout = |w| {
+		popup_prose(
+			&mut phone.assets,
+			id,
+			popup,
+			&lines,
+			w,
+			Source::Introduction,
+		)
+	};
+	let mut prose = layout(width - 2 * margin);
+	// The desktop frame includes space above the text and beneath
+	// the button. Give up that slack before making the player scroll.
+	let at_bottom = popup.want_y < 0;
+	let available = safe.height() - 10;
+	let room = available - if at_bottom { 0 } else { 67 };
+	let original_padding = desktop_height - popup.text_height;
+	let padding = (room - prose.height).min(original_padding).max(38 + TAP);
+	let footer = (padding / 2 + 1).max(TAP);
+	let header = padding - footer;
+	let max_height = available - if at_bottom { 0 } else { 48 };
+	let height = (prose.height + padding).min(max_height);
+	let left = if popup.want_x == BasePopup::CENTRED {
+		(safe.width() - width) / 2
+	} else if popup.want_x < 0 {
+		safe.width() - width + popup.want_x
+	} else {
+		popup.want_x
+	};
+	let y = if at_bottom {
+		safe.height() - height + popup.want_y
+	} else {
+		popup.y
+	};
+	let frame = Rect::sized(
+		safe.left + left.clamp(5, safe.width() - width - 5),
+		safe.top + y.clamp(5, safe.height() - height - 5),
+		width,
+		height,
+	);
+	let mut body = Rect::sized(
+		frame.left + margin,
+		frame.top + header,
+		width - 2 * margin,
+		height - padding,
+	);
+	if prose.height > body.height() {
+		prose = layout(body.width() - 46);
+		// Scroll by whole lines with one line of context on each page.
+		body.bottom -= body.height() % INTRO_LINE;
+		page.row_height = INTRO_LINE;
+	}
+	super::map::introduction(cx, phone, page, frame);
+	let edge = 0xff084a29;
+	page.bevel(frame, edge, edge);
+	page.bevel(inset(frame, 1, 1), 0xfffff7d6, 0xfffff7d6);
+	page.bevel(inset(frame, 2, 2), edge, edge);
+	page.tile(inset(frame, 3, 3), PAPER, Rect::sized(0, 0, 1023, 327));
+	page.label(
+		Rect::sized(frame.left + 12, frame.top + 2, width - 24, 34),
+		title,
+		24,
+		false,
+		BLACK,
+		Align::Center,
+	);
+	let (area, offset) =
+		page.list_step(body, phone.offset, prose.height, body.height() - INTRO_LINE);
+	let clip = page.clip;
+	page.clip = area;
+	prose.draw(
+		page,
+		Rect::sized(area.left, area.top - offset, area.width(), prose.height),
+		false,
+	);
+	page.clip = clip;
+	// Preserve the original button's inset from the bottom right.
+	// Only its touch target needs extra room, clear of the last link.
+	let accept = Action::Dialog(Choice::Control(popup.ok_button.id));
+	let button = cx.ui.windows.window(popup.ok_button.id);
+	let icon = Rect::sized(
+		frame.right - desktop_width + window.area_left + button.area_left,
+		frame.bottom - desktop_height
+			+ window.area_top
+			+ button.area_top
+			+ (original_padding - padding) / 2,
+		button.area_right - button.area_left,
+		button.area_bottom - button.area_top,
+	);
+	let mut hit = centered(icon, TAP, TAP);
+	hit.top = hit.top.max(body.bottom);
+	hit.bottom = hit.top + TAP;
+	let down = page.hit(hit, accept);
+	let sprite = popup.ok_pictures[if down { 2 } else { 0 }].expect("the game popup's OK button");
+	page.sprite(cx, icon, sprite);
 }
 
 fn prompt(
@@ -651,6 +879,10 @@ fn prompt(
 		.unwrap_or_default();
 	if title.is_empty() && f.id == cx.ui.telepad_popup.id {
 		title = "Choose a telepad".to_owned();
+	}
+	if is_introduction(popup) {
+		introduction(cx, f.id, phone, page, popup, clean(&title));
+		return;
 	}
 	let choices = rows(cx.es, &d.list_box.part.rows);
 	let selected = d.list_box.part.selected;
@@ -696,19 +928,13 @@ fn prompt(
 	} else {
 		None
 	};
-	let dawn = popup
-		.script_key
-		.as_deref()
-		.is_some_and(|s| s.starts_with(b"DAWN_OF_"));
 	let palace = popup.script_key.as_deref() == Some(b"PALACE_INSTRUCTIONS");
 	let highlight = phone
 		.covered
 		.last()
 		.filter(|_| f.class == ClassId::TutorialPopup)
 		.and_then(|parent| super::tutorial::highlight(&parent.hits, popup));
-	let safe = if dawn {
-		super::splash::dawn(cx, page)
-	} else if palace {
+	let safe = if palace {
 		super::palace::instructions(cx, page)
 	} else {
 		backdrop(cx, phone, page);
@@ -764,10 +990,7 @@ fn prompt(
 			if options.is_empty() {
 				line.replace_range(start..=end, &name);
 			} else {
-				links.push((
-					name,
-					Action::Dialog(Choice::Choose(Some(Picker::Inline(index)))),
-				));
+				links.push((name, Picker::Inline(index), selected));
 				line.replace_range(start..=end, "");
 			}
 		}
@@ -776,13 +999,20 @@ fn prompt(
 			lines.push(line.to_owned());
 		}
 	}
-	if title.is_empty()
+	let mut title = Caption::from(clean(&title));
+	if title.text.is_empty()
 		&& open(cx, popup.cancel_button.id)
 		&& lines.len() == 1
 		&& !lines[0].contains('$')
-		&& phone.assets.measure(&lines[0], 19, true) <= width - 100
 	{
-		title = lines.pop().unwrap();
+		let heading = Caption::script(&lines[0]);
+		if heading.measure(&mut phone.assets, 19, true) <= width - 100 {
+			title = heading;
+			lines.clear();
+		}
+	}
+	if let Some(gold) = phone.diplomacy.gold_title(popup) {
+		title = gold.into();
 	}
 	let mut buttons = Vec::new();
 	for &button in popup.choice_buttons.iter().flatten() {
@@ -794,7 +1024,10 @@ fn prompt(
 				.or(b.tooltip.as_deref())
 				.map(text)
 				.unwrap_or_default();
-			buttons.push((clean(&name), Action::Dialog(Choice::Control(button))));
+			buttons.push((
+				control_caption(cx, &name, popup.button_fonts),
+				Action::Dialog(Choice::Control(button)),
+			));
 		}
 	}
 	let ok = popup.ok_button.id;
@@ -810,7 +1043,10 @@ fn prompt(
 			.as_deref()
 			.map(text)
 			.unwrap_or_else(|| super::label(cx, civ3_game::labels::OK));
-		buttons.push((name, Action::Dialog(Choice::Control(ok))));
+		buttons.push((
+			control_caption(cx, &name, popup.button_fonts),
+			Action::Dialog(Choice::Control(ok)),
+		));
 	}
 	if choices.is_empty()
 		&& buttons.is_empty()
@@ -818,13 +1054,13 @@ fn prompt(
 		&& popup.flags & BasePopup::NONBLOCKING == 0
 	{
 		buttons.push((
-			super::label(cx, civ3_game::labels::CONTINUE_LABEL),
+			super::label(cx, civ3_game::labels::CONTINUE_LABEL).into(),
 			Action::Key(key::ENTER),
 		));
 	}
 	let columns = buttons.len().clamp(1, 3) as i32;
-	let footer = ((buttons.len() as i32 + columns - 1) / columns) * 48;
-	let padding = if title.is_empty() && close == Action::None {
+	let mut footer = ((buttons.len() as i32 + columns - 1) / columns) * 48;
+	let padding = if title.text.is_empty() && close == Action::None {
 		20
 	} else {
 		60
@@ -836,23 +1072,7 @@ fn prompt(
 		row_count
 	} as i32;
 	let make_prose = |assets: &mut super::paint::Assets, w: i32| {
-		let mut link_index = 0;
-		let spots = &popup.form.surface.link_spots;
-		super::prose::Paragraphs::layout(assets, lines.iter().cloned(), w, |_| {
-			let i = link_index;
-			link_index += 1;
-			let Some(spot) = spots
-				.entries
-				.as_deref()
-				.unwrap_or_default()
-				.iter()
-				.take(spots.count as usize)
-				.find(|s| s.id == i)
-			else {
-				return Action::None;
-			};
-			Action::Dialog(Choice::Link(f.id, spot.id as u32))
-		})
+		popup_prose(assets, f.id, popup, &lines, w, Source::Prompt)
 	};
 	let text_width = width - portrait - 36;
 	let mut prose = make_prose(&mut phone.assets, text_width);
@@ -885,27 +1105,17 @@ fn prompt(
 			.max(118)
 			.max(10 + padding + portrait * 109 / 148)
 	};
-	let mut body = if dawn || palace || highlight.is_some() {
-		page.window_in(safe, &clean(&title), width, h, close)
-	} else {
-		page.window(&clean(&title), width, h, close)
-	};
-	if dawn {
-		let p = &cx.gs.players[cx.ui.screen_player() as usize];
-		let article = super::book::article(cx, crate::civilopedia::PediaItem::CIVILIZATION, p.race);
-		let vista = Rect {
-			right: safe.left,
-			..page.device.safe
-		};
-		if page.hit(vista, article) {
-			page.fill(vista, 0x33fff4a8);
-		}
-	}
-	let indexed = d.kind == Dialogs::LIST_KIND
+	let index_width = (d.kind == Dialogs::LIST_KIND
 		&& choices.len() >= 16
 		&& intro == 0
-		&& !title.is_empty()
-		&& phone.assets.measure(&title, 21, true) < body.width() - 164;
+		&& !title.text.is_empty())
+	.then(|| title.measure(&mut phone.assets, 21, true));
+	let mut body = if palace || highlight.is_some() {
+		page.window_in(safe, title, width, h, close)
+	} else {
+		page.window(title, width, h, close)
+	};
+	let indexed = index_width.is_some_and(|width| width < body.width() - 164);
 	if indexed {
 		page.button(
 			Rect::sized(body.left - 4, body.top - 48, 78, 46),
@@ -928,15 +1138,24 @@ fn prompt(
 			Paint::Snapshot(head.clone()),
 		);
 	} else if let Some(head) = advisor {
-		let w = if side_by_side {
-			(body.height() / 3 * 148 / 109).min(portrait)
+		let (x, w) = if side_by_side {
+			let w = (body.height() / 3 * 148 / 109).min(portrait);
+			(speech.left + (speech.width() - w) / 2, w)
+		} else if buttons.len() == 1
+			&& per_column == 0
+			&& content > body.height() - footer
+			&& body.height() - footer < 2 * 44 + 10
+		{
+			// A short lesson above the citizen strip can lose both linked
+			// lines mid-swipe. Put OK under the portrait to keep a full line visible.
+			let (name, action) = buttons.pop().unwrap();
+			let r = Rect::sized(body.left, body.bottom - footer, portrait, footer);
+			page.button(r, name, action);
+			footer = 0;
+			let w = ((r.top - body.top - 6) * 148 / 109).min(portrait - 6);
+			(body.left + (portrait - w) / 2, w)
 		} else {
-			portrait - 6
-		};
-		let x = if side_by_side {
-			speech.left + (speech.width() - w) / 2
-		} else {
-			body.left
+			(body.left, portrait - 6)
 		};
 		let area = Rect::sized(x, body.top + 3, w, w * 109 / 148);
 		page.paint(area, Paint::Snapshot(head));
@@ -973,12 +1192,12 @@ fn prompt(
 		body.left += portrait;
 	}
 	body.bottom -= footer;
-	for (i, (name, action)) in buttons.iter().enumerate() {
+	for (i, (name, action)) in buttons.into_iter().enumerate() {
 		let i = i as i32;
 		let w = (body.width() / columns).min(226);
 		let x = (body.left + body.right - w * columns) / 2 + i % columns * w;
 		let r = Rect::sized(x, body.bottom + i / columns * 48, w, 48);
-		page.button(r, name, *action);
+		page.button(r, name, action);
 	}
 	let pin_choices = intro > 0
 		&& content > body.height()
@@ -1003,7 +1222,17 @@ fn prompt(
 	} else if intro == 0 {
 		page.rows(body, phone.offset, per_column, row_height)
 	} else {
-		let (r, y) = page.list(body, phone.offset, content);
+		let overlap = if per_column == 0 && links.is_empty() {
+			44
+		} else {
+			48
+		};
+		let (r, y) = page.list_step(
+			body,
+			phone.offset,
+			content,
+			(body.height() - overlap).max(22),
+		);
 		(r, y, row_height)
 	};
 	let clip = page.clip;
@@ -1017,9 +1246,10 @@ fn prompt(
 		);
 		y += prose_h;
 	}
-	for (name, action) in links {
+	for (name, picker, selected) in links {
 		let area = Rect::sized(r.left + 8, y, r.width() - 16, 46);
-		let pressed = page.hit(area, action);
+		page.explain(area, picker.article(cx, selected));
+		let pressed = page.hit(area, Action::Dialog(Choice::Choose(Some(picker))));
 		let field = inset(area, 2, 2);
 		page.fill(field, if pressed { 0xffe6c27b } else { 0x77f0cd89 });
 		page.bevel(field, 0xff8e6e3f, 0xfffcf4da);
@@ -1054,7 +1284,7 @@ fn prompt(
 	if main_menu {
 		page.row(
 			row_at(AFTER_PREFERENCES),
-			"Touch controls",
+			Caption::script("Touch controls"),
 			false,
 			Action::Panel(Panel::Guide(guide::Chapter::Map)),
 		);
@@ -1065,14 +1295,14 @@ fn prompt(
 		if row.intersect(r).empty() {
 			continue;
 		}
-		let name = clean(choice);
+		let name = control_caption(cx, choice, d.list_box.part.fonts);
 		match d.kind {
 			Dialogs::TEXT_KIND => {
 				if let Some(id) = d.text_fields_storage.fields[i as usize] {
-					let w = if name.is_empty() {
+					let w = if name.text.is_empty() {
 						0
 					} else {
-						(phone.assets.measure(&name, 15, true) + 14).min(r.width() / 3)
+						(name.measure(&mut phone.assets, 15, true) + 14).min(r.width() / 3)
 					};
 					page.label(
 						Rect::sized(r.left, row.top, w, row_height),
@@ -1114,7 +1344,7 @@ fn prompt(
 				page.check(
 					cx,
 					row,
-					&name,
+					name,
 					checked,
 					Action::Dialog(Choice::Check(controls, i)),
 				);
@@ -1122,14 +1352,14 @@ fn prompt(
 			Dialogs::RADIO_KIND => {
 				page.row(
 					row,
-					&name,
+					name,
 					i == selected,
 					Action::Dialog(Choice::Radio(controls, i, immediate)),
 				);
 			}
 			_ => page.row(
 				row,
-				&name,
+				name,
 				i == selected,
 				Action::Dialog(Choice::List(controls, i)),
 			),

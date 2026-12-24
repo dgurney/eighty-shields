@@ -174,9 +174,12 @@ pub(super) fn leaders(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut
 		UMBER,
 	);
 	let lines = if speaking {
-		phone
-			.assets
-			.wrap(&text(f.remark.view()), inner.width() - 4, 15, false)
+		phone.assets.wrap(
+			&super::prose::plain(&text(f.remark.view())),
+			inner.width() - 4,
+			15,
+			false,
+		)
 	} else {
 		Vec::new()
 	};
@@ -374,7 +377,14 @@ pub(super) fn replay(cx: &UiCx<'_>, id: WindowId, phone: &Phone, page: &mut Layo
 			if i == 0 {
 				page.fill(line, 0x68dcb04c);
 			}
-			page.label(inset(line, 6, 0), event, 15, i == 0, INK, Align::Left);
+			page.label(
+				inset(line, 6, 0),
+				super::prose::plain(&event),
+				15,
+				i == 0,
+				INK,
+				Align::Left,
+			);
 			page.divider(line);
 		}
 		page.clip = page.device.bounds();

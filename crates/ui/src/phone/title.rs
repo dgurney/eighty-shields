@@ -13,8 +13,20 @@ const STUD: Art = Art(
 );
 
 pub fn draw(cx: &UiCx<'_>, page: &mut Layout) {
+	const MIN_PLAQUE: i32 = 96;
+	const MIN_COLUMN: i32 = 118;
 	let d = page.device;
 	let safe = d.safe;
+	// Keep the usual centre unless the cutout and the hinges would
+	// squeeze a caption on one side. Then split the usable space evenly.
+	let centre = |start: i32, end: i32, width: i32, margin: i32| {
+		let left = (safe.left + safe.right) / 2 - width / 2;
+		if left - start < margin || end - left - width < margin {
+			(start + end) / 2 - width / 2
+		} else {
+			left
+		}
+	};
 	let items = shown_items(cx.gs, cx.es, cx.ui);
 	// Play Last World only appears after playing. Put it on the
 	// brass plate so the other ten buttons stay in their places.
@@ -22,10 +34,17 @@ pub fn draw(cx: &UiCx<'_>, page: &mut Layout) {
 	let (seed, items) = items.split_at(usize::from(separate));
 	let rows = (items.len() as i32 + 1) / 2;
 	let h = (safe.height() - 44 * rows - 10).clamp(48, (safe.height() * 31 / 100).max(48));
-	let mid = (safe.left + safe.right) / 2;
+	// On a tall phone the logo can fill the brass plate. Leave room for
+	// both plaques between the rivets, even before Play Last World appears.
+	let edge = (38 * (d.height - safe.top - h) + 244) / 488 + (safe.top + h) * 108 / 280;
+	let room = safe.right.min(d.width - edge) - safe.left.max(edge);
+	let h = h.min(((room - 2 * MIN_PLAQUE) * 280 / 778 - safe.top).max(48));
 	let top = safe.top + h;
 	let base = safe.bottom - 3;
-	let scale = |v: i32| (v * (d.height - top) + 244) / 488;
+	// Fit the two rails, hinges, trim, and wheel around the menu columns.
+	let panel = d.height - top;
+	let hardware = (d.width - 2 * MIN_COLUMN) * 488 / (2 * (38 + 70 + 32) + 294);
+	let scale = |v: i32| (v * panel.min(hardware) + 244) / 488;
 	let rail = scale(38);
 	let trim = scale(32);
 	let room = (d.width - scale(294) - 2 * trim - 306) / 2 - rail;
@@ -34,43 +53,50 @@ pub fn draw(cx: &UiCx<'_>, page: &mut Layout) {
 	let end = safe.right.min(d.width - rail - side);
 	let dial = (end - start - 2 * trim - 340)
 		.clamp(scale(294), scale(350))
-		.min(end - start - 2 * trim - 236);
-	let lo = mid - dial / 2;
+		.min(end - start - 2 * trim - 2 * MIN_COLUMN);
+	let lo = centre(start, end, dial, trim + MIN_COLUMN);
 	let hi = lo + dial;
 
 	// The vault has a separate hinge and a publisher's mark on each
 	// side. Extend its plain metal panels, keeping the lettering, bolts,
 	// and central wheel at their original proportions.
 	page.fill(d.bounds(), BLACK);
-	let panel = d.height - top;
-	page.image(
-		Rect::sized(rail, top, side, panel),
-		VAULT,
-		40,
-		280,
-		140,
-		488,
-	);
-	page.image(
-		Rect::sized(d.width - rail - side, top, side, panel),
-		VAULT,
-		884,
-		280,
-		103,
-		488,
-	);
-	page.image(
-		Rect::sized(rail + side, top, d.width - 2 * (rail + side), panel),
-		VAULT,
-		181,
-		280,
-		241,
-		488,
-	);
+	let crop = (dial * 488 / panel).clamp(288, 350);
+	let wheel_height = panel.min(dial * 488 / crop);
+	let extra = panel - wheel_height;
+	let wheel_y = |y: i32| top + extra / 2 + (y * wheel_height + 244) / 488;
+	let mut strip = |x, width, u, w| {
+		if extra == 0 {
+			page.image(Rect::sized(x, top, width, panel), VAULT, u, 280, w, 488);
+			return;
+		}
+		// The dark bands above and below the wheel take the extra height
+		// on a nearly square screen so the wheel itself stays round.
+		let a = wheel_y(44);
+		let b = wheel_y(344);
+		page.image(Rect::sized(x, top, width, a - top), VAULT, u, 280, w, 44);
+		page.image(Rect::sized(x, a, width, b - a), VAULT, u, 324, w, 300);
+		page.image(
+			Rect::sized(x, b, width, d.height - b),
+			VAULT,
+			u,
+			624,
+			w,
+			144,
+		);
+	};
+	strip(rail, side, 40, 140);
+	strip(d.width - rail - side, side, 884, 103);
+	strip(rail + side, d.width - 2 * (rail + side), 181, 241);
+	strip(lo, dial, 888 - crop, crop);
+	strip(lo - trim, trim, 422, 33);
+	strip(hi, trim, 148, 33);
 	let plate = (top * 778 / 280).min(d.width - 2 * rail - 80);
-	let left = mid - plate / 2;
+	let flank = top * 108 / 280;
+	let first = safe.left.max(rail + flank);
+	let last = safe.right.min(d.width - rail - flank);
+	let left = centre(first, last, plate, MIN_PLAQUE);
 	let right = left + plate;
-	let flank = (top * 108 / 280).min(left - rail);
 	page.image(Rect::sized(rail, 0, flank, top), VAULT, 40, 0, 108, 280);
 	page.image(
 		Rect::sized(rail, top * 57 / 280, flank, top * 151 / 280),
@@ -119,18 +145,6 @@ pub fn draw(cx: &UiCx<'_>, page: &mut Layout) {
 	for (x, u) in [(0, 0), (d.width - rail, 987)] {
 		page.image(Rect::sized(x, 0, rail, d.height), VAULT, u, 0, 37, 768);
 	}
-	let crop = (dial * 488 / panel).clamp(288, 350);
-	page.image(
-		Rect::sized(lo, top, hi - lo, panel),
-		VAULT,
-		888 - crop,
-		280,
-		crop,
-		488,
-	);
-	for (x, u) in [(lo - trim, 422), (hi, 148)] {
-		page.image(Rect::sized(x, top, trim, panel), VAULT, u, 280, 33, 488);
-	}
 	// Keep the build stamp on the steel below the wheel. The home
 	// indicator can cover the bottom of the vault in either orientation.
 	let suffix = civ3_core::version::title_suffix();
@@ -140,7 +154,7 @@ pub fn draw(cx: &UiCx<'_>, page: &mut Layout) {
 		.trim_matches([' ', '(', ')'])
 		.split_once(", ")
 		.unwrap_or_default();
-	let base_y = (top + scale(351) + base) / 2;
+	let base_y = (wheel_y(351) + base) / 2;
 	let stamp = |row| Rect::sized(lo - 2, base_y + row * 8 - 8, dial + 4, 16);
 	if app.is_empty() {
 		page.shadow(stamp(0), game, 12, 0xffdfdcca, Align::Center);
@@ -173,12 +187,12 @@ pub fn draw(cx: &UiCx<'_>, page: &mut Layout) {
 	if let Some(seed) = seed.first() {
 		plaque(
 			page,
-			plaque_area(safe.left.max(rail + flank), left),
+			plaque_area(first, left),
 			&crate::labels::text(&seed.label),
 			Action::Title(seed.item),
 		);
 	}
-	let controls = plaque_area(right, safe.right.min(d.width - rail - flank));
+	let controls = plaque_area(right, last);
 	plaque(
 		page,
 		controls,

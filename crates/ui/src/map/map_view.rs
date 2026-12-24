@@ -588,7 +588,6 @@ impl Console {
 								bottom: line_bottom,
 							},
 							city_name: crate::labels::text(cx.gs.cities[city].name.view()),
-							own,
 							icon: action_icon,
 						});
 					}

@@ -30,7 +30,6 @@ mod trade;
 mod tutorial;
 mod victory;
 
-pub(crate) use city::population_note;
 pub(crate) use diplomacy::prepare_gold_prompt;
 pub(crate) use end::seek as seek_replay;
 pub(crate) use map::{CityLabel, MapUpdate, centered_on, toggle_zoom, with_map_update};
@@ -69,13 +68,14 @@ enum Panel {
 	Messages,
 }
 
+pub(crate) const DOUBLE_TAP_MS: u32 = 500;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Action {
 	None,
 	Panel(Panel),
 	Map(map::Command),
 	Terrain(View),
-	CityLabel(i32, i32, bool),
 	CityIcon(i32),
 	Navigator(View),
 	Scroll(i32),
@@ -192,6 +192,11 @@ impl Focus {
 					&& city.is_some()
 					&& cx.gs.scenario.map.renderer.city == city
 					&& ui.phone.as_ref().is_some_and(|p| p.city.painted == city)
+			}
+			// The first paint after world generation still has a black
+			// console. Wait for the starting tiles and units together.
+			ClassId::GamePopup if dialog::is_introduction(ui.windows.part(self.id)) => {
+				ui.animator().map_redraw == 0
 			}
 			ClassId::GameInterface => map::ready(cx),
 			_ => true,
@@ -470,6 +475,17 @@ impl Layout {
 struct Viewport {
 	bounds: Rect,
 	area: Rect,
+	fit: bool,
+}
+
+impl Viewport {
+	fn view(self, lens: &Lens) -> View {
+		if self.fit {
+			lens.view(self.bounds, self.area)
+		} else {
+			lens.cover(self.bounds, self.area)
+		}
+	}
 }
 
 impl Layout {
@@ -477,12 +493,17 @@ impl Layout {
 		let viewport = Viewport {
 			bounds: source,
 			area: target,
+			fit: false,
 		};
-		let view = lens.cover(source, target);
-		self.paint(target, paint::Paint::Cutout);
+		self.show_sheet(lens, viewport);
+	}
+
+	fn show_sheet(&mut self, lens: &Lens, viewport: Viewport) {
+		let view = viewport.view(lens);
+		self.paint(view.target, paint::Paint::Cutout);
 		self.views.push(view);
 		self.viewport = Some(viewport);
-		self.hit(target, Action::Sheet);
+		self.hit(view.target, Action::Sheet);
 	}
 }
 
@@ -729,6 +750,7 @@ fn update(cx: &mut UiCx<'_>, device: Device, f: Focus, blit: Option<Rect>) {
 			phone.offset = saved.offset;
 		} else if phone.covered.is_empty() {
 			phone.settings_tab = 0;
+			phone.advisors.tree_era = None;
 			phone.setup.reset();
 			phone.scenarios.reset();
 			phone.diplomacy.close();
@@ -947,10 +969,10 @@ impl Phone {
 		};
 		let at = view.point(x, y);
 		self.lens.zoom = (self.lens.zoom + step).clamp(0, 4);
-		let next = self.lens.cover(viewport.bounds, viewport.area);
+		let next = viewport.view(&self.lens);
 		let here = next.point(x, y);
-		self.lens.x += at.0 - here.0;
-		self.lens.y += at.1 - here.1;
+		self.lens
+			.pan(viewport.bounds, next.source, at.0 - here.0, at.1 - here.1);
 		if self.lens.zoom == 0 {
 			self.lens = Lens::default();
 		}
@@ -974,7 +996,7 @@ impl Phone {
 			{
 				return Action::None;
 			}
-			double = same && now - then < 500_000;
+			double = same && now - then < u64::from(DOUBLE_TAP_MS) * 1000;
 		}
 		self.last_activation = Some((now, x, y, action));
 		if !double {
@@ -1048,7 +1070,6 @@ impl Phone {
 					return action;
 				}
 				Action::Terrain(_)
-				| Action::CityLabel(..)
 				| Action::CityIcon(_)
 				| Action::CityTiles(_)
 				| Action::Culture(culture::Command::Select(_))
@@ -1073,9 +1094,6 @@ impl Phone {
 				}
 				let (x, y) = view.point(x, y);
 				return Action::Map(map::Command::Select(x, y, hold));
-			}
-			Action::CityLabel(x, y, own) => {
-				return Action::Map(map::Command::Select(x, y, hold || !own));
 			}
 			Action::CityIcon(icon) => {
 				return Action::Map(map::Command::Icon(icon, hold));
@@ -1120,7 +1138,9 @@ impl Phone {
 				}
 				let double = !hold
 					&& self.last_click.is_some_and(|(then, px, py)| {
-						now - then < 500_000 && x.abs_diff(px) < 12 && y.abs_diff(py) < 12
+						now - then < u64::from(DOUBLE_TAP_MS) * 1000
+							&& x.abs_diff(px) < 12
+							&& y.abs_diff(py) < 12
 					});
 				self.last_click = (!hold && !double).then_some((now, x, y));
 				phone::click_from_touch(x, y, hold, double);
@@ -1199,7 +1219,6 @@ impl Phone {
 			} => {
 				let (x, y) = match page.action(x, y) {
 					Action::Terrain(view) if contains(view.target, x, y) => view.point(x, y),
-					Action::CityLabel(x, y, _) => (x, y),
 					_ => return Action::None,
 				};
 				*moved = true;
@@ -1216,10 +1235,7 @@ impl Phone {
 					let (x, y) = page.views[0].point(x, y);
 					Action::Palace(palace::Command::Preview(x, y))
 				}
-				Action::Sheet
-				| Action::Terrain(_)
-				| Action::CityLabel(..)
-				| Action::CityIcon(_) => self.pan(px, py, x, y),
+				Action::Sheet | Action::Terrain(_) | Action::CityIcon(_) => self.pan(px, py, x, y),
 				_ => Action::None,
 			},
 		}
@@ -1437,6 +1453,28 @@ mod tests {
 	}
 
 	#[test]
+	fn reports_and_sent_chat_use_the_same_style_marks_in_the_message_log() {
+		use super::paint::Caption;
+		use crate::main_screen::GameInterface;
+		phone_map(|cx, map| {
+			let line = b"Only [combat] units can capture cities and improvements.";
+			GameInterface::add_message(cx, map.id, line, 39, 65);
+			GameInterface::add_chat(cx, map.id, line, 1);
+			GameInterface::add_chat(cx, map.id, b"[[combat]]", 1);
+			let players = &cx.ui.phone.as_ref().unwrap().players;
+			let log = cx.ui.windows.part(map.id);
+			assert!(players::has_report(log, line));
+			let messages = players::messages(players, log, None).collect::<Vec<_>>();
+			assert_eq!(
+				messages[0],
+				Caption::script("Only [combat] units can capture cities and improvements.")
+			);
+			assert_eq!(messages[1], messages[0]);
+			assert_eq!(messages[2].text, "[combat]");
+		});
+	}
+
+	#[test]
 	fn alternating_raids_keep_both_results_in_the_message_strip() {
 		use crate::main_screen::GameInterface;
 		phone_map(|cx, _| {
@@ -1446,6 +1484,9 @@ mod tests {
 					&mut cx.ui.phone.as_mut().unwrap().players,
 					cx.ui.windows.part(id),
 				)
+				.into_iter()
+				.map(|(i, label)| (i, label.text))
+				.collect::<Vec<_>>()
 			};
 			let settler = "Our Settler has been destroyed!";
 			let worker = "Our Worker has been destroyed!";
@@ -1467,6 +1508,7 @@ mod tests {
 				cx.ui.windows.part(id),
 				None,
 			)
+			.map(|message| message.text)
 			.collect();
 			assert_eq!(messages, [settler, worker, settler, worker]);
 			// The first settler report expires one frame before the

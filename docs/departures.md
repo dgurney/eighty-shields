@@ -102,6 +102,10 @@ documented in `docs/presentation.md`, `docs/audio.md`, `docs/movies.md`, and
   preview shows travel time or **No route** for unreachable destinations.
   Double-tapping a button can repeat its action, but the second tap cannot
   activate a different command that just appeared under the finger.
+  The queue has separate actions for appending and replacing a project.
+  Hold the selected item in a production or research prompt to open
+  its Civilopedia entry. In trade talks, hold a technology or resource
+  in the list for its entry. A number pad edits gold offers and requests.
   The phone omits the desktop controls for fullscreen, UI scale, and edge
   scrolling. The Civilopedia and tutorial explain touch actions. Lessons
   highlight the controls they refer to.

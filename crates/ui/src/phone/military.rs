@@ -16,7 +16,6 @@ use super::{Action, Layout, Phone};
 use crate::advisor_military::MilitaryAdvisor;
 use crate::advisors::advisor_military::screen;
 use crate::advisors::advisor_military_draw::has_military_map;
-use crate::city::city_form_methods::unit_icon;
 use crate::labels::text;
 use crate::main_screen::GameInterface;
 use crate::state::UiCx;
@@ -120,12 +119,6 @@ fn garrison(cx: &UiCx<'_>, id: i32) -> Vec<UnitRef> {
 		unit = stack.after(cx.gs);
 	}
 	result
-}
-
-fn icon(cx: &UiCx<'_>, page: &mut Layout, area: Rect, kind: i32) {
-	if let Some(sprite) = unit_icon(cx, scenario::unit_type(cx.gs, kind).icon) {
-		page.sprite(cx, centered(area, 40, 40), sprite);
-	}
 }
 
 fn army_summary(
@@ -304,7 +297,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 		} else {
 			page.center(heading, title, 18, UMBER);
 		}
-		units(cx, page, body, offset, &members, false);
+		units(cx, page, &phone.assets, body, offset, &members, false);
 		return;
 	}
 	let w = r.width() / 5;
@@ -375,11 +368,11 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 			let room =
 				row.width() - name_width - 51 - if production { production_width } else { 0 };
 			for (i, &unit) in count.iter().take((room / 43).max(0) as usize).enumerate() {
-				icon(
-					cx,
-					page,
-					Rect::sized(row.left + name_width + i as i32 * 43, row.top, 43, h),
-					cx.gs.units[unit].r#type,
+				let u = &cx.gs.units[unit];
+				let area = Rect::sized(row.left + name_width + i as i32 * 43, row.top, 43, h);
+				page.picture(
+					centered(area, 40, 40),
+					phone.assets.unit_icon(cx, u.r#type, u.owner, u.leader_kind),
 				);
 			}
 			page.count_arrow(
@@ -395,11 +388,9 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 					14,
 					UMBER,
 				);
-				icon(
-					cx,
-					page,
-					Rect::sized(col.right - 46, col.top, 46, h),
-					city.order.id,
+				page.picture(
+					centered(Rect::sized(col.right - 46, col.top, 46, h), 40, 40),
+					phone.assets.unit_icon(cx, city.order.id, who, 0),
 				);
 				if !other {
 					page.hit(col, advisors::cmd(Advisor::Production(city.id)));
@@ -437,7 +428,10 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 			if page.hit(row, cmd(Command::Group(Some(Group::Family(k))))) {
 				page.fill(inset(row, 1, 1), 0x6aca8423);
 			}
-			icon(cx, page, Rect::sized(row.left, row.top, 52, h), k);
+			page.picture(
+				centered(Rect::sized(row.left, row.top, 52, h), 40, 40),
+				phone.assets.unit_icon(cx, k, who, 0),
+			);
 			page.label(
 				Rect::sized(row.left + 54, row.top, width - 111, h),
 				text(scenario::unit_type(cx.gs, k).name.view()),
@@ -467,7 +461,15 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 				members.push(unit);
 			}
 		}
-		units(cx, page, body, offset, &members, tab == 2 || tab == 3);
+		units(
+			cx,
+			page,
+			&phone.assets,
+			body,
+			offset,
+			&members,
+			tab == 2 || tab == 3,
+		);
 	}
 	page.clip = page.device.bounds();
 }
@@ -475,6 +477,7 @@ pub fn draw(cx: &UiCx<'_>, id: WindowId, phone: &mut Phone, page: &mut Layout, r
 fn units(
 	cx: &UiCx<'_>,
 	page: &mut Layout,
+	assets: &Assets,
 	area: Rect,
 	offset: i32,
 	members: &[UnitRef],
@@ -520,7 +523,10 @@ fn units(
 		if page.hit(row, locate) {
 			page.fill(inset(row, 1, 1), 0x6aca8423);
 		}
-		icon(cx, page, Rect::sized(row.left, row.top, 55, h), u.r#type);
+		page.picture(
+			centered(Rect::sized(row.left, row.top, 55, h), 40, 40),
+			assets.unit_icon(cx, u.r#type, u.owner, u.leader_kind),
+		);
 		let own = u.owner == cx.ui.screen_player();
 		let space = row.width() - 60 - if own { 96 } else { 0 };
 		let width = if can { space - 92 } else { space };
