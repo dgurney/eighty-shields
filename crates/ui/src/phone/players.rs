@@ -171,16 +171,10 @@ pub(super) fn preview(players: &mut Players, g: &GameInterface) -> Vec<(usize, S
 		.collect()
 }
 
-pub fn status(
-	cx: &UiCx<'_>,
-	phone: &mut Phone,
-	page: &mut Layout,
-	g: &GameInterface,
-	view: View,
-) -> Option<Rect> {
+pub fn status(cx: &UiCx<'_>, phone: &Phone, page: &mut Layout) {
 	let online = is_multiplayer(cx.gs);
 	if !online && cx.gs.game.is_offline_mp == 0 {
-		return None;
+		return;
 	}
 	let safe = page.device.safe;
 	let width = super::map::empire_width(cx, safe);
@@ -222,50 +216,70 @@ pub fn status(
 			Rect::sized(bar.left, bar.top, w * players.progress / 48, 3),
 			0xff308897,
 		);
-		if phone.panel == Panel::Closed {
-			let lines = preview(&mut phone.players, g);
-			let Some(longest) = lines
-				.iter()
-				.map(|(_, line)| phone.assets.measure(line, 16, true))
-				.max()
-			else {
-				phone.players.messages_on_right = None;
-				return None;
-			};
-			let width = (longest + 24).clamp(44, (safe.width() * 2 / 3).min(410));
-			let first = lines[0].0;
-			let height = 18 * (lines.last().unwrap().0 - first + 1) as i32 + 18;
-			let top = safe.top + 57 + 18 * first as i32;
-			// Choose a corner for the first line. Moving the map or
-			// adding a line must not move the button under a finger.
-			let right = *phone.players.messages_on_right.get_or_insert_with(|| {
-				let covered = |left| {
-					let (x0, y0) = view.point(left, top);
-					let (x1, y1) = view.point(left + width, top + height.max(44));
-					phone
-						.city_labels
-						.iter()
-						.filter(|b| (x0..x1).contains(&b.x) && b.y < y1 && b.bounds.top >= y0)
-						.count()
-				};
-				covered(safe.right - width) < covered(safe.left)
-			});
-			let left = if right { safe.right - width } else { safe.left };
-			let area = Rect::sized(left, top, width, height.max(44));
-			let pressed = page.hit(area, Action::Panel(Panel::Messages));
-			page.fill(
-				Rect::sized(left, top + 4, width, height - 8),
-				if pressed { 0xde654722 } else { 0xc5211509 },
-			);
-			let align = if right { Align::Right } else { Align::Left };
-			for (i, line) in &lines {
-				let row = Rect::sized(left + 12, top + 9 + (i - first) as i32 * 18, width - 24, 18);
-				page.shadow(row, line, 16, IVORY, align);
-			}
-			return Some(area);
-		}
 	}
-	None
+}
+
+pub fn message_strip(
+	cx: &UiCx<'_>,
+	phone: &mut Phone,
+	page: &mut Layout,
+	g: &GameInterface,
+	view: View,
+) -> Option<Rect> {
+	if phone.panel != Panel::Closed {
+		return None;
+	}
+	let online = is_multiplayer(cx.gs);
+	let lines = if online {
+		preview(&mut phone.players, g)
+	} else {
+		// Offline, reports already appear over their tiles. Only save
+		// confirmations need the strip, and there's no chat panel to open.
+		match recent(g).rfind(|&(from, _)| from == GameInterface::SAVE_CONFIRMATION) {
+			Some((_, line)) => vec![(0, text(line))],
+			None => Vec::new(),
+		}
+	};
+	let safe = page.device.safe;
+	let Some(longest) = lines
+		.iter()
+		.map(|(_, line)| phone.assets.measure(line, 16, true))
+		.max()
+	else {
+		phone.players.messages_on_right = None;
+		return None;
+	};
+	let width = (longest + 24).clamp(44, (safe.width() * 2 / 3).min(410));
+	let first = lines[0].0;
+	let height = 18 * (lines.last().unwrap().0 - first + 1) as i32 + 18;
+	let top = safe.top + 57 + 18 * first as i32;
+	// Choose a corner for the first line. Moving the map or
+	// adding a line must not move the button under a finger.
+	let right = *phone.players.messages_on_right.get_or_insert_with(|| {
+		let covered = |left| {
+			let (x0, y0) = view.point(left, top);
+			let (x1, y1) = view.point(left + width, top + height.max(44));
+			phone
+				.city_labels
+				.iter()
+				.filter(|b| (x0..x1).contains(&b.x) && b.y < y1 && b.bounds.top >= y0)
+				.count()
+		};
+		covered(safe.right - width) < covered(safe.left)
+	});
+	let left = if right { safe.right - width } else { safe.left };
+	let area = Rect::sized(left, top, width, height.max(44));
+	let pressed = online && page.hit(area, Action::Panel(Panel::Messages));
+	page.fill(
+		Rect::sized(left, top + 4, width, height - 8),
+		if pressed { 0xde654722 } else { 0xc5211509 },
+	);
+	let align = if right { Align::Right } else { Align::Left };
+	for (i, line) in &lines {
+		let row = Rect::sized(left + 12, top + 9 + (i - first) as i32 * 18, width - 24, 18);
+		page.shadow(row, line, 16, IVORY, align);
+	}
+	Some(area)
 }
 
 pub fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout, g: &GameInterface) {

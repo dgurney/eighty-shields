@@ -24,7 +24,7 @@ fn gui_mut<'a>(cx: &'a mut UiCx<'_>, id: WindowId) -> &'a mut GameInterface {
 
 impl GameInterface {
 	const SYSTEM_MESSAGE: i32 = 0x80007fffu32 as i32;
-	pub(super) const SAVE_CONFIRMATION: i32 = -2;
+	pub(crate) const SAVE_CONFIRMATION: i32 = -2;
 
 	pub(crate) fn log_line_expired(sender: i32, age_ms: u32) -> bool {
 		if sender == Self::SAVE_CONFIRMATION {

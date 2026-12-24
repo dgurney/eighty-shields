@@ -1244,6 +1244,38 @@ fn holding_and_dragging_in_a_name_replaces_only_the_selection() {
 }
 
 #[test]
+fn save_confirmations_appear_and_expire_on_the_single_player_map() {
+	let Some(case) = Case::start(LIMIT) else {
+		return;
+	};
+	let overlay = case.bench_overlay("save-messages");
+	replace_save(&overlay, "persia_before_first_city.SAV");
+	fs::write(
+		case.scratch().join("eightyshields.ini"),
+		"[General]\nSaveMessages=1\n",
+	)
+	.unwrap();
+	// Save with the suggested name, then end the turn to trigger an autosave.
+	let script = taps(LOAD)
+		+ &taps(&[(86, 27), (525, 233), (665, 344)])
+		+ "shot saved.png;wait 2000;shot expired.png;\
+		   key shift+RETURN;wait idle;shot autosaved.png;wait 2000;shot gone.png;";
+	play(&case, &overlay, NOTCHED, &script, &[]);
+
+	// The strip sits over unexplored terrain. Only “Game autosaved.”
+	// has lettering past the end of “Game saved.”
+	let lettering = |name: &str, left| {
+		let image = pixels(&overlay, name);
+		(65..85).any(|y| (left..230).any(|x| image(x, y).into_iter().all(|c| c > 170)))
+	};
+	assert!(lettering("saved.png", 70));
+	assert!(!lettering("saved.png", 190));
+	assert!(!lettering("expired.png", 70));
+	assert!(lettering("autosaved.png", 190));
+	assert!(!lettering("gone.png", 70));
+}
+
+#[test]
 fn found_name_save_and_reload_from_a_fresh_process() {
 	let Some(case) = Case::start(LIMIT) else {
 		return;

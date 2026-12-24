@@ -1369,7 +1369,8 @@ pub(super) fn draw(cx: &UiCx<'_>, phone: &mut Phone, page: &mut Layout) {
 			);
 		}
 		empire(cx, phone, page);
-		let strip = super::players::status(cx, phone, page, g, view);
+		super::players::status(cx, phone, page);
+		let strip = super::players::message_strip(cx, phone, page, g, view);
 		notices(cx, page, phone, view, strip);
 	} else {
 		// During targeting the route, range grid, and destination rings
