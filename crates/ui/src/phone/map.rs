@@ -3,8 +3,13 @@
 //! of rules for what the selected unit may do.
 pub(super) mod guide;
 
+use std::sync::Arc;
+
 use civ3_engine::animation::Animation;
-use civ3_engine::regions::WindowId;
+use civ3_engine::flc::{Sprite, SpriteRef};
+use civ3_engine::pcx::Buffer;
+use civ3_engine::regions::{UiRect, WindowId};
+use civ3_engine::state::EngineState;
 use civ3_game::biq::unit_type::UnitPrototype;
 use civ3_game::map::Civ3World;
 use civ3_game::map::map::city_at;
@@ -55,6 +60,7 @@ const END_TURN: &str = "End Turn";
 #[derive(Default)]
 pub(crate) struct Status {
 	pub unit: Vec<String>,
+	portrait: Option<Arc<Picture>>,
 	pub empire: Vec<String>,
 	pub turns_left: String,
 }
@@ -62,8 +68,25 @@ pub(crate) struct Status {
 impl Status {
 	pub fn clear(&mut self) {
 		self.unit.clear();
+		self.portrait = None;
 		self.empire.clear();
 		self.turns_left.clear();
+	}
+
+	pub fn capture_unit(
+		&mut self,
+		es: &EngineState,
+		surface: &Buffer,
+		sprite: &Sprite,
+		area: UiRect,
+	) {
+		let x = area.left + (area.right - area.left) / 2 - sprite.trimmed_width / 2;
+		let y = area.top + (area.bottom - area.top) / 2 - sprite.trimmed_height / 2;
+		self.portrait = Picture::unit(es, surface, sprite, x, y).map(Arc::new);
+	}
+
+	pub fn set_unit_icon(&mut self, es: &EngineState, icon: SpriteRef) {
+		self.portrait = Picture::sprite(es, icon).map(Arc::new);
 	}
 }
 
@@ -130,6 +153,7 @@ struct NoticePosition {
 #[derive(Default)]
 struct Selection {
 	unit: Option<UnitRef>,
+	portrait: Option<Arc<Picture>>,
 	lines: Vec<String>,
 	count: usize,
 	orders: Vec<Order>,
@@ -157,6 +181,7 @@ impl Selection {
 			return;
 		}
 		self.unit = unit;
+		self.portrait.clone_from(&status.portrait);
 		self.lines.clone_from(&status.unit);
 		self.count = super::stack::count(cx);
 		self.orders = orders(cx.ui, hud(cx));
@@ -1231,28 +1256,26 @@ fn unit(
 		}
 	});
 	let height: i32 = heights.iter().sum();
-	area.top = area.top.min(area.bottom - height - 12);
-	page.scroll(area);
-	let middle = (g.status_bottom + g.status_top) / 2;
+	area.top = area.top.min(area.bottom - height - 20);
+	let paper = page.scroll(area);
 	let count = phone.map.selection.count;
-	let portrait = Rect::sized(area.left + 12, (area.top + area.bottom) / 2 - 28, 48, 56);
-	let pressed = page.hit(inset(portrait, -3, -5), Action::Panel(Panel::Stack));
-	snapshot(
-		cx,
-		page,
-		Rect::sized(g.status_left + 107, middle + 12, 50, 60),
-		portrait,
-	);
-	if pressed {
-		page.fill(portrait, 0x55cc9734);
+	let column = Rect::sized(paper.left, paper.top, 40, paper.height());
+	let mut portrait = centered(column, column.width(), column.height().min(56));
+	let target = Rect::sized(area.left, area.top, 66, area.height());
+	if page.hit(target, Action::Panel(Panel::Stack)) {
+		page.fill(column, 0x55cc9734);
 	}
 	if count > 1 {
-		let tag = Rect::sized(portrait.right - 17, portrait.bottom - 15, 21, 17);
+		let tag = Rect::sized(portrait.left + 6, portrait.bottom - 16, 28, 16);
+		portrait.bottom = tag.top - 1;
 		page.fill(tag, 0xe7392211);
 		page.bevel(tag, 0xffffe095, 0xff6a4422);
 		page.center(tag, count.to_string(), 13, IVORY);
 	}
-	let x = portrait.right + 6;
+	if let Some(pic) = &phone.map.selection.portrait {
+		page.paint(pic.fit(portrait), Paint::Snapshot(pic.clone()));
+	}
+	let x = target.right;
 	page.hit(
 		Rect::sized(x, area.top, width + 16, area.height()),
 		Action::Map(Command::Center),

@@ -1044,9 +1044,14 @@ impl GameInterface {
 		};
 		let surface = SurfaceAt::Form(id);
 		if cx.gs.units[unit].animation.holds_art != 0 {
-			// Its sprite, which nothing reads.
-			cx.gs.units[unit].animation.player.current_sprite();
 			crate::map::unit_draw::unit_draw_on_interface(cx, unit, surface, &rect);
+			if let Some(phone) = &mut cx.ui.phone {
+				let window = cx.ui.windows.part::<GraphicWindow>(id);
+				let sprite = &cx.gs.units[unit].animation.player.sprite;
+				phone
+					.status
+					.capture_unit(cx.es, &window.surface, sprite, rect);
+			}
 			return;
 		}
 		let screen_player = cx.ui.screen_player();
@@ -1058,6 +1063,9 @@ impl GameInterface {
 		let x = (right - left) / 2 - s.origin_x - s.trimmed_width / 2 + left;
 		let y = (bottom - middle) / 2 - s.origin_y - s.trimmed_height / 2 + middle;
 		draw(cx, sprite, surface, x, y);
+		if let Some(phone) = &mut cx.ui.phone {
+			phone.status.set_unit_icon(cx.es, sprite);
+		}
 	}
 
 	/// (0x005543b0) A unit's strengths as the status panel shows them: its
@@ -1560,8 +1568,6 @@ impl GameInterface {
 			let text = temp(cx);
 			if let Some(phone) = &mut cx.ui.phone {
 				phone.status.unit.push(crate::labels::text(&text));
-				// The portrait is sampled separately. Long names would otherwise
-				// be baked into the right edge of the unit's animation.
 				return;
 			}
 			let left = gui(cx, id).status_left;

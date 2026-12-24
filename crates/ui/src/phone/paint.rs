@@ -315,6 +315,62 @@ pub struct Picture {
 }
 
 impl Picture {
+	// The status panel has already applied the player's colours and shadows.
+	// Use the original sprite as a mask so the desktop frame stays behind.
+	pub fn unit(
+		es: &civ3_engine::state::EngineState,
+		surface: &civ3_engine::pcx::Buffer,
+		sprite: &civ3_engine::flc::Sprite,
+		x: i32,
+		y: i32,
+	) -> Option<Self> {
+		let cut = es.jgl_state.sprites.get(sprite.jgl_sprite?)?;
+		let indices = cut.heap_pixels()?;
+		let mut bounds = Rect::default();
+		for (row, line) in indices.chunks_exact(cut.pitch as usize).enumerate() {
+			let line = &line[..cut.width as usize];
+			if let Some(left) = line.iter().position(|&i| i != 255) {
+				let right = line.iter().rposition(|&i| i != 255).unwrap() + 1;
+				bounds = bounds.union(Rect::sized(
+					left as i32,
+					row as i32,
+					(right - left) as i32,
+					1,
+				));
+			}
+		}
+		if bounds.empty() {
+			return None;
+		}
+		let buffer = es.jgl_state.surfaces.get(surface.jgl_buffer?)?;
+		let area = Rect::sized(
+			x + bounds.left,
+			y + bounds.top,
+			bounds.width(),
+			bounds.height(),
+		);
+		let mut pic = Self::capture(buffer, area)?;
+		for (row, line) in pic
+			.pixels
+			.chunks_exact_mut(bounds.width() as usize)
+			.enumerate()
+		{
+			let start = (bounds.top as usize + row) * cut.pitch as usize + bounds.left as usize;
+			for (pixel, &index) in line.iter_mut().zip(&indices[start..]) {
+				if index == 255 {
+					*pixel &= 0xffffff;
+				}
+			}
+		}
+		Some(pic)
+	}
+
+	pub fn fit(&self, area: Rect) -> Rect {
+		let w = area.width().min(self.width * area.height() / self.height);
+		let h = area.height().min(self.height * area.width() / self.width);
+		super::pieces::centered(area, w, h)
+	}
+
 	// The replay sheet has a striped, opaque surround matched to its
 	// original backing. Keep just the rounded face on the phone's paper.
 	pub fn replay_button_height(&mut self, width: i32) -> i32 {
