@@ -59,6 +59,14 @@ fn pixels(dir: &Path, name: impl AsRef<Path>) -> impl Fn(usize, usize) -> [u8; 3
 	move |x, y| data.as_chunks::<3>().0[2 * (y * info.width as usize + x)]
 }
 
+// Look for white lettering across the notice. The terrain behind it
+// can be bright even when shaded, and individual units can have white pixels.
+fn notice_at(image: &impl Fn(usize, usize) -> [u8; 3], y: usize) -> bool {
+	[362, 412, 462]
+		.into_iter()
+		.all(|left| (y - 5..y + 6).any(|row| (left..left + 50).any(|x| image(x, row) == [255; 3])))
+}
+
 // On animated screens, sample the handoff before the first movement
 // so the comparison doesn't count the animation itself as a flash.
 fn transition(name: &str, x: i32, y: i32, ms: u32) -> String {
@@ -590,9 +598,8 @@ fn a_reused_message_slot_shows_just_one_city_notice() {
 	let script = taps(LOAD) + "key RETURN;wait 20620;shot veii.png;wait idle;";
 	play(&case, &overlay, NOTCHED, &script, &[]);
 	let image = pixels(&overlay, "veii.png");
-	let strip = |y| (350..525).all(|x| image(x, y).into_iter().all(|c| c < 100));
-	assert!(strip(120));
-	assert!(!strip(89));
+	assert!(notice_at(&image, 132));
+	assert!(!notice_at(&image, 102));
 }
 
 #[test]
@@ -740,7 +747,7 @@ fn ambush_notice_leaves_the_firing_unit_intact() {
 		let image = pixels(&overlay, name);
 		// The message sits above the tank. The desktop message rectangle
 		// used to cut through the bottom segment of its health bar.
-		assert!((290..580).all(|x| image(x, 86).into_iter().all(|c| c < 100)));
+		assert!(notice_at(&image, 97));
 		for y in [144, 150, 155] {
 			assert_eq!(image(480, y), [0, 255, 0], "{name} at {y}");
 		}
@@ -760,13 +767,21 @@ fn each_bombing_notice_keeps_its_place_until_it_expires() {
 	);
 	// Both runs hit the same tile. The second notice fits above the
 	// first because the ship below the target occupies the lower gap.
-	let notices = |name| {
-		let image = pixels(&overlay, name);
-		[125, 92].map(|y| (254..621).all(|x| image(x, y).into_iter().all(|c| c < 100)))
-	};
-	assert_eq!(notices("first.png"), [true, false]);
-	assert_eq!(notices("both.png"), [true, true]);
-	assert_eq!(notices("second.png"), [false, true]);
+	let first = pixels(&overlay, "first.png");
+	let both = pixels(&overlay, "both.png");
+	let second = pixels(&overlay, "second.png");
+	let notices = |image| [132, 102].map(|y| notice_at(image, y));
+	assert_eq!(notices(&first), [true, false]);
+	assert_eq!(notices(&both), [true, true]);
+	assert_eq!(notices(&second), [false, true]);
+	// The sea just above the second line's letters stays still. The
+	// desktop shade preserves 11/16 of each channel without tinting it.
+	for x in 360..510 {
+		assert_eq!(
+			both(x, 94),
+			first(x, 94).map(|c| (c as u16 * 11 / 16) as u8)
+		);
+	}
 }
 
 #[test]
@@ -1264,15 +1279,16 @@ fn save_confirmations_appear_and_expire_on_the_single_player_map() {
 
 	// The strip sits over unexplored terrain. Only “Game autosaved.”
 	// has lettering past the end of “Game saved.”
-	let lettering = |name: &str, left| {
+	let lettering = |name: &str| {
 		let image = pixels(&overlay, name);
-		(65..85).any(|y| (left..230).any(|x| image(x, y).into_iter().all(|c| c > 170)))
+		assert_eq!(image(80, 66), [0; 3], "unexplored terrain in {name}");
+		[70..180, 190..230]
+			.map(|span| (65..85).any(|y| span.clone().any(|x| image(x, y) == [255; 3])))
 	};
-	assert!(lettering("saved.png", 70));
-	assert!(!lettering("saved.png", 190));
-	assert!(!lettering("expired.png", 70));
-	assert!(lettering("autosaved.png", 190));
-	assert!(!lettering("gone.png", 70));
+	assert_eq!(lettering("saved.png"), [true, false]);
+	assert_eq!(lettering("expired.png"), [false, false]);
+	assert_eq!(lettering("autosaved.png"), [true, true]);
+	assert_eq!(lettering("gone.png"), [false, false]);
 }
 
 #[test]

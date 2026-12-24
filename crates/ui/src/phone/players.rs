@@ -1,6 +1,6 @@
 //! Network turns keep running underneath the players panel. Its clock,
 //! scores, and active-player markers follow the game's original draw.
-use super::paint::{Align, INK, IVORY, UMBER};
+use super::paint::{Align, INK, MESSAGE_SHADE, UMBER, WHITE};
 use super::pieces::inset;
 use super::{Action, Layout, Panel, Phone};
 use crate::labels::text;
@@ -243,7 +243,7 @@ pub fn message_strip(
 	let safe = page.device.safe;
 	let Some(longest) = lines
 		.iter()
-		.map(|(_, line)| phone.assets.measure(line, 16, true))
+		.map(|(_, line)| phone.assets.measure(line, 16, false))
 		.max()
 	else {
 		phone.players.messages_on_right = None;
@@ -270,14 +270,15 @@ pub fn message_strip(
 	let left = if right { safe.right - width } else { safe.left };
 	let area = Rect::sized(left, top, width, height.max(44));
 	let pressed = online && page.hit(area, Action::Panel(Panel::Messages));
+	// Keep the tap target larger than the shading around the text.
 	page.fill(
-		Rect::sized(left, top + 4, width, height - 8),
-		if pressed { 0xde654722 } else { 0xc5211509 },
+		inset(Rect::sized(left, top, width, height), 8, 8),
+		if pressed { 0x90000000 } else { MESSAGE_SHADE },
 	);
 	let align = if right { Align::Right } else { Align::Left };
 	for (i, line) in &lines {
 		let row = Rect::sized(left + 12, top + 9 + (i - first) as i32 * 18, width - 24, 18);
-		page.shadow(row, line, 16, IVORY, align);
+		page.label(row, line, 16, false, WHITE, align);
 	}
 	Some(area)
 }

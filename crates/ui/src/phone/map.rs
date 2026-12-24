@@ -28,7 +28,9 @@ use crate::map_view::MiniMap;
 use crate::state::{InterfaceState, UiCx};
 use crate::windows::Part;
 
-use super::paint::{Align, Art, Assets, GOLD, INK, IVORY, Paint, Picture, UMBER, WHITE};
+use super::paint::{
+	Align, Art, Assets, GOLD, INK, IVORY, MESSAGE_SHADE, Paint, Picture, UMBER, WHITE,
+};
 use super::pieces::{centered, inset};
 use super::{Action, Drag, Layout, Panel, Phone};
 
@@ -1071,8 +1073,8 @@ fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, stri
 		}
 		let (x, y) = point(project(cx, m.x, m.y));
 		let message = text(m.text.view());
-		let width = (assets.measure(&message, 15, true) + 24).min(safe.width());
-		let lines = assets.wrap(&message, width - 22, 15, true);
+		let width = (assets.measure(&message, 15, false) + 24).min(safe.width());
+		let lines = assets.wrap(&message, width - 22, 15, false);
 		let height = lines.len() as i32 * 18 + 10;
 		let left = (x - width / 2).clamp(safe.left, safe.right - width);
 		let low = safe.top + 56;
@@ -1135,13 +1137,14 @@ fn notices(cx: &UiCx<'_>, page: &mut Layout, phone: &mut Phone, view: View, stri
 			anchor: (x, y),
 			area: rect,
 		});
-		page.fill(rect, 0xc41c170f);
-		page.bevel(rect, 0xc4e6d494, 0xcf100900);
+		// Leave room between notices without shading the gaps.
+		page.fill(inset(rect, 10, 5), MESSAGE_SHADE);
 		for (i, line) in lines.iter().enumerate() {
-			page.shadow(
-				Rect::sized(left + 9, top + 5 + i as i32 * 18, width - 18, 18),
+			page.label(
+				Rect::sized(left + 11, top + 5 + i as i32 * 18, width - 22, 18),
 				line,
 				15,
+				false,
 				0xff000000 | civ3_render2d::rgb555_to_rgb(m.color as u16),
 				Align::Center,
 			);

@@ -14,6 +14,9 @@ pub const IVORY: u32 = 0xfffff5cd;
 pub const GOLD: u32 = 0xffffd477;
 pub const WHITE: u32 = 0xffffffff;
 pub const BLACK: u32 = 0xff000000;
+// Desktop messages use shade level 40, which selects 11/16 brightness
+// after the game's floating-point truncation. Keep the terrain live.
+pub const MESSAGE_SHADE: u32 = 0x50000000;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Align {
